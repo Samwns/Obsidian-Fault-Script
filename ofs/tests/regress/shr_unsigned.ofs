@@ -1,0 +1,20 @@
+// `>>` em u64 e logico (lshr); em stone continua aritmetico. O u64 segue
+// por + - * e operadores de bit, a[i] de Array<u64> e retorno de vein.
+vein big() -> u64 { return 0x8000000000000000 as u64 }
+core main() {
+    forge x: u64 = 0x8000000000000000 as u64
+    echo((x >> 60) as stone)
+    echo((x >> 0) == x)
+    forge w: u32 = 0x80000000 as u32
+    echo((w >> 4) as stone)
+    forge s: stone = 0 - 16
+    echo(s >> 2)
+    forge y: u64 = 0xF000000000000000 as u64
+    echo(((x & y) >> 60) as stone)
+    echo(((x | y) >> 60) as stone)
+    echo(((x ^ (0 as u64)) >> 60) as stone)
+    echo(((x + (0 as u64)) >> 60) as stone)
+    echo((big() >> 60) as stone)
+    forge a: Array<u64> = [x]
+    echo((a[0] >> 60) as stone)
+}

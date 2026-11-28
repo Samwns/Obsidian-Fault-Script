@@ -1,0 +1,7 @@
+// Chamada a vein que nao existe: erro de compilacao com o local do .ofs
+// (antes so o llc acusava `use of undefined value '@a__nao_existe'`)
+namespace a { vein pub(v: stone) -> stone { return v } }
+core main() {
+    echo(a.nao_existe(1))
+    echo("nao chega aqui")
+}

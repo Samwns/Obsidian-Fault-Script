@@ -87,6 +87,13 @@ namespace llvmgen {
 
     // Normaliza o alvo pedido: apelidos curtos ou um triple completo.
     vein set_target(target: obsidian) -> void {
+        _laa_guard = true
+        set_target_triple(target)
+        if (starts_with(_target_triple, "aarch64-unknown-linux-android") || ofs_str_contains(_target_triple, "android")) { _laa_guard = false }
+        apply_laa_guard_env()
+    }
+
+    vein set_target_triple(target: obsidian) -> void {
         if (target == null) {
             _target_triple = ""
             return
@@ -276,6 +283,22 @@ namespace llvmgen {
         return ofs_str_eq(t, "u8") || ofs_str_eq(t, "u16") || ofs_str_eq(t, "u32") || ofs_str_eq(t, "bool")
     }
 
+    // `>>` de inteiro sem sinal e logico (lshr); com sinal, aritmetico (ashr)
+    vein shr_op(t: obsidian) -> obsidian {
+        if (ofs_str_eq(t, "u8") || ofs_str_eq(t, "u16") || ofs_str_eq(t, "u32") || ofs_str_eq(t, "u64")) { return "lshr" }
+        return "ashr"
+    }
+
+    // `/` e `%` de inteiro sem sinal: udiv/urem (u8..u32 no tipo estreito
+    // e u64); com sinal, sdiv/srem
+    vein div_op(t: obsidian, signed_op: obsidian) -> obsidian {
+        if (ofs_str_eq(t, "u8") || ofs_str_eq(t, "u16") || ofs_str_eq(t, "u32") || ofs_str_eq(t, "u64")) {
+            if (ofs_str_eq(signed_op, "sdiv")) { return "udiv" }
+            return "urem"
+        }
+        return signed_op
+    }
+
     vein int_bitwidth(t: obsidian) -> stone {
         if (ofs_str_eq(t, "u8") || ofs_str_eq(t, "i8")) { return 8 }
         if (ofs_str_eq(t, "u16") || ofs_str_eq(t, "i16")) { return 16 }
@@ -397,6 +420,20 @@ namespace llvmgen {
         ofs_array_push(_visited_nodes, id)
     }
 
+    // o inicializador do global cabe na constante do IR (const_init_value)?
+    vein global_init_is_static(id: stone) -> bool {
+        if (id < 0) { return true }
+        forge n: Node = node_get(id)
+        forge k = n.kind
+        if (k == NK_LIT_INT || k == NK_LIT_FLOAT || k == NK_LIT_BOOL || k == NK_LIT_STRING || k == NK_LIT_NULL) { return true }
+        if (is_vein_ref(id)) { return true }
+        if (k == NK_UNARY_OP && ofs_str_eq(n.val, "-") && n.c0 >= 0) {
+            forge ik = node_kind_of(n.c0)
+            if (ik == NK_LIT_INT || ik == NK_LIT_FLOAT) { return true }
+        }
+        return false
+    }
+
     vein const_init_value(id: stone, type_str: obsidian) -> obsidian {
         if (id < 0) {
             if (ofs_str_eq(type_str, "obsidian") || ofs_str_eq(type_str, "Array") || is_named_type(type_str)) { return "null" }
@@ -434,6 +471,8 @@ namespace llvmgen {
         // otherwise llc rejects the module with
         // "integer constant must have integer type".
         if (ofs_str_eq(llvm_type(type_str), "ptr")) { return "null" }
+        // crystal/f32 iniciado por expressao: `global double 0` e IR invalido
+        if (ofs_str_eq(llvm_type(type_str), "double") || ofs_str_eq(llvm_type(type_str), "float")) { return "0.0" }
         return "0"
     }
 
@@ -508,8 +547,21 @@ namespace llvmgen {
     // (LoopLoadElimination no -O1, LoopVectorize no -O2) em qualquer loop sem
     // chamadas que precise de checagem de alias em tempo de execucao, p.ex.
     // `*(b.data + pos) = ...` relendo `b.data` a cada volta (strbuf.append_int).
+    // So vale para o LLVM 14 do host: o alvo Android (clang do NDK, bem mais
+    // novo) nao leva a barreira, que impede a vetorizacao de todo loop.
+    // OFSCC_LAA_GUARD=0 tira e =1 poe em qualquer alvo.
+    forge _laa_guard: bool = true
+
     vein emit_loop_laa_guard() -> void {
+        if (!_laa_guard) { return }
         cg_emit("  call void asm sideeffect \"\", \"\"() inaccessiblememonly nounwind")
+    }
+
+    vein apply_laa_guard_env() -> void {
+        forge g = getenv("OFSCC_LAA_GUARD")
+        if (g == null) { return }
+        if (ofs_str_eq(g, "0")) { _laa_guard = false }
+        if (ofs_str_eq(g, "1")) { _laa_guard = true }
     }
 
     vein pop_loop() -> void {
@@ -1037,13 +1089,13 @@ namespace llvmgen {
                 forge iop = "add"
                 if (ofs_str_eq(op, "-=")) { iop = "sub" }
                 if (ofs_str_eq(op, "*=")) { iop = "mul" }
-                if (ofs_str_eq(op, "/=")) { iop = "sdiv" }
-                if (ofs_str_eq(op, "%=")) { iop = "srem" }
+                if (ofs_str_eq(op, "/=")) { iop = div_op(et, "sdiv") }
+                if (ofs_str_eq(op, "%=")) { iop = div_op(et, "srem") }
                 if (ofs_str_eq(op, "&=")) { iop = "and" }
                 if (ofs_str_eq(op, "|=")) { iop = "or" }
                 if (ofs_str_eq(op, "^=")) { iop = "xor" }
                 if (ofs_str_eq(op, "<<=")) { iop = "shl" }
-                if (ofs_str_eq(op, ">>=")) { iop = "ashr" }
+                if (ofs_str_eq(op, ">>=")) { iop = shr_op(et) }
                 cg_emit("  " + newv + " = " + iop + " " + lt + " " + oldv + ", " + v)
             }
             v = newv
@@ -1781,6 +1833,13 @@ namespace llvmgen {
                     ai++
                 }
                 cg_emit("  store ptr " + arr + ", ptr @" + gname)
+            } else if (gid >= 0 && !is_named_type(gt) && !global_init_is_static(gid)) {
+                // inicializador que nao e literal (`const X: stone = 32 + 8 * 256`,
+                // `forge s = "a" + b`, chamada): o global nasce com 0/null e
+                // recebe o valor aqui (antes ficava 0, sem erro nem aviso)
+                emit_expr(gid)
+                forge gv = coerce_for_store(_expr_val, _expr_type, gt)
+                cg_emit("  store " + llvm_type(gt) + " " + gv + ", ptr @" + gname)
             } else if (is_named_type(gt)) {
                 forge obj = next_tmp("gobj")
                 cg_emit("  " + obj + " = call ptr @ofs_alloc(i64 " + ofs_stone_to_obsidian(monolith_alloc_size(gt)) + ")")
@@ -1847,13 +1906,13 @@ namespace llvmgen {
         } else {
             if (ofs_str_eq(op, "-=")) { cop = "sub" }
             if (ofs_str_eq(op, "*=")) { cop = "mul" }
-            if (ofs_str_eq(op, "/=")) { cop = "sdiv" }
-            if (ofs_str_eq(op, "%=")) { cop = "srem" }
+            if (ofs_str_eq(op, "/=")) { cop = div_op(t, "sdiv") }
+            if (ofs_str_eq(op, "%=")) { cop = div_op(t, "srem") }
             if (ofs_str_eq(op, "&=")) { cop = "and" }
             if (ofs_str_eq(op, "|=")) { cop = "or" }
             if (ofs_str_eq(op, "^=")) { cop = "xor" }
             if (ofs_str_eq(op, "<<=")) { cop = "shl" }
-            if (ofs_str_eq(op, ">>=")) { cop = "ashr" }
+            if (ofs_str_eq(op, ">>=")) { cop = shr_op(t) }
         }
         cg_emit("  " + nv + " = " + cop + " " + lt + " " + old + ", " + v)
         return nv
@@ -2413,7 +2472,9 @@ namespace llvmgen {
                         emit_expr(n.c1)
                     }
                     forge v = coerce_for_store(_expr_val, _expr_type, pointee)
-                    cg_emit("  store " + llvm_type(pointee) + " " + v + ", ptr " + dest_ptr)
+                    forge svol = ""
+                    if (ast_is_volatile(n.c0)) { svol = "volatile " }
+                    cg_emit("  store " + svol + llvm_type(pointee) + " " + v + ", ptr " + dest_ptr)
                     _expr_val = v
                     _expr_type = pointee
                     return
@@ -2453,13 +2514,13 @@ namespace llvmgen {
                             forge aop = "add"
                             if (ofs_str_eq(n.val, "-=")) { aop = "sub" }
                             if (ofs_str_eq(n.val, "*=")) { aop = "mul" }
-                            if (ofs_str_eq(n.val, "/=")) { aop = "sdiv" }
-                            if (ofs_str_eq(n.val, "%=")) { aop = "srem" }
+                            if (ofs_str_eq(n.val, "/=")) { aop = div_op(at, "sdiv") }
+                            if (ofs_str_eq(n.val, "%=")) { aop = div_op(at, "srem") }
                             if (ofs_str_eq(n.val, "&=")) { aop = "and" }
                             if (ofs_str_eq(n.val, "|=")) { aop = "or" }
                             if (ofs_str_eq(n.val, "^=")) { aop = "xor" }
                             if (ofs_str_eq(n.val, "<<=")) { aop = "shl" }
-                            if (ofs_str_eq(n.val, ">>=")) { aop = "ashr" }
+                            if (ofs_str_eq(n.val, ">>=")) { aop = shr_op(at) }
                             // crystal: fadd/fsub/fmul/fdiv (antes `add double`, IR invalido)
                             if (ofs_str_eq(llvm_type(at), "double")) {
                                 aop = "fadd"
@@ -2618,6 +2679,11 @@ namespace llvmgen {
                 if (ofs_str_eq(n.val, "*")) { op = "mul" }
                 if (ofs_str_eq(n.val, "/")) { op = "sdiv" }
                 if (ofs_str_eq(n.val, "%")) { op = "srem" }
+                // u64 (pelo tipo do typeck): udiv/urem; u8..u32 ja vieram com zext
+                if (ofs_str_eq(node_type_of(n.c0), "u64") || ofs_str_eq(node_type_of(n.c1), "u64")) {
+                    if (ofs_str_eq(op, "sdiv")) { op = "udiv" }
+                    if (ofs_str_eq(op, "srem")) { op = "urem" }
+                }
                 forge arith_tmp = next_tmp("op")
                 cg_emit("  " + arith_tmp + " = " + op + " i64 " + left + ", " + right)
                 _expr_val = arith_tmp
@@ -2630,7 +2696,11 @@ namespace llvmgen {
                 if (ofs_str_eq(n.val, "|")) { bop = "or" }
                 if (ofs_str_eq(n.val, "^")) { bop = "xor" }
                 if (ofs_str_eq(n.val, "<<")) { bop = "shl" }
-                if (ofs_str_eq(n.val, ">>")) { bop = "ashr" }
+                if (ofs_str_eq(n.val, ">>")) {
+                    // u64 pelo tipo do typeck (vale para `(a ^ b) >> k`, a[i], vein)
+                    bop = shr_op(left_type)
+                    if (ofs_str_eq(node_type_of(n.c0), "u64")) { bop = "lshr" }
+                }
                 forge btmp = next_tmp("bit")
                 cg_emit("  " + btmp + " = " + bop + " i64 " + left + ", " + right)
                 _expr_val = btmp
@@ -2645,6 +2715,13 @@ namespace llvmgen {
                 if (ofs_str_eq(n.val, "<=")) { pred = "sle" }
                 if (ofs_str_eq(n.val, ">")) { pred = "sgt" }
                 if (ofs_str_eq(n.val, ">=")) { pred = "sge" }
+                // u64 (pelo tipo do typeck): comparacao sem sinal
+                if (ofs_str_eq(node_type_of(n.c0), "u64") || ofs_str_eq(node_type_of(n.c1), "u64")) {
+                    if (ofs_str_eq(pred, "slt")) { pred = "ult" }
+                    if (ofs_str_eq(pred, "sle")) { pred = "ule" }
+                    if (ofs_str_eq(pred, "sgt")) { pred = "ugt" }
+                    if (ofs_str_eq(pred, "sge")) { pred = "uge" }
+                }
                 forge cmp_tmp = next_tmp("cmp")
                 if (ofs_str_eq(left_type, "null") || ofs_str_eq(right_type, "null")) {
                     forge ptr_val = left
@@ -2762,7 +2839,9 @@ namespace llvmgen {
                     pointee = ofs_str_substr(_expr_type, 1, ofs_str_len(_expr_type) - 1)
                 }
                 forge deref = next_tmp("deref")
-                cg_emit("  " + deref + " = load " + llvm_type(pointee) + ", ptr " + _expr_val)
+                forge vol = ""
+                if (ast_is_volatile(id)) { vol = "volatile " }
+                cg_emit("  " + deref + " = load " + vol + llvm_type(pointee) + ", ptr " + _expr_val)
                 _expr_val = deref
                 _expr_type = pointee
                 return
@@ -2857,7 +2936,9 @@ namespace llvmgen {
                     emit_expr(n.c1)
                 }
                 forge v = coerce_for_store(_expr_val, _expr_type, pointee)
-                cg_emit("  store " + llvm_type(pointee) + " " + v + ", ptr " + dest_ptr)
+                forge svol2 = ""
+                if (ast_is_volatile(n.c0)) { svol2 = "volatile " }
+                cg_emit("  store " + svol2 + llvm_type(pointee) + " " + v + ", ptr " + dest_ptr)
                 _expr_val = v
                 _expr_type = pointee
                 return
@@ -2888,8 +2969,8 @@ namespace llvmgen {
                         forge op = "add"
                         if (ofs_str_eq(n.val, "-=")) { op = "sub" }
                         if (ofs_str_eq(n.val, "*=")) { op = "mul" }
-                        if (ofs_str_eq(n.val, "/=")) { op = "sdiv" }
-                        if (ofs_str_eq(n.val, "%=")) { op = "srem" }
+                        if (ofs_str_eq(n.val, "/=")) { op = div_op(t, "sdiv") }
+                        if (ofs_str_eq(n.val, "%=")) { op = div_op(t, "srem") }
                         if (ofs_str_eq(llvm_type(t), "double")) {
                             op = "fadd"
                             if (ofs_str_eq(n.val, "-=")) { op = "fsub" }
@@ -3343,6 +3424,32 @@ namespace llvmgen {
                 cg_emit("  " + dt + " = call double @" + n.val + "(" + args2 + ")")
                 _expr_val = dt
                 _expr_type = "crystal"
+                return
+            }
+
+            if (ofs_str_eq(n.val, "__ofs_u64_text")) {
+                // u64 -> texto sem sinal (inserido pelo typeck): acima de 2^63
+                // o numero e (v udiv 10) seguido do digito (v urem 10)
+                emit_expr(node_get_extra(id, 0))
+                forge uv = widen_int(_expr_val, _expr_type)
+                forge u_neg = next_tmp("u64_hi")
+                cg_emit("  " + u_neg + " = icmp slt i64 " + uv + ", 0")
+                forge u_q = next_tmp("u64_q")
+                cg_emit("  " + u_q + " = udiv i64 " + uv + ", 10")
+                forge u_r = next_tmp("u64_r")
+                cg_emit("  " + u_r + " = urem i64 " + uv + ", 10")
+                forge u_qs = next_tmp("u64_qs")
+                cg_emit("  " + u_qs + " = call ptr @ofs_stone_to_obsidian(i64 " + u_q + ")")
+                forge u_rs = next_tmp("u64_rs")
+                cg_emit("  " + u_rs + " = call ptr @ofs_stone_to_obsidian(i64 " + u_r + ")")
+                forge u_hs = next_tmp("u64_hs")
+                cg_emit("  " + u_hs + " = call ptr @ofs_str_concat(ptr " + u_qs + ", ptr " + u_rs + ")")
+                forge u_ls = next_tmp("u64_ls")
+                cg_emit("  " + u_ls + " = call ptr @ofs_stone_to_obsidian(i64 " + uv + ")")
+                forge u_txt = next_tmp("u64_txt")
+                cg_emit("  " + u_txt + " = select i1 " + u_neg + ", ptr " + u_hs + ", ptr " + u_ls)
+                _expr_val = u_txt
+                _expr_type = "obsidian"
                 return
             }
 

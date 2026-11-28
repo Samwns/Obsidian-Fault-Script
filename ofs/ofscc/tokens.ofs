@@ -85,6 +85,12 @@ forge TOK_ANDAND:       stone = 85
 forge TOK_OROR:         stone = 86
 forge TOK_ARROW:        stone = 87
 forge TOK_QUESTION:     stone = 88
+forge TOK_PERCENT_ASSIGN: stone = 89
+forge TOK_AMP_ASSIGN:     stone = 90
+forge TOK_PIPE_ASSIGN:    stone = 91
+forge TOK_CARET_ASSIGN:   stone = 92
+forge TOK_LSHIFT_ASSIGN:  stone = 93
+forge TOK_RSHIFT_ASSIGN:  stone = 94
 
 // Punctuation
 forge TOK_LPAREN:    stone = 100

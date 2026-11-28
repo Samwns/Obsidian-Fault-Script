@@ -1,0 +1,7 @@
+core main() {
+ forge a: Array<stone>= [3]
+ forge b: Array<Array<stone>>= []
+ ofs_array_push(b, a)
+ forge c: Array<Array<stone>> = b
+ echo(ofs_array_len(c))
+}

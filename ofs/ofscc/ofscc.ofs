@@ -59,11 +59,28 @@ vein join_parts(parts: Array<obsidian>) -> obsidian {
     }
 }
 
+// chave do modulo para nao anexa-lo duas vezes: o caminho absoluto. Antes
+// era o texto do caminho, e o mesmo arquivo por `./canvas.ofs` (attach {F:}
+// relativo ao principal) e por `/.../stdlib/canvas.ofs` (attach {canvas})
+// entrava duas vezes (monolith com campos dobrados, veins redefinidas).
+// Sem PWD no ambiente (ex.: Windows), relativo continua relativo.
+vein attach_key(path: obsidian) -> obsidian {
+    forge n = ofs_str_len(path)
+    forge abs = n > 0 && (ofs_str_char_at(path, 0) == 47 || ofs_str_char_at(path, 0) == 92)
+    if (n > 1 && ofs_str_char_at(path, 1) == 58) { abs = true }
+    if (!abs) {
+        forge cwd = _env("PWD")
+        if (ofs_str_len(cwd) > 0) { return normalize_path(cwd + "/" + path) }
+    }
+    return normalize_path(path)
+}
+
 vein path_seen(path: obsidian) -> bool {
+    forge key = attach_key(path)
     forge i = 0
     while (i < ofs_array_len(_expanded_paths)) {
         forge p: obsidian = ofs_array_get(_expanded_paths, i)
-        if (ofs_str_eq(p, path)) { return true }
+        if (ofs_str_eq(attach_key(p), key)) { return true }
         i++
     }
     return false
@@ -691,8 +708,10 @@ vein expand_attaches_body(path: obsidian, src: obsidian) -> obsidian {
             if (in_block) {
                 if (hdr_find(line, "*/") >= 0) { in_block = false }
             } else if (fc == 47 || in_header) {
+                // `/*` depois de `//` e texto do comentario de linha
                 forge ob = hdr_find(line, "/*")
-                if (ob >= 0 && hdr_find(line, "*/") < ob) { in_block = true }
+                forge lc = hdr_find(line, "//")
+                if (ob >= 0 && (lc < 0 || ob < lc) && hdr_find(line, "*/") < ob) { in_block = true }
             }
             if (ofs_str_len(dir) > 0) {
                 // a diretiva nao vai ao lexer (como o attach)

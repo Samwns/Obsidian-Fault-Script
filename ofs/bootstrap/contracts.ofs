@@ -924,7 +924,8 @@ namespace contracts {
 
     vein is_assign_op(op: obsidian) -> bool {
         return ofs_str_eq(op, "=") || ofs_str_eq(op, "+=") || ofs_str_eq(op, "-=") || ofs_str_eq(op, "*=") ||
-            ofs_str_eq(op, "/=") || ofs_str_eq(op, "%=")
+            ofs_str_eq(op, "/=") || ofs_str_eq(op, "%=") || ofs_str_eq(op, "&=") || ofs_str_eq(op, "|=") ||
+            ofs_str_eq(op, "^=") || ofs_str_eq(op, "<<=") || ofs_str_eq(op, ">>=")
     }
 
     // o parametro e alterado no corpo? (settle compara com o valor de entrada)

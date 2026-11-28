@@ -109,6 +109,8 @@ compile_err() { # compile_err <teste> <padrao> [<padrao 2>]
   [ "$ok" -eq 1 ] && echo "ok: $1 (erro de compilacao)"
 }
 compile_err undefined_ident "identificador indefinido 'contadr'" "voce quis dizer 'contador'"
+compile_err undefined_call "ERRO SEMANTICO .*undefined_call.ofs:5:23\]: funcao 'a.nao_existe' nao existe" "attach"
+compile_err undefined_call_ns "ERRO SEMANTICO .*undefined_call_ns.ofs:5:52\]: funcao 'a._c_labs' nao existe" "'_c_labs' esta declarada fora do namespace"
 compile_err seal_return_inside "E0042.*'return' is not allowed inside anchor/seal"
 compile_err attach_missing "ERRO DE ATTACH .*attach_missing.ofs:2.*modulo 'modulo-que-nao-existe' nao encontrado" "procurado em"
 # erros de tipo (F3): arquivo:linha:col e a dica
@@ -143,7 +145,7 @@ compile_err contract_err_result "ERRO DE CONTRATO .*contract_err_result.ofs:2:34
 compile_err syntax_err_attach "ERRO SINTATICO .*syntax_err_attach/quebrado.ofs:4:11\]: expected ')'"
 
 # A5.3: valor da arena do bedrock que escapa (nao e texto)
-compile_err arena_err_escape "ERRO DE ARENA .*arena_err_escape.ofs:6:17\]: valor alocado na arena do bedrock e guardado fora dele" "abyss"
+compile_err arena_err_escape "ERRO DE ARENA .*arena_err_escape.ofs:6:17\]: .*alocado na arena do bedrock e guardado fora dele" "abyss"
 compile_err arena_err_kept_param "ERRO DE ARENA .*arena_err_kept_param.ofs:17:18\]: .*passado a 'guardar', que guarda o parametro 1"
 compile_err arena_err_return "ERRO DE ARENA .*arena_err_return.ofs:10:17\]: P alocado na arena do bedrock e devolvido (return)"
 # geode: captura e copia; laco; C so recebe geode sem captura
@@ -198,6 +200,24 @@ out="$( ulimit -v 65536; OFSCC_MODE=run OFSCC_INPUT="$HERE/interp_memory.ofs" ti
   && [ "$out" = "$(cat "$HERE/interp_memory.expected")" ] \
   && echo "ok: interp_memory (interp, ulimit -v 64 MB)" \
   || { fail "interp_memory (interp, ulimit -v 64 MB)"; echo "$out" | tail -3; }
+
+# 3b. io.etch (entrada): texto, padrao, \r do Windows, inteiro invalido e
+#     repetido, decimal com virgula e o padrao depois das tentativas; igual nos
+#     dois modos (o builtin `etch` antigo do interpretador nao pode voltar a
+#     esconder a vein da stdlib)
+ETCH_IN='Samuel Guedes\r\n\r\nabc\n  -12 \n1,75\n'
+ETCH_OUT="$(printf 'Nome: [Samuel Guedes]\nCidade: [Cabedelo]\nIdade: Digite um numero inteiro.\nIdade: -11\nAltura: 3.5\nFim: invalido\nFim: -1')"
+ETCH_SRC="$ROOT/ofs/tests/runtime/test_etch_input.ofs"
+out="$(cd "$ROOT/ofs/tests/runtime" && printf "$ETCH_IN" | OFSCC_MODE=run OFSCC_INPUT="$ETCH_SRC" timeout 20 "$OFSCC" 2>&1)"
+[ "$out" = "$ETCH_OUT" ] && echo "ok: io.etch (interp)" || { fail "io.etch (interp)"; echo "$out" | tail -4; }
+if (cd "$ROOT/ofs/tests/runtime" && native "$ETCH_SRC" "$T/etch"); then
+  out="$(printf "$ETCH_IN" | "$T/etch" 2>&1)"
+  [ "$out" = "$ETCH_OUT" ] && echo "ok: io.etch (nativo)" || { fail "io.etch (nativo)"; echo "$out" | tail -4; }
+else
+  fail "io.etch: nao compila"; show_build_log "$T/build.log"
+fi
+out="$(cd "$ROOT/ofs/tests/runtime" && printf 'Ana\n' | OFSCC_MODE=run OFSCC_INPUT="$ROOT/ofs/tests/runtime/test_etch_crust.ofs" timeout 20 "$OFSCC" 2>&1)"
+[ "$out" = "Nome: oi Ana" ] && echo "ok: io.etch em stratum crust" || { fail "io.etch em stratum crust"; echo "$out" | tail -4; }
 
 # 4. erro de runtime do interpretador (`Interpreter runtime error`) termina
 #    com codigo != 0 (antes saia com 0 e seguia executando)

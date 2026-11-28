@@ -12,6 +12,8 @@ namespace parser {
     forge _pos: stone = 0
     forge _len: stone = 0
     forge _error_count: stone = 0
+    // operando de `*`/`&` unario: o `as` fica de fora (`*p as T` = `(*p) as T`)
+    forge _unary_nocast: bool = false
     
     // ── Token Navigation ────────────────────────────────────────────────
     
@@ -106,6 +108,32 @@ namespace parser {
         return false
     }
 
+    // `>` que fecha um tipo generico: `>>` (Array<Array<T>>), `>=`
+    // (`Array<T>= []`) e `>>=` chegam do lexer como um token so; consome um
+    // `>` e deixa o resto (`>`, `=`, `>=`) no lugar
+    vein _expect_type_close() -> bool {
+        forge k = _cur_kind()
+        if (k == TOK_GT) {
+            _advance()
+            return true
+        }
+        if (k != TOK_RSHIFT && k != TOK_GTE && k != TOK_RSHIFT_ASSIGN) { return false }
+        forge t: Token = ofs_array_get(_tokens, _pos)
+        if (k == TOK_RSHIFT) {
+            t.kind = TOK_GT
+            t.val = ">"
+        } else if (k == TOK_GTE) {
+            t.kind = TOK_EQ
+            t.val = "="
+        } else {
+            t.kind = TOK_GTE
+            t.val = ">="
+        }
+        t.col = t.col + 1
+        ofs_array_set(_tokens, _pos, t)
+        return true
+    }
+
     vein _expect(kind: stone) -> bool {
         if (_cur_kind() != kind) { return false }
         _advance()
@@ -157,6 +185,8 @@ namespace parser {
         if (kind == TOK_EQ)  { return 10 }   // assignment
         if (kind == TOK_PLUS_ASSIGN || kind == TOK_MINUS_ASSIGN ||
             kind == TOK_STAR_ASSIGN || kind == TOK_SLASH_ASSIGN) { return 10 }
+        if (kind == TOK_PERCENT_ASSIGN || kind == TOK_AMP_ASSIGN || kind == TOK_PIPE_ASSIGN ||
+            kind == TOK_CARET_ASSIGN || kind == TOK_LSHIFT_ASSIGN || kind == TOK_RSHIFT_ASSIGN) { return 10 }
         if (kind == TOK_OROR)   { return 20 }
         if (kind == TOK_ANDAND) { return 30 }
         if (kind == TOK_EQEQ || kind == TOK_NEQ) { return 40 }
@@ -210,8 +240,13 @@ namespace parser {
             _advance()
             forge op = t.val
             // O operando inclui os pos-fixos (chamada, campo, indice, cast):
-            // `!ns.fn(x)` e `!(ns.fn(x))`, nao `(!ns).fn(x)`.
+            // `!ns.fn(x)` e `!(ns.fn(x))`, nao `(!ns).fn(x)`. Em `*` e `&`
+            // o cast fica fora, como em C/Rust: `*p as T` e `(*p) as T`
+            // (antes `*(p as T)`, IR invalido).
+            forge saved_nc = _unary_nocast
+            _unary_nocast = t.kind == TOK_STAR || t.kind == TOK_AMP
             forge operand = parse_postfix(parse_primary())
+            _unary_nocast = saved_nc
             forge n = node_new(NK_UNARY_OP, op, t.line, t.col)
             node_set_child(n, 0, operand)
             return n
@@ -442,6 +477,7 @@ namespace parser {
         }
 
         if (t.kind == TOK_AS) {
+            if (_unary_nocast) { return left }
             _advance()
             forge target_type_node = parse_type()
             forge type_n: Node = node_get(target_type_node)
@@ -454,6 +490,9 @@ namespace parser {
     }
     
     vein parse_expr(min_prec: stone) -> stone {
+        // subexpressao nova (parenteses, indice, argumento): cast volta a valer
+        forge saved_nc = _unary_nocast
+        _unary_nocast = false
         forge left = parse_postfix(parse_primary())
         
         while (!(_cur_kind() == TOK_EOF ||
@@ -485,6 +524,7 @@ namespace parser {
             left = n
         }
         
+        _unary_nocast = saved_nc
         return left
     }
     
@@ -552,7 +592,7 @@ namespace parser {
         if (ofs_str_eq(type_name, "Array") && _cur_kind() == TOK_LT) {
             _advance()
             forge elem_type = parse_type()
-            if (!_expect(TOK_GT)) {
+            if (!_expect_type_close()) {
                 _error("expected '>'")
             }
             forge n = node_new(NK_TYPE_ARRAY, "Array", line, col)
@@ -677,16 +717,21 @@ namespace parser {
         forge block = node_new(NK_BLOCK, "", line, col)
         
         while (_cur_kind() != TOK_RBRACE && _cur_kind() != TOK_EOF) {
-            forge stmt = parse_stmt()
-            if (stmt >= 0) {
-                node_add_extra(block, stmt)
+            // `;` solto (ex.: `if (c) { x++ }; y++`) e separador vazio
+            if (_cur_kind() == TOK_SEMI) {
+                _advance()
+            } else {
+                forge stmt = parse_stmt()
+                if (stmt >= 0) {
+                    node_add_extra(block, stmt)
+                }
             }
         }
-        
+
         if (!_expect(TOK_RBRACE)) {
             _error("expected '}'")
         }
-        
+
         return block
     }
     

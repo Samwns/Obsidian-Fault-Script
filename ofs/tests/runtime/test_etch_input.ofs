@@ -1,0 +1,14 @@
+attach {F:../../stdlib/io.ofs}
+
+core main() {
+    forge nome = etch("Nome: ")
+    echo("[" + nome + "]")
+    forge cidade = etch("Cidade: ", "Cabedelo")
+    echo("[" + cidade + "]")
+    forge idade = etch_stone("Idade: ")
+    echo(idade + 1)
+    forge altura = etch_crystal("Altura: ")
+    echo(altura * 2.0)
+    forge vazio = etch_stone("Fim: ", "invalido", 2, -1)
+    echo(vazio)
+}

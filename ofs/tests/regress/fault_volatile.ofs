@@ -1,0 +1,16 @@
+// fault_vload/fault_vstore: `*p` e `*p = v` volateis (load/store volatile no
+// nativo; MMIO); mesmas regras de bloco do `*p`, iguais nos dois modos
+core main() {
+    forge cel: stone = 5
+    forge b: u32 = 7 as u32
+    fracture {
+        forge p: *stone = &cel
+        fault_vstore(p, 41)
+        fault_vstore(p, fault_vload(p) + 1)
+        echo(fault_vload(p))
+        forge q: *u32 = &b
+        fault_vstore(q, 0x80000000 as u32)
+        echo(fault_vload(q) as stone)
+    }
+    echo(cel)
+}

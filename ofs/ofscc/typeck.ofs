@@ -447,6 +447,24 @@ namespace typeck {
     }
 
     // `Array<T>` -> T; "" se nao for um array com elemento declarado
+    // tipo comum dos elementos de uma lista literal ja checada (stone,
+    // obsidian, crystal ou bool), ou "" se vazia/mista/outro tipo
+    vein array_lit_elem_type(lit: stone) -> obsidian {
+        forge cnt = node_extra_len(lit)
+        if (cnt == 0) { return "" }
+        forge t0 = node_type_of(node_extra_at(lit, 0))
+        if (ofs_str_eq(t0, "bool1")) { t0 = "bool" }
+        if (!(ofs_str_eq(t0, "stone") || ofs_str_eq(t0, "obsidian") || ofs_str_eq(t0, "crystal") || ofs_str_eq(t0, "bool"))) { return "" }
+        forge i = 1
+        while (i < cnt) {
+            forge ti = node_type_of(node_extra_at(lit, i))
+            if (ofs_str_eq(ti, "bool1")) { ti = "bool" }
+            if (!ofs_str_eq(ti, t0)) { return "" }
+            i++
+        }
+        return t0
+    }
+
     vein array_elem_of(t: obsidian) -> obsidian {
         if (t == null) { return "" }
         forge tl = ofs_str_len(t)
@@ -644,6 +662,13 @@ namespace typeck {
         if (cls == TY_FN) { fname = "__ofs_vein_name" }
         if (ofs_str_eq(fname, "")) { return child_id }
         forge cn: Node = node_get(child_id)
+        // u64: texto sem sinal (18446744073709551615, nao -1), nos dois modos
+        if (cls == TY_INT && ofs_str_eq(cn.type_str, "u64")) {
+            forge uid = node_new(NK_CALL, "__ofs_u64_text", cn.line, cn.col)
+            node_add_extra(uid, child_id)
+            node_set_type(uid, "obsidian")
+            return uid
+        }
         if (cls == TY_INT && !ofs_str_eq(cn.type_str, "stone")) {
             // u8/i32...: estende para stone antes (o mesmo widen da aritmetica)
             child_id = wrap_cast(child_id, "stone")
@@ -935,6 +960,18 @@ namespace typeck {
 
     // Operacao binaria (nao atribuicao, nao && ||): valida, insere as
     // conversoes e devolve o tipo do resultado.
+    // inteiro com inteiro: stone, exceto u64 (que segue u64 nas operacoes,
+    // para `(a ^ b) >> k`, `/`, `%` e comparacoes continuarem sem sinal).
+    // `<<`/`>>`: o tipo e o do lado esquerdo.
+    vein int_binop_type(op: obsidian, lt: obsidian, rt: obsidian) -> obsidian {
+        if (ofs_str_eq(op, "<<") || ofs_str_eq(op, ">>")) {
+            if (ofs_str_eq(lt, "u64")) { return "u64" }
+            return "stone"
+        }
+        if (ofs_str_eq(lt, "u64") || ofs_str_eq(rt, "u64")) { return "u64" }
+        return "stone"
+    }
+
     vein check_binop(id: stone, lt: obsidian, rt: obsidian) -> obsidian {
         forge n: Node = node_get(id)
         forge op = n.val
@@ -950,7 +987,7 @@ namespace typeck {
                 return "obsidian"
             }
             if (!known) { return lt }
-            if (lc == TY_INT && rc == TY_INT) { return "stone" }
+            if (lc == TY_INT && rc == TY_INT) { return int_binop_type(op, lt, rt) }
             if (is_numeric_class(lc) && is_numeric_class(rc)) {
                 if (ofs_str_eq(op, "%")) {
                     binop_mismatch(n, lt, rt)
@@ -966,7 +1003,7 @@ namespace typeck {
 
         if (is_bit_op(op)) {
             if (!known) { return lt }
-            if (lc == TY_INT && rc == TY_INT) { return "stone" }
+            if (lc == TY_INT && rc == TY_INT) { return int_binop_type(op, lt, rt) }
             binop_mismatch(n, lt, rt)
             return "unknown"
         }
@@ -1142,10 +1179,12 @@ namespace typeck {
         }
     }
 
-    // extern/rift vein de simbolo do runtime do OFS (ofs_*) nao pede claim
+    // extern/rift vein de simbolo do runtime do OFS (ofs_*, echo_*: saida
+    // do proprio runtime, ex.: echo_obsidian_nn) nao pede claim
     vein is_runtime_symbol(name: obsidian) -> bool {
         if (ofs_str_len(name) < 4) { return false }
-        return ofs_str_eq(ofs_str_substr(name, 0, 4), "ofs_")
+        if (ofs_str_eq(ofs_str_substr(name, 0, 4), "ofs_")) { return true }
+        return ofs_str_len(name) > 5 && ofs_str_eq(ofs_str_substr(name, 0, 5), "echo_")
     }
 
     vein check_extern_claim(decl_id: stone) -> void {
@@ -1488,6 +1527,64 @@ namespace typeck {
         echo("        (um modulo verificado sozinho nao enxerga os nomes de quem o anexa).")
     }
 
+    // Chamada sem declaracao que o llvmgen/interpretador ainda resolvem:
+    // simbolos do runtime (ofs_*, __*, echo_*), saidas do interpretador e
+    // as funcoes da libc que o llvmgen declara sozinho.
+    vein is_implicit_runtime_call(name: obsidian) -> bool {
+        if (is_runtime_symbol(name)) { return true }
+        forge nl = ofs_str_len(name)
+        if (nl >= 2 && ofs_str_char_at(name, 0) == 95 && ofs_str_char_at(name, 1) == 95) { return true }
+        if (nl >= 5 && ofs_str_eq(ofs_str_substr(name, 0, 5), "echo_")) { return true }
+        if (ofs_str_eq(name, "echo") || ofs_str_eq(name, "mold")) { return true }
+        if (ofs_str_eq(name, "exit") || ofs_str_eq(name, "getenv") || ofs_str_eq(name, "system")) { return true }
+        if (ofs_str_eq(name, "fopen") || ofs_str_eq(name, "fclose") || ofs_str_eq(name, "fread") || ofs_str_eq(name, "fwrite")) { return true }
+        if (ofs_str_eq(name, "fputs") || ofs_str_eq(name, "fseek") || ofs_str_eq(name, "ftell")) { return true }
+        return false
+    }
+
+    // nome mangled `ns__f` como o usuario escreve (`ns.f`)
+    vein shown_call_name(name: obsidian) -> obsidian {
+        forge nl = ofs_str_len(name)
+        forge k = 1
+        while (k + 1 < nl) {
+            if (ofs_str_char_at(name, k) == 95 && ofs_str_char_at(name, k + 1) == 95) {
+                return ofs_str_substr(name, 0, k) + "." + ofs_str_substr(name, k + 2, nl - k - 2)
+            }
+            k++
+        }
+        return name
+    }
+
+    // Chamada a vein que nao existe: erro de compilacao com o local do .ofs
+    vein report_undefined_call(n: Node) -> void {
+        _semantic_errors++
+        forge shown = shown_call_name(n.val)
+        echo("[ERRO SEMANTICO " + ast_src_loc(n.line, n.col) + "]: funcao '" + shown + "' nao existe")
+        // `ns.f` com `f` declarada no nivel do arquivo (ex.: `rift vein`,
+        // que nao pode ficar dentro de namespace): o nome certo e `f`
+        forge nl = ofs_str_len(n.val)
+        forge k = 1
+        forge base = ""
+        while (k + 1 < nl && ofs_str_eq(base, "")) {
+            if (ofs_str_char_at(n.val, k) == 95 && ofs_str_char_at(n.val, k + 1) == 95) {
+                base = ofs_str_substr(n.val, k + 2, nl - k - 2)
+            }
+            k++
+        }
+        forge top: Symbol = resolve(base)
+        if (!ofs_str_eq(base, "") && !ofs_str_eq(top.name, "")) {
+            echo("  '" + base + "' esta declarada fora do namespace: chame '" + base + "(...)' sem o prefixo,")
+            echo("  ou crie um wrapper publico dentro do namespace.")
+            return
+        }
+        forge sug = suggest_name(n.val)
+        if (!ofs_str_eq(sug, "")) {
+            echo("  voce quis dizer '" + sug + "'?")
+        }
+        echo("  dica: declare a vein, ou anexe o modulo que a define com 'attach'")
+        echo("        (um modulo verificado sozinho nao enxerga os nomes de quem o anexa).")
+    }
+
     // Reescreve `recv__metodo(args)` (chamada `recv.metodo(args)`) para
     // `Tipo__metodo(recv, args)` quando `recv` e uma variavel de tipo `Tipo`
     // com metodo em `impl Tipo`. Devolve o tipo de retorno, ou "" se nao for.
@@ -1599,6 +1696,17 @@ namespace typeck {
         if (variadic_c_fixed(bsym) >= 0) { ofs_array_push(_variadic_fns, node_val_of(decl_id)) }
     }
 
+    forge _trace_state: stone = -1
+
+    vein typeck_trace_on() -> bool {
+        if (_trace_state < 0) {
+            _trace_state = 0
+            forge tv = getenv("OFSCC_TRACE")
+            if (tv != null && ofs_str_eq(tv, "1")) { _trace_state = 1 }
+        }
+        return _trace_state == 1
+    }
+
     vein check_node(id: stone) -> obsidian {
         if (id < 0) { return "void" }
 
@@ -1608,7 +1716,9 @@ namespace typeck {
             echo("[fault E9001] typechecker traversal limit exceeded at node " + ofs_stone_to_obsidian(id))
             return "unknown"
         }
-        if (_check_visits % 5000 == 0) {
+        // traco de depuracao so com OFSCC_TRACE=1 (antes saia sempre no
+        // stdout e, no `ofs run`, misturava com a saida do programa)
+        if (_check_visits % 5000 == 0 && typeck_trace_on()) {
             echo("[typeck trace] visited " + ofs_stone_to_obsidian(_check_visits) + " nodes")
         }
         
@@ -1834,6 +1944,31 @@ namespace typeck {
         }
         
         if (n.kind == NK_CALL) {
+            // fault_vload(p) = `*p` e fault_vstore(p, v) = `*p = v`, volateis
+            // (MMIO: o otimizador nao funde nem elimina o acesso). Viram os nos
+            // de sempre, com as mesmas regras de bloco e de tipo do `*p`.
+            if (ofs_str_eq(n.val, "fault_vload") && node_extra_len(id) == 1) {
+                forge vl_p = node_extra_at(id, 0)
+                n.kind = NK_UNARY_OP
+                n.val = "*"
+                n.c0 = vl_p
+                node_set(id, n)
+                ast_mark_volatile(id)
+                return check_node(id)
+            }
+            if (ofs_str_eq(n.val, "fault_vstore") && node_extra_len(id) == 2) {
+                forge vs_p = node_extra_at(id, 0)
+                forge vs_v = node_extra_at(id, 1)
+                forge vs_d = node_new(NK_UNARY_OP, "*", n.line, n.col)
+                node_set_child(vs_d, 0, vs_p)
+                ast_mark_volatile(vs_d)
+                n.kind = NK_BIN_OP
+                n.val = "="
+                n.c0 = vs_d
+                n.c1 = vs_v
+                node_set(id, n)
+                return check_node(id)
+            }
             // F6: chamada de valor de vein. (a) expressao em c0 (o parser a
             // guarda quando quem e chamado nao e um nome: `a[i](x)`,
             // `f(1)(2)`); (b) nome de variavel/parametro do tipo vein(...).
@@ -1956,6 +2091,7 @@ namespace typeck {
                 // tabela de nomes gerada pelo llvmgen)
                 forge ea = node_extra_at(id, 0)
                 if (ty_class(node_type_of(ea)) == TY_VAR) { set_extra_at(id, 0, wrap_text(ea, TY_VAR)) }
+                if (ofs_str_eq(node_type_of(ea), "u64")) { set_extra_at(id, 0, wrap_text(ea, TY_INT)) }
                 // valor de vein: o nome (o nativo usa a tabela do llvmgen)
                 if (ty_class(node_type_of(ea)) == TY_FN) { set_extra_at(id, 0, wrap_text(ea, TY_FN)) }
                 node_set_type(id, "void")
@@ -2055,6 +2191,9 @@ namespace typeck {
                 node_set_type(id, "void")
                 return "void"
             }
+            // nada resolveu o nome: antes passava e so o llc/clang acusava
+            // (`use of undefined value '@ns__nome'`, linha do .ll temporario)
+            if (!is_implicit_runtime_call(n.val)) { report_undefined_call(n) }
             node_set_type(id, "unknown")
             return "unknown"
         }
@@ -2083,6 +2222,14 @@ namespace typeck {
             } else if (init_id >= 0) {
                 // Infer from initializer
                 type_str = check_node(init_id)
+                // `forge names = ["a", "b"]`: lista literal com todos os
+                // elementos do mesmo tipo basico vira Array<T> (antes
+                // "unknown": `ofs_array_get(names, i)` saia como stone e
+                // `s + ofs_array_get(...)` concatenava o numero/endereco)
+                if (ofs_str_eq(type_str, "unknown") && node_kind_of(init_id) == NK_ARRAY_LIT) {
+                    forge lit_et = array_lit_elem_type(init_id)
+                    if (!ofs_str_eq(lit_et, "")) { type_str = "Array<" + lit_et + ">" }
+                }
                 if (is_magma_vent(init_id)) {
                     type_error(n, "magma.vent precisa do tipo de vein pedido ao mod",
                         "declare o tipo: forge " + n.val + ": vein(stone) -> stone = magma.vent(m, \"nome\")")

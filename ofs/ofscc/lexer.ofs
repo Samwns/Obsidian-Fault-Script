@@ -237,7 +237,12 @@ namespace lexer {
                 _push(TOK_SLASH, "/")
             }
         } else if (c == CH_PERCENT) {
-            _push(TOK_PERCENT, "%")
+            if (_peek() == CH_EQ) {
+                _advance()
+                _push(TOK_PERCENT_ASSIGN, "%=")
+            } else {
+                _push(TOK_PERCENT, "%")
+            }
         } else if (c == CH_EQ) {
             if (_peek() == CH_EQ) {
                 _advance()
@@ -261,7 +266,12 @@ namespace lexer {
                 _push(TOK_LTE, "<=")
             } else if (_peek() == CH_LT) {
                 _advance()
-                _push(TOK_LSHIFT, "<<")
+                if (_peek() == CH_EQ) {
+                    _advance()
+                    _push(TOK_LSHIFT_ASSIGN, "<<=")
+                } else {
+                    _push(TOK_LSHIFT, "<<")
+                }
             } else {
                 _push(TOK_LT, "<")
             }
@@ -271,7 +281,12 @@ namespace lexer {
                 _push(TOK_GTE, ">=")
             } else if (_peek() == CH_GT) {
                 _advance()
-                _push(TOK_RSHIFT, ">>")
+                if (_peek() == CH_EQ) {
+                    _advance()
+                    _push(TOK_RSHIFT_ASSIGN, ">>=")
+                } else {
+                    _push(TOK_RSHIFT, ">>")
+                }
             } else {
                 _push(TOK_GT, ">")
             }
@@ -279,6 +294,9 @@ namespace lexer {
             if (_peek() == CH_AMP) {
                 _advance()
                 _push(TOK_ANDAND, "&&")
+            } else if (_peek() == CH_EQ) {
+                _advance()
+                _push(TOK_AMP_ASSIGN, "&=")
             } else {
                 _push(TOK_AMP, "&")
             }
@@ -286,11 +304,19 @@ namespace lexer {
             if (_peek() == CH_PIPE) {
                 _advance()
                 _push(TOK_OROR, "||")
+            } else if (_peek() == CH_EQ) {
+                _advance()
+                _push(TOK_PIPE_ASSIGN, "|=")
             } else {
                 _push(TOK_PIPE, "|")
             }
         } else if (c == CH_CARET) {
-            _push(TOK_CARET, "^")
+            if (_peek() == CH_EQ) {
+                _advance()
+                _push(TOK_CARET_ASSIGN, "^=")
+            } else {
+                _push(TOK_CARET, "^")
+            }
         } else if (c == CH_TILDE) {
             _push(TOK_TILDE, "~")
         } else if (c == CH_QUESTION) {

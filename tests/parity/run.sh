@@ -29,7 +29,8 @@ EXPECTED_ERR=(
   ofs/tests/regress/seal_return_inside.ofs
   ofs/tests/regress/undefined_ident.ofs
   ofs/tests/regress/attach_missing.ofs
-  ofs/tests/regress/interp_runtime_error.ofs
+  ofs/tests/regress/undefined_call.ofs
+  ofs/tests/regress/undefined_call_ns.ofs
   ofs/tests/regress/ffi_missing_symbol.ofs
   ofs/tests/regress/array_oob.ofs
   ofs/tests/regress/core_reserved_name.ofs
@@ -123,6 +124,9 @@ skip_reason() { # skip_reason <arquivo>
   case "$b" in *window*|*webserver*|*webui*|*canvas*|*oll_*|*ui_*) echo "UI/janela/rede"; return;; esac
   grep -qE 'ofs_read_line|ofs_input|stdin|read_line|tcp_|socket|listen\(' "$f" && { echo "stdin/rede"; return; }
   case "$b" in *_input*|*outlet*) echo "stdin/rede"; return;; esac
+  # erro de execucao so do interpretador (`&x` de Array; o nativo suporta):
+  # o rc dos dois modos difere por projeto (testado em ofs/tests/regress/run.sh)
+  case "$f" in */ofs/tests/regress/interp_runtime_error.ofs) echo "erro so do interpretador (regress/run.sh)"; return;; esac
   case "$f" in */ofs/tests/ofsdoc/sample.ofs) echo "precisa de arquivos fornecidos pelo teste do ofsdoc (ofs/tests/ofsdoc/run.sh)"; return;; esac
   return 1
 }

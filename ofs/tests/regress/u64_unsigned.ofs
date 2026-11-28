@@ -1,0 +1,29 @@
+// u64 sem sinal: comparacao (ult...), `/` e `%` (udiv/urem), `/=`/`%=`,
+// texto e echo acima de 2^63, iguais nos dois modos
+core main() {
+    forge big: u64 = 0xFFFFFFFFFFFFFFFF as u64
+    forge half: u64 = 0x8000000000000000 as u64
+    forge one: u64 = 1 as u64
+    echo(big)
+    echo("max=" + big)
+    echo(half)
+    echo(big > one)
+    echo(half >= one)
+    echo(one < half)
+    echo(big / (10 as u64))
+    echo(big % (10 as u64))
+    echo(half / (3 as u64))
+    echo(big / half)
+    forge q: u64 = big
+    q /= (16 as u64)
+    echo(q)
+    forge r: u64 = big
+    r %= (1000 as u64)
+    echo(r)
+    forge w: u32 = 0xFFFFFFF0 as u32
+    w /= (16 as u32)
+    echo(w as stone)
+    forge s: stone = 0 - 7
+    echo(s / 2)
+    echo(s < 1)
+}

@@ -1,0 +1,6 @@
+// `rift vein` fica no nivel do arquivo; `a._c_labs` nao existe e a dica diz isso
+claim rift
+rift vein _c_labs(v: stone) -> stone bind "labs" abi c
+namespace a { vein pub(v: stone) -> stone { return _c_labs(v) } }
+namespace b { vein f() -> stone { return a._c_labs(0 - 3) } }
+core main() { echo(b.f()) }

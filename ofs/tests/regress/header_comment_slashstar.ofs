@@ -1,0 +1,4 @@
+// Arquivos sob /boot/*.
+stratum fault
+// `/*` dentro de `//` nao abre comentario de bloco no cabecalho
+core main() { echo(13) }

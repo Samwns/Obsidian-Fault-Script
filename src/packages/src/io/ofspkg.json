@@ -1,6 +1,6 @@
 {
   "name": "io",
-  "version": "1.0.0",
-  "description": "I/O utility functions for OFS: prompt, separators, headers",
+  "version": "1.1.0",
+  "description": "I/O utility functions for OFS: etch (input with defaults and number parsing), prompt, separators, headers",
   "main": "libs/io.ofs"
 }

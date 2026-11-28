@@ -114,6 +114,22 @@ vein node_val_of(id: stone) -> obsidian {
     return n.val
 }
 
+// `*p` volatil (fault_vload/fault_vstore): o llvmgen emite load/store volatile
+forge _volatile_nodes: Array<stone> = []
+
+vein ast_mark_volatile(id: stone) -> void {
+    ofs_array_push(_volatile_nodes, id)
+}
+
+vein ast_is_volatile(id: stone) -> bool {
+    forge i = 0
+    while (i < ofs_array_len(_volatile_nodes)) {
+        if (ofs_array_get(_volatile_nodes, i) == id) { return true }
+        i++
+    }
+    return false
+}
+
 vein node_type_of(id: stone) -> obsidian {
     if (id < 0 || id >= ofs_array_len(_node_pool)) { return "" }
     forge n: Node = ofs_array_get(_node_pool, id)

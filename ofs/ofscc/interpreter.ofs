@@ -155,6 +155,13 @@ forge OP_BNOT: stone = 29
 forge OP_TRY: stone = 30
 forge OP_INC: stone = 31
 forge OP_DEC: stone = 32
+// atribuicoes compostas de bit (fora da faixa OP_ASSIGN..OP_MOD_ASSIGN:
+// use is_assign_code)
+forge OP_BAND_ASSIGN: stone = 33
+forge OP_BOR_ASSIGN: stone = 34
+forge OP_BXOR_ASSIGN: stone = 35
+forge OP_SHL_ASSIGN: stone = 36
+forge OP_SHR_ASSIGN: stone = 37
 
 forge CAST_OTHER: stone = 0
 forge CAST_STONE: stone = 1
@@ -233,6 +240,7 @@ forge BI_VEIN_NAME: stone = 41
 forge BI_CONTRACT_FAIL: stone = 42
 // A5.3: texto que sai de um bedrock (copia se estiver numa arena)
 forge BI_BEDROCK_LIFT: stone = 43
+forge BI_U64_TEXT: stone = 44
 
 // Colunas de um array interpretado (bitmask em _arr_mask)
 forge COL_KIND: stone = 1
@@ -596,6 +604,11 @@ namespace interpreter {
         if (ofs_str_eq(op, "*=")) { return OP_MUL_ASSIGN }
         if (ofs_str_eq(op, "/=")) { return OP_DIV_ASSIGN }
         if (ofs_str_eq(op, "%=")) { return OP_MOD_ASSIGN }
+        if (ofs_str_eq(op, "&=")) { return OP_BAND_ASSIGN }
+        if (ofs_str_eq(op, "|=")) { return OP_BOR_ASSIGN }
+        if (ofs_str_eq(op, "^=")) { return OP_BXOR_ASSIGN }
+        if (ofs_str_eq(op, "<<=")) { return OP_SHL_ASSIGN }
+        if (ofs_str_eq(op, ">>=")) { return OP_SHR_ASSIGN }
         if (ofs_str_eq(op, "&&")) { return OP_LAND }
         if (ofs_str_eq(op, "||")) { return OP_LOR }
         if (ofs_str_eq(op, "==")) { return OP_EQ }
@@ -665,8 +678,6 @@ namespace interpreter {
 
     vein builtin_code(name: obsidian) -> stone {
         if (ofs_str_eq(name, "echo")) { return BI_ECHO }
-        if (ofs_str_eq(name, "etch")) { return BI_ETCH }
-        if (ofs_str_eq(name, "etchln")) { return BI_ETCHLN }
         if (ofs_str_eq(name, "mold")) { return BI_MOLD }
         if (ofs_str_eq(name, "exit")) { return BI_EXIT }
         if (ofs_str_eq(name, "ofs_str_len")) { return BI_STR_LEN }
@@ -688,6 +699,7 @@ namespace interpreter {
         if (ofs_str_eq(name, "ofs_sqrt")) { return BI_SQRT }
         if (ofs_str_eq(name, "__ofs_variant_name")) { return BI_VARIANT_NAME }
         if (ofs_str_eq(name, "__ofs_bool_text")) { return BI_BOOL_TEXT }
+        if (ofs_str_eq(name, "__ofs_u64_text")) { return BI_U64_TEXT }
         if (ofs_str_eq(name, "__ofs_vein_name")) { return BI_VEIN_NAME }
         if (ofs_str_eq(name, "__ofs_contract_fail")) { return BI_CONTRACT_FAIL }
         if (ofs_str_eq(name, "__bedrock_lift")) { return BI_BEDROCK_LIFT }
@@ -2419,13 +2431,6 @@ namespace interpreter {
             r_void()
             return
         }
-        if (code == BI_ETCH || code == BI_ETCHLN) {
-            forge s = args_text(num_args, arg_base)
-            if (code == BI_ETCHLN) { s = s + "\n" }
-            if (!_fs_mute) { echo(s) }
-            r_void()
-            return
-        }
         if (code == BI_MOLD) {
             r_string(args_text(num_args, arg_base))
             return
@@ -2586,6 +2591,14 @@ namespace interpreter {
         if (code == BI_BOOL_TEXT) {
             load_arg(arg_base)
             if (r_truthy()) { r_string("true") } else { r_string("false") }
+            return
+        }
+        if (code == BI_U64_TEXT) {
+            load_arg(arg_base)
+            forge uv = reg_as_int()
+            if (uv >= 0) { r_string(ofs_stone_to_obsidian(uv)); return }
+            forge uq = u64_div(uv, 10)
+            r_string(ofs_stone_to_obsidian(uq) + ofs_stone_to_obsidian(uv - uq * 10))
             return
         }
         if (code >= BI_FAULT_COUNT && code <= BI_FAULT_STEP) {
@@ -5234,11 +5247,13 @@ namespace interpreter {
                 return
             }
             if (_ri == 0) { r_int(0); return }
+            if (ofs_str_eq(at, "u64")) { r_int(u64_div(ai, _ri)); return }
             r_int(ai / _ri)
             return
         }
         if (op == OP_MOD) {
             if (_ri == 0) { r_int(0); return }
+            if (ofs_str_eq(at, "u64")) { r_int(ai - u64_div(ai, _ri) * _ri); return }
             r_int(ai % _ri)
             return
         }
@@ -5246,7 +5261,16 @@ namespace interpreter {
         if (op == OP_BOR) { r_int(ai | _ri); return }
         if (op == OP_BXOR) { r_int(ai ^ _ri); return }
         if (op == OP_SHL) { r_int(ai << _ri); return }
-        if (op == OP_SHR) { r_int(ai >> _ri); return }
+        if (op == OP_SHR) {
+            // u64: deslocamento logico (o nativo emite lshr)
+            if (ofs_str_eq(at, "u64") && _ri > 0) {
+                if (_ri >= 64) { r_int(0); return }
+                r_int((ai >> _ri) & ((1 << (64 - _ri)) - 1))
+                return
+            }
+            r_int(ai >> _ri)
+            return
+        }
         r_int(0)
     }
 
@@ -5268,7 +5292,35 @@ namespace interpreter {
         return ai >= _ri
     }
 
+    // ── u64 (o nativo usa ult/udiv/urem) ──
+    vein u64_lt(a: stone, b: stone) -> bool {
+        forge m: stone = 1 << 63
+        return (a ^ m) < (b ^ m)
+    }
+
+    vein u64_div(a: stone, b: stone) -> stone {
+        if (b == 0) { return 0 }
+        if (b < 0) {
+            if (u64_lt(a, b)) { return 0 }
+            return 1
+        }
+        if (a >= 0) { return a / b }
+        forge q = (((a >> 1) & 9223372036854775807) / b) << 1
+        forge r = a - q * b
+        if (!u64_lt(r, b)) { q = q + 1 }
+        return q
+    }
+
+    vein is_assign_code(op: stone) -> bool {
+        return (op >= OP_ASSIGN && op <= OP_MOD_ASSIGN) || (op >= OP_BAND_ASSIGN && op <= OP_SHR_ASSIGN)
+    }
+
     vein calc_op_of_assign(op: stone) -> stone {
+        if (op == OP_BAND_ASSIGN) { return OP_BAND }
+        if (op == OP_BOR_ASSIGN) { return OP_BOR }
+        if (op == OP_BXOR_ASSIGN) { return OP_BXOR }
+        if (op == OP_SHL_ASSIGN) { return OP_SHL }
+        if (op == OP_SHR_ASSIGN) { return OP_SHR }
         if (op == OP_ADD_ASSIGN) { return OP_ADD }
         if (op == OP_SUB_ASSIGN) { return OP_SUB }
         if (op == OP_MUL_ASSIGN) { return OP_MUL }
@@ -5663,6 +5715,8 @@ namespace interpreter {
         forge ob2 = _rb
         forge os2: obsidian = _rs
         r_set(rk, rt, ri, rfv, rb, rs, rr)
+        // `x >>= k` em u64 e logico (como o `>>`)
+        if ((op == OP_SHR_ASSIGN || op == OP_DIV_ASSIGN || op == OP_MOD_ASSIGN) && ofs_str_eq(ntype(nc0(id)), "u64")) { ot2 = "u64" }
         eval_bin_calc(calc_op_of_assign(op), ok2, ot2, oi2, of2, ob2, os2)
         if (ac != 0) { coerce_regs(ac) }
         store_location(alk, alv, alh, ali, alf)
@@ -5689,7 +5743,7 @@ namespace interpreter {
         forge lb = false
         forge ls: obsidian = ""
         forge lr = 0
-        if (op >= OP_ASSIGN && op <= OP_MOD_ASSIGN) { eval_assign(id, op); return }
+        if (is_assign_code(op)) { eval_assign(id, op); return }
         if (op == OP_LAND || op == OP_LOR) { eval_logic(id, op); return }
 
         eval_expr(nc0(id))
@@ -5703,6 +5757,12 @@ namespace interpreter {
         eval_expr(nc1(id))
 
         if (op >= OP_LT && op <= OP_GE) {
+            // u64: comparacao sem sinal (inverte o bit de sinal dos dois lados)
+            if (lk == VAL_INT && _rk == VAL_INT && (ofs_str_eq(ntype(nc0(id)), "u64") || ofs_str_eq(ntype(nc1(id)), "u64"))) {
+                forge um: stone = 1 << 63
+                li = li ^ um
+                _ri = _ri ^ um
+            }
             r_bool(eval_compare(op, lk, li, lfv))
             return
         }
@@ -5714,6 +5774,10 @@ namespace interpreter {
             r_bool(!val_equals_regs(lk, lt, li, lfv, lb, ls, lr))
             return
         }
+        // `>>` em u64 e logico: o tipo estatico vem do typeck; `/` e `%`
+        // com u64 de qualquer lado sao sem sinal
+        if (op == OP_SHR && ofs_str_eq(ntype(nc0(id)), "u64")) { lt = "u64" }
+        if ((op == OP_DIV || op == OP_MOD) && (ofs_str_eq(ntype(nc0(id)), "u64") || ofs_str_eq(ntype(nc1(id)), "u64"))) { lt = "u64" }
         eval_bin_calc(op, lk, lt, li, lfv, lb, ls)
     }
 
@@ -6533,7 +6597,7 @@ namespace interpreter {
                 ofs_array_set(_nop, i, coerce_code(pt))
             } else if (k == NK_ASSIGN || k == NK_BIN_OP) {
                 forge aop: stone = ofs_array_get(_nop, i)
-                if ((k == NK_ASSIGN || (aop >= OP_ASSIGN && aop <= OP_MOD_ASSIGN)) && nk(nc0(i)) == NK_IDENT) {
+                if ((k == NK_ASSIGN || is_assign_code(aop)) && nk(nc0(i)) == NK_IDENT) {
                     ofs_array_set(_naux, i, coerce_code(ntype(nc0(i))))
                 }
             }
