@@ -5,27 +5,27 @@ claim rift
 
 extern vein usleep(us: stone) -> stone
 
-forge passo: stone = 0
+forge passo: stone = 0;
 
 vein barra(n: stone) -> obsidian {
-    forge s = ""
-    forge i = 0
+    forge s = "";
+    forge i = 0;
     while (i < n) {
-        s = s + "#"
-        i++
+        s = s + "#";
+        i++;
     }
-    return s
+    return s;
 }
 
 vein desenhar(p: stone) -> void {
-    forge t = ofs_stone_to_obsidian(p)
-    echo("passo " + t + "  " + barra(p % 12))
+    forge t = ofs_stone_to_obsidian(p);
+    echo("passo " + t + "  " + barra(p % 12));
 }
 
 core main() {
     while (passo < 100000) {
-        passo = passo + 1
-        desenhar(passo)
-        usleep(400000)
+        passo = passo + 1;
+        desenhar(passo);
+        usleep(400000);
     }
 }

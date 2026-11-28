@@ -17,13 +17,13 @@ extern vein MessageBoxA(hwnd: *stone, text: obsidian, title: obsidian, utype: st
 extern vein ExitProcess(code: stone) -> void
 
 vein main() -> void {
-    forge hInst = GetModuleHandleA(null)
-    forge hwnd = CreateWindowExA(0, "STATIC", "Instalacao do Obsidian Fault Script (OFS)", 268435456, 100, 100, 680, 520, null, null, hInst, null)
+    forge hInst = GetModuleHandleA(null);
+    forge hwnd = CreateWindowExA(0, "STATIC", "Instalacao do Obsidian Fault Script (OFS)", 268435456, 100, 100, 680, 520, null, null, hInst, null);
     if (hwnd != null) {
-        ShowWindow(hwnd, 5)
-        UpdateWindow(hwnd)
+        ShowWindow(hwnd, 5);
+        UpdateWindow(hwnd);
     }
 
-    MessageBoxA(hwnd, "Janela nativa Win32 criada com sucesso pelo Obsidian Fault Script!", "Instalador OFS Windows", 64)
-    ExitProcess(0)
+    MessageBoxA(hwnd, "Janela nativa Win32 criada com sucesso pelo Obsidian Fault Script!", "Instalador OFS Windows", 64);
+    ExitProcess(0);
 }

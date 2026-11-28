@@ -3,19 +3,19 @@
 // Use with: attach "memory_modes.ofs"
 
 vein memory_mode_safe_name() -> obsidian {
-    return "fracture"
+    return "fracture";
 }
 
 vein memory_mode_unsafe_name() -> obsidian {
-    return "abyss"
+    return "abyss";
 }
 
 vein memory_mode_mid_name() -> obsidian {
-    return "fractal"
+    return "fractal";
 }
 
 vein explain_memory_modes() -> void {
-    echo("fracture/bedrock/abyss/tectonic = blocos comuns (marcadores de baixo nivel, sem GC)")
-    echo("memoria: liberada pelo compilador no fim do escopo (se nao escapa) ou a mao")
-    echo("fractal = modo intermediario (so o nome)")
+    echo("fracture/bedrock/abyss/tectonic = blocos comuns (marcadores de baixo nivel, sem GC)");
+    echo("memoria: liberada pelo compilador no fim do escopo (se nao escapa) ou a mao");
+    echo("fractal = modo intermediario (so o nome)");
 }

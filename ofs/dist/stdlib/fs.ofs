@@ -12,62 +12,62 @@ extern vein ofs_str_len(s: obsidian) -> stone
 
 namespace fs {
     vein exists(path: obsidian) -> bool {
-        forge f = fopen(path, "rb")
+        forge f = fopen(path, "rb");
         if (f == null) {
-            return false
+            return false;
         }
-        fclose(f)
-        return true
+        fclose(f);
+        return true;
     }
 
     vein size(path: obsidian) -> stone {
-        forge f = fopen(path, "rb")
+        forge f = fopen(path, "rb");
         if (f == null) {
-            return 0
+            return 0;
         }
-        fseek(f, 0, 2)
-        forge sz = ftell(f)
-        fclose(f)
-        return sz
+        fseek(f, 0, 2);
+        forge sz = ftell(f);
+        fclose(f);
+        return sz;
     }
 
     vein read(path: obsidian) -> obsidian {
-        forge f = fopen(path, "rb")
+        forge f = fopen(path, "rb");
         if (f == null) {
-            return ""
+            return "";
         }
-        fseek(f, 0, 2)
-        forge sz = ftell(f)
-        fseek(f, 0, 0)
+        fseek(f, 0, 2);
+        forge sz = ftell(f);
+        fseek(f, 0, 0);
         if (sz <= 0) {
-            fclose(f)
-            return ""
+            fclose(f);
+            return "";
         }
-        forge buf = ofs_alloc(sz + 1)
-        fread(buf, 1, sz, f)
-        fclose(f)
-        return buf
+        forge buf = ofs_alloc(sz + 1);
+        fread(buf, 1, sz, f);
+        fclose(f);
+        return buf;
     }
 
     vein write(path: obsidian, content: obsidian) -> bool {
-        forge f = fopen(path, "wb")
+        forge f = fopen(path, "wb");
         if (f == null) {
-            return false
+            return false;
         }
-        forge len = ofs_str_len(content)
-        fwrite(content, 1, len, f)
-        fclose(f)
-        return true
+        forge len = ofs_str_len(content);
+        fwrite(content, 1, len, f);
+        fclose(f);
+        return true;
     }
 
     vein append(path: obsidian, content: obsidian) -> bool {
-        forge f = fopen(path, "ab")
+        forge f = fopen(path, "ab");
         if (f == null) {
-            return false
+            return false;
         }
-        forge len = ofs_str_len(content)
-        fwrite(content, 1, len, f)
-        fclose(f)
-        return true
+        forge len = ofs_str_len(content);
+        fwrite(content, 1, len, f);
+        fclose(f);
+        return true;
     }
 }

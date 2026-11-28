@@ -1,4 +1,4 @@
 core main() {
-    echo("Hello, World!")
-    echo("Hello, dinosaur!")
+    echo("Hello, World!");
+    echo("Hello, dinosaur!");
 }

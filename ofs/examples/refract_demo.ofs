@@ -20,39 +20,39 @@ claim rift
 extern vein usleep(us: stone) -> stone
 extern vein getenv(name: obsidian) -> obsidian
 
-forge passos: stone = 0
-forge energia: stone = 10
+forge passos: stone = 0;
+forge energia: stone = 10;
 
 // regra do estado: edite e salve
 vein atualizar(e: stone) -> stone {
-    forge novo = e + 3
-    if (novo > 40) { novo = 10 }
-    return novo
+    forge novo = e + 3;
+    if (novo > 40) { novo = 10; }
+    return novo;
 }
 
 vein barra(n: stone) -> obsidian {
-    forge s = ""
-    forge i = 0
+    forge s = "";
+    forge i = 0;
     while (i < n) {
-        s = s + "#"
-        i++
+        s = s + "#";
+        i++;
     }
-    return s
+    return s;
 }
 
 // saida de cada volta: edite e salve
 vein desenhar(p: stone, e: stone) -> void {
-    echo("passo " + ofs_stone_to_obsidian(p) + "  energia " + ofs_stone_to_obsidian(e) + "  " + barra(e / 2))
+    echo("passo " + ofs_stone_to_obsidian(p) + "  energia " + ofs_stone_to_obsidian(e) + "  " + barra(e / 2));
 }
 
 core main() {
-    forge voltas = 4
-    forge modo: obsidian = getenv("OFS_REFRACT")
-    if (modo != null && ofs_str_eq(modo, "1")) { voltas = 100000 }
+    forge voltas = 4;
+    forge modo: obsidian = getenv("OFS_REFRACT");
+    if (modo != null && ofs_str_eq(modo, "1")) { voltas = 100000; }
     while (passos < voltas) {
-        passos = passos + 1
-        energia = atualizar(energia)
-        desenhar(passos, energia)
-        if (voltas > 4) { usleep(500000) }
+        passos = passos + 1;
+        energia = atualizar(energia);
+        desenhar(passos, energia);
+        if (voltas > 4) { usleep(500000); }
     }
 }

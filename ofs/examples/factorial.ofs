@@ -3,13 +3,13 @@
 
 vein factorial(n: stone) -> stone {
     if (n <= 1) {
-        return 1
+        return 1;
     }
-    return n * factorial(n - 1)
+    return n * factorial(n - 1);
 }
 
 core main() {
     cycle (forge i = 1; i <= 10; i++) {
-        echo(factorial(i))
+        echo(factorial(i));
     }
 }

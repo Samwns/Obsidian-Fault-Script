@@ -9,13 +9,13 @@
 // nao escapam) ou a mao, pelo programa.
 
 vein explain_memory_modes() {
-    echo("Memory Modes (blocos de baixo nivel; nao ha GC):")
-    echo("- fracture/abyss/tectonic: liberam operacoes de baixo nivel, sem efeito proprio na memoria")
-    echo("- bedrock: idem; quando o bloco aloca, e uma arena liberada de uma vez na saida")
-    echo("- liberacao: o compilador libera strings e arrays locais no fim do escopo, quando nao escapam")
-    echo("- o resto da memoria e gerenciado a mao pelo programa")
+    echo("Memory Modes (blocos de baixo nivel; nao ha GC):");
+    echo("- fracture/abyss/tectonic: liberam operacoes de baixo nivel, sem efeito proprio na memoria");
+    echo("- bedrock: idem; quando o bloco aloca, e uma arena liberada de uma vez na saida");
+    echo("- liberacao: o compilador libera strings e arrays locais no fim do escopo, quando nao escapam");
+    echo("- o resto da memoria e gerenciado a mao pelo programa");
 }
 
 vein memory_mode_mid_name() -> obsidian {
-    return "fractal"
+    return "fractal";
 }

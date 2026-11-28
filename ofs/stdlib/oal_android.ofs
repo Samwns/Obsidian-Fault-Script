@@ -14,138 +14,138 @@ extern vein AConfiguration_delete(cfg: *stone) -> void
 extern vein AConfiguration_fromAssetManager(cfg: *stone, am: *stone) -> void
 extern vein AConfiguration_getDensity(cfg: *stone) -> stone
 
-vein oal_backend_quit() -> void { android.finish() }
-vein oal_backend_request_frame() -> void { android.request_frame() }
+vein oal_backend_quit() -> void { android.finish(); }
+vein oal_backend_request_frame() -> void { android.request_frame(); }
 vein oal_backend_orientation(req: stone) -> bool {
-    forge r = android.ORIENT_REQ_FULL_SENSOR
-    if (req == oal.ORIENT_PORTRAIT) { r = android.ORIENT_REQ_SENSOR_PORTRAIT }
-    if (req == oal.ORIENT_LANDSCAPE) { r = android.ORIENT_REQ_SENSOR_LANDSCAPE }
-    if (req == oal.ORIENT_AUTO) { r = android.ORIENT_REQ_AUTO }
-    return android.set_orientation(r)
+    forge r = android.ORIENT_REQ_FULL_SENSOR;
+    if (req == oal.ORIENT_PORTRAIT) { r = android.ORIENT_REQ_SENSOR_PORTRAIT; }
+    if (req == oal.ORIENT_LANDSCAPE) { r = android.ORIENT_REQ_SENSOR_LANDSCAPE; }
+    if (req == oal.ORIENT_AUTO) { r = android.ORIENT_REQ_AUTO; }
+    return android.set_orientation(r);
 }
 vein oal_backend_text_open(title: obsidian, text: obsidian, multiline: bool) -> bool {
-    ainput.ok_label = oal.edit_ok_label
-    ainput.cancel_label = oal.edit_cancel_label
-    return ainput.open(title, text, multiline)
+    ainput.ok_label = oal.edit_ok_label;
+    ainput.cancel_label = oal.edit_cancel_label;
+    return ainput.open(title, text, multiline);
 }
-vein oal_backend_text_poll() -> stone { return ainput.poll() }
-vein oal_backend_text_get() -> obsidian { return ainput.text() }
-vein oal_backend_log(text: obsidian) -> void { android.log_tag("oal", text) }
+vein oal_backend_text_poll() -> stone { return ainput.poll(); }
+vein oal_backend_text_get() -> obsidian { return ainput.text(); }
+vein oal_backend_log(text: obsidian) -> void { android.log_tag("oal", text); }
 
 vein _oal_android_density() -> stone {
     fracture {
-        if (android.activity == null) { return 160 }
-        forge am = android.peek(android.activity, 8) as *stone      // +64 assetManager
-        forge cfg = AConfiguration_new()
-        AConfiguration_fromAssetManager(cfg, am)
-        forge d = android.s32(AConfiguration_getDensity(cfg))
-        AConfiguration_delete(cfg)
-        if (d <= 0 || d > 1000) { d = 160 }
-        return d
+        if (android.activity == null) { return 160; }
+        forge am = android.peek(android.activity, 8) as *stone;      // +64 assetManager
+        forge cfg = AConfiguration_new();
+        AConfiguration_fromAssetManager(cfg, am);
+        forge d = android.s32(AConfiguration_getDensity(cfg));
+        AConfiguration_delete(cfg);
+        if (d <= 0 || d > 1000) { d = 160; }
+        return d;
     }
 }
 
 // escala de renderizacao (oal.render_scale): buffer da janela reduzido
-forge _rs_cur: stone = 100      // escala aplicada no buffer agora
-forge _real_w: stone = 0        // tamanho real da janela (medido sem escala)
-forge _real_h: stone = 0
-forge _base_dpi: stone = 160
+forge _rs_cur: stone = 100;      // escala aplicada no buffer agora
+forge _real_w: stone = 0;        // tamanho real da janela (medido sem escala)
+forge _real_h: stone = 0;
+forge _base_dpi: stone = 160;
 
 vein _rs_reset() -> void {
     if (_rs_cur != 100 && android.window != null) {
-        android.set_buffer_size(0, 0)
-        android._update_size()
+        android.set_buffer_size(0, 0);
+        android._update_size();
     }
-    _rs_cur = 100
+    _rs_cur = 100;
 }
 
 // Aplica oal.render_scale ao buffer da janela; devolve a escala em uso.
 vein _rs_apply() -> stone {
-    forge want = oal.render_scale
-    if (want < 40) { want = 40 }
-    if (want > 100) { want = 100 }
+    forge want = oal.render_scale;
+    if (want < 40) { want = 40; }
+    if (want > 100) { want = 100; }
     if (_rs_cur == 100) {
-        _real_w = android.win_w
-        _real_h = android.win_h
+        _real_w = android.win_w;
+        _real_h = android.win_h;
     }
     if (want != _rs_cur && android.window != null && _real_w > 0) {
         if (want == 100) {
-            android.set_buffer_size(0, 0)
+            android.set_buffer_size(0, 0);
         } else {
-            android.set_buffer_size((_real_w * want) / 100, (_real_h * want) / 100)
+            android.set_buffer_size((_real_w * want) / 100, (_real_h * want) / 100);
         }
-        _rs_cur = want
-        oal.set_density((_base_dpi * want) / 100)
-        android.redraw_needed = true
+        _rs_cur = want;
+        oal.set_density((_base_dpi * want) / 100);
+        android.redraw_needed = true;
     }
-    return _rs_cur
+    return _rs_cur;
 }
 
-vein _rs(v: stone) -> stone { return (v * _rs_cur) / 100 }
+vein _rs(v: stone) -> stone { return (v * _rs_cur) / 100; }
 
 // pixels do canvas ja na ordem do ANativeWindow (RGBA_8888): o blit vira uma
 // copia por linha. Inicializado com os globais, antes de qualquer canvas.
-forge _oal_android_rgba: bool = canvas.set_rgba_order(true)
+forge _oal_android_rgba: bool = canvas.set_rgba_order(true);
 
 vein android_event(ev: stone) -> void {
     if (ev == android.EV_CREATE) {
-        canvas.set_rgba_order(true)
-        _base_dpi = _oal_android_density()
-        oal.set_density(_base_dpi)
-        oal.start("/system/fonts/Roboto-Regular.ttf", "/system/fonts/Roboto-Bold.ttf", "/system/fonts/DroidSans.ttf")
-        oal.log("oal: dpi " + ofs_stone_to_obsidian(oal.density_dpi) + " dados " + android.internal_data_path())
-        return
+        canvas.set_rgba_order(true);
+        _base_dpi = _oal_android_density();
+        oal.set_density(_base_dpi);
+        oal.start("/system/fonts/Roboto-Regular.ttf", "/system/fonts/Roboto-Bold.ttf", "/system/fonts/DroidSans.ttf");
+        oal.log("oal: dpi " + ofs_stone_to_obsidian(oal.density_dpi) + " dados " + android.internal_data_path());
+        return;
     }
     if (ev == android.EV_FRAME) {
-        oal.frame(android.frame_ns / 1000000)
-        android.continuous = oal.wants_frames()
-        forge rs = _rs_apply()
+        oal.frame(android.frame_ns / 1000000);
+        android.continuous = oal.wants_frames();
+        forge rs = _rs_apply();
         if (rs == 100) {
-            oal.resize(android.win_w, android.win_h)
+            oal.resize(android.win_w, android.win_h);
             if (android.content_bottom > 0) {
-                oal.set_insets4(android.content_top, android.win_h - android.content_bottom, android.content_left, android.win_w - android.content_right)
+                oal.set_insets4(android.content_top, android.win_h - android.content_bottom, android.content_left, android.win_w - android.content_right);
             }
         } else {
-            oal.resize(_rs(_real_w), _rs(_real_h))
+            oal.resize(_rs(_real_w), _rs(_real_h));
             if (android.content_bottom > 0) {
-                oal.set_insets4(_rs(android.content_top), _rs(_real_h - android.content_bottom), _rs(android.content_left), _rs(_real_w - android.content_right))
+                oal.set_insets4(_rs(android.content_top), _rs(_real_h - android.content_bottom), _rs(android.content_left), _rs(_real_w - android.content_right));
             }
         }
         // so copia para a janela quando algo mudou (ou o sistema pediu)
         if (oal.render() || android.redraw_needed) {
-            android.redraw_needed = false
+            android.redraw_needed = false;
             if (android.lock()) {
-                android.blit(oal.pixels, oal.width, oal.height)
-                android.unlock_post()
+                android.blit(oal.pixels, oal.width, oal.height);
+                android.unlock_post();
             }
         }
-        return
+        return;
     }
-    if (ev == android.EV_WINDOW_CREATED) { _rs_cur = 100 }       // android.ofs volta o buffer ao tamanho nativo
-    if (ev == android.EV_RESIZE) { _rs_reset() }                 // mede o tamanho real de novo no proximo quadro
+    if (ev == android.EV_WINDOW_CREATED) { _rs_cur = 100; }       // android.ofs volta o buffer ao tamanho nativo
+    if (ev == android.EV_RESIZE) { _rs_reset(); }                 // mede o tamanho real de novo no proximo quadro
     if (ev == android.EV_TOUCH_DOWN || ev == android.EV_POINTER_DOWN) {
-        oal.touch_down_id(android.touch_id, _rs(android.touch_x), _rs(android.touch_y))
+        oal.touch_down_id(android.touch_id, _rs(android.touch_x), _rs(android.touch_y));
     } else if (ev == android.EV_TOUCH_MOVE) {
-        oal.touch_move_id(android.touch_id, _rs(android.touch_x), _rs(android.touch_y))
+        oal.touch_move_id(android.touch_id, _rs(android.touch_x), _rs(android.touch_y));
     } else if (ev == android.EV_TOUCH_UP || ev == android.EV_POINTER_UP) {
-        oal.touch_up_id(android.touch_id, _rs(android.touch_x), _rs(android.touch_y))
+        oal.touch_up_id(android.touch_id, _rs(android.touch_x), _rs(android.touch_y));
     } else if (ev == android.EV_TOUCH_CANCEL) {
-        oal.touch_cancel()
+        oal.touch_cancel();
     } else if (ev == android.EV_KEY) {
-        if (oal.on_key(android.key_code, android.key_action, android.key_source)) { android.key_handled = true }
+        if (oal.on_key(android.key_code, android.key_action, android.key_source)) { android.key_handled = true; }
     } else if (ev == android.EV_BACK) {
-        oal.on_back()
+        oal.on_back();
     } else if (ev == android.EV_PAUSE) {
-        oal.on_lifecycle(oal.ON_PAUSE)
+        oal.on_lifecycle(oal.ON_PAUSE);
     } else if (ev == android.EV_RESUME) {
-        oal.pad_connected = false
-        oal.on_lifecycle(oal.ON_RESUME)
+        oal.pad_connected = false;
+        oal.on_lifecycle(oal.ON_RESUME);
     } else if (ev == android.EV_LOW_MEMORY) {
-        oal.on_lifecycle(oal.ON_LOW_MEMORY)
+        oal.on_lifecycle(oal.ON_LOW_MEMORY);
     }
     if (ev == android.EV_CONFIG) {
-        _base_dpi = _oal_android_density()
-        oal.set_density((_base_dpi * _rs_cur) / 100)
-        return
+        _base_dpi = _oal_android_density();
+        oal.set_density((_base_dpi * _rs_cur) / 100);
+        return;
     }
 }
