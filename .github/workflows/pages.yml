@@ -11,6 +11,7 @@ on:
       - ofs/stdlib/odl.ofs
       - ofs/stdlib/oes.ofs
       - src/packaging/linux/ofs
+      - src/packaging/linux/ir_hoist.awk
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -40,6 +41,7 @@ jobs:
           clang -Wno-override-module -Wl,--allow-multiple-definition -rdynamic -O2 ofs/dist/ofscc.ll /tmp/magma.o -lm -o /tmp/ofscc
           chmod +x /tmp/ofscc
           sed 's/__OFS_VERSION__/pages/g' src/packaging/linux/ofs > /tmp/ofs
+          cp src/packaging/linux/ir_hoist.awk /tmp/ir_hoist.awk
           chmod +x /tmp/ofs
           OFS_RUNTIME=/tmp/magma.o /tmp/ofs build src/site/src/build_site.ofs -o /tmp/ofs-build-site
           /tmp/ofs-build-site

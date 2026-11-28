@@ -139,9 +139,20 @@ detect_crt_paths() {
 # entrada da funcao, sem stacksave/stackrestore por volta. Android: sempre
 # (OFS_IR_HOIST=0 desliga). Desktop: so com OFS_IR_HOIST=1 (clang do host
 # pode ser LLVM 14, que precisa da barreira dos loops: ela e mantida).
+# Procura o .awk ao lado do wrapper, do ofscc e nos lugares dos pacotes
+# (.deb/.rpm/tar: <prefix>/lib/ofs). O ofscc atual ja emite o IR assim
+# (fileio.cg_emit; barreira so fora do Android, OFSCC_LAA_GUARD=0/1): a
+# passada so muda IR de um ofscc antigo, e sem o .awk ela e pulada.
+ir_hoist_awk() {
+  local d
+  for d in "$ROOT" "$ROOT/../lib/ofs" "$(dirname "${OFSCC:-$ROOT/ofscc}")" "$ROOT/../share/ofs" "${TERMUX_LIB:-}"; do
+    [ -n "$d" ] && [ -f "$d/ir_hoist.awk" ] && { printf '%s' "$d/ir_hoist.awk"; return 0; }
+  done
+  return 1
+}
 ir_hoist() {
-  local ll="$1" awkf="$ROOT/ir_hoist.awk"
-  [ -f "$awkf" ] || return 0
+  local ll="$1" awkf
+  awkf="$(ir_hoist_awk)" || return 0
   awk -f "$awkf" "$ll" > "$ll.hoist" && mv "$ll.hoist" "$ll"
 }
 
@@ -822,9 +833,11 @@ MAN
     KS="$ANDROID_CACHE/debug.keystore"
     if [ ! -f "$KS" ]; then
       android_step "gerando keystore de debug ($KS)"
+      mkdir -p "$(dirname "$KS")"
       keytool -genkeypair -keystore "$KS" -storepass android -keypass android \
         -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-        -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+        -dname "CN=Android Debug,O=Android,C=US" >"$ANDROID_CACHE/keytool.log" 2>&1 \
+        || { cat "$ANDROID_CACHE/keytool.log" >&2; android_die "keytool falhou ao gerar $KS (precisa de um JDK no PATH)"; }
     fi
   fi
   mkdir -p "$(dirname "$output")"

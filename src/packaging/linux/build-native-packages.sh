@@ -39,6 +39,7 @@ install_payload() {
   sed "s/__OFS_VERSION__/${VERSION}/g" "$ROOT/src/packaging/linux/ofs" > "$dest/usr/bin/ofs"
   install -m 0755 "$OFSCC_BIN" "$dest/usr/lib/ofs/ofscc"
   install -m 0644 "$RUNTIME_OBJ" "$dest/usr/lib/ofs/magma.o"
+  install -m 0644 "$ROOT/src/packaging/linux/ir_hoist.awk" "$dest/usr/lib/ofs/ir_hoist.awk"
   ln -s ../lib/ofs/ofscc "$dest/usr/bin/ofscc"
   chmod 0755 "$dest/usr/bin/ofs"
 

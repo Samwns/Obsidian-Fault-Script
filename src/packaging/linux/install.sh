@@ -104,6 +104,11 @@ sudo install -m 0755 "$BIN" "$TARGET"
 echo "[OFS] Installing self-hosted compiler..."
 sudo install -m 0755 "$OFSCC_SRC" "$OFSCC_TARGET"
 
+if [ -f "$SCRIPT_DIR/ir_hoist.awk" ]; then
+  sudo install -d "$RUNTIME_TARGET_DIR"
+  sudo install -m 0644 "$SCRIPT_DIR/ir_hoist.awk" "$RUNTIME_TARGET_DIR/ir_hoist.awk"
+fi
+
 if [ -f "$RUNTIME_SRC" ]; then
   echo "[OFS] Installing native OFS runtime..."
   sudo install -d "$RUNTIME_TARGET_DIR"

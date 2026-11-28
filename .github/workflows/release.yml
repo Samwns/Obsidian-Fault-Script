@@ -121,6 +121,7 @@ jobs:
         run: |
           set -eo pipefail
           sed 's/__OFS_VERSION__/ci/g' src/packaging/linux/ofs > selfhost/ofs
+          cp src/packaging/linux/ir_hoist.awk selfhost/ir_hoist.awk
           chmod +x selfhost/ofs
           export OFS_BIN="$GITHUB_WORKSPACE/selfhost/ofs"
           if clang --version | grep -Eq 'version 14\.|clang-1400\.'; then
@@ -220,6 +221,7 @@ jobs:
           cp -r ofs/bootstrap/* "$ROOT/usr/local/share/ofs/ofscc-src/" 2>/dev/null || true
           mkdir -p "$ROOT/usr/local/lib/ofs"
           cp selfhost/magma.o "$ROOT/usr/local/lib/ofs/magma.o"
+          cp src/packaging/linux/ir_hoist.awk "$ROOT/usr/local/lib/ofs/ir_hoist.awk"
 
           "$ROOT/usr/local/bin/ofs" version | grep -F "ofs ${VERSION} - Obsidian Fault Script"
           OFS_RUNTIME="$ROOT/usr/local/lib/ofs/magma.o" "$ROOT/usr/local/bin/ofs" check ofs/examples/webserver_demo.ofs
@@ -424,6 +426,7 @@ jobs:
           mkdir -p src/vscode-extension/bin/linux-x64/tools
           sed "s/__OFS_VERSION__/${VERSION}/g" src/packaging/linux/ofs > src/vscode-extension/bin/linux-x64/ofs
           chmod +x src/vscode-extension/bin/linux-x64/ofs
+          cp src/packaging/linux/ir_hoist.awk src/vscode-extension/bin/linux-x64/ir_hoist.awk
           cp ofs/tools/*.ofs src/vscode-extension/bin/linux-x64/tools/
           cp ofs/stdlib/*.ofs src/vscode-extension/bin/linux-x64/stdlib/
           cd src/vscode-extension
