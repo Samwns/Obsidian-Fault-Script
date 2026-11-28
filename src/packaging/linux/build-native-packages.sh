@@ -105,6 +105,7 @@ tar xzf %{SOURCE0} -C %{buildroot}
 /usr/bin/ofscc
 /usr/lib/ofs/ofscc
 /usr/lib/ofs/magma.o
+/usr/lib/ofs/ir_hoist.awk
 /usr/share/ofs/stdlib
 /usr/share/ofs/tools
 /usr/share/ofs/ofscc
