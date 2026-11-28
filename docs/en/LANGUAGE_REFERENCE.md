@@ -116,6 +116,16 @@ forge resultado = soma(
 | `bedrock` | `KW_BEDROCK` | Typed low-level block; an arena when it allocates (section 12) |
 | `anchor` / `seal` | `TOK_ANCHOR` | Action that runs when leaving the scope (both names are the same token) |
 | `quartz` | `TOK_QUARTZ` | Inline assembly, requires `abyss` |
+| `namespace` | `TOK_NAMESPACE` | Groups veins and globals (`ns.name`) |
+| `impl` | `TOK_IMPL` | Methods of a `monolith` |
+| `assay` | `TOK_MATCH` | Synonym of `match` |
+| `intent` | `TOK_INTENT` | Intent declaration (section 4) |
+| `layout` | `TOK_LAYOUT` | Explicit `monolith` layout |
+| `shatter` | `TOK_SHATTER` | Synonym of `break` |
+| `erode` | `TOK_ERODE` | Synonym of `continue` |
+| `mine` | `TOK_MINE` | `mine (item in iterable)` loop |
+
+None of them can be used as a vein, variable or parameter name: the parser answers `` `seal` e palavra reservada e nao pode ser usada como nome ``. The ones most often hit by accident are `seal` (e.g. `aead.seal`), `mine` (`forge mine: bool`), `layout`, `intent` and `default`.
 
 Contextual words (not reserved; valid names elsewhere): `mineral`, `grain`, `bearing`, `settle`, `value` and `result` (contracts, section 4) and `geode` (capturing function, section 4: only when `geode (...)` is followed by `->` or `{`).
 
@@ -1111,6 +1121,7 @@ The bit ones work anywhere; `fault_step`, `fault_memcpy` and `fault_memset` requ
 - `fault_unreachable()` → marks the path as unreachable (generates `llvm.trap` + `unreachable`)
 - `fault_memcpy(dst, src, len)` → block memory copy (`llvm.memcpy`); `dst` and `src` are pointers
 - `fault_memset(dst, val, len)` → fills memory with the byte `val` (`llvm.memset`); `dst` is a pointer
+- `fault_vload(p)` / `fault_vstore(p, v)` → **volatile** `*p` and `*p = v` (`load volatile`/`store volatile`): the optimizer neither merges nor removes the access. For hardware registers (MMIO). Same block and type rules as `*p`; in the interpreter, same as `*p`
 
 Exact semantics (the same in the native build and in the `ofs run` interpreter):
 
@@ -1404,7 +1415,7 @@ The `window` module exposes:
 | `core` | Math helpers, predicates, factorial, Fibonacci |
 | `math` | Primes, digit utilities, number reversal |
 | `string` | String utilities: repeat, starts_with, is_empty |
-| `io` | prompt, print_separator, print_header |
+| `io` | etch, etch_stone, etch_crystal, prompt, print_separator, print_header |
 | `webserver` | HTTP response builder, MIME types, log helpers |
 | `bedrock` | Cells, regions and bit-field helpers on the heap |
 | `bedrock-packet` | Packet layout helpers over `bedrock` regions |

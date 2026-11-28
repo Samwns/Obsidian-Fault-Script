@@ -116,6 +116,16 @@ forge resultado = soma(
 | `bedrock` | `KW_BEDROCK` | Bloque de bajo nivel tipado; arena cuando asigna memoria (sección 12) |
 | `anchor` / `seal` | `TOK_ANCHOR` | Acción que se ejecuta al salir del ámbito (los dos nombres son el mismo token) |
 | `quartz` | `TOK_QUARTZ` | Ensamblador en línea, requiere `abyss` |
+| `namespace` | `TOK_NAMESPACE` | Agrupa veins y globales (`ns.nombre`) |
+| `impl` | `TOK_IMPL` | Métodos de un `monolith` |
+| `assay` | `TOK_MATCH` | Sinónimo de `match` |
+| `intent` | `TOK_INTENT` | Declaración de intent (sección 4) |
+| `layout` | `TOK_LAYOUT` | Layout explícito de `monolith` |
+| `shatter` | `TOK_SHATTER` | Sinónimo de `break` |
+| `erode` | `TOK_ERODE` | Sinónimo de `continue` |
+| `mine` | `TOK_MINE` | Bucle `mine (item in iterable)` |
+
+Ninguna sirve como nombre de vein, variable o parámetro: el parser responde `` `seal` e palavra reservada e nao pode ser usada como nome ``. Las que más aparecen por error son `seal` (p. ej. `aead.seal`), `mine` (`forge mine: bool`), `layout`, `intent` y `default`.
 
 Palabras de contexto (no reservadas; valen como nombre fuera de ahí): `mineral`, `grain`, `bearing`, `settle`, `value` y `result` (contratos, sección 4) y `geode` (función que captura, sección 4: solo cuando viene `geode (...)` seguido de `->` o `{`).
 
@@ -1111,6 +1121,7 @@ Los de bits valen en cualquier lugar; `fault_step`, `fault_memcpy` y `fault_mems
 - `fault_unreachable()` → marca el camino como inalcanzable (genera `llvm.trap` + `unreachable`)
 - `fault_memcpy(dst, src, len)` → copia de memoria en bloque (`llvm.memcpy`); `dst` y `src` son punteros
 - `fault_memset(dst, val, len)` → relleno de memoria con el byte `val` (`llvm.memset`); `dst` es puntero
+- `fault_vload(p)` / `fault_vstore(p, v)` → `*p` y `*p = v` **volátiles** (`load volatile`/`store volatile`): el optimizador no fusiona ni elimina el acceso. Para registros de hardware (MMIO). Mismas reglas de bloque y de tipo que `*p`; en el intérprete, igual que `*p`
 
 Semántica exacta (igual en el build nativo y en el intérprete `ofs run`):
 
@@ -1402,7 +1413,7 @@ El módulo `window` expone:
 | `core` | Auxiliares de matemática, predicados, factorial, Fibonacci |
 | `math` | Primos, utilidades de dígitos, inversión de números |
 | `string` | Utilidades de cadenas: repeat, starts_with, is_empty |
-| `io` | prompt, print_separator, print_header |
+| `io` | etch, etch_stone, etch_crystal, prompt, print_separator, print_header |
 | `webserver` | Constructor de respuesta HTTP, tipos MIME, auxiliares de log |
 | `bedrock` | Celdas, regiones y auxiliares de campos de bits en el heap |
 | `bedrock-packet` | Auxiliares de layout de paquete sobre regiones `bedrock` |

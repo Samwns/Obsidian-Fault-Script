@@ -79,7 +79,23 @@ Funciona igual no `ofs build` e no `ofs run` (usa memória crua do runtime, que 
 
 Entrada e saída no terminal:
 
-- `prompt(mensagem)`: Imprime a mensagem informada e realiza a leitura de uma linha da entrada padrão (stdin).
+- `etch(mensagem = "", padrao = "")`: Mostra a mensagem **na mesma linha** e lê uma linha (sem o `\r` do Windows). Linha vazia ou só com espaços devolve `padrao`; os espaços digitados são mantidos.
+- `etch_stone(mensagem = "", erro = "Digite um numero inteiro.", tentativas = 5, padrao = 0)`: Lê um inteiro (`[+/-]digitos`, espaços nas pontas ignorados). Resposta inválida mostra `erro` e pergunta de novo; depois de `tentativas` inválidas (ou do fim da entrada) devolve `padrao`.
+- `etch_crystal(mensagem = "", erro = "Digite um numero.", tentativas = 5, padrao = 0.0)`: Lê um decimal (aceita `1.75` e `1,75`), com as mesmas regras.
+- Auxiliares: `etch_raw()`, `etch_trim(s)`, `etch_is_stone(s)`, `etch_is_crystal(s)`, `etch_to_crystal(s)`, `etch_is_space(c)`.
+- `prompt(mensagem)`: Imprime a mensagem (com quebra de linha) e lê uma linha da entrada padrão (stdin). Mantido como era; para código novo, use `etch`.
+
+```ofs
+attach {io}
+
+core main() {
+    forge nome   = etch("Nome: ")
+    forge cidade = etch("Cidade: ", "Cabedelo")
+    forge idade  = etch_stone("Idade: ")
+    forge altura = etch_crystal("Altura: ")
+    echo(nome + " tem " + idade + " anos")
+}
+```
 - `print_separator(caractere, tamanho)`: Imprime uma linha repetida com o caractere delimitador.
 - `print_header(titulo)`: Imprime um cabeçalho formatado no terminal.
 
@@ -146,6 +162,7 @@ API para renderização gráfica 2D direta em buffer de pixels raster:
 - Limpeza de superfície (`canvas.clear`).
 - Desenho de primitivas: pixels (`set_pixel`), retângulos sólidos e vazados, linhas e texto bitmap.
 - Exportação de imagens para formato PPM binário sem dependências externas.
+- **Formato do buffer** (`cv.buffer`): 1 pixel = `u32` (4 bytes) já na ordem da janela, com alfa `0xFF`. A ordem padrão (X11) é `0xFFRRGGBB`; com `canvas.set_rgba_order(true)` (o `oal_android` liga) é `0xFFBBGGRR`, a do `RGBA_8888` do Android. As funções recebem e devolvem cores `0xRRGGBB`. Quem escreve direto no buffer usa `canvas.pixel_of(rgb)`/`rgb_of(px)` e `canvas.read_px`/`write_px`/`px_ptr`, e `canvas.alloc_pixels(w, h)` para criar um. Antes eram 8 bytes (um `stone`) por pixel.
 
 ### `window.ofs`
 

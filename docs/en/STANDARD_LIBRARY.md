@@ -79,7 +79,23 @@ It works the same in `ofs build` and `ofs run` (it uses raw runtime memory, whic
 
 Terminal and console input/output:
 
-- `prompt(message)`: Prints the message and reads a line from standard input.
+- `etch(message = "", fallback = "")`: Shows the message **on the same line** and reads a line (without the Windows `\r`). An empty or blank line returns `fallback`; typed spaces are kept.
+- `etch_stone(message = "", error = "Digite um numero inteiro.", attempts = 5, fallback = 0)`: Reads an integer (`[+/-]digits`, surrounding spaces ignored). An invalid answer prints `error` and asks again; after `attempts` invalid answers (or end of input) it returns `fallback`.
+- `etch_crystal(message = "", error = "Digite um numero.", attempts = 5, fallback = 0.0)`: Reads a decimal (accepts `1.75` and `1,75`), same rules.
+- Helpers: `etch_raw()`, `etch_trim(s)`, `etch_is_stone(s)`, `etch_is_crystal(s)`, `etch_to_crystal(s)`, `etch_is_space(c)`.
+- `prompt(message)`: Prints the message (with a newline) and reads a line from standard input. Kept as it was; for new code, use `etch`.
+
+```ofs
+attach {io}
+
+core main() {
+    forge name   = etch("Name: ")
+    forge city   = etch("City: ", "Cabedelo")
+    forge age    = etch_stone("Age: ")
+    forge height = etch_crystal("Height: ")
+    echo(name + " is " + age + " years old")
+}
+```
 - `print_separator(character, count)`: Emits a repeating delimiter line.
 - `print_header(title)`: Formats and outputs a console section banner.
 
@@ -146,6 +162,7 @@ Low-level 2D raster pixel buffer rendering:
 - Surface clearing (`canvas.clear`).
 - Drawing primitives: individual pixels (`set_pixel`), rectangles, lines, and bitmap font text.
 - Image export to binary PPM without third-party libraries.
+- **Buffer format** (`cv.buffer`): 1 pixel = `u32` (4 bytes), already in the window's channel order with alpha `0xFF`. The default order (X11) is `0xFFRRGGBB`; with `canvas.set_rgba_order(true)` (enabled by `oal_android`) it is `0xFFBBGGRR`, Android's `RGBA_8888`. Functions take and return `0xRRGGBB` colors. Code that writes the buffer directly uses `canvas.pixel_of(rgb)`/`rgb_of(px)`, `canvas.read_px`/`write_px`/`px_ptr`, and `canvas.alloc_pixels(w, h)`. It used to be 8 bytes (one `stone`) per pixel.
 
 ### `window.ofs`
 

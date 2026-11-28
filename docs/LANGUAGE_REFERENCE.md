@@ -116,6 +116,16 @@ forge resultado = soma(
 | `bedrock` | `KW_BEDROCK` | Bloco de baixo nível tipado; quando aloca, é uma arena (seção 12) |
 | `anchor` / `seal` | `TOK_ANCHOR` | Ação que roda ao sair do escopo (os dois nomes são o mesmo token) |
 | `quartz` | `TOK_QUARTZ` | Assembly inline, somente em `abyss` |
+| `namespace` | `TOK_NAMESPACE` | Agrupa veins e globais (`ns.nome`) |
+| `impl` | `TOK_IMPL` | Métodos de um `monolith` |
+| `assay` | `TOK_MATCH` | Sinônimo de `match` |
+| `intent` | `TOK_INTENT` | Declaração de intent (seção 4) |
+| `layout` | `TOK_LAYOUT` | Layout explícito de `monolith` |
+| `shatter` | `TOK_SHATTER` | Sinônimo de `break` |
+| `erode` | `TOK_ERODE` | Sinônimo de `continue` |
+| `mine` | `TOK_MINE` | Laço `mine (item in iterável)` |
+
+Nenhuma delas serve como nome de vein, variável ou parâmetro: o parser responde `` `seal` e palavra reservada e nao pode ser usada como nome ``. As que mais aparecem por engano são `seal` (ex.: `aead.seal`), `mine` (`forge mine: bool`), `layout`, `intent` e `default`.
 
 Palavras de contexto (não reservadas; valem como nome fora daí): `mineral`, `grain`, `bearing`, `settle`, `value` e `result` (contratos, seção 4) e `geode` (função que captura, seção 4: só quando vem `geode (...)` seguido de `->` ou `{`).
 
@@ -1114,6 +1124,7 @@ Os de bits valem em qualquer lugar; `fault_step`, `fault_memcpy` e `fault_memset
 - `fault_unreachable()` → marca o caminho como inalcançável (gera `llvm.trap` + `unreachable`)
 - `fault_memcpy(dst, src, len)` → cópia de memória em bloco (`llvm.memcpy`); `dst` e `src` são ponteiros
 - `fault_memset(dst, val, len)` → preenchimento de memória com o byte `val` (`llvm.memset`); `dst` é ponteiro
+- `fault_vload(p)` / `fault_vstore(p, v)` → `*p` e `*p = v` **voláteis** (`load volatile`/`store volatile`): o otimizador não funde nem elimina o acesso. Para registradores de hardware (MMIO). Mesmas regras de bloco e de tipo do `*p`; no interpretador, igual a `*p`
 
 Semântica exata (igual no build nativo e no interpretador `ofs run`):
 
@@ -1408,7 +1419,7 @@ Módulo `window` expõe:
 | `core` | Auxiliares de matemática, predicados, fatorial, Fibonacci |
 | `math` | Primos, utilitários de dígitos, inversão de números |
 | `string` | Utilitários de string: repeat, starts_with, is_empty |
-| `io` | prompt, print_separator, print_header |
+| `io` | etch, etch_stone, etch_crystal, prompt, print_separator, print_header |
 | `webserver` | Construtor de resposta HTTP, tipos MIME, auxiliares de log |
 | `bedrock` | Células, regiões e auxiliares de campos de bits em heap |
 | `bedrock-packet` | Auxiliares de layout de pacote sobre regiões `bedrock` |

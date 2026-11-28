@@ -6,6 +6,48 @@ All notable changes to this project are recorded here.
 
 ## [Unreleased]
 
+- **PT** — **Compilador** (bugs levantados pelo M.O.O.N e pelo Migmatite OS):
+  - `forge l = ["a", "b"]` infere `Array<obsidian>` (antes `ofs_array_get(l, i)` concatenado em texto virava número ou endereço).
+  - Chamada a vein inexistente (`a.nao_existe()`, `println`) é `[ERRO SEMANTICO arq:l:c]`. Antes só o llc acusava, apontando o `.ll`. Há uma dica para `rift vein` fora do namespace.
+  - Global com inicializador não literal (`const X: stone = 32 + 8 * 256`) recebe o valor no nativo. Antes era `0` sem aviso, e `crystal` gerava IR inválido.
+  - `>>` e `>>=` em sem sinal são lógicos (`lshr`) nos dois modos. O `u64` segue por `+ - *` e pelos operadores de bit.
+  - `*p as T` é `(*p) as T`.
+  - `/*` dentro de `//` no cabeçalho não abre bloco.
+  - `;` depois de `}` é separador.
+  - `%= &= |= ^= <<= >>=` existem.
+  - `Array<Array<T>>` e `Array<T>= x` são aceitos.
+  - u64 sem sinal também em comparação, `/`, `%` e no texto/`echo` (acima de 2^63), nos dois modos.
+  - `fault_vload(p)`/`fault_vstore(p, v)`: acesso volátil (MMIO).
+  - O IR sai com os `alloca` no bloco de entrada e sem `stacksave`/`stackrestore` por volta de loop. A barreira de LAA (LLVM 14) só aparece fora do Android; `OFSCC_LAA_GUARD=0/1` controla.
+
+  **stdlib:** canvas com 4 bytes por pixel na ordem da janela (antes 8; o `android.blit` vira cópia de memória por linha, o `x11win.present` uma cópia só; `canvas.pixel_of`/`rgb_of`/`read_px`/`write_px` para quem escreve no buffer); `canvas.clear`/`draw_rect`/`fill_rounded_rect` sem chamada por pixel; `audio_android.position()` interpolada (posição do bloco + tempo desde o callback); `io.etch`, `etch_stone`, `etch_crystal` (entrada de dados), e `prompt` igual a antes; os builtins `etch`/`etchln` do interpretador saíram. Os símbolos `echo_*` do runtime não pedem `claim`. **Pacotes:** o `ir_hoist.awk` vai junto do wrapper. Testes: `ofs/tests/regress/run.sh`. Ponto fixo do self-host mantido.
+- **EN** — **Compiler** (bugs reported by M.O.O.N and Migmatite OS):
+  - `forge l = ["a", "b"]` infers `Array<obsidian>`.
+  - Calling a missing vein is a `[ERRO SEMANTICO file:l:c]` compile error, instead of an llc error on the temporary `.ll`.
+  - Globals with non-literal initializers get their value in native builds (they used to be `0`).
+  - `>>`/`>>=` on unsigned types are logical in both modes.
+  - `*p as T` means `(*p) as T`.
+  - `/*` inside a `//` header comment no longer opens a block.
+  - `;` after `}` is accepted.
+  - `%= &= |= ^= <<= >>=` exist.
+  - `Array<Array<T>>` parses.
+  - Loop allocas are hoisted to the entry block, with no per-iteration stacksave. The LLVM 14 LAA guard is emitted off Android only (`OFSCC_LAA_GUARD`).
+
+  **stdlib:** `io.etch`/`etch_stone`/`etch_crystal`.
+- **ES** — **Compilador** (bugs reportados por M.O.O.N y Migmatite OS):
+  - `forge l = ["a", "b"]` infiere `Array<obsidian>`.
+  - Llamar a una vein inexistente es un error de compilación con la ubicación en el `.ofs`.
+  - Los globales con inicializador no literal reciben su valor en nativo.
+  - `>>`/`>>=` sin signo son lógicos en los dos modos.
+  - `*p as T` es `(*p) as T`.
+  - `/*` dentro de `//` en la cabecera ya no abre un bloque.
+  - Se acepta `;` tras `}`.
+  - Existen `%= &= |= ^= <<= >>=`.
+  - Se acepta `Array<Array<T>>`.
+  - Los `alloca` de los bucles van al bloque de entrada, sin `stacksave` por vuelta. La barrera de LAA solo se emite fuera de Android.
+
+  **stdlib:** `io.etch`/`etch_stone`/`etch_crystal`.
+
 ## [2.0.0] - 2026-11-17 — Fault Refract, cristalização e baixo nível seguro
 
 Resumo dos destaques (o detalhe está nas seções abaixo):

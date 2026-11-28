@@ -135,7 +135,7 @@ vein android_event(ev: stone) -> void {
 | `EV_BACK` (tecla voltar solta), `EV_KEY` | `key_code`, `key_action` |
 | `EV_FOCUS`, `EV_CONFIG`, `EV_LOW_MEMORY` | `has_focus` |
 
-Funções: `lock()`/`unlock_post()` (buffer RGBA_8888 do `ANativeWindow`: `buf_w`, `buf_h`, `buf_stride`, `buf_bits`), `fill_rect`, `blit(pixels, w, h)` (copia um buffer do `Canvas`), `request_frame()`, `finish()`, `set_orientation(ORIENT_REQ_*)` (JNI `setRequestedOrientation`), `call_activity_void_int(nome, valor)`, `internal_data_path()`, `external_data_path()`, `log(texto)`, `log_tag(tag, texto)`, `s32(v)`, `peek`/`poke`.
+Funções: `lock()`/`unlock_post()` (buffer RGBA_8888 do `ANativeWindow`: `buf_w`, `buf_h`, `buf_stride`, `buf_bits`), `fill_rect`, `blit(pixels, w, h)` (copia um buffer do `Canvas`, u32 RGBA, uma cópia de memória por linha; `blit_stone` para buffer antigo de 1 `stone` por pixel), `request_frame()`, `finish()`, `set_orientation(ORIENT_REQ_*)` (JNI `setRequestedOrientation`), `call_activity_void_int(nome, valor)`, `internal_data_path()`, `external_data_path()`, `log(texto)`, `log_tag(tag, texto)`, `s32(v)`, `peek`/`poke`.
 
 **Multitoque:** cada evento vale para o dedo `touch_id` (`AMotionEvent_getPointerId`). O primeiro dedo gera `EV_TOUCH_DOWN`, os seguintes `EV_POINTER_DOWN`; ao soltar, `EV_POINTER_UP` (ainda há dedos) ou `EV_TOUCH_UP` (o último). `EV_TOUCH_MOVE` chega uma vez por dedo.
 
