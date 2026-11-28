@@ -1,0 +1,57 @@
+// `tremor { } catch (e) { }`: antes o bloco inteiro era descartado em
+// silencio (nem o corpo rodava). Agora o corpo roda, um `throw` no texto do
+// tremor sai dos blocos (rodando os seal/anchor deles) e cai no catch com a
+// mensagem em `e`; sem throw o catch nao roda.
+vein dividir(a: stone, b: stone) -> stone {
+    forge r = 0;
+    tremor {
+        if (b == 0) { throw "divisao por zero"; }
+        r = a / b;
+    } catch (e: obsidian) {
+        echo("falhou: " + e);
+        r = -1;
+    }
+    return r;
+}
+
+vein procura(alvo: stone) -> stone {
+    forge i = 0;
+    tremor {
+        while (i < 10) {
+            seal { echo("seal " + i); }
+            if (i == alvo) { throw "achei " + i; }
+            i++;
+        }
+    } catch (e) {
+        echo(e);
+        return i;
+    }
+    return -1;
+}
+
+vein sem_catch() -> void {
+    tremor {
+        echo("corpo roda");
+        throw "descartado";
+        echo("nao chega aqui");
+    }
+    echo("segue depois");
+}
+
+core main() {
+    echo(dividir(10, 2));
+    echo(dividir(1, 0));
+    echo(procura(1));
+    sem_catch();
+    forge n = 0;
+    while (n < 3) {
+        tremor {
+            if (n == 1) { n++; continue; }
+            echo("volta " + n);
+        } catch (e) {
+            echo("nao chega aqui");
+        }
+        n++;
+    }
+    echo("fim");
+}

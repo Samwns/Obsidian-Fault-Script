@@ -78,13 +78,22 @@ Um `;` solto (por exemplo logo depois de `}`) é um separador vazio, então dá 
 while (q < n) { o = f(o); if (o > 0) { o = o + 4 }; q++ }
 ```
 
+**`;` é o padrão.** O compilador continua aceitando a instrução sem `;`, mas avisa e coloca o `;` no arquivo. Isso vale para todos os arquivos do programa, inclusive os anexados. As instruções que levam `;` são: `forge`/`fog`/`const`/`basalt`/`bast`, instrução de expressão (chamada, atribuição, `x++`), `return`, `break`/`shatter`, `continue`/`erode` e `throw`/`quake`. Blocos (`vein`, `if`, `while`, `monolith`...) e diretivas (`attach`, `claim`, `stratum`) não levam.
+
+```text
+[;] você esqueceu o ';' em app.ofs:12:31 (adicionado)
+[;] 3 ';' adicionado(s) em 1 arquivo(s). Para só avisar: OFS_SEMI=warn
+```
+
+O aviso vai para o stderr, então não se mistura com a saída do programa. Um arquivo que não pode ser gravado (a stdlib instalada no sistema, por exemplo) só recebe o aviso. `OFS_SEMI=warn` só avisa e não altera nada; `OFS_SEMI=off` desliga até o aviso.
+
 ### Palavras reservadas
 
 | Palavra | Token | Finalidade |
 |---|---|---|
 | `core` | `KW_CORE` | Ponto de entrada |
 | `vein` | `KW_VEIN` | Definição de função |
-| `forge` | `KW_FORGE` | Declaração de variável |
+| `forge` / `fog` | `KW_FORGE` | Declaração de variável (`fog` é a forma curta) |
 | `monolith` | `KW_MONOLITH` | Definição de estrutura |
 | `fracture` | `KW_FRACTURE` | Bloco de ponteiros seguro |
 | `abyss` | `KW_ABYSS` | Bloco de memória insegura |
@@ -105,7 +114,7 @@ while (q < n) { o = f(o); if (o > 0) { o = o + 4 }; q++ }
 | `obsidian` | `KW_OBSIDIAN` | Tipo string (i8*) |
 | `bool` | `KW_BOOL` | Tipo booleano (i1) |
 | `void` | `KW_VOID` | Tipo vazio |
-| `attach` | `KW_IMPORT` | Anexa módulo |
+| `attach` / `#attach` / `$attach` | `KW_IMPORT` | Anexa módulo (diretiva, sem `;`) |
 | `while` | `KW_WHILE` | Laço só com condição |
 | `extern` | `KW_EXTERN` | Função nativa do Rift (biblioteca do sistema) |
 | `rift` | `KW_RIFT` | Declaração de função nativa pelo Rift |
@@ -113,17 +122,17 @@ while (q < n) { o = f(o); if (o > 0) { o = o + 4 }; q++ }
 | `match` | `KW_MATCH` | Casamento de padrão |
 | `case` | `KW_CASE` | Braço do `match` |
 | `default` | `KW_DEFAULT` | Braço padrão do `match` |
-| `const` | `KW_CONST` | Variável imutável |
+| `basalt` / `bast` / `const` | `KW_CONST` | Constante (`basalt`: lava que endureceu; `bast` é a forma curta; `const` continua valendo) |
 | `strata` | `KW_STRATA` | Enumeração |
 | `tremor` | `KW_TREMOR` | Bloco de tratamento de erro |
 | `catch` | `KW_CATCH` | Tratador de erro |
-| `throw` | `KW_THROW` | Lança valor de erro |
+| `throw` / `quake` | `KW_THROW` | Lança valor de erro (`quake`: o terremoto que o `tremor` captura) |
 | `tectonic` | `KW_TECTONIC` | Prefixo de diretiva de modo |
 | `bedrock` | `KW_BEDROCK` | Bloco de baixo nível tipado; quando aloca, é uma arena (seção 12) |
 | `anchor` / `seal` | `TOK_ANCHOR` | Ação que roda ao sair do escopo (os dois nomes são o mesmo token) |
 | `quartz` | `TOK_QUARTZ` | Assembly inline, somente em `abyss` |
-| `namespace` | `TOK_NAMESPACE` | Agrupa veins e globais (`ns.nome`) |
-| `impl` | `TOK_IMPL` | Métodos de um `monolith` |
+| `namespace` / `grotto` | `TOK_NAMESPACE` | Agrupa veins e globais (`ns.nome`); `grotto` é a gruta onde se guardam as veias |
+| `impl` / `inlay` | `TOK_IMPL` | Métodos de um `monolith` (`inlay`: incrusta os métodos) |
 | `assay` | `TOK_MATCH` | Sinônimo de `match` |
 | `intent` | `TOK_INTENT` | Declaração de intent (seção 4) |
 | `layout` | `TOK_LAYOUT` | Layout explícito de `monolith` |
@@ -131,7 +140,7 @@ while (q < n) { o = f(o); if (o > 0) { o = o + 4 }; q++ }
 | `erode` | `TOK_ERODE` | Sinônimo de `continue` |
 | `mine` | `TOK_MINE` | Laço `mine (item in iterável)` |
 
-Nenhuma delas serve como nome de vein, variável ou parâmetro: o parser responde `` `seal` e palavra reservada e nao pode ser usada como nome ``. As que mais aparecem por engano são `seal` (ex.: `aead.seal`), `mine` (`forge mine: bool`), `layout`, `intent` e `default`.
+Nenhuma delas serve como nome de vein, variável ou parâmetro: o parser responde `` `seal` e palavra reservada e nao pode ser usada como nome ``. Os sinônimos temáticos (`fog`, `basalt`, `bast`, `grotto`, `inlay`, `quake`) também são reservados. As que mais aparecem por engano são `seal` (ex.: `aead.seal`), `mine` (`forge mine: bool`), `layout`, `intent` e `default`.
 
 Palavras de contexto (não reservadas; valem como nome fora daí): `mineral`, `grain`, `bearing`, `settle`, `value` e `result` (contratos, seção 4) e `geode` (função que captura, seção 4: só quando vem `geode (...)` seguido de `->` ou `{`).
 
@@ -687,7 +696,28 @@ core main() {
 }
 ```
 
-> **Nota**: A sintaxe `tremor { ... } catch (e: obsidian) { ... }` é reconhecida pela gramática (`NK_TREMOR`), com desbobinamento estruturado de pilha e captura em execução planejados para as camadas de interpretador e evolução do runtime.
+### Capturar erros com `tremor` / `catch`
+
+Dentro de um `tremor`, o `throw` (ou `quake`) não encerra o programa: ele sai dos blocos em que está, rodando os `seal`/`anchor` deles, e cai no `catch` com a mensagem na variável (sempre `obsidian`; o tipo anotado é opcional):
+
+```ofs
+vein dividir(a: stone, b: stone) -> stone {
+    forge r = 0;
+    tremor {
+        if (b == 0) { throw "divisao por zero"; }
+        r = a / b;
+    } catch (e: obsidian) {
+        echo("erro: " + e);
+        r = -1;
+    }
+    return r;
+}
+```
+
+- O `catch` só roda se houve `throw`. Sem `catch`, o erro é descartado e o programa segue depois do `tremor`.
+- `return`, `break` e `continue` atravessam o `tremor` normalmente.
+- A captura vale para o `throw` que está **no texto do bloco**, inclusive dentro de laços e blocos aninhados. Um `throw` de outra vein chamada de dentro do `tremor` não é capturado: encerra o programa com código 1, como fora dele. Vale igual no interpretador e no nativo.
+- Antes desta versão, o bloco `tremor` inteiro era ignorado em silêncio: nem o corpo rodava.
 
 ### `strata` (enumerações de variantes)
 
@@ -830,6 +860,14 @@ Conversões de string (`obsidian`) exigem funções de runtime (`ofs_stone_to_ob
 ---
 
 ## 10. `attach`
+
+`attach` é uma diretiva: fica no começo da linha e **não leva `;`** (um `;` no fim é aceito e ignorado). As formas curtas **`#attach`** e **`$attach`** são o mesmo que `attach`, e as três podem ser misturadas:
+
+```ofs
+#attach {io}
+$attach {F:util.ofs}
+attach {core}
+```
 
 ### Biblioteca padrão ou pacote instalado
 

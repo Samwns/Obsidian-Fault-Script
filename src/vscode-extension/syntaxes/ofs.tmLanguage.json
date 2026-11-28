@@ -64,7 +64,7 @@
         {
           "comment": "attach {name} — highlight library name inside braces",
           "name": "meta.attach.ofs",
-          "match": "\\battach\\s*\\{\\s*([A-Za-z_][A-Za-z0-9_.\\-]*)\\s*\\}",
+          "match": "(?:[#$]|\\b)attach\\s*\\{\\s*([A-Za-z_][A-Za-z0-9_.\\-]*)\\s*\\}",
           "captures": {
             "1": {
               "name": "entity.name.module.ofs"
@@ -74,7 +74,7 @@
         {
           "comment": "attach {F:path} — highlight file path prefix",
           "name": "meta.attach.file.ofs",
-          "match": "\\battach\\s*\\{\\s*([Ff](?:ile)?):([^}]+)\\}",
+          "match": "(?:[#$]|\\b)attach\\s*\\{\\s*([Ff](?:ile)?):([^}]+)\\}",
           "captures": {
             "1": {
               "name": "keyword.operator.ofs"
@@ -86,7 +86,7 @@
         },
         {
           "name": "keyword.control.ofs",
-          "match": "\\b(core|vein|forge|const|monolith|impl|namespace|strata|if|else|while|cycle|mine|match|assay|case|default|return|break|shatter|continue|erode|throw|tremor|catch|anchor|seal|fracture|abyss|bedrock|tectonic|quartz|attach|extern|rift|as|in|echo|shard)\\b"
+          "match": "\\b(core|vein|forge|fog|const|basalt|bast|monolith|impl|inlay|namespace|grotto|strata|if|else|while|cycle|mine|match|assay|case|default|return|break|shatter|continue|erode|throw|quake|tremor|catch|anchor|seal|fracture|abyss|bedrock|tectonic|quartz|attach|extern|rift|as|in|echo|shard|intent|layout)\\b"
         },
         {
           "comment": "geode: vein que captura (closure); palavra de contexto antes de `(`",
@@ -157,7 +157,7 @@
       "patterns": [
         {
           "name": "support.function.intrinsic.ofs",
-          "match": "\\bfault_(?:count|lead|trail|spin_left|spin_right|weave|swap|cut|patch|memcpy|memset|unreachable|trap|fence|prefetch|addr|call|step)\\b"
+          "match": "\\bfault_(?:count|lead|trail|spin_left|spin_right|weave|swap|cut|patch|memcpy|memset|unreachable|trap|fence|prefetch|addr|call|step|vload|vstore)\\b"
         }
       ]
     },
@@ -165,7 +165,7 @@
       "patterns": [
         {
           "name": "keyword.operator.ofs",
-          "match": "(\\+=|-=|\\*=|/=|%=|==|!=|<=|>=|&&|\\|\\||<<|>>|->|\\+\\+|--|[+\\-*/%=&|^!~<>?])"
+          "match": "(<<=|>>=|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|==|!=|<=|>=|&&|\\|\\||<<|>>|->|=>|\\+\\+|--|[+\\-*/%=&|^!~<>?])"
         }
       ]
     }

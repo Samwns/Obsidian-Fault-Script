@@ -7,26 +7,26 @@
       "attach {icons}",
       "",
       "core main() {",
-      "    if (!x11win.open(\"${1:Meu App}\", ${2:960}, ${3:600})) { return }",
-      "    forge font = ttf.load(\"/usr/share/fonts/rsms-inter-fonts/Inter-Regular.ttf\")",
-      "    forge cv: Canvas = canvas.create(x11win.width(), x11win.height())",
+      "    if (!x11win.open(\"${1:Meu App}\", ${2:960}, ${3:600})) { return; }",
+      "    forge font = ttf.load(\"/usr/share/fonts/rsms-inter-fonts/Inter-Regular.ttf\");",
+      "    forge cv: Canvas = canvas.create(x11win.width(), x11win.height());",
       "    while (x11win.is_open()) {",
-      "        forge ev = x11win.poll()",
+      "        forge ev = x11win.poll();",
       "        while (ev != 0) {",
       "            if (ev == x11win.EV_RESIZE) {",
-      "                canvas.destroy(cv)",
-      "                cv = canvas.create(x11win.width(), x11win.height())",
+      "                canvas.destroy(cv);",
+      "                cv = canvas.create(x11win.width(), x11win.height());",
       "            }",
-      "            ev = x11win.poll()",
+      "            ev = x11win.poll();",
       "        }",
-      "        canvas.clear(cv, ${4:1776415})",
-      "        raster.fill_round_rect(cv, 24.0, 24.0, 320.0, 64.0, 14.0, 2829617)",
-      "        icons.draw(cv, icons.HOME, 40, 44, 24, 9090296)",
-      "        ttf.draw(cv, font, 18, 76, 63, \"${5:Olá, OFS!}\", 15264493)",
-      "        x11win.present(cv)",
-      "        x11win.sleep_ms(16)",
+      "        canvas.clear(cv, ${4:1776415});",
+      "        raster.fill_round_rect(cv, 24.0, 24.0, 320.0, 64.0, 14.0, 2829617);",
+      "        icons.draw(cv, icons.HOME, 40, 44, 24, 9090296);",
+      "        ttf.draw(cv, font, 18, 76, 63, \"${5:Olá, OFS!}\", 15264493);",
+      "        x11win.present(cv);",
+      "        x11win.sleep_ms(16);",
       "    }",
-      "    x11win.close()",
+      "    x11win.close();",
       "}"
     ],
     "description": "Aplicativo com janela nativa X11, texto TrueType e icones (100% OFS)"
@@ -37,9 +37,9 @@
       "attach {hashmap}",
       "",
       "core main() {",
-      "    forge ${1:m} = hashmap.new(${2:64})",
-      "    hashmap.set(${1:m}, ${3:42}, ${4:7})",
-      "    echo(hashmap.get(${1:m}, ${3:42}, -1))",
+      "    forge ${1:m} = hashmap.new(${2:64});",
+      "    hashmap.set(${1:m}, ${3:42}, ${4:7});",
+      "    echo(hashmap.get(${1:m}, ${3:42}, -1));",
       "}"
     ],
     "description": "Tabela hash inteiro -> inteiro"
@@ -89,7 +89,7 @@
   "Array Stone": {
     "prefix": "array",
     "body": [
-      "forge ${1:items}: Array<${2:stone}> = [${3:1, 2, 3}]"
+      "forge ${1:items}: Array<${2:stone}> = [${3:1, 2, 3}];"
     ]
   },
   "Cycle C Style": {
@@ -134,15 +134,15 @@
       "attach {webui}",
       "",
       "core main() {",
-      "    forge body = webui.nav(${1:\"OFS Web\"}, webui.button(${2:\"Docs\"}, ${3:\"#docs\"}))",
-      "    body = body + webui.hero(${4:\"Meu site OFS\"}, ${5:\"UI declarativa em OFS, servida pela propria linguagem.\"}, webui.button(${6:\"Comecar\"}, ${7:\"#docs\"}))",
+      "    forge body = webui.nav(${1:\"OFS Web\"}, webui.button(${2:\"Docs\"}, ${3:\"#docs\"}));",
+      "    body = body + webui.hero(${4:\"Meu site OFS\"}, ${5:\"UI declarativa em OFS, servida pela propria linguagem.\"}, webui.button(${6:\"Comecar\"}, ${7:\"#docs\"}));",
       "    body = body + webui.grid(",
       "        webui.card(${8:\"Componente\"}, ${9:\"HTML e estilo gerados por biblioteca OFS.\"})",
       "        + webui.card(${10:\"Servidor\"}, ${11:\"Use Go Live para subir o arquivo como site local.\"})",
-      "    )",
-      "    body = body + webui.panel(${12:\"<h2 id=\\\"docs\\\">Site OFS</h2><p class=\\\"ofs-muted\\\">Pronto para editar.</p>\"})",
+      "    );",
+      "    body = body + webui.panel(${12:\"<h2 id=\\\"docs\\\">Site OFS</h2><p class=\\\"ofs-muted\\\">Pronto para editar.</p>\"});",
       "",
-      "    webui.serve(${13:8080}, ${14:\"OFS Web\"}, body)",
+      "    webui.serve(${13:8080}, ${14:\"OFS Web\"}, body);",
       "}"
     ]
   },
@@ -176,10 +176,10 @@
       "attach {bedrock}",
       "",
       "core main() {",
-      "    forge counter = bedrock_cell_new(${1:0})",
-      "    bedrock_cell_add(counter, ${2:1})",
-      "    echo(bedrock_cell_read(counter))",
-      "    bedrock_cell_drop(counter)",
+      "    forge counter = bedrock_cell_new(${1:0});",
+      "    bedrock_cell_add(counter, ${2:1});",
+      "    echo(bedrock_cell_read(counter));",
+      "    bedrock_cell_drop(counter);",
       "}"
     ]
   },
@@ -197,10 +197,10 @@
     "body": [
       "while (${1:i} < ${2:n}) {",
       "    bedrock {",
-      "        forge ${3:tmp} = \"${4:k}\" + ofs_stone_to_obsidian(${1:i})",
+      "        forge ${3:tmp} = \"${4:k}\" + ofs_stone_to_obsidian(${1:i});",
       "        $0",
       "    }",
-      "    ${1:i}++",
+      "    ${1:i}++;",
       "}"
     ],
     "description": "Laco com arena por volta: temporarios do bloco saem a cada volta"
@@ -209,7 +209,7 @@
     "prefix": "geode",
     "body": [
       "geode (${1:x}: ${2:stone}) -> ${3:stone} {",
-      "    return ${4:x}",
+      "    return ${4:x};",
       "}"
     ],
     "description": "Vein sem nome que captura por valor (closure); tipo vein(T) -> R"
@@ -224,10 +224,10 @@
   "Small Int Pixel": {
     "prefix": "pixel-u32",
     "body": [
-      "forge ${1:r}: u8 = ${2:255}",
-      "forge ${3:g}: u8 = ${4:128}",
-      "forge ${5:b}: u8 = ${6:0}",
-      "forge ${7:pixel}: u32 = (${1:r} as u32 << 16) | (${3:g} as u32 << 8) | (${5:b} as u32)"
+      "forge ${1:r}: u8 = ${2:255};",
+      "forge ${3:g}: u8 = ${4:128};",
+      "forge ${5:b}: u8 = ${6:0};",
+      "forge ${7:pixel}: u32 = (${1:r} as u32 << 16) | (${3:g} as u32 << 8) | (${5:b} as u32);"
     ]
   },
   "Cast": {
@@ -242,10 +242,10 @@
       "attach {bedrock}",
       "",
       "core main() {",
-      "    forge region = bedrock_region_new(${1:4})",
-      "    bedrock_region_write(region, 0, ${2:10})",
-      "    echo(bedrock_region_read(region, 0))",
-      "    bedrock_region_drop(region)",
+      "    forge region = bedrock_region_new(${1:4});",
+      "    bedrock_region_write(region, 0, ${2:10});",
+      "    echo(bedrock_region_read(region, 0));",
+      "    bedrock_region_drop(region);",
       "}"
     ]
   },
@@ -255,7 +255,7 @@
       "attach {rift}",
       "",
       "core main() {",
-      "    echo(rift_text_size(${1:\"fault\"}))",
+      "    echo(rift_text_size(${1:\"fault\"}));",
       "}"
     ]
   },
@@ -263,8 +263,8 @@
     "prefix": "fault-field",
     "body": [
       "bedrock {",
-      "    forge ${1:field}: stone = fault_cut(${2:header}, ${3:8}, ${4:8})",
-      "    forge ${5:patched}: stone = fault_patch(${2:header}, ${6:40}, ${7:8}, ${8:0x2A})",
+      "    forge ${1:field}: stone = fault_cut(${2:header}, ${3:8}, ${4:8});",
+      "    forge ${5:patched}: stone = fault_patch(${2:header}, ${6:40}, ${7:8}, ${8:0x2A});",
       "}"
     ]
   },
@@ -272,10 +272,10 @@
     "prefix": "fault-packet",
     "body": [
       "bedrock {",
-      "    forge ${1:opcode}: stone = fault_cut(${2:header}, ${3:8}, ${4:8})",
-      "    forge ${5:lane}: stone = fault_cut(${2:header}, ${6:24}, ${7:8})",
-      "    forge ${8:patched}: stone = fault_patch(${2:header}, ${9:40}, ${10:8}, ${11:0x2A})",
-      "    forge ${12:mixed}: stone = fault_weave(${13:0x00FF00FF00FF00FF}, fault_swap(${2:header}), fault_spin_left(${2:header}, ${14:5}))",
+      "    forge ${1:opcode}: stone = fault_cut(${2:header}, ${3:8}, ${4:8});",
+      "    forge ${5:lane}: stone = fault_cut(${2:header}, ${6:24}, ${7:8});",
+      "    forge ${8:patched}: stone = fault_patch(${2:header}, ${9:40}, ${10:8}, ${11:0x2A});",
+      "    forge ${12:mixed}: stone = fault_weave(${13:0x00FF00FF00FF00FF}, fault_swap(${2:header}), fault_spin_left(${2:header}, ${14:5}));",
       "    $0",
       "}"
     ]
@@ -284,7 +284,7 @@
     "prefix": "fault-fence",
     "body": [
       "bedrock {",
-      "    fault_fence()",
+      "    fault_fence();",
       "}"
     ]
   },
@@ -298,7 +298,7 @@
     "prefix": "fracture",
     "body": [
       "fracture {",
-      "    shard ${1:p}: *${2:stone} = &${3:x}",
+      "    shard ${1:p}: *${2:stone} = &${3:x};",
       "    $0",
       "}"
     ]
@@ -308,7 +308,7 @@
     "body": [
       "fracture {",
       "    shard ${1:p}: *${2:stone} = &${3:value};",
-      "    *${1:p} = *${1:p} + ${4:1}",
+      "    *${1:p} = *${1:p} + ${4:1};",
       "}"
     ]
   },
@@ -326,17 +326,17 @@
       "attach {canvas}",
       "",
       "core main() {",
-      "    forge cv = canvas.create(${1:64}, ${2:48})",
-      "    window.create(${3:\"Canvas Demo\"}, ${1:64}, ${2:48})",
+      "    forge cv = canvas.create(${1:64}, ${2:48});",
+      "    window.create(${3:\"Canvas Demo\"}, ${1:64}, ${2:48});",
       "",
       "    while (window.poll()) {",
-      "        canvas.clear(cv, ${4:0x1A1A2E})",
-      "        canvas.set_pixel(cv, input.mouse_x(), input.mouse_y(), ${5:0xFF0000})",
-      "        canvas.present(cv)",
+      "        canvas.clear(cv, ${4:0x1A1A2E});",
+      "        canvas.set_pixel(cv, input.mouse_x(), input.mouse_y(), ${5:0xFF0000});",
+      "        canvas.present(cv);",
       "    }",
       "",
-      "    window.destroy()",
-      "    canvas.destroy(cv)",
+      "    window.destroy();",
+      "    canvas.destroy(cv);",
       "}"
     ]
   },
@@ -353,7 +353,7 @@
   "Seal (defer)": {
     "prefix": "seal",
     "body": [
-      "seal { ${1:fechar(recurso)} }",
+      "seal { ${1:fechar(recurso)}; }",
       "$0"
     ],
     "description": "Roda a acao ao sair do escopo (sinonimo de anchor)"
@@ -361,7 +361,7 @@
   "Anchor (defer)": {
     "prefix": "anchor",
     "body": [
-      "anchor { ${1:fechar(recurso)} }",
+      "anchor { ${1:fechar(recurso)}; }",
       "$0"
     ],
     "description": "Roda a acao ao sair do escopo"
@@ -399,7 +399,7 @@
     "prefix": "tremor",
     "body": [
       "tremor {",
-      "    ${1:throw \"erro\"}",
+      "    ${1:throw \"erro\"};",
       "} catch (${2:e}: obsidian) {",
       "    $0",
       "}"
@@ -418,7 +418,7 @@
   "Shatter / Erode": {
     "prefix": "shatter",
     "body": [
-      "if (${1:condicao}) { ${2|shatter,erode|} }"
+      "if (${1:condicao}) { ${2|shatter,erode|}; }"
     ],
     "description": "Sai do laco (shatter) ou pula a iteracao (erode)"
   },
@@ -432,7 +432,7 @@
   "Propagate": {
     "prefix": "propagate",
     "body": [
-      "forge ${1:v} = ${2:Solid(1)}?"
+      "forge ${1:v} = ${2:Solid(1)}?;"
     ],
     "description": "Propaga falhas de uma variante (?)"
   },
@@ -442,10 +442,10 @@
       "attach {strbuf}",
       "",
       "core main() {",
-      "    forge ${1:b}: StrBuf = strbuf.create(${2:64})",
-      "    strbuf.append(${1:b}, ${3:\"texto\"})",
-      "    echo(strbuf.to_obsidian(${1:b}))",
-      "    strbuf.release(${1:b})",
+      "    forge ${1:b}: StrBuf = strbuf.create(${2:64});",
+      "    strbuf.append(${1:b}, ${3:\"texto\"});",
+      "    echo(strbuf.to_obsidian(${1:b}));",
+      "    strbuf.release(${1:b});",
       "}"
     ],
     "description": "Buffer de texto que cresce"
@@ -454,8 +454,8 @@
     "prefix": "fault-call",
     "body": [
       "bedrock {",
-      "    forge ${1:f}: stone = fault_addr(${2:nome_da_vein})",
-      "    forge ${3:r}: stone = fault_call(${1:f}, ${4:arg})",
+      "    forge ${1:f}: stone = fault_addr(${2:nome_da_vein});",
+      "    forge ${3:r}: stone = fault_call(${1:f}, ${4:arg});",
       "}"
     ],
     "description": "Endereco de vein e chamada indireta"
@@ -484,12 +484,12 @@
   "Mod em execucao (magma.cast)": {
     "prefix": "magma",
     "body": [
-      "forge ${1:m} = magma.cast(\"${2:mods/mod.ofs}\")",
+      "forge ${1:m} = magma.cast(\"${2:mods/mod.ofs}\");",
       "if (!magma.cooled($1)) {",
-      "    echo(magma.crack($1))",
+      "    echo(magma.crack($1));",
       "} else {",
-      "    forge ${3:f}: vein(${4:stone}) -> ${5:stone} = magma.vent($1, \"${6:nome}\")",
-      "    if ($3 != null) { echo($3(${7:10})) }",
+      "    forge ${3:f}: vein(${4:stone}) -> ${5:stone} = magma.vent($1, \"${6:nome}\");",
+      "    if ($3 != null) { echo($3(${7:10})); }",
       "}$0"
     ],
     "description": "Compila e carrega um mod OFS com o programa rodando (Ideia 5; pede attach {magma} e claim magma no topo)"

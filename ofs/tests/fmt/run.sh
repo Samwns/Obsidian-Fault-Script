@@ -12,6 +12,7 @@
 # Variaveis: OFS_BIN (wrapper), OFSCC (compilador), OFS_RUNTIME (magma.o).
 # Memoria limitada a 3 GB e cada comando com timeout.
 set -uo pipefail
+export OFS_SEMI="${OFS_SEMI:-off}"   # `;` que falta: os testes nao alteram os proprios arquivos
 ulimit -v 3000000
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
@@ -51,7 +52,7 @@ for src in "$HERE"/cases/*.ofs; do
   else
     # nao compila sozinho (attach de arquivo ausente): compara a sequencia de tokens do ofscc
     for d in o f; do
-      grep -av '^attach ' "$T/ir/$d/$n.ofs" >"$T/ir/$d.tok.ofs"
+      grep -avE '^[#$]?attach ' "$T/ir/$d/$n.ofs" >"$T/ir/$d.tok.ofs"
       ( cd "$T/ir" && OFSCC_INPUT="$T/ir/$d.tok.ofs" OFSCC_MODE=tokens timeout 60 "$OFSCC" 2>&1 | tr -d '\033' >"$T/ir/$d.tok" )
     done
     [ -s "$T/ir/o.tok" ] && cmp -s "$T/ir/o.tok" "$T/ir/f.tok" && echo "ok: $n tokens identicos (nao compila sozinho)" || fail "$n: tokens mudaram"

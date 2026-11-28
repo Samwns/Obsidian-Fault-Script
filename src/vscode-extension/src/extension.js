@@ -7,16 +7,17 @@ const https = require('https');
 const http = require('http');
 
 const KEYWORDS = [
-  'core', 'vein', 'forge', 'const', 'monolith', 'impl', 'namespace', 'strata', 'extern', 'rift',
+  'core', 'vein', 'forge', 'fog', 'const', 'basalt', 'bast', 'monolith', 'impl', 'inlay', 'namespace', 'grotto', 'strata', 'extern', 'rift',
   'if', 'else', 'while', 'cycle', 'mine', 'match', 'assay', 'case', 'default',
-  'return', 'break', 'shatter', 'continue', 'erode', 'throw', 'tremor', 'catch',
-  'anchor', 'seal', 'fracture', 'abyss', 'bedrock', 'tectonic', 'attach',
+  'return', 'break', 'shatter', 'continue', 'erode', 'throw', 'quake', 'tremor', 'catch',
+  'anchor', 'seal', 'fracture', 'abyss', 'bedrock', 'tectonic', 'quartz', 'attach',
+  'intent', 'layout',
   'bind', 'abi', 'echo', 'in', 'shard',
-  'u8', 'u16', 'u32', 'u64', 'i8', 'i16', 'i32',
+  'u8', 'u16', 'u32', 'u64', 'i8', 'i16', 'i32', 'i64', 'f32', 'f64',
   'true', 'false', 'null', 'as'
 ];
 
-const TYPES = ['stone', 'crystal', 'obsidian', 'bool', 'void', 'Array', 'u8', 'u16', 'u32', 'u64', 'i8', 'i16', 'i32'];
+const TYPES = ['stone', 'crystal', 'obsidian', 'bool', 'void', 'Array', 'u8', 'u16', 'u32', 'u64', 'i8', 'i16', 'i32', 'i64', 'f32', 'f64'];
 
 const MODULES = [
   'core', 'math', 'string', 'io', 'oes', 'ofshtml', 'odl', 'webserver', 'webui', 'bedrock', 'bedrock-packet',
@@ -37,7 +38,7 @@ const LOW_LEVEL_INTRINSICS = [
   'fault_spin_left', 'fault_spin_right', 'fault_step',
   'fault_cut', 'fault_patch', 'fault_weave',
   'fault_fence', 'fault_prefetch', 'fault_trap',
-  'fault_unreachable', 'fault_memcpy', 'fault_memset', 'fault_addr', 'fault_call'
+  'fault_unreachable', 'fault_memcpy', 'fault_memset', 'fault_vload', 'fault_vstore', 'fault_addr', 'fault_call'
 ];
 
 const STDLIB_COMPLETIONS = [
@@ -183,17 +184,17 @@ const HOVER_DOCS = {
   },
   tremor: {
     description: 'Bloco de tratamento de erro, usado com `catch`.',
-    context: 'O que for lançado por `throw` dentro do bloco chega ao `catch (e: obsidian)`.',
+    context: 'Um `throw`/`quake` no texto do bloco (inclusive em laços e blocos aninhados) chega ao `catch (e)` com a mensagem em `e` (`obsidian`). Sem `catch`, o erro é descartado. Um erro de outra vein chamada dentro do bloco não é capturado: encerra o programa.',
     example: 'tremor {\n    throw "boom"\n} catch (e: obsidian) {\n    echo(e)\n}'
   },
   catch: {
     description: 'Tratador de um bloco `tremor`.',
-    context: 'Recebe o valor lançado em uma variável, opcionalmente tipada.',
+    context: 'Recebe a mensagem do `throw` numa variável `obsidian` (o tipo anotado é opcional). Só roda se houve `throw` no bloco.',
     example: 'tremor {\n    throw "falhou"\n} catch (e: obsidian) {\n    echo(e)\n}'
   },
   throw: {
     description: 'Lança um erro com uma mensagem.',
-    context: 'Dentro de `tremor` é capturado pelo `catch`; fora dele exibe a mensagem e encerra com código 1. Não é permitido dentro de `seal`/`anchor` (E0042).',
+    context: 'Dentro de um `tremor` da mesma vein, sai dos blocos (rodando os `seal`/`anchor` deles) e cai no `catch`. Fora de `tremor`, ou vindo de outra vein chamada dentro dele, mostra a mensagem e encerra com código 1. Não é permitido dentro de `seal`/`anchor` (E0042).',
     example: 'throw "valor invalido"'
   },
   anchor: {
@@ -205,6 +206,36 @@ const HOVER_DOCS = {
     description: 'Sinônimo de `anchor`: sela o recurso ao sair do escopo (defer).',
     context: 'Aceita um bloco ou um comando só. Várias ações rodam em ordem inversa. `return`/`break`/`continue`/`throw` dentro dele dão erro E0042.',
     example: 'vein run() -> stone {\n    seal { echo("fechado") }\n    echo("usando o recurso")\n    return 0\n}'
+  },
+  fog: {
+    description: 'Abreviação de `forge`: declara uma variável.',
+    context: 'Funciona igual ao `forge`; os dois podem ser usados no mesmo arquivo.',
+    example: 'fog nome: obsidian = ""'
+  },
+  basalt: {
+    description: 'Declara uma constante (sinônimo temático de `const`).',
+    context: 'Lava que endureceu: o valor não muda depois de criado. `bast` é a forma curta; `const` continua valendo.',
+    example: 'basalt max: stone = 100'
+  },
+  bast: {
+    description: 'Forma curta de `basalt` (constante).',
+    context: 'Igual a `basalt` e a `const`.',
+    example: 'bast PI = 3.14'
+  },
+  grotto: {
+    description: 'Sinônimo temático de `namespace`: agrupa funções.',
+    context: 'A gruta onde se guardam as veias. O acesso continua com ponto: `nome.funcao()`.',
+    example: 'grotto mathx {\n    vein square(x: stone) -> stone { return x * x }\n}'
+  },
+  inlay: {
+    description: 'Sinônimo temático de `impl`: incrusta métodos num `monolith`.',
+    context: 'Funciona igual ao `impl`.',
+    example: 'inlay Ponto {\n    vein soma(self: Ponto) -> stone { return self.x + self.y }\n}'
+  },
+  quake: {
+    description: 'Sinônimo temático de `throw`: lança um erro.',
+    context: 'O terremoto que o `tremor` captura no `catch` (no texto da mesma vein). Mesmas regras do `throw` (não vale dentro de `seal`/`anchor`, E0042).',
+    example: 'tremor {\n    quake "falhou"\n} catch (e: obsidian) {\n    echo(e)\n}'
   },
   attach: {
     description: 'Anexa um módulo OFS (stdlib, pacote instalado ou arquivo).',
@@ -341,6 +372,16 @@ const HOVER_DOCS = {
     context: '`dst` e `src` são ponteiros.',
     example: 'forge a = 5\nforge b = 0\nbedrock {\n    shard pa: *stone = &a\n    shard pb: *stone = &b\n    fault_memcpy(pb, pa, 8)\n}\necho(b)'
   },
+  fault_vload: {
+    description: 'Intrínseco: lê `*p` de forma **volátil** (`load volatile`). O otimizador não funde nem elimina a leitura.',
+    context: 'Para registradores de hardware (MMIO). Mesmas regras de bloco e de tipo do `*p` (`fracture`/`bedrock`/`abyss`); no interpretador, igual a `*p`.',
+    example: 'fracture {\n    forge reg: *u32 = 0xFEE00030 as *u32\n    forge versao = fault_vload(reg)\n}'
+  },
+  fault_vstore: {
+    description: 'Intrínseco: grava `*p = v` de forma **volátil** (`store volatile`). O otimizador não funde nem elimina a escrita.',
+    context: 'Para registradores de hardware (MMIO). Mesmas regras de bloco e de tipo do `*p = v`; no interpretador, igual a `*p = v`.',
+    example: 'fracture {\n    forge reg: *u32 = 0xFEE000B0 as *u32\n    fault_vstore(reg, 0 as u32)\n}'
+  },
   fault_memset: {
     description: 'Intrínseco: preenche `len` bytes de `dst` com o byte `val` (`llvm.memset`).',
     context: '`dst` é um ponteiro.',
@@ -453,13 +494,28 @@ const HOVER_DOCS = {
   },
   u64: {
     description: 'Inteiro sem sinal de 64 bits.',
-    context: 'Use para largura de 64 bits sem sinal.',
-    example: 'forge flags: u64 = 1'
+    context: 'Sem sinal de verdade, no nativo e no interpretador: `>>` é lógico, e comparação, `/`, `%` e o texto (`echo`) tratam o valor como sem sinal (`0xFFFFFFFFFFFFFFFF as u64` aparece como 18446744073709551615).',
+    example: 'forge x: u64 = 0x8000000000000000 as u64\necho(x >> 60)  // 8'
   },
   i8: {
     description: 'Inteiro com sinal de 8 bits.',
     context: 'Use para dados pequenos com sinal.',
     example: 'forge delta: i8 = -1'
+  },
+  i64: {
+    description: 'Inteiro com sinal de 64 bits (mesmo tamanho do `stone`).',
+    context: 'Útil em FFI e estruturas com layout de C.',
+    example: 'forge t: i64 = 0 - 1'
+  },
+  f32: {
+    description: 'Ponto flutuante de 32 bits.',
+    context: 'Usado em FFI (`float` do C) e em buffers; nas contas é convertido para `crystal`.',
+    example: 'forge f: f32 = 1.5 as f32'
+  },
+  f64: {
+    description: 'Ponto flutuante de 64 bits (o mesmo que `crystal`).',
+    context: 'Nome alternativo usado em FFI.',
+    example: 'forge d: f64 = 2.5'
   },
   i32: {
     description: 'Inteiro com sinal de 32 bits.',

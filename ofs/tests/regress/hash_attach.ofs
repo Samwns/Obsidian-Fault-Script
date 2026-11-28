@@ -1,0 +1,6 @@
+// `#attach` e `$attach`: formas curtas de `attach` (o antigo continua valendo)
+#attach {F:semi/semi_lib.ofs}
+
+core main() {
+    echo(dobro(21));
+}

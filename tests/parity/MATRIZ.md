@@ -2,7 +2,7 @@
 
 Gerado por `tests/parity/run.sh` (fase F0 de `plans/INTERPRETADOR_PARIDADE.md`). Não edite à mão.
 
-- Compilador: `ofs/dist/ofscc` (origem: padrão, sha256 1f451ee7fc46) (`OFSCC_MODE=ir` + `clang` + `ofs/dist/magma.o` (origem: padrão, sha256 8244582662e9) x `OFSCC_MODE=run`), `OFS_STDLIB_PATH=ofs/stdlib`, `NO_COLOR=1`.
+- Compilador: `ofs/dist/ofscc` (origem: padrão, sha256 be555ad46648) (`OFSCC_MODE=ir` + `clang` + `ofs/dist/magma.o` (origem: padrão, sha256 fb47d319dd92) x `OFSCC_MODE=run`), `OFS_STDLIB_PATH=ofs/stdlib`, `NO_COLOR=1`.
 - Limites: `ulimit -v` 2 GB e `timeout 20s` por execução; cada modo roda num diretório limpo.
 - Compara stdout, stderr normalizado, exit code e arquivos gerados no cwd.
 - `erro esperado`: programas listados em `EXPECTED_ERR` (`run.sh`) devem falhar (rc ≠ 0) nos dois modos; fora do recurso x modo. Se só um modo falhar, é `difere`.
@@ -11,14 +11,14 @@ Gerado por `tests/parity/run.sh` (fase F0 de `plans/INTERPRETADOR_PARIDADE.md`).
 
 | Classe | Programas |
 |---|---|
-| igual | 126 |
-| erro esperado | 54 |
+| igual | 134 |
+| erro esperado | 57 |
 | difere | 0 |
 | só nativo | 0 |
 | só interpretado | 0 |
 | nenhum compila | 0 |
 | pulado | 20 |
-| **Total** | 200 |
+| **Total** | 211 |
 
 ## Recurso x modo
 
@@ -26,11 +26,11 @@ Gerado por `tests/parity/run.sh` (fase F0 de `plans/INTERPRETADOR_PARIDADE.md`).
 
 | Recurso | Programas | Nativo passa | Interpretado passa | Igual |
 |---|---|---|---|---|
-| aritmética e controle | 126 | 126/126 | 126/126 | 126/126 |
-| strings | 49 | 49/49 | 49/49 | 49/49 |
+| aritmética e controle | 134 | 134/134 | 134/134 | 134/134 |
+| strings | 53 | 53/53 | 53/53 | 53/53 |
 | arrays | 41 | 41/41 | 41/41 | 41/41 |
-| monolith/impl | 25 | 25/25 | 25/25 | 25/25 |
-| namespaces | 9 | 9/9 | 9/9 | 9/9 |
+| monolith/impl | 26 | 26/26 | 26/26 | 26/26 |
+| namespaces | 10 | 10/10 | 10/10 | 10/10 |
 | strata/match | 7 | 7/7 | 7/7 | 7/7 |
 | `?`/outcome | 4 | 4/4 | 4/4 | 4/4 |
 | `extern` libc / `rift vein` | 33 | 33/33 | 33/33 | 33/33 |
@@ -66,6 +66,7 @@ Gerado por `tests/parity/run.sh` (fase F0 de `plans/INTERPRETADOR_PARIDADE.md`).
 | `ofs/examples/recursion.ofs` | igual | 0 | 0 |  |
 | `ofs/examples/refract_demo.ofs` | igual | 0 | 0 |  |
 | `ofs/examples/refract_gif.ofs` | pulado | 124 | 124 | tempo (> 20s nos dois) |
+| `ofs/examples/saudacao.ofs` | igual | 0 | 0 |  |
 | `ofs/examples/showcase.ofs` | igual | 0 | 0 |  |
 | `ofs/examples/small_ints.ofs` | igual | 0 | 0 |  |
 | `ofs/examples/string_ops.ofs` | igual | 0 | 0 |  |
@@ -83,6 +84,7 @@ Gerado por `tests/parity/run.sh` (fase F0 de `plans/INTERPRETADOR_PARIDADE.md`).
 | `ofs/tests/fmt/cases/contratos.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/fmt/cases/estrato_claim.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/fmt/cases/geode.ofs` | igual | 0 | 0 |  |
+| `ofs/tests/fmt/cases/hash_attach.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/fmt/cases/quartz.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/fossil/mundo.ofs` | pulado | - | - | stdin/rede (check-ok) |
 | `ofs/tests/interpreter/01_arithmetic.ofs` | igual | 0 | 0 |  |
@@ -112,6 +114,7 @@ Gerado por `tests/parity/run.sh` (fase F0 de `plans/INTERPRETADOR_PARIDADE.md`).
 | `ofs/tests/regress/attach_dedup.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/attach_lib_path.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/attach_missing.ofs` | erro esperado | - | 1 | falha nos dois modos (nativo: não compila, interp: rc=1) |
+| `ofs/tests/regress/basalt_reserved_name.ofs` | erro esperado | - | 1 | falha nos dois modos (nativo: não compila, interp: rc=1) |
 | `ofs/tests/regress/bedrock_arena.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/bool_cast_stone.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/canvas_px32.ofs` | pulado | - | - | UI/janela/rede (check-ok) |
@@ -146,6 +149,7 @@ Gerado por `tests/parity/run.sh` (fase F0 de `plans/INTERPRETADOR_PARIDADE.md`).
 | `ofs/tests/regress/ffi_qsort_callback.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/ffi_runtime_native.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/ffi_struct.ofs` | igual | 0 | 0 |  |
+| `ofs/tests/regress/fog_reserved_name.ofs` | erro esperado | - | 1 | falha nos dois modos (nativo: não compila, interp: rc=1) |
 | `ofs/tests/regress/generic_close_split.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/geode_c_runtime.ofs` | erro esperado | 1 | 1 | falha nos dois modos (nativo: rc=1, interp: rc=1) |
 | `ofs/tests/regress/geode_err_break.ofs` | erro esperado | - | 1 | falha nos dois modos (nativo: não compila, interp: rc=1) |
@@ -154,11 +158,14 @@ Gerado por `tests/parity/run.sh` (fase F0 de `plans/INTERPRETADOR_PARIDADE.md`).
 | `ofs/tests/regress/geode_values.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/global_init_expr.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/globals_before_decl.ofs` | igual | 0 | 0 |  |
+| `ofs/tests/regress/hash_attach.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/header_comment_slashstar.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/impl_method_call.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/index_assign.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/interp_memory.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/interp_runtime_error.ofs` | pulado | - | - | erro so do interpretador (regress/run.sh) (check-ok) |
+| `ofs/tests/regress/keyword_aliases.ofs` | igual | 0 | 0 |  |
+| `ofs/tests/regress/keyword_quake.ofs` | igual | 1 | 1 |  |
 | `ofs/tests/regress/leak_warn.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/magma/cast_basic.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/magma/cast_errors.ofs` | igual | 1 | 1 |  |
@@ -169,6 +176,7 @@ Gerado por `tests/parity/run.sh` (fase F0 de `plans/INTERPRETADOR_PARIDADE.md`).
 | `ofs/tests/regress/magma_err_vent_untyped.ofs` | erro esperado | - | 1 | falha nos dois modos (nativo: não compila, interp: rc=1) |
 | `ofs/tests/regress/monolith_nested.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/neg_null_min.ofs` | igual | 0 | 0 |  |
+| `ofs/tests/regress/obsidian_default.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/ptr_widths.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/quartz_aarch64.ofs` | pulado | - | - | quartz requer AArch64 (check-ok) |
 | `ofs/tests/regress/quartz_err_abyss.ofs` | erro esperado | - | 1 | falha nos dois modos (nativo: não compila, interp: rc=1) |
@@ -187,6 +195,7 @@ Gerado por `tests/parity/run.sh` (fase F0 de `plans/INTERPRETADOR_PARIDADE.md`).
 | `ofs/tests/regress/seal_reserved_name.ofs` | erro esperado | - | 1 | falha nos dois modos (nativo: não compila, interp: rc=1) |
 | `ofs/tests/regress/seal_return_inside.ofs` | erro esperado | - | 1 | falha nos dois modos (nativo: não compila, interp: rc=1) |
 | `ofs/tests/regress/semi_after_block.ofs` | igual | 0 | 0 |  |
+| `ofs/tests/regress/semi/semi_fix.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/short_circuit.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/shr_unsigned.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/str_alias.ofs` | igual | 0 | 0 |  |
@@ -198,6 +207,8 @@ Gerado por `tests/parity/run.sh` (fase F0 de `plans/INTERPRETADOR_PARIDADE.md`).
 | `ofs/tests/regress/strbuf_basic.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/str_char_at_1mb.ofs` | igual | 0 | 0 |  |
 | `ofs/tests/regress/syntax_err_attach.ofs` | erro esperado | - | 1 | falha nos dois modos (nativo: não compila, interp: rc=1) |
+| `ofs/tests/regress/tremor_catch.ofs` | igual | 0 | 0 |  |
+| `ofs/tests/regress/tremor_uncaught.ofs` | erro esperado | 1 | 1 | falha nos dois modos (nativo: rc=1, interp: rc=1) |
 | `ofs/tests/regress/type_err_bool_arith.ofs` | erro esperado | - | 1 | falha nos dois modos (nativo: não compila, interp: rc=1) |
 | `ofs/tests/regress/type_err_crystal_mod.ofs` | erro esperado | - | 1 | falha nos dois modos (nativo: não compila, interp: rc=1) |
 | `ofs/tests/regress/type_err_obsidian_mul.ofs` | erro esperado | - | 1 | falha nos dois modos (nativo: não compila, interp: rc=1) |

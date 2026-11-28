@@ -4,6 +4,7 @@
 # attach/comentario) e o OFS gerado compila (alvo desktop e android).
 #   OALC_BIN=<oalc>  OFSCC_BIN=<ofscc com OFSCC_TARGET>   (padrao: cache da CLI)
 set -euo pipefail
+export OFS_SEMI="${OFS_SEMI:-off}"   # `;` que falta: os testes nao alteram os proprios arquivos
 cd "$(dirname "$0")"
 HERE="$(pwd)"
 export OFS_STDLIB_PATH="$(cd ../../stdlib && pwd)" NO_COLOR=1 OFS_PROGRESS=plain

@@ -1,0 +1,47 @@
+// Sinônimos temáticos: fog (forge), basalt/bast (const), grotto (namespace),
+// inlay (impl), quake (throw). Os nomes antigos continuam valendo.
+// O quake encerrando o programa fica em keyword_quake.ofs (rc 1).
+
+basalt LIMITE: stone = 10;
+bast PI = 3.14;
+const VELHO = 7;
+
+grotto mathx {
+    vein dobro(x: stone) -> stone { return x * 2 }
+}
+
+namespace antigo {
+    vein triplo(x: stone) -> stone { return x * 3 }
+}
+
+monolith Ponto {
+    x: stone
+    y: stone
+}
+
+inlay Ponto {
+    vein soma(self: Ponto) -> stone { return self.x + self.y }
+}
+
+vein falha(n: stone) -> stone {
+    if (n > LIMITE) { quake "grande demais" }
+    return n
+}
+
+core main() {
+    fog nome: obsidian = "";
+    fog idade = 0;
+    forge antiga = 1;
+    nome = "Samuel";
+    idade = 22;
+    echo(nome + " " + idade);
+    echo(LIMITE + VELHO + antiga);
+    echo(PI);
+    echo(mathx.dobro(4));
+    echo(antigo.triplo(4));
+    fog p: Ponto;
+    p.x = 2;
+    p.y = 3;
+    echo(p.soma());
+    echo(falha(5))
+}

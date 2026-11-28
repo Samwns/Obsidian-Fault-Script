@@ -31,43 +31,54 @@ extern vein ofs_array_pop(a: Array) -> stone
 // ── File Reading ────────────────────────────────────────────────────────
 
 vein read_file(path: obsidian) -> obsidian {
-    forge f = fopen(path, "rb")
+    forge f = fopen(path, "rb");
     if (f == null) {
-        echo("erro: nao foi possivel abrir arquivo: " + path)
-        exit(1)
+        echo("erro: nao foi possivel abrir arquivo: " + path);
+        exit(1);
     }
     
     // seek to end to get size
-    fseek(f, 0, 2)
-    forge size = ftell(f)
-    fseek(f, 0, 0)
+    fseek(f, 0, 2);
+    forge size = ftell(f);
+    fseek(f, 0, 0);
     
     // allocate buffer
-    forge buf = ofs_alloc(size + 1)
-    fread(buf, 1, size, f)
-    fclose(f)
+    forge buf = ofs_alloc(size + 1);
+    fread(buf, 1, size, f);
+    fclose(f);
     
-    return buf
+    return buf;
 }
 
 // ── File Writing ────────────────────────────────────────────────────────
 
 vein write_file(path: obsidian, content: obsidian) -> bool {
-    forge f = fopen(path, "w")
+    forge f = fopen(path, "w");
     if (f == null) {
-        return false
+        return false;
     }
-    fputs(content, f)
-    fclose(f)
-    return true
+    fputs(content, f);
+    fclose(f);
+    return true;
+}
+
+// Grava os bytes como estao ("wb": no Windows nao troca \n por \r\n)
+vein write_file_raw(path: obsidian, content: obsidian) -> bool {
+    forge f = fopen(path, "wb");
+    if (f == null) {
+        return false;
+    }
+    fputs(content, f);
+    fclose(f);
+    return true;
 }
 
 // ── Codegen Output ──────────────────────────────────────────────────────
 
-forge _out_file: obsidian = null
+forge _out_file: obsidian = null;
 
 vein cg_open(path: obsidian) -> void {
-    _out_file = fopen(path, "w")
+    _out_file = fopen(path, "w");
 }
 
 // Cada funcao (`define ... {` ate `}`) fica num buffer e sai reorganizada
@@ -76,148 +87,148 @@ vein cg_open(path: obsidian) -> void {
 // no ponto da declaracao, entao cada volta de loop ainda reinicia a
 // variavel. Sem alloca de tamanho variavel, os llvm.stacksave/stackrestore
 // por volta de loop (%loop_stk*) saem: nao ha mais o que liberar.
-forge _cg_fn_on: bool = false
-forge _cg_fn_buf: Array<obsidian> = []
-forge _cg_pending: obsidian = ""
+forge _cg_fn_on: bool = false;
+forge _cg_fn_buf: Array<obsidian> = [];
+forge _cg_pending: obsidian = "";
 
 vein _cg_starts(s: obsidian, p: obsidian) -> bool {
-    forge n = ofs_str_len(p)
-    if (ofs_str_len(s) < n) { return false }
-    return ofs_str_eq(ofs_str_substr(s, 0, n), p)
+    forge n = ofs_str_len(p);
+    if (ofs_str_len(s) < n) { return false; }
+    return ofs_str_eq(ofs_str_substr(s, 0, n), p);
 }
 
 vein _cg_ends(s: obsidian, p: obsidian) -> bool {
-    forge n = ofs_str_len(p)
-    forge l = ofs_str_len(s)
-    if (l < n) { return false }
-    return ofs_str_eq(ofs_str_substr(s, l - n, n), p)
+    forge n = ofs_str_len(p);
+    forge l = ofs_str_len(s);
+    if (l < n) { return false; }
+    return ofs_str_eq(ofs_str_substr(s, l - n, n), p);
 }
 
 // "  %x = alloca T, align N" (sem contagem de elementos)
 vein _cg_fixed_alloca(s: obsidian) -> bool {
-    if (!_cg_starts(s, "  %")) { return false }
-    forge l = ofs_str_len(s)
-    forge i = 3
-    while (i < l && ofs_str_char_at(s, i) != 32) { i++ }
-    if (i + 10 > l || !ofs_str_eq(ofs_str_substr(s, i, 10), " = alloca ")) { return false }
-    i = i + 10
-    forge commas = 0
-    forge cpos = -1
-    forge j = i
+    if (!_cg_starts(s, "  %")) { return false; }
+    forge l = ofs_str_len(s);
+    forge i = 3;
+    while (i < l && ofs_str_char_at(s, i) != 32) { i++; }
+    if (i + 10 > l || !ofs_str_eq(ofs_str_substr(s, i, 10), " = alloca ")) { return false; }
+    i = i + 10;
+    forge commas = 0;
+    forge cpos = -1;
+    forge j = i;
     while (j < l) {
         if (ofs_str_char_at(s, j) == 44) {
-            commas++
-            cpos = j
+            commas++;
+            cpos = j;
         }
-        j++
+        j++;
     }
-    if (commas != 1) { return false }
-    if (cpos + 8 > l || !ofs_str_eq(ofs_str_substr(s, cpos, 8), ", align ")) { return false }
-    forge k = cpos + 8
-    if (k >= l) { return false }
+    if (commas != 1) { return false; }
+    if (cpos + 8 > l || !ofs_str_eq(ofs_str_substr(s, cpos, 8), ", align ")) { return false; }
+    forge k = cpos + 8;
+    if (k >= l) { return false; }
     while (k < l) {
-        forge c = ofs_str_char_at(s, k)
-        if (c < 48 || c > 57) { return false }
-        k++
+        forge c = ofs_str_char_at(s, k);
+        if (c < 48 || c > 57) { return false; }
+        k++;
     }
-    return true
+    return true;
 }
 
 vein _cg_any_alloca(s: obsidian) -> bool {
-    if (!_cg_starts(s, "  %")) { return false }
-    return ofs_str_contains(s, " = alloca ")
+    if (!_cg_starts(s, "  %")) { return false; }
+    return ofs_str_contains(s, " = alloca ");
 }
 
 vein _cg_is_loop_save(s: obsidian) -> bool {
-    return _cg_starts(s, "  %loop_stk") && _cg_ends(s, " = call ptr @llvm.stacksave()")
+    return _cg_starts(s, "  %loop_stk") && _cg_ends(s, " = call ptr @llvm.stacksave()");
 }
 
 vein _cg_is_loop_restore(s: obsidian) -> bool {
-    return _cg_starts(s, "  call void @llvm.stackrestore(ptr %loop_stk") && _cg_ends(s, ")")
+    return _cg_starts(s, "  call void @llvm.stackrestore(ptr %loop_stk") && _cg_ends(s, ")");
 }
 
 vein _cg_put(s: obsidian) -> void {
-    fputs(s, _out_file)
-    fputs("\n", _out_file)
+    fputs(s, _out_file);
+    fputs("\n", _out_file);
 }
 
 vein cg_fn_flush() -> void {
-    forge n = ofs_array_len(_cg_fn_buf)
-    forge dyn = false
-    forge i = 0
+    forge n = ofs_array_len(_cg_fn_buf);
+    forge dyn = false;
+    forge i = 0;
     while (i < n) {
-        forge l: obsidian = ofs_array_get(_cg_fn_buf, i)
-        if (_cg_any_alloca(l) && !_cg_fixed_alloca(l)) { dyn = true }
-        i++
+        forge l: obsidian = ofs_array_get(_cg_fn_buf, i);
+        if (_cg_any_alloca(l) && !_cg_fixed_alloca(l)) { dyn = true; }
+        i++;
     }
     // insercao depois do rotulo inicial (ou da linha do define)
-    forge ins = 0
+    forge ins = 0;
     if (n >= 2) {
-        forge l1: obsidian = ofs_array_get(_cg_fn_buf, 1)
-        if (ofs_str_len(l1) > 0 && ofs_str_char_at(l1, 0) != 32 && _cg_ends(l1, ":")) { ins = 1 }
+        forge l1: obsidian = ofs_array_get(_cg_fn_buf, 1);
+        if (ofs_str_len(l1) > 0 && ofs_str_char_at(l1, 0) != 32 && _cg_ends(l1, ":")) { ins = 1; }
     }
-    i = 0
+    i = 0;
     while (i < n) {
-        forge l: obsidian = ofs_array_get(_cg_fn_buf, i)
-        forge skip = false
-        if (i > ins && _cg_fixed_alloca(l)) { skip = true }
-        if (!dyn && (_cg_is_loop_save(l) || _cg_is_loop_restore(l))) { skip = true }
-        if (!skip) { _cg_put(l) }
+        forge l: obsidian = ofs_array_get(_cg_fn_buf, i);
+        forge skip = false;
+        if (i > ins && _cg_fixed_alloca(l)) { skip = true; }
+        if (!dyn && (_cg_is_loop_save(l) || _cg_is_loop_restore(l))) { skip = true; }
+        if (!skip) { _cg_put(l); }
         if (i == ins) {
-            forge j = ins + 1
+            forge j = ins + 1;
             while (j < n) {
-                forge lj: obsidian = ofs_array_get(_cg_fn_buf, j)
-                if (_cg_fixed_alloca(lj)) { _cg_put(lj) }
-                j++
+                forge lj: obsidian = ofs_array_get(_cg_fn_buf, j);
+                if (_cg_fixed_alloca(lj)) { _cg_put(lj); }
+                j++;
             }
         }
-        i++
+        i++;
     }
-    _cg_fn_buf = []
+    _cg_fn_buf = [];
 }
 
 vein cg_emit(line: obsidian) -> void {
     if (ofs_str_len(_cg_pending) > 0) {
-        line = _cg_pending + line
-        _cg_pending = ""
+        line = _cg_pending + line;
+        _cg_pending = "";
     }
     if (_cg_fn_on) {
-        ofs_array_push(_cg_fn_buf, line)
+        ofs_array_push(_cg_fn_buf, line);
         if (ofs_str_eq(line, "}")) {
-            _cg_fn_on = false
-            cg_fn_flush()
+            _cg_fn_on = false;
+            cg_fn_flush();
         }
-        return
+        return;
     }
     if (_cg_starts(line, "define ") && _cg_ends(line, "{")) {
-        _cg_fn_on = true
-        _cg_fn_buf = []
-        ofs_array_push(_cg_fn_buf, line)
-        return
+        _cg_fn_on = true;
+        _cg_fn_buf = [];
+        ofs_array_push(_cg_fn_buf, line);
+        return;
     }
-    _cg_put(line)
+    _cg_put(line);
 }
 
 // texto parcial (a linha `define` sai em pedacos): junta ate o cg_emit
 vein cg_emit_raw(s: obsidian) -> void {
-    _cg_pending = _cg_pending + s
+    _cg_pending = _cg_pending + s;
 }
 
 vein cg_close() -> void {
     // funcao sem `}` (nao deveria acontecer): sai como esta
     if (_cg_fn_on) {
-        forge i = 0
+        forge i = 0;
         while (i < ofs_array_len(_cg_fn_buf)) {
-            forge l: obsidian = ofs_array_get(_cg_fn_buf, i)
-            _cg_put(l)
-            i++
+            forge l: obsidian = ofs_array_get(_cg_fn_buf, i);
+            _cg_put(l);
+            i++;
         }
-        _cg_fn_on = false
-        _cg_fn_buf = []
+        _cg_fn_on = false;
+        _cg_fn_buf = [];
     }
     if (ofs_str_len(_cg_pending) > 0) {
-        fputs(_cg_pending, _out_file)
-        _cg_pending = ""
+        fputs(_cg_pending, _out_file);
+        _cg_pending = "";
     }
-    fclose(_out_file)
+    fclose(_out_file);
 }

@@ -1,0 +1,11 @@
+// `forge s: obsidian;` sem valor e "" nos dois modos (antes o nativo deixava
+// null: `s == ""` dava true no interpretador e false no nativo)
+forge g: obsidian;
+core main() {
+    forge s: obsidian;
+    echo(s == "");
+    echo(g == "");
+    echo("[" + s + g + "]");
+    s = s + "x";
+    echo(s);
+}

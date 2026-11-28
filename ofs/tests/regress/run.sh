@@ -51,6 +51,9 @@ export OFS_STDLIB_PATH="$ROOT/ofs/stdlib" NO_COLOR=1 OFS_PROGRESS=plain
 # F4: o repositorio compila no modo estrito (operacao de baixo nivel fora de
 # bloco e erro); a secao 8 testa o aviso do modo padrao
 export OFS_STRICT_FAULT=1
+# `;` que falta: os testes nao podem alterar os proprios arquivos; a secao 3d
+# testa a correcao numa copia
+export OFS_SEMI="${OFS_SEMI:-off}"
 OFSCC="${OFSCC_BIN:-$ROOT/ofs/dist/ofscc}"
 T="$(mktemp -d "${TMPDIR:-/tmp}/ofs-regress-XXXXXX")"
 trap 'rm -rf "$T"' EXIT
@@ -93,6 +96,9 @@ reserved() { # reserved <teste> <palavra>
 reserved core_reserved_name core
 reserved anchor_reserved_name anchor
 reserved seal_reserved_name seal
+# sinonimos tematicos (fog/basalt/bast/grotto/inlay/quake) tambem sao reservados
+reserved fog_reserved_name fog
+reserved basalt_reserved_name basalt
 
 # 1b. erros de compilacao (F3): mensagem clara e rc != 0, nos dois modos
 #     (check e run), sem executar nada
@@ -219,6 +225,47 @@ fi
 out="$(cd "$ROOT/ofs/tests/runtime" && printf 'Ana\n' | OFSCC_MODE=run OFSCC_INPUT="$ROOT/ofs/tests/runtime/test_etch_crust.ofs" timeout 20 "$OFSCC" 2>&1)"
 [ "$out" = "Nome: oi Ana" ] && echo "ok: io.etch em stratum crust" || { fail "io.etch em stratum crust"; echo "$out" | tail -4; }
 
+# 3c. `quake` (sinonimo de `throw`): mensagem e rc 1 nos dois modos
+QK_SRC="$HERE/keyword_quake.ofs"
+out="$(OFSCC_MODE=run OFSCC_INPUT="$QK_SRC" timeout 20 "$OFSCC" 2>&1)"; rc=$?
+if [ "$rc" -ne 1 ] || ! grep -q "quake: grande demais" <<<"$out" || grep -q "nao chega aqui" <<<"$out"; then
+  fail "keyword_quake (interp): rc=$rc"; echo "$out" | tail -3
+else
+  echo "ok: keyword_quake (interp)"
+fi
+if native "$QK_SRC" "$T/quake"; then
+  out="$("$T/quake" 2>&1)"; rc=$?
+  if [ "$rc" -ne 1 ] || ! grep -q "quake: grande demais" <<<"$out" || grep -q "nao chega aqui" <<<"$out"; then
+    fail "keyword_quake (nativo): rc=$rc"; echo "$out" | tail -3
+  else
+    echo "ok: keyword_quake (nativo)"
+  fi
+else
+  fail "keyword_quake: nao compila"; show_build_log "$T/build.log"
+fi
+
+# 3d. `;` que faltou: o compilador avisa (stderr), coloca o `;` em todos os
+#     arquivos do programa (inclusive anexados), nao mexe no `attach` e a
+#     segunda compilacao nao acha mais nada; OFS_SEMI=warn so avisa
+mkdir -p "$T/semi"
+cp "$HERE/semi/semi_fix.ofs" "$HERE/semi/semi_lib.ofs" "$T/semi/"
+out="$(cd "$T/semi" && OFS_SEMI=warn OFS_LANG=pt OFSCC_MODE=check OFSCC_INPUT=semi_fix.ofs "$OFSCC" 2>&1)"
+if ! grep -q "você esqueceu o ';' em semi_fix.ofs:5:23" <<<"$out" || ! cmp -s "$T/semi/semi_fix.ofs" "$HERE/semi/semi_fix.ofs"; then
+  fail "semi (warn): aviso ausente ou arquivo alterado"; echo "$out" | tail -3
+else
+  echo "ok: semi (OFS_SEMI=warn so avisa)"
+fi
+out="$(cd "$T/semi" && OFS_SEMI= OFS_LANG=pt OFSCC_MODE=check OFSCC_INPUT=semi_fix.ofs "$OFSCC" 2>&1)"
+if ! grep -q "6 ';' adicionado(s) em 2 arquivo(s)" <<<"$out"; then
+  fail "semi (fix): resumo"; echo "$out" | tail -3
+elif ! cmp -s "$T/semi/semi_fix.ofs" "$HERE/semi/semi_fix.after" || ! cmp -s "$T/semi/semi_lib.ofs" "$HERE/semi/semi_lib.after"; then
+  fail "semi (fix): arquivo corrigido diferente do esperado"; diff "$T/semi/semi_fix.ofs" "$HERE/semi/semi_fix.after" | head
+else
+  echo "ok: semi (corrige o principal e o anexado)"
+fi
+out="$(cd "$T/semi" && OFS_SEMI= OFSCC_MODE=run OFSCC_INPUT=semi_fix.ofs timeout 20 "$OFSCC" 2>&1)"
+[ "$out" = "6" ] && echo "ok: semi (segunda vez sem aviso, mesma saida)" || { fail "semi (segunda vez)"; echo "$out" | tail -3; }
+
 # 4. erro de runtime do interpretador (`Interpreter runtime error`) termina
 #    com codigo != 0 (antes saia com 0 e seguia executando)
 out="$(OFSCC_MODE=run OFSCC_INPUT="$HERE/interp_runtime_error.ofs" timeout 20 "$OFSCC" 2>&1)"; rc=$?
@@ -310,6 +357,18 @@ if native "$HERE/vein_type_null_call.ofs" "$T/vnull"; then
   timeout 10 "$T/vnull" >"$T/vnull.out" 2>"$T/vnull.err"; vnull_check nativo $? "$T/vnull.out" "$T/vnull.err"
 else fail "vein_type_null_call: nao compila"; show_build_log "$T/build.log"; fi
 OFSCC_MODE=run OFSCC_INPUT="$HERE/vein_type_null_call.ofs" timeout 20 "$OFSCC" >"$T/vnull.out" 2>"$T/vnull.err"; vnull_check interp $? "$T/vnull.out" "$T/vnull.err"
+
+# 9b. throw de outra vein chamada dentro de um tremor: o tremor vale no texto
+#     da propria vein, entao encerra com rc 1 e a mensagem nos dois modos
+tu_check() { # tu_check <modo> <rc> <saida>
+  if [ "$2" -ne 1 ]; then fail "tremor_uncaught ($1): rc=$2 (esperado 1)"
+  elif ! grep -q "erro de fora" "$3" || grep -q "nao chega aqui" "$3"; then fail "tremor_uncaught ($1): saida inesperada"; tail -3 "$3"
+  else echo "ok: tremor_uncaught ($1, rc=1)"; fi
+}
+if native "$HERE/tremor_uncaught.ofs" "$T/tu"; then
+  timeout 10 "$T/tu" >"$T/tu.out" 2>&1; tu_check nativo $? "$T/tu.out"
+else fail "tremor_uncaught: nao compila"; show_build_log "$T/build.log"; fi
+OFSCC_MODE=run OFSCC_INPUT="$HERE/tremor_uncaught.ofs" timeout 20 "$OFSCC" >"$T/tu.out" 2>&1; tu_check interp $? "$T/tu.out"
 
 # 10. F5: `ofs run` hibrido do quartz: a 1a execucao compila o modulo
 #     nativo, a 2a usa o cache (mesmo hash); sem clang e sem cache, erro

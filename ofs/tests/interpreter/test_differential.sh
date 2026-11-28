@@ -3,6 +3,7 @@
 # Validates that 'ofs run' (interpreted) and 'ofs run --native' (compiled LLVM) produce identical output.
 
 set -euo pipefail
+export OFS_SEMI="${OFS_SEMI:-off}"   # `;` que falta: os testes nao alteram os proprios arquivos
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"

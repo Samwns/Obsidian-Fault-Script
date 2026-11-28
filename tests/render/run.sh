@@ -2,6 +2,8 @@
 # Golden de render: desenha a cena scene.ofs e compara o PPM com o snapshot.
 # Deterministico: sqrt IEEE + aritmetica inteira — mesma saida em qualquer host.
 set -euo pipefail
+# o ofscc coloca o `;` que falta direto nos arquivos; testes nunca alteram os fontes
+export OFS_SEMI="${OFS_SEMI:-off}"
 cd "$(dirname "$0")/../.."
 OFS="${OFS_BIN:-ofs}"
 GOLDEN=tests/render/scene.ppm.golden

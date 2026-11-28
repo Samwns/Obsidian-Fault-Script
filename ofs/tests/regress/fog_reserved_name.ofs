@@ -1,0 +1,5 @@
+// `fog` (abreviacao de forge) e palavra reservada: usar como nome da erro claro.
+core main() {
+    forge fog: stone = 1
+    echo(fog)
+}

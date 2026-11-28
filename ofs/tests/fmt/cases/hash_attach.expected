@@ -1,0 +1,8 @@
+#attach {io}
+$attach   {F:../x.ofs}
+attach {io};
+
+core main() {
+    forge a = 1;
+    echo(a)
+}

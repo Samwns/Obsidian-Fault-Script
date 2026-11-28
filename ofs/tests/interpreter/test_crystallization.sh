@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Real execution checks: background compilation, cache, fallback and state.
 set -euo pipefail
+export OFS_SEMI="${OFS_SEMI:-off}"   # `;` que falta: os testes nao alteram os proprios arquivos
 ulimit -v 3000000
 R="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 CC="${OFSCC_BIN:-${OFSCC:-$R/ofs/dist/ofscc}}"

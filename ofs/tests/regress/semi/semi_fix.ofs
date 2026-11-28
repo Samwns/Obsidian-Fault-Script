@@ -1,0 +1,11 @@
+$attach {F:semi_lib.ofs}
+attach {F:semi_lib.ofs};
+
+core main() {
+    forge a: stone = 1
+    forge b = 2;
+    a = a + b   // comentario depois
+    if (a > 100) { quake "grande" }
+    echo(dobro(a))
+    return
+}

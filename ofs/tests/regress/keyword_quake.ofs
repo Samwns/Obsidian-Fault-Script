@@ -1,0 +1,11 @@
+// `quake` e sinonimo de `throw`: mostra a mensagem e encerra com codigo 1
+vein falha(n: stone) -> stone {
+    if (n > 10) { quake "quake: grande demais" }
+    return n
+}
+
+core main() {
+    echo(falha(5))
+    falha(50)
+    echo("nao chega aqui")
+}

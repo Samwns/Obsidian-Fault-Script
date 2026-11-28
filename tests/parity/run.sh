@@ -9,6 +9,8 @@
 #   PARITY_STRICT=1     sai com 1 se algo nao for `igual`/`pulado` (padrao: informativo, sai 0)
 # Memoria: ulimit -v 2 GB em todo ofscc/binario executado.
 set -uo pipefail
+# o ofscc coloca o `;` que falta direto nos arquivos; testes nunca alteram os fontes
+export OFS_SEMI="${OFS_SEMI:-off}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 OFSCC="${OFSCC_BIN:-$ROOT/ofs/dist/ofscc}"
@@ -30,6 +32,9 @@ EXPECTED_ERR=(
   ofs/tests/regress/undefined_ident.ofs
   ofs/tests/regress/attach_missing.ofs
   ofs/tests/regress/undefined_call.ofs
+  ofs/tests/regress/tremor_uncaught.ofs
+  ofs/tests/regress/fog_reserved_name.ofs
+  ofs/tests/regress/basalt_reserved_name.ofs
   ofs/tests/regress/undefined_call_ns.ofs
   ofs/tests/regress/ffi_missing_symbol.ofs
   ofs/tests/regress/array_oob.ofs

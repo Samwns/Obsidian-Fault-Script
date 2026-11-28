@@ -4,6 +4,7 @@
 # contra expected.txt e o codigo de saida do --check (CI).
 #   OFS_BIN=<wrapper ofs>  (padrao: src/packaging/linux/ofs)
 set -uo pipefail
+export OFS_SEMI="${OFS_SEMI:-off}"   # `;` que falta: os testes nao alteram os proprios arquivos
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 OFS="${OFS_BIN:-$ROOT/src/packaging/linux/ofs}"

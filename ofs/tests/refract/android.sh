@@ -16,6 +16,7 @@
 # Memoria: ulimit -v e timeout em tudo. Ao final desinstala so o pacote de
 # teste (org.ofs.refract.demo).
 set -uo pipefail
+export OFS_SEMI="${OFS_SEMI:-off}"   # `;` que falta: os testes nao alteram os proprios arquivos
 ulimit -v 4194304
 R="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 WRAP="$R/src/packaging/linux/ofs"

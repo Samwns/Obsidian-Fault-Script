@@ -10,6 +10,7 @@
 #   REFRACT_KEEP=1     mantem a pasta temporaria (saidas de cada caso)
 # Memoria: ulimit -v 3000000 e timeout em tudo.
 set -uo pipefail
+export OFS_SEMI="${OFS_SEMI:-off}"   # `;` que falta: os testes nao alteram os proprios arquivos
 ulimit -v 3000000
 R="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 CC="${OFSCC_BIN:-${OFSCC:-$R/ofs/dist/ofscc}}"

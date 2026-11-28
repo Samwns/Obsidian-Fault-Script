@@ -4,6 +4,8 @@
 # Não fazemos diff byte-a-byte porque `ms` e alguns tamanhos mudam a cada execução.
 # Em vez disso, cada caso verifica padrões (`grep -E`) que são invariantes.
 set -euo pipefail
+# o ofscc coloca o `;` que falta direto nos arquivos; testes nunca alteram os fontes
+export OFS_SEMI="${OFS_SEMI:-off}"
 cd "$(dirname "$0")/../.."
 ROOT="$(pwd)"
 

@@ -78,13 +78,22 @@ A stray `;` (for example right after `}`) is an empty separator, so several stat
 while (q < n) { o = f(o); if (o > 0) { o = o + 4 }; q++ }
 ```
 
+**`;` is the standard.** The compiler still accepts a statement without `;`, but it warns and adds the `;` to the file, in every file of the program, attached ones included. Statements that take `;`: `forge`/`fog`/`const`/`basalt`/`bast`, expression statements (call, assignment, `x++`), `return`, `break`/`shatter`, `continue`/`erode` and `throw`/`quake`. Blocks (`vein`, `if`, `while`, `monolith`...) and directives (`attach`, `claim`, `stratum`) don't.
+
+```text
+[;] you forgot the ';' at app.ofs:12:31 (added)
+[;] 3 ';' added in 1 file(s). To only warn: OFS_SEMI=warn
+```
+
+The warning goes to stderr, so it doesn't mix with the program's output. A file that can't be written (for example the system-installed stdlib) only gets the warning. `OFS_SEMI=warn` only warns and changes nothing; `OFS_SEMI=off` turns even the warning off.
+
 ### Reserved words
 
 | Word | Token | Purpose |
 |---|---|---|
 | `core` | `KW_CORE` | Entry point function |
 | `vein` | `KW_VEIN` | Function definition |
-| `forge` | `KW_FORGE` | Variable declaration |
+| `forge` / `fog` | `KW_FORGE` | Variable declaration (`fog` is the short form) |
 | `monolith` | `KW_MONOLITH` | Struct definition |
 | `fracture` | `KW_FRACTURE` | Safe pointer block |
 | `abyss` | `KW_ABYSS` | Unsafe memory block |
@@ -105,7 +114,7 @@ while (q < n) { o = f(o); if (o > 0) { o = o + 4 }; q++ }
 | `obsidian` | `KW_OBSIDIAN` | String type (i8*) |
 | `bool` | `KW_BOOL` | Boolean type (i1) |
 | `void` | `KW_VOID` | Void type |
-| `attach` | `KW_IMPORT` | Attach module |
+| `attach` / `#attach` / `$attach` | `KW_IMPORT` | Attach module |
 | `while` | `KW_WHILE` | Condition-only loop |
 | `extern` | `KW_EXTERN` | Native Rift function (system library) |
 | `rift` | `KW_RIFT` | Native function declaration via the Rift |
@@ -113,17 +122,17 @@ while (q < n) { o = f(o); if (o > 0) { o = o + 4 }; q++ }
 | `match` | `KW_MATCH` | Pattern matching |
 | `case` | `KW_CASE` | Match arm |
 | `default` | `KW_DEFAULT` | Match fallback arm |
-| `const` | `KW_CONST` | Immutable variable |
+| `basalt` / `bast` / `const` | `KW_CONST` | Constant (`basalt`: lava that hardened; `bast` is the short form; `const` still works) |
 | `strata` | `KW_STRATA` | Enum declaration |
 | `tremor` | `KW_TREMOR` | Error handling block |
 | `catch` | `KW_CATCH` | Error handler |
-| `throw` | `KW_THROW` | Raise error value |
+| `throw` / `quake` | `KW_THROW` | Raise error value (`quake`: the earthquake that `tremor` catches) |
 | `tectonic` | `KW_TECTONIC` | Mode directive prefix |
 | `bedrock` | `KW_BEDROCK` | Typed low-level block; an arena when it allocates (section 12) |
 | `anchor` / `seal` | `TOK_ANCHOR` | Action that runs when leaving the scope (both names are the same token) |
 | `quartz` | `TOK_QUARTZ` | Inline assembly, requires `abyss` |
-| `namespace` | `TOK_NAMESPACE` | Groups veins and globals (`ns.name`) |
-| `impl` | `TOK_IMPL` | Methods of a `monolith` |
+| `namespace` / `grotto` | `TOK_NAMESPACE` | Groups veins and globals (`ns.name`); `grotto` is the cave where veins are kept |
+| `impl` / `inlay` | `TOK_IMPL` | Methods of a `monolith` (`inlay`: inlays the methods) |
 | `assay` | `TOK_MATCH` | Synonym of `match` |
 | `intent` | `TOK_INTENT` | Intent declaration (section 4) |
 | `layout` | `TOK_LAYOUT` | Explicit `monolith` layout |
@@ -131,7 +140,7 @@ while (q < n) { o = f(o); if (o > 0) { o = o + 4 }; q++ }
 | `erode` | `TOK_ERODE` | Synonym of `continue` |
 | `mine` | `TOK_MINE` | `mine (item in iterable)` loop |
 
-None of them can be used as a vein, variable or parameter name: the parser answers `` `seal` e palavra reservada e nao pode ser usada como nome ``. The ones most often hit by accident are `seal` (e.g. `aead.seal`), `mine` (`forge mine: bool`), `layout`, `intent` and `default`.
+None of them can be used as a vein, variable or parameter name: the parser answers `` `seal` e palavra reservada e nao pode ser usada como nome ``. The thematic synonyms (`fog`, `basalt`, `bast`, `grotto`, `inlay`, `quake`) are reserved too. The ones most often hit by accident are `seal` (e.g. `aead.seal`), `mine` (`forge mine: bool`), `layout`, `intent` and `default`.
 
 Contextual words (not reserved; valid names elsewhere): `mineral`, `grain`, `bearing`, `settle`, `value` and `result` (contracts, section 4) and `geode` (capturing function, section 4: only when `geode (...)` is followed by `->` or `{`).
 
@@ -687,7 +696,28 @@ core main() {
 }
 ```
 
-> **Note**: The syntax `tremor { ... } catch (e: obsidian) { ... }` is recognized by the grammar (`NK_TREMOR`), with structured stack unwinding and runtime capture planned for the interpreter and runtime evolution layers.
+### Catching errors with `tremor` / `catch`
+
+Inside a `tremor`, `throw` (or `quake`) does not end the program: it leaves the blocks it is in, running their `seal`/`anchor`, and lands in `catch` with the message in the variable (always `obsidian`; the annotated type is optional):
+
+```ofs
+vein divide(a: stone, b: stone) -> stone {
+    forge r = 0;
+    tremor {
+        if (b == 0) { throw "division by zero"; }
+        r = a / b;
+    } catch (e: obsidian) {
+        echo("error: " + e);
+        r = -1;
+    }
+    return r;
+}
+```
+
+- `catch` only runs if there was a `throw`. Without `catch`, the error is discarded and the program continues after the `tremor`.
+- `return`, `break` and `continue` pass through `tremor` normally.
+- Capture applies to a `throw` that is **in the block's text**, including inside loops and nested blocks. A `throw` from another vein called inside the `tremor` is not caught: it ends the program with exit code 1, as outside it. This is the same in the interpreter and in native builds.
+- Before this version the whole `tremor` block was silently ignored: not even its body ran.
 
 ### `strata` (variant enumerations)
 
@@ -828,6 +858,14 @@ String (`obsidian`) conversions require runtime functions (`ofs_stone_to_obsidia
 ---
 
 ## 10. `attach`
+
+`attach` is a directive: it sits at the start of the line and **takes no `;`** (a trailing `;` is accepted and ignored). The short forms **`#attach`** and **`$attach`** mean the same as `attach`, and the three can be mixed:
+
+```ofs
+#attach {io}
+$attach {F:util.ofs}
+attach {core}
+```
 
 ### Standard library or installed package
 

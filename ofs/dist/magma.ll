@@ -3,19 +3,19 @@ source_filename = "ofs_module"
 
 %Surface = type { i64, i64, ptr }
 
-@str.0 = private unnamed_addr constant [2 x i8] c"0\00", align 1
-@str.1 = private unnamed_addr constant [2 x i8] c"1\00", align 1
-@str.2 = private unnamed_addr constant [2 x i8] c"2\00", align 1
-@str.3 = private unnamed_addr constant [2 x i8] c"3\00", align 1
-@str.4 = private unnamed_addr constant [2 x i8] c"4\00", align 1
-@str.5 = private unnamed_addr constant [2 x i8] c"5\00", align 1
-@str.6 = private unnamed_addr constant [2 x i8] c"6\00", align 1
-@str.7 = private unnamed_addr constant [2 x i8] c"7\00", align 1
-@str.8 = private unnamed_addr constant [2 x i8] c"8\00", align 1
-@str.9 = private unnamed_addr constant [2 x i8] c"9\00", align 1
-@str.10 = private unnamed_addr constant [35 x i8] c"ofs: sem memoria (falha ao alocar \00", align 1
-@str.11 = private unnamed_addr constant [9 x i8] c" bytes)\0A\00", align 1
-@str.12 = private unnamed_addr constant [1 x i8] c"\00", align 1
+@str.0 = private unnamed_addr constant [1 x i8] c"\00", align 1
+@str.1 = private unnamed_addr constant [2 x i8] c"0\00", align 1
+@str.2 = private unnamed_addr constant [2 x i8] c"1\00", align 1
+@str.3 = private unnamed_addr constant [2 x i8] c"2\00", align 1
+@str.4 = private unnamed_addr constant [2 x i8] c"3\00", align 1
+@str.5 = private unnamed_addr constant [2 x i8] c"4\00", align 1
+@str.6 = private unnamed_addr constant [2 x i8] c"5\00", align 1
+@str.7 = private unnamed_addr constant [2 x i8] c"6\00", align 1
+@str.8 = private unnamed_addr constant [2 x i8] c"7\00", align 1
+@str.9 = private unnamed_addr constant [2 x i8] c"8\00", align 1
+@str.10 = private unnamed_addr constant [2 x i8] c"9\00", align 1
+@str.11 = private unnamed_addr constant [35 x i8] c"ofs: sem memoria (falha ao alocar \00", align 1
+@str.12 = private unnamed_addr constant [9 x i8] c" bytes)\0A\00", align 1
 @str.13 = private unnamed_addr constant [6 x i8] c"%.15g\00", align 1
 @str.14 = private unnamed_addr constant [2 x i8] c"-\00", align 1
 @str.15 = private unnamed_addr constant [13 x i8] c"ofs: indice \00", align 1
@@ -148,7 +148,7 @@ entry:
   br i1 %cmp1, label %if_then0, label %if_else1
 
 if_then0:
-  ret ptr @str.0
+  ret ptr @str.1
 
 if_else1:
   br label %if_end2
@@ -159,7 +159,7 @@ if_end2:
   br i1 %cmp3, label %if_then3, label %if_else4
 
 if_then3:
-  ret ptr @str.1
+  ret ptr @str.2
 
 if_else4:
   br label %if_end5
@@ -170,7 +170,7 @@ if_end5:
   br i1 %cmp5, label %if_then6, label %if_else7
 
 if_then6:
-  ret ptr @str.2
+  ret ptr @str.3
 
 if_else7:
   br label %if_end8
@@ -181,7 +181,7 @@ if_end8:
   br i1 %cmp7, label %if_then9, label %if_else10
 
 if_then9:
-  ret ptr @str.3
+  ret ptr @str.4
 
 if_else10:
   br label %if_end11
@@ -192,7 +192,7 @@ if_end11:
   br i1 %cmp9, label %if_then12, label %if_else13
 
 if_then12:
-  ret ptr @str.4
+  ret ptr @str.5
 
 if_else13:
   br label %if_end14
@@ -203,7 +203,7 @@ if_end14:
   br i1 %cmp11, label %if_then15, label %if_else16
 
 if_then15:
-  ret ptr @str.5
+  ret ptr @str.6
 
 if_else16:
   br label %if_end17
@@ -214,7 +214,7 @@ if_end17:
   br i1 %cmp13, label %if_then18, label %if_else19
 
 if_then18:
-  ret ptr @str.6
+  ret ptr @str.7
 
 if_else19:
   br label %if_end20
@@ -225,7 +225,7 @@ if_end20:
   br i1 %cmp15, label %if_then21, label %if_else22
 
 if_then21:
-  ret ptr @str.7
+  ret ptr @str.8
 
 if_else22:
   br label %if_end23
@@ -236,13 +236,13 @@ if_end23:
   br i1 %cmp17, label %if_then24, label %if_else25
 
 if_then24:
-  ret ptr @str.8
+  ret ptr @str.9
 
 if_else25:
   br label %if_end26
 
 if_end26:
-  ret ptr @str.9
+  ret ptr @str.10
 }
 
 define void @__ofs_oom_num(i64 %n) {
@@ -274,10 +274,10 @@ define void @ofs_out_of_memory(i64 %size) {
 entry:
   %size.addr = alloca i64, align 8
   store i64 %size, ptr %size.addr
-  %call26 = call i64 @write(i64 2, ptr @str.10, i64 34)
+  %call26 = call i64 @write(i64 2, ptr @str.11, i64 34)
   %size_val27 = load i64, ptr %size.addr
   call void @__ofs_oom_num(i64 %size_val27)
-  %call28 = call i64 @write(i64 2, ptr @str.11, i64 8)
+  %call28 = call i64 @write(i64 2, ptr @str.12, i64 8)
   call void @exit(i64 1)
   ret void
 }
@@ -285,6 +285,7 @@ entry:
 define ptr @ofs_alloc(i64 %size) {
 entry:
   %size.addr = alloca i64, align 8
+  %ptr36 = alloca ptr, align 8
   store i64 %size, ptr %size.addr
   %size_val29 = load i64, ptr %size.addr
   %cmp30 = icmp sle i64 %size_val29, 0
@@ -312,7 +313,6 @@ if_else34:
   br label %if_end35
 
 if_end35:
-  %ptr36 = alloca ptr, align 8
   %size_val37 = load i64, ptr %size.addr
   %call38 = call ptr @calloc(i64 1, i64 %size_val37)
   store ptr %call38, ptr %ptr36
@@ -336,8 +336,11 @@ if_end38:
 define ptr @ofs_realloc(ptr %ptr, i64 %size) {
 entry:
   %ptr.addr = alloca ptr, align 8
-  store ptr %ptr, ptr %ptr.addr
   %size.addr = alloca i64, align 8
+  %sc_slot45 = alloca i1, align 1
+  %rc51 = alloca ptr, align 8
+  %np60 = alloca ptr, align 8
+  store ptr %ptr, ptr %ptr.addr
   store i64 %size, ptr %size.addr
   %size_val43 = load i64, ptr %size.addr
   %cmp44 = icmp sle i64 %size_val43, 0
@@ -351,7 +354,6 @@ if_else40:
   br label %if_end41
 
 if_end41:
-  %sc_slot45 = alloca i1, align 1
   %__ofs_arena_top_val46 = load ptr, ptr @__ofs_arena_top
   %cmp47 = icmp ne ptr %__ofs_arena_top_val46, null
   store i1 %cmp47, ptr %sc_slot45
@@ -368,7 +370,6 @@ sc_end43:
   br i1 %sc50, label %if_then44, label %if_else45
 
 if_then44:
-  %rc51 = alloca ptr, align 8
   %ptr_val52 = load ptr, ptr %ptr.addr
   %call53 = call ptr @__ofs_arena_chunk_of(ptr %ptr_val52)
   store ptr %call53, ptr %rc51
@@ -393,7 +394,6 @@ if_else45:
   br label %if_end46
 
 if_end46:
-  %np60 = alloca ptr, align 8
   %ptr_val61 = load ptr, ptr %ptr.addr
   %size_val62 = load i64, ptr %size.addr
   %call63 = call ptr @realloc(ptr %ptr_val61, i64 %size_val62)
@@ -461,10 +461,10 @@ if_end55:
 define i64 @__ofs_ar_get(ptr %p, i64 %i) {
 entry:
   %p.addr = alloca ptr, align 8
-  store ptr %p, ptr %p.addr
   %i.addr = alloca i64, align 8
-  store i64 %i, ptr %i.addr
   %q76 = alloca ptr, align 8
+  store ptr %p, ptr %p.addr
+  store i64 %i, ptr %i.addr
   %p_val77 = load ptr, ptr %p.addr
   %i_val78 = load i64, ptr %i.addr
   %fault_step79 = getelementptr inbounds i64, ptr %p_val77, i64 %i_val78
@@ -477,12 +477,12 @@ entry:
 define void @__ofs_ar_set(ptr %p, i64 %i, i64 %v) {
 entry:
   %p.addr = alloca ptr, align 8
-  store ptr %p, ptr %p.addr
   %i.addr = alloca i64, align 8
-  store i64 %i, ptr %i.addr
   %v.addr = alloca i64, align 8
-  store i64 %v, ptr %v.addr
   %q82 = alloca ptr, align 8
+  store ptr %p, ptr %p.addr
+  store i64 %i, ptr %i.addr
+  store i64 %v, ptr %v.addr
   %p_val83 = load ptr, ptr %p.addr
   %i_val84 = load i64, ptr %i.addr
   %fault_step85 = getelementptr inbounds i64, ptr %p_val83, i64 %i_val84
@@ -507,12 +507,14 @@ entry:
 define ptr @__ofs_arena_chunk(ptr %a, i64 %need) {
 entry:
   %a.addr = alloca ptr, align 8
-  store ptr %a, ptr %a.addr
   %need.addr = alloca i64, align 8
-  store i64 %need, ptr %need.addr
   %cap92 = alloca i64, align 8
-  store i64 65536, ptr %cap92
   %head93 = alloca i64, align 8
+  %c108 = alloca ptr, align 8
+  %sc_slot109 = alloca i1, align 1
+  store ptr %a, ptr %a.addr
+  store i64 %need, ptr %need.addr
+  store i64 65536, ptr %cap92
   %a_val94 = load ptr, ptr %a.addr
   %call95 = call i64 @__ofs_ar_get(ptr %a_val94, i64 2)
   store i64 %call95, ptr %head93
@@ -558,9 +560,7 @@ if_else69:
   br label %if_end70
 
 if_end70:
-  %c108 = alloca ptr, align 8
   store ptr null, ptr %c108
-  %sc_slot109 = alloca i1, align 1
   %__ofs_arena_spare_val110 = load ptr, ptr @__ofs_arena_spare
   %cmp111 = icmp ne ptr %__ofs_arena_spare_val110, null
   store i1 %cmp111, ptr %sc_slot109
@@ -631,19 +631,23 @@ if_end75:
 define ptr @__ofs_arena_alloc(ptr %a, i64 %size) {
 entry:
   %a.addr = alloca ptr, align 8
-  store ptr %a, ptr %a.addr
   %size.addr = alloca i64, align 8
-  store i64 %size, ptr %size.addr
   %need138 = alloca i64, align 8
+  %c142 = alloca i64, align 8
+  %sc_slot145 = alloca i1, align 1
+  %cp162 = alloca ptr, align 8
+  %off165 = alloca i64, align 8
+  %blk168 = alloca i64, align 8
+  %pay178 = alloca ptr, align 8
+  store ptr %a, ptr %a.addr
+  store i64 %size, ptr %size.addr
   %size_val139 = load i64, ptr %size.addr
   %call140 = call i64 @__ofs_ar_round(i64 %size_val139)
   %op141 = add i64 16, %call140
   store i64 %op141, ptr %need138
-  %c142 = alloca i64, align 8
   %a_val143 = load ptr, ptr %a.addr
   %call144 = call i64 @__ofs_ar_get(ptr %a_val143, i64 2)
   store i64 %call144, ptr %c142
-  %sc_slot145 = alloca i1, align 1
   %c_val146 = load i64, ptr %c142
   %cmp147 = icmp eq i64 %c_val146, 0
   store i1 %cmp147, ptr %sc_slot145
@@ -678,15 +682,12 @@ if_else82:
   br label %if_end83
 
 if_end83:
-  %cp162 = alloca ptr, align 8
   %c_val163 = load i64, ptr %c142
   %cast164 = inttoptr i64 %c_val163 to ptr
   store ptr %cast164, ptr %cp162
-  %off165 = alloca i64, align 8
   %cp_val166 = load ptr, ptr %cp162
   %call167 = call i64 @__ofs_ar_get(ptr %cp_val166, i64 2)
   store i64 %call167, ptr %off165
-  %blk168 = alloca i64, align 8
   %c_val169 = load i64, ptr %c142
   %op170 = add i64 %c_val169, 32
   %off_val171 = load i64, ptr %off165
@@ -699,7 +700,6 @@ if_end83:
   %blk_val176 = load i64, ptr %blk168
   %cast177 = inttoptr i64 %blk_val176 to ptr
   call void @__ofs_ar_set(ptr %cast177, i64 1, i64 0)
-  %pay178 = alloca ptr, align 8
   %blk_val179 = load i64, ptr %blk168
   %op180 = add i64 %blk_val179, 16
   %cast181 = inttoptr i64 %op180 to ptr
@@ -728,12 +728,15 @@ if_end83:
 define ptr @__ofs_arena_chunk_of(ptr %p) {
 entry:
   %p.addr = alloca ptr, align 8
-  store ptr %p, ptr %p.addr
   %pv197 = alloca i64, align 8
+  %a200 = alloca ptr, align 8
+  %c205 = alloca i64, align 8
+  %lo211 = alloca i64, align 8
+  %sc_slot214 = alloca i1, align 1
+  store ptr %p, ptr %p.addr
   %p_val198 = load ptr, ptr %p.addr
   %cast199 = ptrtoint ptr %p_val198 to i64
   store i64 %cast199, ptr %pv197
-  %a200 = alloca ptr, align 8
   %__ofs_arena_top_val201 = load ptr, ptr @__ofs_arena_top
   store ptr %__ofs_arena_top_val201, ptr %a200
   br label %while_cond84
@@ -744,9 +747,7 @@ while_cond84:
   br i1 %cmp203, label %while_body85, label %while_end86
 
 while_body85:
-  %loop_stk204 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %c205 = alloca i64, align 8
   %a_val206 = load ptr, ptr %a200
   %call207 = call i64 @__ofs_ar_get(ptr %a_val206, i64 2)
   store i64 %call207, ptr %c205
@@ -758,13 +759,10 @@ while_cond87:
   br i1 %cmp209, label %while_body88, label %while_end89
 
 while_body88:
-  %loop_stk210 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %lo211 = alloca i64, align 8
   %c_val212 = load i64, ptr %c205
   %op213 = add i64 %c_val212, 32
   store i64 %op213, ptr %lo211
-  %sc_slot214 = alloca i1, align 1
   %pv_val215 = load i64, ptr %pv197
   %lo_val216 = load i64, ptr %lo211
   %cmp217 = icmp sge i64 %pv_val215, %lo_val216
@@ -801,7 +799,6 @@ if_end94:
   %cast230 = inttoptr i64 %c_val229 to ptr
   %call231 = call i64 @__ofs_ar_get(ptr %cast230, i64 0)
   store i64 %call231, ptr %c205
-  call void @llvm.stackrestore(ptr %loop_stk210)
   br label %while_cond87
 
 while_end89:
@@ -809,7 +806,6 @@ while_end89:
   %call233 = call i64 @__ofs_ar_get(ptr %a_val232, i64 0)
   %cast234 = inttoptr i64 %call233 to ptr
   store ptr %cast234, ptr %a200
-  call void @llvm.stackrestore(ptr %loop_stk204)
   br label %while_cond84
 
 while_end86:
@@ -819,29 +815,32 @@ while_end86:
 define ptr @__ofs_arena_regrow(ptr %c, ptr %p, i64 %size) {
 entry:
   %c.addr = alloca ptr, align 8
-  store ptr %c, ptr %c.addr
   %p.addr = alloca ptr, align 8
-  store ptr %p, ptr %p.addr
   %size.addr = alloca i64, align 8
-  store i64 %size, ptr %size.addr
   %pv235 = alloca i64, align 8
+  %old238 = alloca i64, align 8
+  %a243 = alloca ptr, align 8
+  %off245 = alloca i64, align 8
+  %sc_slot248 = alloca i1, align 1
+  %need263 = alloca i64, align 8
+  %np293 = alloca ptr, align 8
+  %n297 = alloca i64, align 8
+  store ptr %c, ptr %c.addr
+  store ptr %p, ptr %p.addr
+  store i64 %size, ptr %size.addr
   %p_val236 = load ptr, ptr %p.addr
   %cast237 = ptrtoint ptr %p_val236 to i64
   store i64 %cast237, ptr %pv235
-  %old238 = alloca i64, align 8
   %pv_val239 = load i64, ptr %pv235
   %op240 = sub i64 %pv_val239, 16
   %cast241 = inttoptr i64 %op240 to ptr
   %call242 = call i64 @__ofs_ar_get(ptr %cast241, i64 0)
   store i64 %call242, ptr %old238
-  %a243 = alloca ptr, align 8
   %__ofs_arena_hit_val244 = load ptr, ptr @__ofs_arena_hit
   store ptr %__ofs_arena_hit_val244, ptr %a243
-  %off245 = alloca i64, align 8
   %c_val246 = load ptr, ptr %c.addr
   %call247 = call i64 @__ofs_ar_get(ptr %c_val246, i64 3)
   store i64 %call247, ptr %off245
-  %sc_slot248 = alloca i1, align 1
   %a_val249 = load ptr, ptr %a243
   %call250 = call i64 @__ofs_ar_get(ptr %a_val249, i64 2)
   %c_val251 = load ptr, ptr %c.addr
@@ -867,7 +866,6 @@ sc_end96:
   br i1 %sc262, label %if_then97, label %if_else98
 
 if_then97:
-  %need263 = alloca i64, align 8
   %size_val264 = load i64, ptr %size.addr
   %call265 = call i64 @__ofs_ar_round(i64 %size_val264)
   %op266 = add i64 16, %call265
@@ -924,12 +922,10 @@ if_else98:
   br label %if_end99
 
 if_end99:
-  %np293 = alloca ptr, align 8
   %a_val294 = load ptr, ptr %a243
   %size_val295 = load i64, ptr %size.addr
   %call296 = call ptr @__ofs_arena_alloc(ptr %a_val294, i64 %size_val295)
   store ptr %call296, ptr %np293
-  %n297 = alloca i64, align 8
   %old_val298 = load i64, ptr %old238
   store i64 %old_val298, ptr %n297
   %size_val299 = load i64, ptr %size.addr
@@ -1005,6 +1001,9 @@ if_end114:
 define void @ofs_arena_close(ptr %a) {
 entry:
   %a.addr = alloca ptr, align 8
+  %t330 = alloca ptr, align 8
+  %c335 = alloca i64, align 8
+  %nxt341 = alloca i64, align 8
   store ptr %a, ptr %a.addr
   %a_val325 = load ptr, ptr %a.addr
   %cmp326 = icmp eq ptr %a_val325, null
@@ -1025,16 +1024,13 @@ while_cond118:
   br i1 %cmp328, label %while_body119, label %while_end120
 
 while_body119:
-  %loop_stk329 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %t330 = alloca ptr, align 8
   %__ofs_arena_top_val331 = load ptr, ptr @__ofs_arena_top
   store ptr %__ofs_arena_top_val331, ptr %t330
   %t_val332 = load ptr, ptr %t330
   %call333 = call i64 @__ofs_ar_get(ptr %t_val332, i64 0)
   %cast334 = inttoptr i64 %call333 to ptr
   store ptr %cast334, ptr @__ofs_arena_top
-  %c335 = alloca i64, align 8
   %t_val336 = load ptr, ptr %t330
   %call337 = call i64 @__ofs_ar_get(ptr %t_val336, i64 2)
   store i64 %call337, ptr %c335
@@ -1046,9 +1042,7 @@ while_cond121:
   br i1 %cmp339, label %while_body122, label %while_end123
 
 while_body122:
-  %loop_stk340 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %nxt341 = alloca i64, align 8
   %c_val342 = load i64, ptr %c335
   %cast343 = inttoptr i64 %c_val342 to ptr
   %call344 = call i64 @__ofs_ar_get(ptr %cast343, i64 0)
@@ -1092,7 +1086,6 @@ if_end129:
 if_end126:
   %nxt_val360 = load i64, ptr %nxt341
   store i64 %nxt_val360, ptr %c335
-  call void @llvm.stackrestore(ptr %loop_stk340)
   br label %while_cond121
 
 while_end123:
@@ -1116,7 +1109,6 @@ if_else131:
   br label %if_end132
 
 if_end132:
-  call void @llvm.stackrestore(ptr %loop_stk329)
   br label %while_cond118
 
 while_end120:
@@ -1128,8 +1120,9 @@ while_end120:
 define ptr @__ofs_alloc_like(ptr %owner, i64 %size) {
 entry:
   %owner.addr = alloca ptr, align 8
-  store ptr %owner, ptr %owner.addr
   %size.addr = alloca i64, align 8
+  %ptr380 = alloca ptr, align 8
+  store ptr %owner, ptr %owner.addr
   store i64 %size, ptr %size.addr
   %__ofs_arena_top_val370 = load ptr, ptr @__ofs_arena_top
   %cmp371 = icmp ne ptr %__ofs_arena_top_val370, null
@@ -1169,7 +1162,6 @@ if_else140:
   br label %if_end141
 
 if_end141:
-  %ptr380 = alloca ptr, align 8
   %size_val381 = load i64, ptr %size.addr
   %call382 = call ptr @calloc(i64 1, i64 %size_val381)
   store ptr %call382, ptr %ptr380
@@ -1193,8 +1185,8 @@ if_end144:
 define ptr @ofs_arena_use(ptr %a) {
 entry:
   %a.addr = alloca ptr, align 8
-  store ptr %a, ptr %a.addr
   %old387 = alloca ptr, align 8
+  store ptr %a, ptr %a.addr
   %__ofs_arena_cur_val388 = load ptr, ptr @__ofs_arena_cur
   store ptr %__ofs_arena_cur_val388, ptr %old387
   %a_val389 = load ptr, ptr %a.addr
@@ -1206,8 +1198,13 @@ entry:
 define ptr @ofs_arena_lift(ptr %s) {
 entry:
   %s.addr = alloca ptr, align 8
-  store ptr %s, ptr %s.addr
   %sc_slot391 = alloca i1, align 1
+  %n402 = alloca i64, align 8
+  %pv403 = alloca i64, align 8
+  %b406 = alloca i8, align 8
+  %bp410 = alloca ptr, align 8
+  %r422 = alloca ptr, align 8
+  store ptr %s, ptr %s.addr
   %s_val392 = load ptr, ptr %s.addr
   %cmp393 = icmp eq ptr %s_val392, null
   store i1 %cmp393, ptr %sc_slot391
@@ -1244,13 +1241,10 @@ if_else151:
   br label %if_end152
 
 if_end152:
-  %n402 = alloca i64, align 8
   store i64 0, ptr %n402
-  %pv403 = alloca i64, align 8
   %s_val404 = load ptr, ptr %s.addr
   %cast405 = ptrtoint ptr %s_val404 to i64
   store i64 %cast405, ptr %pv403
-  %b406 = alloca i8, align 8
   %cast407 = trunc i64 1 to i8
   store i8 %cast407, ptr %b406
   br label %while_cond153
@@ -1260,9 +1254,7 @@ while_cond153:
   br i1 %cond408, label %while_body154, label %while_end155
 
 while_body154:
-  %loop_stk409 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %bp410 = alloca ptr, align 8
   %pv_val411 = load i64, ptr %pv403
   %n_val412 = load i64, ptr %n402
   %op413 = add i64 %pv_val411, %n_val412
@@ -1286,11 +1278,9 @@ if_end158:
   %n_val420 = load i64, ptr %n402
   %op421 = add i64 %n_val420, 1
   store i64 %op421, ptr %n402
-  call void @llvm.stackrestore(ptr %loop_stk409)
   br label %while_cond153
 
 while_end155:
-  %r422 = alloca ptr, align 8
   %n_val423 = load i64, ptr %n402
   %op424 = add i64 %n_val423, 1
   %call425 = call ptr @calloc(i64 1, i64 %op424)
@@ -1349,10 +1339,10 @@ entry:
 define void @reservoir__zero(ptr %ptr, i64 %size) {
 entry:
   %ptr.addr = alloca ptr, align 8
-  store ptr %ptr, ptr %ptr.addr
   %size.addr = alloca i64, align 8
-  store i64 %size, ptr %size.addr
   %sc_slot440 = alloca i1, align 1
+  store ptr %ptr, ptr %ptr.addr
+  store i64 %size, ptr %size.addr
   %ptr_val441 = load ptr, ptr %ptr.addr
   %cmp442 = icmp ne ptr %ptr_val441, null
   store i1 %cmp442, ptr %sc_slot440
@@ -1384,13 +1374,13 @@ if_end169:
 define void @reservoir__copy(ptr %dst, ptr %src, i64 %size) {
 entry:
   %dst.addr = alloca ptr, align 8
-  store ptr %dst, ptr %dst.addr
   %src.addr = alloca ptr, align 8
-  store ptr %src, ptr %src.addr
   %size.addr = alloca i64, align 8
-  store i64 %size, ptr %size.addr
   %sc_slot449 = alloca i1, align 1
   %sc_slot450 = alloca i1, align 1
+  store ptr %dst, ptr %dst.addr
+  store ptr %src, ptr %src.addr
+  store i64 %size, ptr %size.addr
   %dst_val451 = load ptr, ptr %dst.addr
   %cmp452 = icmp ne ptr %dst_val451, null
   store i1 %cmp452, ptr %sc_slot450
@@ -1434,8 +1424,8 @@ if_end176:
 define i64 @ofs_str_len(ptr %s) {
 entry:
   %s.addr = alloca ptr, align 8
-  store ptr %s, ptr %s.addr
   %s.addr_own = alloca i64, align 8
+  store ptr %s, ptr %s.addr
   store i64 0, ptr %s.addr_own
   %s_val463 = load ptr, ptr %s.addr
   %cmp464 = icmp eq ptr %s_val463, null
@@ -1462,10 +1452,16 @@ if_end179:
 define i64 @ofs_str_char_at(ptr %s, i64 %idx) {
 entry:
   %s.addr = alloca ptr, align 8
-  store ptr %s, ptr %s.addr
   %idx.addr = alloca i64, align 8
-  store i64 %idx, ptr %idx.addr
   %sc_slot471 = alloca i1, align 1
+  %slen478 = alloca i64, align 8
+  %cached479 = alloca i32, align 8
+  %tp485 = alloca ptr, align 8
+  %tb491 = alloca i8, align 8
+  %p510 = alloca ptr, align 8
+  %b516 = alloca i8, align 8
+  store ptr %s, ptr %s.addr
+  store i64 %idx, ptr %idx.addr
   %s_val472 = load ptr, ptr %s.addr
   %cmp473 = icmp eq ptr %s_val472, null
   store i1 %cmp473, ptr %sc_slot471
@@ -1489,9 +1485,7 @@ if_else183:
   br label %if_end184
 
 if_end184:
-  %slen478 = alloca i64, align 8
   store i64 0, ptr %slen478
-  %cached479 = alloca i32, align 8
   store i32 0, ptr %cached479
   %s_val480 = load ptr, ptr %s.addr
   %cast481 = ptrtoint ptr %s_val480 to i64
@@ -1501,14 +1495,12 @@ if_end184:
   br i1 %cmp484, label %if_then185, label %if_else186
 
 if_then185:
-  %tp485 = alloca ptr, align 8
   %s_val486 = load ptr, ptr %s.addr
   %cast487 = ptrtoint ptr %s_val486 to i64
   %__ofs_charat_n_val488 = load i64, ptr @__ofs_charat_n
   %op489 = add i64 %cast487, %__ofs_charat_n_val488
   %cast490 = inttoptr i64 %op489 to ptr
   store ptr %cast490, ptr %tp485
-  %tb491 = alloca i8, align 8
   %cast492 = trunc i64 1 to i8
   store i8 %cast492, ptr %tb491
   %tp_val493 = load ptr, ptr %tp485
@@ -1567,14 +1559,12 @@ if_else195:
   br label %if_end196
 
 if_end196:
-  %p510 = alloca ptr, align 8
   %s_val511 = load ptr, ptr %s.addr
   %cast512 = ptrtoint ptr %s_val511 to i64
   %idx_val513 = load i64, ptr %idx.addr
   %op514 = add i64 %cast512, %idx_val513
   %cast515 = inttoptr i64 %op514 to ptr
   store ptr %cast515, ptr %p510
-  %b516 = alloca i8, align 8
   %cast517 = trunc i64 0 to i8
   store i8 %cast517, ptr %b516
   %p_val518 = load ptr, ptr %p510
@@ -1588,17 +1578,17 @@ if_end196:
 define i64 @ofs_str_char_at_known(ptr %s, i64 %idx) {
 entry:
   %s.addr = alloca ptr, align 8
-  store ptr %s, ptr %s.addr
   %idx.addr = alloca i64, align 8
-  store i64 %idx, ptr %idx.addr
   %p522 = alloca ptr, align 8
+  %b528 = alloca i8, align 8
+  store ptr %s, ptr %s.addr
+  store i64 %idx, ptr %idx.addr
   %s_val523 = load ptr, ptr %s.addr
   %cast524 = ptrtoint ptr %s_val523 to i64
   %idx_val525 = load i64, ptr %idx.addr
   %op526 = add i64 %cast524, %idx_val525
   %cast527 = inttoptr i64 %op526 to ptr
   store ptr %cast527, ptr %p522
-  %b528 = alloca i8, align 8
   %cast529 = trunc i64 0 to i8
   store i8 %cast529, ptr %b528
   %p_val530 = load ptr, ptr %p522
@@ -1612,14 +1602,15 @@ entry:
 define i32 @ofs_str_eq(ptr %a, ptr %b) {
 entry:
   %a.addr = alloca ptr, align 8
-  store ptr %a, ptr %a.addr
   %a.addr_own = alloca i64, align 8
-  store i64 0, ptr %a.addr_own
   %b.addr = alloca ptr, align 8
-  store ptr %b, ptr %b.addr
   %b.addr_own = alloca i64, align 8
-  store i64 0, ptr %b.addr_own
   %sc_slot534 = alloca i1, align 1
+  %sc_slot544 = alloca i1, align 1
+  store ptr %a, ptr %a.addr
+  store i64 0, ptr %a.addr_own
+  store ptr %b, ptr %b.addr
+  store i64 0, ptr %b.addr_own
   %a_val535 = load ptr, ptr %a.addr
   %cmp536 = icmp eq ptr %a_val535, null
   store i1 %cmp536, ptr %sc_slot534
@@ -1648,7 +1639,6 @@ if_else200:
   br label %if_end201
 
 if_end201:
-  %sc_slot544 = alloca i1, align 1
   %a_val545 = load ptr, ptr %a.addr
   %cmp546 = icmp eq ptr %a_val545, null
   store i1 %cmp546, ptr %sc_slot544
@@ -1708,23 +1698,24 @@ if_end209:
 define ptr @ofs_str_concat(ptr %a, ptr %b) {
 entry:
   %a.addr = alloca ptr, align 8
-  store ptr %a, ptr %a.addr
   %b.addr = alloca ptr, align 8
-  store ptr %b, ptr %b.addr
   %la566 = alloca i64, align 8
+  %lb569 = alloca i64, align 8
+  %total572 = alloca i64, align 8
+  %res576 = alloca ptr, align 8
+  %resp588 = alloca i64, align 8
+  store ptr %a, ptr %a.addr
+  store ptr %b, ptr %b.addr
   %a_val567 = load ptr, ptr %a.addr
   %strlen568 = call i64 @ofs_str_len(ptr %a_val567)
   store i64 %strlen568, ptr %la566
-  %lb569 = alloca i64, align 8
   %b_val570 = load ptr, ptr %b.addr
   %strlen571 = call i64 @ofs_str_len(ptr %b_val570)
   store i64 %strlen571, ptr %lb569
-  %total572 = alloca i64, align 8
   %la_val573 = load i64, ptr %la566
   %lb_val574 = load i64, ptr %lb569
   %op575 = add i64 %la_val573, %lb_val574
   store i64 %op575, ptr %total572
-  %res576 = alloca ptr, align 8
   %total_val577 = load i64, ptr %total572
   %op578 = add i64 %total_val577, 1
   %call579 = call ptr @ofs_alloc(i64 %op578)
@@ -1749,7 +1740,6 @@ if_end212:
   br i1 %cmp587, label %if_then213, label %if_else214
 
 if_then213:
-  %resp588 = alloca i64, align 8
   %res_val589 = load ptr, ptr %res576
   %cast590 = ptrtoint ptr %res_val589 to i64
   %la_val591 = load i64, ptr %la566
@@ -1796,31 +1786,38 @@ if_end218:
 define ptr @ofs_str_concat_ex(ptr %a, ptr %b, i64 %flags) {
 entry:
   %a.addr = alloca ptr, align 8
-  store ptr %a, ptr %a.addr
   %b.addr = alloca ptr, align 8
-  store ptr %b, ptr %b.addr
   %flags.addr = alloca i64, align 8
-  store i64 %flags, ptr %flags.addr
   %la604 = alloca i64, align 8
+  %lb607 = alloca i64, align 8
+  %total610 = alloca i64, align 8
+  %res614 = alloca ptr, align 8
+  %src615 = alloca i64, align 8
+  %sc_slot618 = alloca i1, align 1
+  %ab625 = alloca i64, align 8
+  %inside628 = alloca i32, align 8
+  %sc_slot629 = alloca i1, align 1
+  %rp654 = alloca i64, align 8
+  %rp2676 = alloca i64, align 8
+  %term687 = alloca ptr, align 8
+  %sc_slot695 = alloca i1, align 1
+  store ptr %a, ptr %a.addr
+  store ptr %b, ptr %b.addr
+  store i64 %flags, ptr %flags.addr
   %a_val605 = load ptr, ptr %a.addr
   %strlen606 = call i64 @ofs_str_len(ptr %a_val605)
   store i64 %strlen606, ptr %la604
-  %lb607 = alloca i64, align 8
   %b_val608 = load ptr, ptr %b.addr
   %strlen609 = call i64 @ofs_str_len(ptr %b_val608)
   store i64 %strlen609, ptr %lb607
-  %total610 = alloca i64, align 8
   %la_val611 = load i64, ptr %la604
   %lb_val612 = load i64, ptr %lb607
   %op613 = add i64 %la_val611, %lb_val612
   store i64 %op613, ptr %total610
-  %res614 = alloca ptr, align 8
   store ptr null, ptr %res614
-  %src615 = alloca i64, align 8
   %b_val616 = load ptr, ptr %b.addr
   %cast617 = ptrtoint ptr %b_val616 to i64
   store i64 %cast617, ptr %src615
-  %sc_slot618 = alloca i1, align 1
   %flags_val619 = load i64, ptr %flags.addr
   %bit620 = and i64 %flags_val619, 1
   %cmp621 = icmp ne i64 %bit620, 0
@@ -1838,13 +1835,10 @@ sc_end220:
   br i1 %sc624, label %if_then221, label %if_else222
 
 if_then221:
-  %ab625 = alloca i64, align 8
   %a_val626 = load ptr, ptr %a.addr
   %cast627 = ptrtoint ptr %a_val626 to i64
   store i64 %cast627, ptr %ab625
-  %inside628 = alloca i32, align 8
   store i32 0, ptr %inside628
-  %sc_slot629 = alloca i1, align 1
   %src_val630 = load i64, ptr %src615
   %ab_val631 = load i64, ptr %ab625
   %cmp632 = icmp sge i64 %src_val630, %ab_val631
@@ -1902,7 +1896,6 @@ if_end231:
   br i1 %cmp653, label %if_then232, label %if_else233
 
 if_then232:
-  %rp654 = alloca i64, align 8
   %res_val655 = load ptr, ptr %res614
   %cast656 = ptrtoint ptr %res_val655 to i64
   %la_val657 = load i64, ptr %la604
@@ -1947,7 +1940,6 @@ if_end237:
   br i1 %cmp675, label %if_then238, label %if_else239
 
 if_then238:
-  %rp2676 = alloca i64, align 8
   %res_val677 = load ptr, ptr %res614
   %cast678 = ptrtoint ptr %res_val677 to i64
   %la_val679 = load i64, ptr %la604
@@ -1968,7 +1960,6 @@ if_end240:
   br label %if_end223
 
 if_end223:
-  %term687 = alloca ptr, align 8
   %res_val688 = load ptr, ptr %res614
   %cast689 = ptrtoint ptr %res_val688 to i64
   %total_val690 = load i64, ptr %total610
@@ -1978,7 +1969,6 @@ if_end223:
   %term_val693 = load ptr, ptr %term687
   %cast694 = trunc i64 0 to i8
   store i8 %cast694, ptr %term_val693
-  %sc_slot695 = alloca i1, align 1
   %flags_val696 = load i64, ptr %flags.addr
   %bit697 = and i64 %flags_val696, 2
   %cmp698 = icmp ne i64 %bit697, 0
@@ -2013,10 +2003,10 @@ if_end245:
 define void @ofs_str_release(ptr %s, i64 %own) {
 entry:
   %s.addr = alloca ptr, align 8
-  store ptr %s, ptr %s.addr
   %own.addr = alloca i64, align 8
-  store i64 %own, ptr %own.addr
   %sc_slot705 = alloca i1, align 1
+  store ptr %s, ptr %s.addr
+  store i64 %own, ptr %own.addr
   %own_val706 = load i64, ptr %own.addr
   %cmp707 = icmp ne i64 %own_val706, 0
   store i1 %cmp707, ptr %sc_slot705
@@ -2049,23 +2039,27 @@ if_end250:
 define ptr @ofs_str_substr(ptr %s, i64 %start, i64 %len) {
 entry:
   %s.addr = alloca ptr, align 8
-  store ptr %s, ptr %s.addr
   %start.addr = alloca i64, align 8
-  store i64 %start, ptr %start.addr
   %len.addr = alloca i64, align 8
+  %slen715 = alloca i64, align 8
+  %sc_slot723 = alloca i1, align 1
+  %res735 = alloca ptr, align 8
+  %sp741 = alloca i64, align 8
+  %term751 = alloca ptr, align 8
+  store ptr %s, ptr %s.addr
+  store i64 %start, ptr %start.addr
   store i64 %len, ptr %len.addr
   %s_val713 = load ptr, ptr %s.addr
   %cmp714 = icmp eq ptr %s_val713, null
   br i1 %cmp714, label %if_then251, label %if_else252
 
 if_then251:
-  ret ptr @str.12
+  ret ptr @str.0
 
 if_else252:
   br label %if_end253
 
 if_end253:
-  %slen715 = alloca i64, align 8
   %s_val716 = load ptr, ptr %s.addr
   %strlen717 = call i64 @ofs_str_len(ptr %s_val716)
   store i64 %strlen717, ptr %slen715
@@ -2087,13 +2081,12 @@ if_end256:
   br i1 %cmp722, label %if_then257, label %if_else258
 
 if_then257:
-  ret ptr @str.12
+  ret ptr @str.0
 
 if_else258:
   br label %if_end259
 
 if_end259:
-  %sc_slot723 = alloca i1, align 1
   %len_val724 = load i64, ptr %len.addr
   %cmp725 = icmp slt i64 %len_val724, 0
   store i1 %cmp725, ptr %sc_slot723
@@ -2123,7 +2116,6 @@ if_else263:
   br label %if_end264
 
 if_end264:
-  %res735 = alloca ptr, align 8
   %len_val736 = load i64, ptr %len.addr
   %op737 = add i64 %len_val736, 1
   %call738 = call ptr @ofs_alloc(i64 %op737)
@@ -2133,7 +2125,6 @@ if_end264:
   br i1 %cmp740, label %if_then265, label %if_else266
 
 if_then265:
-  %sp741 = alloca i64, align 8
   %s_val742 = load ptr, ptr %s.addr
   %cast743 = ptrtoint ptr %s_val742 to i64
   %start_val744 = load i64, ptr %start.addr
@@ -2150,7 +2141,6 @@ if_else266:
   br label %if_end267
 
 if_end267:
-  %term751 = alloca ptr, align 8
   %res_val752 = load ptr, ptr %res735
   %cast753 = ptrtoint ptr %res_val752 to i64
   %len_val754 = load i64, ptr %len.addr
@@ -2167,10 +2157,12 @@ if_end267:
 define i32 @ofs_str_contains(ptr %haystack, ptr %needle) {
 entry:
   %haystack.addr = alloca ptr, align 8
-  store ptr %haystack, ptr %haystack.addr
   %needle.addr = alloca ptr, align 8
-  store ptr %needle, ptr %needle.addr
   %sc_slot760 = alloca i1, align 1
+  %p766 = alloca ptr, align 8
+  %p766_own = alloca i64, align 8
+  store ptr %haystack, ptr %haystack.addr
+  store ptr %needle, ptr %needle.addr
   %haystack_val761 = load ptr, ptr %haystack.addr
   %cmp762 = icmp eq ptr %haystack_val761, null
   store i1 %cmp762, ptr %sc_slot760
@@ -2193,8 +2185,6 @@ if_else271:
   br label %if_end272
 
 if_end272:
-  %p766 = alloca ptr, align 8
-  %p766_own = alloca i64, align 8
   store i64 0, ptr %p766_own
   %haystack_val767 = load ptr, ptr %haystack.addr
   %needle_val768 = load ptr, ptr %needle.addr
@@ -2223,28 +2213,31 @@ if_end275:
 define ptr @ofs_str_upper(ptr %s) {
 entry:
   %s.addr = alloca ptr, align 8
+  %slen778 = alloca i64, align 8
+  %res781 = alloca ptr, align 8
+  %i785 = alloca i64, align 8
+  %c790 = alloca i64, align 8
+  %sc_slot794 = alloca i1, align 1
+  %p802 = alloca ptr, align 8
   store ptr %s, ptr %s.addr
   %s_val776 = load ptr, ptr %s.addr
   %cmp777 = icmp eq ptr %s_val776, null
   br i1 %cmp777, label %if_then276, label %if_else277
 
 if_then276:
-  ret ptr @str.12
+  ret ptr @str.0
 
 if_else277:
   br label %if_end278
 
 if_end278:
-  %slen778 = alloca i64, align 8
   %s_val779 = load ptr, ptr %s.addr
   %strlen780 = call i64 @ofs_str_len(ptr %s_val779)
   store i64 %strlen780, ptr %slen778
-  %res781 = alloca ptr, align 8
   %slen_val782 = load i64, ptr %slen778
   %op783 = add i64 %slen_val782, 1
   %call784 = call ptr @ofs_alloc(i64 %op783)
   store ptr %call784, ptr %res781
-  %i785 = alloca i64, align 8
   store i64 0, ptr %i785
   br label %while_cond279
 
@@ -2255,14 +2248,11 @@ while_cond279:
   br i1 %cmp788, label %while_body280, label %while_end281
 
 while_body280:
-  %loop_stk789 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %c790 = alloca i64, align 8
   %s_val791 = load ptr, ptr %s.addr
   %i_val792 = load i64, ptr %i785
   %call793 = call i64 @ofs_str_char_at(ptr %s_val791, i64 %i_val792)
   store i64 %call793, ptr %c790
-  %sc_slot794 = alloca i1, align 1
   %c_val795 = load i64, ptr %c790
   %cmp796 = icmp sge i64 %c_val795, 97
   store i1 %cmp796, ptr %sc_slot794
@@ -2288,7 +2278,6 @@ if_else285:
   br label %if_end286
 
 if_end286:
-  %p802 = alloca ptr, align 8
   %res_val803 = load ptr, ptr %res781
   %cast804 = ptrtoint ptr %res_val803 to i64
   %i_val805 = load i64, ptr %i785
@@ -2302,7 +2291,6 @@ if_end286:
   %post_old811 = load i64, ptr %i785
   %post_new812 = add i64 %post_old811, 1
   store i64 %post_new812, ptr %i785
-  call void @llvm.stackrestore(ptr %loop_stk789)
   br label %while_cond279
 
 while_end281:
@@ -2313,28 +2301,31 @@ while_end281:
 define ptr @ofs_str_lower(ptr %s) {
 entry:
   %s.addr = alloca ptr, align 8
+  %slen816 = alloca i64, align 8
+  %res819 = alloca ptr, align 8
+  %i823 = alloca i64, align 8
+  %c828 = alloca i64, align 8
+  %sc_slot832 = alloca i1, align 1
+  %p840 = alloca ptr, align 8
   store ptr %s, ptr %s.addr
   %s_val814 = load ptr, ptr %s.addr
   %cmp815 = icmp eq ptr %s_val814, null
   br i1 %cmp815, label %if_then287, label %if_else288
 
 if_then287:
-  ret ptr @str.12
+  ret ptr @str.0
 
 if_else288:
   br label %if_end289
 
 if_end289:
-  %slen816 = alloca i64, align 8
   %s_val817 = load ptr, ptr %s.addr
   %strlen818 = call i64 @ofs_str_len(ptr %s_val817)
   store i64 %strlen818, ptr %slen816
-  %res819 = alloca ptr, align 8
   %slen_val820 = load i64, ptr %slen816
   %op821 = add i64 %slen_val820, 1
   %call822 = call ptr @ofs_alloc(i64 %op821)
   store ptr %call822, ptr %res819
-  %i823 = alloca i64, align 8
   store i64 0, ptr %i823
   br label %while_cond290
 
@@ -2345,14 +2336,11 @@ while_cond290:
   br i1 %cmp826, label %while_body291, label %while_end292
 
 while_body291:
-  %loop_stk827 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %c828 = alloca i64, align 8
   %s_val829 = load ptr, ptr %s.addr
   %i_val830 = load i64, ptr %i823
   %call831 = call i64 @ofs_str_char_at(ptr %s_val829, i64 %i_val830)
   store i64 %call831, ptr %c828
-  %sc_slot832 = alloca i1, align 1
   %c_val833 = load i64, ptr %c828
   %cmp834 = icmp sge i64 %c_val833, 65
   store i1 %cmp834, ptr %sc_slot832
@@ -2378,7 +2366,6 @@ if_else296:
   br label %if_end297
 
 if_end297:
-  %p840 = alloca ptr, align 8
   %res_val841 = load ptr, ptr %res819
   %cast842 = ptrtoint ptr %res_val841 to i64
   %i_val843 = load i64, ptr %i823
@@ -2392,7 +2379,6 @@ if_end297:
   %post_old849 = load i64, ptr %i823
   %post_new850 = add i64 %post_old849, 1
   store i64 %post_new850, ptr %i823
-  call void @llvm.stackrestore(ptr %loop_stk827)
   br label %while_cond290
 
 while_end292:
@@ -2403,29 +2389,33 @@ while_end292:
 define ptr @ofs_stone_to_obsidian(i64 %v) {
 entry:
   %v.addr = alloca i64, align 8
-  store i64 %v, ptr %v.addr
   %buf852 = alloca ptr, align 8
+  %base854 = alloca i64, align 8
+  %pos857 = alloca i64, align 8
+  %pz860 = alloca ptr, align 8
+  %n865 = alloca i64, align 8
+  %neg867 = alloca i32, align 8
+  %p0874 = alloca ptr, align 8
+  %d882 = alloca i64, align 8
+  %pd891 = alloca ptr, align 8
+  %pm904 = alloca ptr, align 8
+  store i64 %v, ptr %v.addr
   %call853 = call ptr @ofs_alloc(i64 32)
   store ptr %call853, ptr %buf852
-  %base854 = alloca i64, align 8
   %buf_val855 = load ptr, ptr %buf852
   %cast856 = ptrtoint ptr %buf_val855 to i64
   store i64 %cast856, ptr %base854
-  %pos857 = alloca i64, align 8
   %base_val858 = load i64, ptr %base854
   %op859 = add i64 %base_val858, 31
   store i64 %op859, ptr %pos857
-  %pz860 = alloca ptr, align 8
   %pos_val861 = load i64, ptr %pos857
   %cast862 = inttoptr i64 %pos_val861 to ptr
   store ptr %cast862, ptr %pz860
   %pz_val863 = load ptr, ptr %pz860
   %cast864 = trunc i64 0 to i8
   store i8 %cast864, ptr %pz_val863
-  %n865 = alloca i64, align 8
   %v_val866 = load i64, ptr %v.addr
   store i64 %v_val866, ptr %n865
-  %neg867 = alloca i32, align 8
   store i32 0, ptr %neg867
   %n_val868 = load i64, ptr %n865
   %cmp869 = icmp slt i64 %n_val868, 0
@@ -2447,7 +2437,6 @@ if_then301:
   %pos_val872 = load i64, ptr %pos857
   %op873 = sub i64 %pos_val872, 1
   store i64 %op873, ptr %pos857
-  %p0874 = alloca ptr, align 8
   %pos_val875 = load i64, ptr %pos857
   %cast876 = inttoptr i64 %pos_val875 to ptr
   store ptr %cast876, ptr %p0874
@@ -2465,9 +2454,7 @@ while_cond304:
   br i1 %cmp880, label %while_body305, label %while_end306
 
 while_body305:
-  %loop_stk881 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %d882 = alloca i64, align 8
   %n_val883 = load i64, ptr %n865
   %op884 = srem i64 %n_val883, 10
   store i64 %op884, ptr %d882
@@ -2488,7 +2475,6 @@ if_end309:
   %pos_val889 = load i64, ptr %pos857
   %op890 = sub i64 %pos_val889, 1
   store i64 %op890, ptr %pos857
-  %pd891 = alloca ptr, align 8
   %pos_val892 = load i64, ptr %pos857
   %cast893 = inttoptr i64 %pos_val892 to ptr
   store ptr %cast893, ptr %pd891
@@ -2500,7 +2486,6 @@ if_end309:
   %n_val898 = load i64, ptr %n865
   %op899 = sdiv i64 %n_val898, 10
   store i64 %op899, ptr %n865
-  call void @llvm.stackrestore(ptr %loop_stk881)
   br label %while_cond304
 
 while_end306:
@@ -2515,7 +2500,6 @@ if_then310:
   %pos_val902 = load i64, ptr %pos857
   %op903 = sub i64 %pos_val902, 1
   store i64 %op903, ptr %pos857
-  %pm904 = alloca ptr, align 8
   %pos_val905 = load i64, ptr %pos857
   %cast906 = inttoptr i64 %pos_val905 to ptr
   store ptr %cast906, ptr %pm904
@@ -2536,14 +2520,20 @@ if_end312:
 define ptr @ofs_crystal_to_obsidian(double %v) {
 entry:
   %v.addr = alloca double, align 8
-  store double %v, ptr %v.addr
   %buf911 = alloca ptr, align 8
+  %slen916 = alloca i64, align 8
+  %has_special921 = alloca i32, align 8
+  %i922 = alloca i64, align 8
+  %c927 = alloca i64, align 8
+  %pd946 = alloca ptr, align 8
+  %pz954 = alloca ptr, align 8
+  %pn963 = alloca ptr, align 8
+  store double %v, ptr %v.addr
   %call912 = call ptr @ofs_alloc(i64 64)
   store ptr %call912, ptr %buf911
   %buf_val913 = load ptr, ptr %buf911
   %v_val914 = load double, ptr %v.addr
   %call915 = call i64 (ptr, i64, ptr, ...) @snprintf(ptr %buf_val913, i64 64, ptr @str.13, double %v_val914)
-  %slen916 = alloca i64, align 8
   %buf_val917 = load ptr, ptr %buf911
   %strlen918 = call i64 @ofs_str_len(ptr %buf_val917)
   store i64 %strlen918, ptr %slen916
@@ -2552,9 +2542,7 @@ entry:
   br i1 %cmp920, label %if_then313, label %if_else314
 
 if_then313:
-  %has_special921 = alloca i32, align 8
   store i32 0, ptr %has_special921
-  %i922 = alloca i64, align 8
   store i64 0, ptr %i922
   br label %while_cond316
 
@@ -2565,9 +2553,7 @@ while_cond316:
   br i1 %cmp925, label %while_body317, label %while_end318
 
 while_body317:
-  %loop_stk926 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %c927 = alloca i64, align 8
   %buf_val928 = load ptr, ptr %buf911
   %i_val929 = load i64, ptr %i922
   %call930 = call i64 @ofs_str_char_at_known(ptr %buf_val928, i64 %i_val929)
@@ -2635,7 +2621,6 @@ if_end333:
   %post_old941 = load i64, ptr %i922
   %post_new942 = add i64 %post_old941, 1
   store i64 %post_new942, ptr %i922
-  call void @llvm.stackrestore(ptr %loop_stk926)
   br label %while_cond316
 
 while_end318:
@@ -2645,7 +2630,6 @@ while_end318:
   br i1 %not945, label %if_then334, label %if_else335
 
 if_then334:
-  %pd946 = alloca ptr, align 8
   %buf_val947 = load ptr, ptr %buf911
   %cast948 = ptrtoint ptr %buf_val947 to i64
   %slen_val949 = load i64, ptr %slen916
@@ -2655,7 +2639,6 @@ if_then334:
   %pd_val952 = load ptr, ptr %pd946
   %cast953 = trunc i64 46 to i8
   store i8 %cast953, ptr %pd_val952
-  %pz954 = alloca ptr, align 8
   %buf_val955 = load ptr, ptr %buf911
   %cast956 = ptrtoint ptr %buf_val955 to i64
   %slen_val957 = load i64, ptr %slen916
@@ -2666,7 +2649,6 @@ if_then334:
   %pz_val961 = load ptr, ptr %pz954
   %cast962 = trunc i64 48 to i8
   store i8 %cast962, ptr %pz_val961
-  %pn963 = alloca ptr, align 8
   %buf_val964 = load ptr, ptr %buf911
   %cast965 = ptrtoint ptr %buf_val964 to i64
   %slen_val966 = load i64, ptr %slen916
@@ -2736,8 +2718,8 @@ if_end342:
 define i64 @facet__len(ptr %s) {
 entry:
   %s.addr = alloca ptr, align 8
-  store ptr %s, ptr %s.addr
   %s.addr_own = alloca i64, align 8
+  store ptr %s, ptr %s.addr
   store i64 0, ptr %s.addr_own
   %s_val981 = load ptr, ptr %s.addr
   %strlen982 = call i64 @ofs_str_len(ptr %s_val981)
@@ -2750,8 +2732,8 @@ entry:
 define i64 @facet__char_at(ptr %s, i64 %idx) {
 entry:
   %s.addr = alloca ptr, align 8
-  store ptr %s, ptr %s.addr
   %idx.addr = alloca i64, align 8
+  store ptr %s, ptr %s.addr
   store i64 %idx, ptr %idx.addr
   %s_val985 = load ptr, ptr %s.addr
   %idx_val986 = load i64, ptr %idx.addr
@@ -2762,12 +2744,12 @@ entry:
 define i32 @facet__eq(ptr %a, ptr %b) {
 entry:
   %a.addr = alloca ptr, align 8
-  store ptr %a, ptr %a.addr
   %a.addr_own = alloca i64, align 8
-  store i64 0, ptr %a.addr_own
   %b.addr = alloca ptr, align 8
-  store ptr %b, ptr %b.addr
   %b.addr_own = alloca i64, align 8
+  store ptr %a, ptr %a.addr
+  store i64 0, ptr %a.addr_own
+  store ptr %b, ptr %b.addr
   store i64 0, ptr %b.addr_own
   %a_val988 = load ptr, ptr %a.addr
   %b_val989 = load ptr, ptr %b.addr
@@ -2784,8 +2766,8 @@ entry:
 define ptr @facet__concat(ptr %a, ptr %b) {
 entry:
   %a.addr = alloca ptr, align 8
-  store ptr %a, ptr %a.addr
   %b.addr = alloca ptr, align 8
+  store ptr %a, ptr %a.addr
   store ptr %b, ptr %b.addr
   %a_val995 = load ptr, ptr %a.addr
   %b_val996 = load ptr, ptr %b.addr
@@ -2796,10 +2778,10 @@ entry:
 define ptr @facet__substr(ptr %s, i64 %start, i64 %count) {
 entry:
   %s.addr = alloca ptr, align 8
-  store ptr %s, ptr %s.addr
   %start.addr = alloca i64, align 8
-  store i64 %start, ptr %start.addr
   %count.addr = alloca i64, align 8
+  store ptr %s, ptr %s.addr
+  store i64 %start, ptr %start.addr
   store i64 %count, ptr %count.addr
   %s_val998 = load ptr, ptr %s.addr
   %start_val999 = load i64, ptr %start.addr
@@ -2811,8 +2793,8 @@ entry:
 define i32 @facet__contains(ptr %haystack, ptr %needle) {
 entry:
   %haystack.addr = alloca ptr, align 8
-  store ptr %haystack, ptr %haystack.addr
   %needle.addr = alloca ptr, align 8
+  store ptr %haystack, ptr %haystack.addr
   store ptr %needle, ptr %needle.addr
   %haystack_val1002 = load ptr, ptr %haystack.addr
   %needle_val1003 = load ptr, ptr %needle.addr
@@ -2877,8 +2859,8 @@ entry:
 define void @_store_stone(ptr %p, i64 %v) {
 entry:
   %p.addr = alloca ptr, align 8
-  store ptr %p, ptr %p.addr
   %v.addr = alloca i64, align 8
+  store ptr %p, ptr %p.addr
   store i64 %v, ptr %v.addr
   %p_val1017 = load ptr, ptr %p.addr
   %v_val1018 = load i64, ptr %v.addr
@@ -2922,8 +2904,8 @@ if_end345:
 define void @ofs_array_oob(i64 %idx, i64 %len) {
 entry:
   %idx.addr = alloca i64, align 8
-  store i64 %idx, ptr %idx.addr
   %len.addr = alloca i64, align 8
+  store i64 %idx, ptr %idx.addr
   store i64 %len, ptr %len.addr
   %call1027 = call i64 @write(i64 2, ptr @str.15, i64 12)
   %idx_val1028 = load i64, ptr %idx.addr
@@ -2939,8 +2921,8 @@ entry:
 define void @ofs_array_fail(ptr %msg, i64 %n) {
 entry:
   %msg.addr = alloca ptr, align 8
-  store ptr %msg, ptr %msg.addr
   %n.addr = alloca i64, align 8
+  store ptr %msg, ptr %msg.addr
   store i64 %n, ptr %n.addr
   %call1032 = call i64 @write(i64 2, ptr @str.18, i64 5)
   %msg_val1033 = load ptr, ptr %msg.addr
@@ -2954,8 +2936,13 @@ entry:
 define ptr @ofs_array_new(i64 %initial_cap, i64 %elem_size) {
 entry:
   %initial_cap.addr = alloca i64, align 8
-  store i64 %initial_cap, ptr %initial_cap.addr
   %elem_size.addr = alloca i64, align 8
+  %arr1041 = alloca ptr, align 8
+  %data1047 = alloca i64, align 8
+  %p11051 = alloca ptr, align 8
+  %p21054 = alloca ptr, align 8
+  %p31057 = alloca ptr, align 8
+  store i64 %initial_cap, ptr %initial_cap.addr
   store i64 %elem_size, ptr %elem_size.addr
   %initial_cap_val1037 = load i64, ptr %initial_cap.addr
   %cmp1038 = icmp sle i64 %initial_cap_val1037, 0
@@ -2981,27 +2968,22 @@ if_else350:
   br label %if_end351
 
 if_end351:
-  %arr1041 = alloca ptr, align 8
   %initial_cap_val1042 = load i64, ptr %initial_cap.addr
   %elem_size_val1043 = load i64, ptr %elem_size.addr
   %op1044 = mul i64 %initial_cap_val1042, %elem_size_val1043
   %op1045 = add i64 32, %op1044
   %call1046 = call ptr @ofs_alloc(i64 %op1045)
   store ptr %call1046, ptr %arr1041
-  %data1047 = alloca i64, align 8
   %arr_val1048 = load ptr, ptr %arr1041
   %cast1049 = ptrtoint ptr %arr_val1048 to i64
   %op1050 = add i64 %cast1049, 32
   store i64 %op1050, ptr %data1047
-  %p11051 = alloca ptr, align 8
   %arr_val1052 = load ptr, ptr %arr1041
   %fault_step1053 = getelementptr inbounds i64, ptr %arr_val1052, i64 1
   store ptr %fault_step1053, ptr %p11051
-  %p21054 = alloca ptr, align 8
   %arr_val1055 = load ptr, ptr %arr1041
   %fault_step1056 = getelementptr inbounds i64, ptr %arr_val1055, i64 2
   store ptr %fault_step1056, ptr %p21054
-  %p31057 = alloca ptr, align 8
   %arr_val1058 = load ptr, ptr %arr1041
   %fault_step1059 = getelementptr inbounds i64, ptr %arr_val1058, i64 3
   store ptr %fault_step1059, ptr %p31057
@@ -3023,6 +3005,8 @@ if_end351:
 define void @ofs_array_free(ptr %arr) {
 entry:
   %arr.addr = alloca ptr, align 8
+  %d1070 = alloca i64, align 8
+  %sc_slot1073 = alloca i1, align 1
   store ptr %arr, ptr %arr.addr
   %arr_val1068 = load ptr, ptr %arr.addr
   %cmp1069 = icmp eq ptr %arr_val1068, null
@@ -3035,12 +3019,10 @@ if_else353:
   br label %if_end354
 
 if_end354:
-  %d1070 = alloca i64, align 8
   store i64 0, ptr %d1070
   %arr_val1071 = load ptr, ptr %arr.addr
   %deref1072 = load i64, ptr %arr_val1071
   store i64 %deref1072, ptr %d1070
-  %sc_slot1073 = alloca i1, align 1
   %d_val1074 = load i64, ptr %d1070
   %cmp1075 = icmp ne i64 %d_val1074, 0
   store i1 %cmp1075, ptr %sc_slot1073
@@ -3077,6 +3059,7 @@ if_end359:
 define i64 @ofs_array_len(ptr %arr) {
 entry:
   %arr.addr = alloca ptr, align 8
+  %p11087 = alloca ptr, align 8
   store ptr %arr, ptr %arr.addr
   %arr_val1085 = load ptr, ptr %arr.addr
   %cmp1086 = icmp eq ptr %arr_val1085, null
@@ -3089,7 +3072,6 @@ if_else361:
   br label %if_end362
 
 if_end362:
-  %p11087 = alloca ptr, align 8
   %arr_val1088 = load ptr, ptr %arr.addr
   %fault_step1089 = getelementptr inbounds i64, ptr %arr_val1088, i64 1
   store ptr %fault_step1089, ptr %p11087
@@ -3101,6 +3083,7 @@ if_end362:
 define i64 @ofs_array_cap(ptr %arr) {
 entry:
   %arr.addr = alloca ptr, align 8
+  %p21094 = alloca ptr, align 8
   store ptr %arr, ptr %arr.addr
   %arr_val1092 = load ptr, ptr %arr.addr
   %cmp1093 = icmp eq ptr %arr_val1092, null
@@ -3113,7 +3096,6 @@ if_else364:
   br label %if_end365
 
 if_end365:
-  %p21094 = alloca ptr, align 8
   %arr_val1095 = load ptr, ptr %arr.addr
   %fault_step1096 = getelementptr inbounds i64, ptr %arr_val1095, i64 2
   store ptr %fault_step1096, ptr %p21094
@@ -3125,6 +3107,7 @@ if_end365:
 define i64 @ofs_array_elem_size(ptr %arr) {
 entry:
   %arr.addr = alloca ptr, align 8
+  %p31101 = alloca ptr, align 8
   store ptr %arr, ptr %arr.addr
   %arr_val1099 = load ptr, ptr %arr.addr
   %cmp1100 = icmp eq ptr %arr_val1099, null
@@ -3137,7 +3120,6 @@ if_else367:
   br label %if_end368
 
 if_end368:
-  %p31101 = alloca ptr, align 8
   %arr_val1102 = load ptr, ptr %arr.addr
   %fault_step1103 = getelementptr inbounds i64, ptr %arr_val1102, i64 3
   store ptr %fault_step1103, ptr %p31101
@@ -3149,6 +3131,7 @@ if_end368:
 define ptr @ofs_array_data(ptr %arr) {
 entry:
   %arr.addr = alloca ptr, align 8
+  %d1108 = alloca i64, align 8
   store ptr %arr, ptr %arr.addr
   %arr_val1106 = load ptr, ptr %arr.addr
   %cmp1107 = icmp eq ptr %arr_val1106, null
@@ -3161,7 +3144,6 @@ if_else370:
   br label %if_end371
 
 if_end371:
-  %d1108 = alloca i64, align 8
   store i64 0, ptr %d1108
   %arr_val1109 = load ptr, ptr %arr.addr
   %deref1110 = load i64, ptr %arr_val1109
@@ -3174,8 +3156,22 @@ if_end371:
 define void @ofs_array_push(ptr %arr, ptr %elem) {
 entry:
   %arr.addr = alloca ptr, align 8
-  store ptr %arr, ptr %arr.addr
   %elem.addr = alloca ptr, align 8
+  %p11115 = alloca ptr, align 8
+  %p21118 = alloca ptr, align 8
+  %p31121 = alloca ptr, align 8
+  %cur_len1124 = alloca i64, align 8
+  %cur_cap1125 = alloca i64, align 8
+  %esz1126 = alloca i64, align 8
+  %cur_data1127 = alloca i64, align 8
+  %new_cap1139 = alloca i64, align 8
+  %new_data1144 = alloca ptr, align 8
+  %sc_slot1150 = alloca i1, align 1
+  %sc_slot1163 = alloca i1, align 1
+  %dest1180 = alloca i64, align 8
+  %dp1188 = alloca ptr, align 8
+  %ev1191 = alloca i64, align 8
+  store ptr %arr, ptr %arr.addr
   store ptr %elem, ptr %elem.addr
   %arr_val1113 = load ptr, ptr %arr.addr
   %cmp1114 = icmp eq ptr %arr_val1113, null
@@ -3188,25 +3184,18 @@ if_else373:
   br label %if_end374
 
 if_end374:
-  %p11115 = alloca ptr, align 8
   %arr_val1116 = load ptr, ptr %arr.addr
   %fault_step1117 = getelementptr inbounds i64, ptr %arr_val1116, i64 1
   store ptr %fault_step1117, ptr %p11115
-  %p21118 = alloca ptr, align 8
   %arr_val1119 = load ptr, ptr %arr.addr
   %fault_step1120 = getelementptr inbounds i64, ptr %arr_val1119, i64 2
   store ptr %fault_step1120, ptr %p21118
-  %p31121 = alloca ptr, align 8
   %arr_val1122 = load ptr, ptr %arr.addr
   %fault_step1123 = getelementptr inbounds i64, ptr %arr_val1122, i64 3
   store ptr %fault_step1123, ptr %p31121
-  %cur_len1124 = alloca i64, align 8
   store i64 0, ptr %cur_len1124
-  %cur_cap1125 = alloca i64, align 8
   store i64 0, ptr %cur_cap1125
-  %esz1126 = alloca i64, align 8
   store i64 0, ptr %esz1126
-  %cur_data1127 = alloca i64, align 8
   store i64 0, ptr %cur_data1127
   %p1_val1128 = load ptr, ptr %p11115
   %deref1129 = load i64, ptr %p1_val1128
@@ -3226,7 +3215,6 @@ if_end374:
   br i1 %cmp1138, label %if_then375, label %if_else376
 
 if_then375:
-  %new_cap1139 = alloca i64, align 8
   %cur_cap_val1140 = load i64, ptr %cur_cap1125
   %op1141 = mul i64 %cur_cap_val1140, 2
   store i64 %op1141, ptr %new_cap1139
@@ -3242,14 +3230,12 @@ if_else379:
   br label %if_end380
 
 if_end380:
-  %new_data1144 = alloca ptr, align 8
   %arr_val1145 = load ptr, ptr %arr.addr
   %new_cap_val1146 = load i64, ptr %new_cap1139
   %esz_val1147 = load i64, ptr %esz1126
   %op1148 = mul i64 %new_cap_val1146, %esz_val1147
   %call1149 = call ptr @__ofs_alloc_like(ptr %arr_val1145, i64 %op1148)
   store ptr %call1149, ptr %new_data1144
-  %sc_slot1150 = alloca i1, align 1
   %cur_len_val1151 = load i64, ptr %cur_len1124
   %cmp1152 = icmp sgt i64 %cur_len_val1151, 0
   store i1 %cmp1152, ptr %sc_slot1150
@@ -3279,7 +3265,6 @@ if_else384:
   br label %if_end385
 
 if_end385:
-  %sc_slot1163 = alloca i1, align 1
   %cur_data_val1164 = load i64, ptr %cur_data1127
   %cmp1165 = icmp ne i64 %cur_data_val1164, 0
   store i1 %cmp1165, ptr %sc_slot1163
@@ -3323,7 +3308,6 @@ if_else376:
   br label %if_end377
 
 if_end377:
-  %dest1180 = alloca i64, align 8
   %cur_data_val1181 = load i64, ptr %cur_data1127
   %cur_len_val1182 = load i64, ptr %cur_len1124
   %esz_val1183 = load i64, ptr %esz1126
@@ -3335,11 +3319,9 @@ if_end377:
   br i1 %cmp1187, label %if_then391, label %if_else392
 
 if_then391:
-  %dp1188 = alloca ptr, align 8
   %dest_val1189 = load i64, ptr %dest1180
   %cast1190 = inttoptr i64 %dest_val1189 to ptr
   store ptr %cast1190, ptr %dp1188
-  %ev1191 = alloca i64, align 8
   store i64 0, ptr %ev1191
   %elem_val1192 = load ptr, ptr %elem.addr
   %deref1193 = load i64, ptr %elem_val1192
@@ -3368,8 +3350,15 @@ if_end393:
 define ptr @ofs_array_get(ptr %arr, i64 %idx) {
 entry:
   %arr.addr = alloca ptr, align 8
-  store ptr %arr, ptr %arr.addr
   %idx.addr = alloca i64, align 8
+  %p11206 = alloca ptr, align 8
+  %p31209 = alloca ptr, align 8
+  %cur_len1212 = alloca i64, align 8
+  %esz1213 = alloca i64, align 8
+  %cur_data1214 = alloca i64, align 8
+  %sc_slot1221 = alloca i1, align 1
+  %ptr1230 = alloca i64, align 8
+  store ptr %arr, ptr %arr.addr
   store i64 %idx, ptr %idx.addr
   %arr_val1204 = load ptr, ptr %arr.addr
   %cmp1205 = icmp eq ptr %arr_val1204, null
@@ -3383,19 +3372,14 @@ if_else395:
   br label %if_end396
 
 if_end396:
-  %p11206 = alloca ptr, align 8
   %arr_val1207 = load ptr, ptr %arr.addr
   %fault_step1208 = getelementptr inbounds i64, ptr %arr_val1207, i64 1
   store ptr %fault_step1208, ptr %p11206
-  %p31209 = alloca ptr, align 8
   %arr_val1210 = load ptr, ptr %arr.addr
   %fault_step1211 = getelementptr inbounds i64, ptr %arr_val1210, i64 3
   store ptr %fault_step1211, ptr %p31209
-  %cur_len1212 = alloca i64, align 8
   store i64 0, ptr %cur_len1212
-  %esz1213 = alloca i64, align 8
   store i64 0, ptr %esz1213
-  %cur_data1214 = alloca i64, align 8
   store i64 0, ptr %cur_data1214
   %p1_val1215 = load ptr, ptr %p11206
   %deref1216 = load i64, ptr %p1_val1215
@@ -3406,7 +3390,6 @@ if_end396:
   %arr_val1219 = load ptr, ptr %arr.addr
   %deref1220 = load i64, ptr %arr_val1219
   store i64 %deref1220, ptr %cur_data1214
-  %sc_slot1221 = alloca i1, align 1
   %idx_val1222 = load i64, ptr %idx.addr
   %cmp1223 = icmp slt i64 %idx_val1222, 0
   store i1 %cmp1223, ptr %sc_slot1221
@@ -3433,7 +3416,6 @@ if_else400:
   br label %if_end401
 
 if_end401:
-  %ptr1230 = alloca i64, align 8
   %cur_data_val1231 = load i64, ptr %cur_data1214
   %idx_val1232 = load i64, ptr %idx.addr
   %esz_val1233 = load i64, ptr %esz1213
@@ -3448,10 +3430,17 @@ if_end401:
 define void @ofs_array_set(ptr %arr, i64 %idx, ptr %elem) {
 entry:
   %arr.addr = alloca ptr, align 8
-  store ptr %arr, ptr %arr.addr
   %idx.addr = alloca i64, align 8
-  store i64 %idx, ptr %idx.addr
   %elem.addr = alloca ptr, align 8
+  %p11240 = alloca ptr, align 8
+  %p31243 = alloca ptr, align 8
+  %cur_len1246 = alloca i64, align 8
+  %esz1247 = alloca i64, align 8
+  %cur_data1248 = alloca i64, align 8
+  %sc_slot1255 = alloca i1, align 1
+  %ptr1264 = alloca i64, align 8
+  store ptr %arr, ptr %arr.addr
+  store i64 %idx, ptr %idx.addr
   store ptr %elem, ptr %elem.addr
   %arr_val1238 = load ptr, ptr %arr.addr
   %cmp1239 = icmp eq ptr %arr_val1238, null
@@ -3465,19 +3454,14 @@ if_else403:
   br label %if_end404
 
 if_end404:
-  %p11240 = alloca ptr, align 8
   %arr_val1241 = load ptr, ptr %arr.addr
   %fault_step1242 = getelementptr inbounds i64, ptr %arr_val1241, i64 1
   store ptr %fault_step1242, ptr %p11240
-  %p31243 = alloca ptr, align 8
   %arr_val1244 = load ptr, ptr %arr.addr
   %fault_step1245 = getelementptr inbounds i64, ptr %arr_val1244, i64 3
   store ptr %fault_step1245, ptr %p31243
-  %cur_len1246 = alloca i64, align 8
   store i64 0, ptr %cur_len1246
-  %esz1247 = alloca i64, align 8
   store i64 0, ptr %esz1247
-  %cur_data1248 = alloca i64, align 8
   store i64 0, ptr %cur_data1248
   %p1_val1249 = load ptr, ptr %p11240
   %deref1250 = load i64, ptr %p1_val1249
@@ -3488,7 +3472,6 @@ if_end404:
   %arr_val1253 = load ptr, ptr %arr.addr
   %deref1254 = load i64, ptr %arr_val1253
   store i64 %deref1254, ptr %cur_data1248
-  %sc_slot1255 = alloca i1, align 1
   %idx_val1256 = load i64, ptr %idx.addr
   %cmp1257 = icmp slt i64 %idx_val1256, 0
   store i1 %cmp1257, ptr %sc_slot1255
@@ -3515,7 +3498,6 @@ if_else408:
   br label %if_end409
 
 if_end409:
-  %ptr1264 = alloca i64, align 8
   %cur_data_val1265 = load i64, ptr %cur_data1248
   %idx_val1266 = load i64, ptr %idx.addr
   %esz_val1267 = load i64, ptr %esz1247
@@ -3533,6 +3515,13 @@ if_end409:
 define ptr @ofs_array_pop(ptr %arr) {
 entry:
   %arr.addr = alloca ptr, align 8
+  %p11277 = alloca ptr, align 8
+  %p31280 = alloca ptr, align 8
+  %cur_len1283 = alloca i64, align 8
+  %esz1284 = alloca i64, align 8
+  %cur_data1285 = alloca i64, align 8
+  %new_len1294 = alloca i64, align 8
+  %ptr1299 = alloca i64, align 8
   store ptr %arr, ptr %arr.addr
   %arr_val1275 = load ptr, ptr %arr.addr
   %cmp1276 = icmp eq ptr %arr_val1275, null
@@ -3546,19 +3535,14 @@ if_else411:
   br label %if_end412
 
 if_end412:
-  %p11277 = alloca ptr, align 8
   %arr_val1278 = load ptr, ptr %arr.addr
   %fault_step1279 = getelementptr inbounds i64, ptr %arr_val1278, i64 1
   store ptr %fault_step1279, ptr %p11277
-  %p31280 = alloca ptr, align 8
   %arr_val1281 = load ptr, ptr %arr.addr
   %fault_step1282 = getelementptr inbounds i64, ptr %arr_val1281, i64 3
   store ptr %fault_step1282, ptr %p31280
-  %cur_len1283 = alloca i64, align 8
   store i64 0, ptr %cur_len1283
-  %esz1284 = alloca i64, align 8
   store i64 0, ptr %esz1284
-  %cur_data1285 = alloca i64, align 8
   store i64 0, ptr %cur_data1285
   %p1_val1286 = load ptr, ptr %p11277
   %deref1287 = load i64, ptr %p1_val1286
@@ -3581,14 +3565,12 @@ if_else414:
   br label %if_end415
 
 if_end415:
-  %new_len1294 = alloca i64, align 8
   %cur_len_val1295 = load i64, ptr %cur_len1283
   %op1296 = sub i64 %cur_len_val1295, 1
   store i64 %op1296, ptr %new_len1294
   %p1_val1297 = load ptr, ptr %p11277
   %new_len_val1298 = load i64, ptr %new_len1294
   store i64 %new_len_val1298, ptr %p1_val1297
-  %ptr1299 = alloca i64, align 8
   %cur_data_val1300 = load i64, ptr %cur_data1285
   %new_len_val1301 = load i64, ptr %new_len1294
   %esz_val1302 = load i64, ptr %esz1284
@@ -3603,8 +3585,8 @@ if_end415:
 define ptr @matrix__create(i64 %initial_cap, i64 %elem_size) {
 entry:
   %initial_cap.addr = alloca i64, align 8
-  store i64 %initial_cap, ptr %initial_cap.addr
   %elem_size.addr = alloca i64, align 8
+  store i64 %initial_cap, ptr %initial_cap.addr
   store i64 %elem_size, ptr %elem_size.addr
   %initial_cap_val1307 = load i64, ptr %initial_cap.addr
   %elem_size_val1308 = load i64, ptr %elem_size.addr
@@ -3645,8 +3627,9 @@ entry:
 define void @matrix__push(ptr %arr, i64 %val) {
 entry:
   %arr.addr = alloca ptr, align 8
-  store ptr %arr, ptr %arr.addr
   %val.addr = alloca i64, align 8
+  %arr_push1333 = alloca i64, align 8
+  store ptr %arr, ptr %arr.addr
   store i64 %val, ptr %val.addr
   %arr_val1317 = load ptr, ptr %arr.addr
   %val_val1318 = load i64, ptr %val.addr
@@ -3675,7 +3658,6 @@ arr_fast419:
   br label %arr_end421
 
 arr_slow420:
-  %arr_push1333 = alloca i64, align 8
   store i64 %val_val1318, ptr %arr_push1333
   call void @ofs_array_push(ptr %arr_val1317, ptr %arr_push1333)
   br label %arr_end421
@@ -3687,8 +3669,8 @@ arr_end421:
 define i64 @matrix__get(ptr %arr, i64 %idx) {
 entry:
   %arr.addr = alloca ptr, align 8
-  store ptr %arr, ptr %arr.addr
   %idx.addr = alloca i64, align 8
+  store ptr %arr, ptr %arr.addr
   store i64 %idx, ptr %idx.addr
   %arr_val1334 = load ptr, ptr %arr.addr
   %idx_val1335 = load i64, ptr %idx.addr
@@ -3723,10 +3705,11 @@ arr_end425:
 define void @matrix__set(ptr %arr, i64 %idx, i64 %val) {
 entry:
   %arr.addr = alloca ptr, align 8
-  store ptr %arr, ptr %arr.addr
   %idx.addr = alloca i64, align 8
-  store i64 %idx, ptr %idx.addr
   %val.addr = alloca i64, align 8
+  %idx_set1362 = alloca i64, align 8
+  store ptr %arr, ptr %arr.addr
+  store i64 %idx, ptr %idx.addr
   store i64 %val, ptr %val.addr
   %arr_val1349 = load ptr, ptr %arr.addr
   %idx_val1350 = load i64, ptr %idx.addr
@@ -3751,7 +3734,6 @@ arr_fast427:
   br label %arr_end429
 
 arr_slow428:
-  %idx_set1362 = alloca i64, align 8
   store i64 %val_val1351, ptr %idx_set1362
   call void @ofs_array_set(ptr %arr_val1349, i64 %idx_val1350, ptr %idx_set1362)
   br label %arr_end429
@@ -3772,8 +3754,8 @@ entry:
 define void @echo_obsidian(ptr %s) {
 entry:
   %s.addr = alloca ptr, align 8
-  store ptr %s, ptr %s.addr
   %s.addr_own = alloca i64, align 8
+  store ptr %s, ptr %s.addr
   store i64 0, ptr %s.addr_own
   %s_val1365 = load ptr, ptr %s.addr
   %cmp1366 = icmp eq ptr %s_val1365, null
@@ -3798,9 +3780,9 @@ if_end433:
 define void @echo_stone(i64 %v) {
 entry:
   %v.addr = alloca i64, align 8
-  store i64 %v, ptr %v.addr
   %s1372 = alloca ptr, align 8
   %s1372_own = alloca i64, align 8
+  store i64 %v, ptr %v.addr
   store i64 0, ptr %s1372_own
   %v_val1373 = load i64, ptr %v.addr
   %stone_to_str1374 = call ptr @ofs_stone_to_obsidian(i64 %v_val1373)
@@ -3816,9 +3798,9 @@ entry:
 define void @echo_crystal(double %v) {
 entry:
   %v.addr = alloca double, align 8
-  store double %v, ptr %v.addr
   %s1378 = alloca ptr, align 8
   %s1378_own = alloca i64, align 8
+  store double %v, ptr %v.addr
   store i64 0, ptr %s1378_own
   %v_val1379 = load double, ptr %v.addr
   %call1380 = call ptr @ofs_crystal_to_obsidian(double %v_val1379)
@@ -3880,8 +3862,8 @@ if_end439:
 define void @echo_stone_nn(i64 %v) {
 entry:
   %v.addr = alloca i64, align 8
-  store i64 %v, ptr %v.addr
   %s1393 = alloca ptr, align 8
+  store i64 %v, ptr %v.addr
   %v_val1394 = load i64, ptr %v.addr
   %stone_to_str1395 = call ptr @ofs_stone_to_obsidian(i64 %v_val1394)
   store ptr %stone_to_str1395, ptr %s1393
@@ -3893,8 +3875,8 @@ entry:
 define void @echo_crystal_nn(double %v) {
 entry:
   %v.addr = alloca double, align 8
-  store double %v, ptr %v.addr
   %s1397 = alloca ptr, align 8
+  store double %v, ptr %v.addr
   %v_val1398 = load double, ptr %v.addr
   %call1399 = call ptr @ofs_crystal_to_obsidian(double %v_val1398)
   store ptr %call1399, ptr %s1397
@@ -3906,11 +3888,13 @@ entry:
 define void @ofs_echo_color(ptr %ansi, ptr %text) {
 entry:
   %ansi.addr = alloca ptr, align 8
-  store ptr %ansi, ptr %ansi.addr
   %text.addr = alloca ptr, align 8
-  store ptr %text, ptr %text.addr
   %c1401 = alloca ptr, align 8
   %c1401_own = alloca i64, align 8
+  %t1407 = alloca ptr, align 8
+  %t1407_own = alloca i64, align 8
+  store ptr %ansi, ptr %ansi.addr
+  store ptr %text, ptr %text.addr
   store i64 0, ptr %c1401_own
   %ansi_val1402 = load ptr, ptr %ansi.addr
   store ptr %ansi_val1402, ptr %c1401
@@ -3930,8 +3914,6 @@ if_else441:
   br label %if_end442
 
 if_end442:
-  %t1407 = alloca ptr, align 8
-  %t1407_own = alloca i64, align 8
   store i64 0, ptr %t1407_own
   %text_val1408 = load ptr, ptr %text.addr
   store ptr %text_val1408, ptr %t1407
@@ -3943,7 +3925,7 @@ if_then443:
   %own_old1411 = load ptr, ptr %t1407
   %own_flag1412 = load i64, ptr %t1407_own
   call void @ofs_str_release(ptr %own_old1411, i64 %own_flag1412)
-  store ptr @str.12, ptr %t1407
+  store ptr @str.0, ptr %t1407
   store i64 0, ptr %t1407_own
   br label %if_end445
 
@@ -3978,8 +3960,8 @@ entry:
 define void @outlet__println(ptr %s) {
 entry:
   %s.addr = alloca ptr, align 8
-  store ptr %s, ptr %s.addr
   %s.addr_own = alloca i64, align 8
+  store ptr %s, ptr %s.addr
   store i64 0, ptr %s.addr_own
   %s_val1422 = load ptr, ptr %s.addr
   call void @echo_obsidian(ptr %s_val1422)
@@ -4034,8 +4016,8 @@ entry:
 define void @outlet__color(ptr %ansi, ptr %text) {
 entry:
   %ansi.addr = alloca ptr, align 8
-  store ptr %ansi, ptr %ansi.addr
   %text.addr = alloca ptr, align 8
+  store ptr %ansi, ptr %ansi.addr
   store ptr %text, ptr %text.addr
   %ansi_val1429 = load ptr, ptr %ansi.addr
   %text_val1430 = load ptr, ptr %text.addr
@@ -4046,20 +4028,20 @@ entry:
 define ptr @ofs_getenv(ptr %name) {
 entry:
   %name.addr = alloca ptr, align 8
+  %v1433 = alloca ptr, align 8
+  %v1433_own = alloca i64, align 8
   store ptr %name, ptr %name.addr
   %name_val1431 = load ptr, ptr %name.addr
   %cmp1432 = icmp eq ptr %name_val1431, null
   br i1 %cmp1432, label %if_then446, label %if_else447
 
 if_then446:
-  ret ptr @str.12
+  ret ptr @str.0
 
 if_else447:
   br label %if_end448
 
 if_end448:
-  %v1433 = alloca ptr, align 8
-  %v1433_own = alloca i64, align 8
   store i64 0, ptr %v1433_own
   %name_val1434 = load ptr, ptr %name.addr
   %call1435 = call ptr @getenv(ptr %name_val1434)
@@ -4069,7 +4051,7 @@ if_end448:
   br i1 %cmp1437, label %if_then449, label %if_else450
 
 if_then449:
-  ret ptr @str.12
+  ret ptr @str.0
 
 if_else450:
   br label %if_end451
@@ -4082,8 +4064,9 @@ if_end451:
 define i64 @ofs_mod(i64 %a, i64 %b) {
 entry:
   %a.addr = alloca i64, align 8
-  store i64 %a, ptr %a.addr
   %b.addr = alloca i64, align 8
+  %r1441 = alloca i64, align 8
+  store i64 %a, ptr %a.addr
   store i64 %b, ptr %b.addr
   %b_val1439 = load i64, ptr %b.addr
   %cmp1440 = icmp eq i64 %b_val1439, 0
@@ -4097,7 +4080,6 @@ if_else453:
   br label %if_end454
 
 if_end454:
-  %r1441 = alloca i64, align 8
   %a_val1442 = load i64, ptr %a.addr
   %b_val1443 = load i64, ptr %b.addr
   %op1444 = srem i64 %a_val1442, %b_val1443
@@ -4166,8 +4148,8 @@ entry:
 define i64 @foundation__mod(i64 %a, i64 %b) {
 entry:
   %a.addr = alloca i64, align 8
-  store i64 %a, ptr %a.addr
   %b.addr = alloca i64, align 8
+  store i64 %a, ptr %a.addr
   store i64 %b, ptr %b.addr
   %a_val1460 = load i64, ptr %a.addr
   %b_val1461 = load i64, ptr %b.addr
@@ -4178,9 +4160,13 @@ entry:
 define i64 @pulse__now_ms() {
 entry:
   %ts1463 = alloca ptr, align 8
+  %res1465 = alloca i64, align 8
+  %s1470 = alloca i64, align 8
+  %sec1475 = alloca i64, align 8
+  %nsec1476 = alloca i64, align 8
+  %pnsec1479 = alloca ptr, align 8
   %call1464 = call ptr @ofs_alloc(i64 16)
   store ptr %call1464, ptr %ts1463
-  %res1465 = alloca i64, align 8
   %ts_val1466 = load ptr, ptr %ts1463
   %call1467 = call i64 @clock_gettime(i64 1, ptr %ts_val1466)
   store i64 %call1467, ptr %res1465
@@ -4189,7 +4175,6 @@ entry:
   br i1 %cmp1469, label %if_then461, label %if_else462
 
 if_then461:
-  %s1470 = alloca i64, align 8
   %call1471 = call i64 @time(ptr null)
   store i64 %call1471, ptr %s1470
   %ts_val1472 = load ptr, ptr %ts1463
@@ -4202,14 +4187,11 @@ if_else462:
   br label %if_end463
 
 if_end463:
-  %sec1475 = alloca i64, align 8
   store i64 0, ptr %sec1475
-  %nsec1476 = alloca i64, align 8
   store i64 0, ptr %nsec1476
   %ts_val1477 = load ptr, ptr %ts1463
   %deref1478 = load i64, ptr %ts_val1477
   store i64 %deref1478, ptr %sec1475
-  %pnsec1479 = alloca ptr, align 8
   %ts_val1480 = load ptr, ptr %ts1463
   %fault_step1481 = getelementptr inbounds i64, ptr %ts_val1480, i64 1
   store ptr %fault_step1481, ptr %pnsec1479
@@ -4256,10 +4238,10 @@ entry:
 define void @ofs_window_create(ptr %title, i64 %w, i64 %h) {
 entry:
   %title.addr = alloca ptr, align 8
-  store ptr %title, ptr %title.addr
   %w.addr = alloca i64, align 8
-  store i64 %w, ptr %w.addr
   %h.addr = alloca i64, align 8
+  store ptr %title, ptr %title.addr
+  store i64 %w, ptr %w.addr
   store i64 %h, ptr %h.addr
   %title_val1496 = load ptr, ptr %title.addr
   store ptr %title_val1496, ptr @_frame_title
@@ -4349,10 +4331,10 @@ entry:
 define void @frame__create(ptr %title, i64 %w, i64 %h) {
 entry:
   %title.addr = alloca ptr, align 8
-  store ptr %title, ptr %title.addr
   %w.addr = alloca i64, align 8
-  store i64 %w, ptr %w.addr
   %h.addr = alloca i64, align 8
+  store ptr %title, ptr %title.addr
+  store i64 %w, ptr %w.addr
   store i64 %h, ptr %h.addr
   %title_val1508 = load ptr, ptr %title.addr
   %w_val1509 = load i64, ptr %w.addr
@@ -4478,10 +4460,10 @@ entry:
 define ptr @prism__create(i64 %w, i64 %h) {
 entry:
   %w.addr = alloca i64, align 8
-  store i64 %w, ptr %w.addr
   %h.addr = alloca i64, align 8
-  store i64 %h, ptr %h.addr
   %sobj1536 = alloca %Surface, align 8
+  store i64 %w, ptr %w.addr
+  store i64 %h, ptr %h.addr
   store %Surface zeroinitializer, ptr %sobj1536
   %field_ptr1537 = getelementptr inbounds %Surface, ptr %sobj1536, i32 0, i32 0
   %w_val1538 = load i64, ptr %w.addr
@@ -4514,12 +4496,12 @@ entry:
 define i32 @prism__in_bounds(ptr %surf, i64 %x, i64 %y) {
 entry:
   %x.addr = alloca i64, align 8
-  store i64 %x, ptr %x.addr
   %y.addr = alloca i64, align 8
-  store i64 %y, ptr %y.addr
   %sc_slot1551 = alloca i1, align 1
   %sc_slot1552 = alloca i1, align 1
   %sc_slot1553 = alloca i1, align 1
+  store i64 %x, ptr %x.addr
+  store i64 %y, ptr %y.addr
   %x_val1554 = load i64, ptr %x.addr
   %cmp1555 = icmp sge i64 %x_val1554, 0
   store i1 %cmp1555, ptr %sc_slot1553
@@ -4566,15 +4548,16 @@ sc_end474:
 define void @prism__clear(ptr %surf, i64 %color) {
 entry:
   %color.addr = alloca i64, align 8
-  store i64 %color, ptr %color.addr
   %total1570 = alloca i64, align 8
+  %i1576 = alloca i64, align 8
+  %p1581 = alloca ptr, align 8
+  store i64 %color, ptr %color.addr
   %field_ptr1571 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
   %field1572 = load i64, ptr %field_ptr1571
   %field_ptr1573 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 1
   %field1574 = load i64, ptr %field_ptr1573
   %op1575 = mul i64 %field1572, %field1574
   store i64 %op1575, ptr %total1570
-  %i1576 = alloca i64, align 8
   store i64 0, ptr %i1576
   br label %while_cond479
 
@@ -4585,9 +4568,7 @@ while_cond479:
   br i1 %cmp1579, label %while_body480, label %while_end481
 
 while_body480:
-  %loop_stk1580 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %p1581 = alloca ptr, align 8
   %field_ptr1582 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
   %field1583 = load ptr, ptr %field_ptr1582
   %i_val1584 = load i64, ptr %i1576
@@ -4599,7 +4580,6 @@ while_body480:
   %post_old1588 = load i64, ptr %i1576
   %post_new1589 = add i64 %post_old1588, 1
   store i64 %post_new1589, ptr %i1576
-  call void @llvm.stackrestore(ptr %loop_stk1580)
   br label %while_cond479
 
 while_end481:
@@ -4609,10 +4589,12 @@ while_end481:
 define void @prism__set_pixel(ptr %surf, i64 %x, i64 %y, i64 %color) {
 entry:
   %x.addr = alloca i64, align 8
-  store i64 %x, ptr %x.addr
   %y.addr = alloca i64, align 8
-  store i64 %y, ptr %y.addr
   %color.addr = alloca i64, align 8
+  %idx1595 = alloca i64, align 8
+  %p1602 = alloca ptr, align 8
+  store i64 %x, ptr %x.addr
+  store i64 %y, ptr %y.addr
   store i64 %color, ptr %color.addr
   %x_val1590 = load i64, ptr %x.addr
   %y_val1591 = load i64, ptr %y.addr
@@ -4628,7 +4610,6 @@ if_else483:
   br label %if_end484
 
 if_end484:
-  %idx1595 = alloca i64, align 8
   %y_val1596 = load i64, ptr %y.addr
   %field_ptr1597 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
   %field1598 = load i64, ptr %field_ptr1597
@@ -4636,7 +4617,6 @@ if_end484:
   %x_val1600 = load i64, ptr %x.addr
   %op1601 = add i64 %op1599, %x_val1600
   store i64 %op1601, ptr %idx1595
-  %p1602 = alloca ptr, align 8
   %field_ptr1603 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
   %field1604 = load ptr, ptr %field_ptr1603
   %idx_val1605 = load i64, ptr %idx1595
@@ -4651,8 +4631,10 @@ if_end484:
 define i64 @prism__get_pixel(ptr %surf, i64 %x, i64 %y) {
 entry:
   %x.addr = alloca i64, align 8
-  store i64 %x, ptr %x.addr
   %y.addr = alloca i64, align 8
+  %idx1614 = alloca i64, align 8
+  %p1621 = alloca ptr, align 8
+  store i64 %x, ptr %x.addr
   store i64 %y, ptr %y.addr
   %x_val1609 = load i64, ptr %x.addr
   %y_val1610 = load i64, ptr %y.addr
@@ -4668,7 +4650,6 @@ if_else486:
   br label %if_end487
 
 if_end487:
-  %idx1614 = alloca i64, align 8
   %y_val1615 = load i64, ptr %y.addr
   %field_ptr1616 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
   %field1617 = load i64, ptr %field_ptr1616
@@ -4676,7 +4657,6 @@ if_end487:
   %x_val1619 = load i64, ptr %x.addr
   %op1620 = add i64 %op1618, %x_val1619
   store i64 %op1620, ptr %idx1614
-  %p1621 = alloca ptr, align 8
   %field_ptr1622 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
   %field1623 = load ptr, ptr %field_ptr1622
   %idx_val1624 = load i64, ptr %idx1614
@@ -4690,16 +4670,17 @@ if_end487:
 define void @prism__fill_rect(ptr %surf, i64 %x, i64 %y, i64 %w, i64 %h, i64 %color) {
 entry:
   %x.addr = alloca i64, align 8
-  store i64 %x, ptr %x.addr
   %y.addr = alloca i64, align 8
-  store i64 %y, ptr %y.addr
   %w.addr = alloca i64, align 8
-  store i64 %w, ptr %w.addr
   %h.addr = alloca i64, align 8
-  store i64 %h, ptr %h.addr
   %color.addr = alloca i64, align 8
-  store i64 %color, ptr %color.addr
   %yy1628 = alloca i64, align 8
+  %xx1633 = alloca i64, align 8
+  store i64 %x, ptr %x.addr
+  store i64 %y, ptr %y.addr
+  store i64 %w, ptr %w.addr
+  store i64 %h, ptr %h.addr
+  store i64 %color, ptr %color.addr
   store i64 0, ptr %yy1628
   br label %while_cond488
 
@@ -4710,9 +4691,7 @@ while_cond488:
   br i1 %cmp1631, label %while_body489, label %while_end490
 
 while_body489:
-  %loop_stk1632 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %xx1633 = alloca i64, align 8
   store i64 0, ptr %xx1633
   br label %while_cond491
 
@@ -4723,7 +4702,6 @@ while_cond491:
   br i1 %cmp1636, label %while_body492, label %while_end493
 
 while_body492:
-  %loop_stk1637 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
   %x_val1638 = load i64, ptr %x.addr
   %xx_val1639 = load i64, ptr %xx1633
@@ -4736,14 +4714,12 @@ while_body492:
   %post_old1645 = load i64, ptr %xx1633
   %post_new1646 = add i64 %post_old1645, 1
   store i64 %post_new1646, ptr %xx1633
-  call void @llvm.stackrestore(ptr %loop_stk1637)
   br label %while_cond491
 
 while_end493:
   %post_old1647 = load i64, ptr %yy1628
   %post_new1648 = add i64 %post_old1647, 1
   store i64 %post_new1648, ptr %yy1628
-  call void @llvm.stackrestore(ptr %loop_stk1632)
   br label %while_cond488
 
 while_end490:
@@ -4753,8 +4729,17 @@ while_end490:
 define i32 @prism__save_ppm(ptr %surf, ptr %path) {
 entry:
   %path.addr = alloca ptr, align 8
-  store ptr %path, ptr %path.addr
   %f1649 = alloca ptr, align 8
+  %header1654 = alloca ptr, align 8
+  %header1654_own = alloca i64, align 8
+  %total1668 = alloca i64, align 8
+  %i1674 = alloca i64, align 8
+  %p1679 = alloca ptr, align 8
+  %col1684 = alloca i64, align 8
+  %r1687 = alloca i64, align 8
+  %g1691 = alloca i64, align 8
+  %b1695 = alloca i64, align 8
+  store ptr %path, ptr %path.addr
   %path_val1650 = load ptr, ptr %path.addr
   %call1651 = call ptr @fopen(ptr %path_val1650, ptr @str.28)
   store ptr %call1651, ptr %f1649
@@ -4769,8 +4754,6 @@ if_else495:
   br label %if_end496
 
 if_end496:
-  %header1654 = alloca ptr, align 8
-  %header1654_own = alloca i64, align 8
   store i64 0, ptr %header1654_own
   %field_ptr1655 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
   %field1656 = load i64, ptr %field_ptr1655
@@ -4787,14 +4770,12 @@ if_end496:
   %header_val1665 = load ptr, ptr %header1654
   %f_val1666 = load ptr, ptr %f1649
   %call1667 = call i64 @fputs(ptr %header_val1665, ptr %f_val1666)
-  %total1668 = alloca i64, align 8
   %field_ptr1669 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
   %field1670 = load i64, ptr %field_ptr1669
   %field_ptr1671 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 1
   %field1672 = load i64, ptr %field_ptr1671
   %op1673 = mul i64 %field1670, %field1672
   store i64 %op1673, ptr %total1668
-  %i1674 = alloca i64, align 8
   store i64 0, ptr %i1674
   br label %while_cond497
 
@@ -4805,30 +4786,24 @@ while_cond497:
   br i1 %cmp1677, label %while_body498, label %while_end499
 
 while_body498:
-  %loop_stk1678 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %p1679 = alloca ptr, align 8
   %field_ptr1680 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
   %field1681 = load ptr, ptr %field_ptr1680
   %i_val1682 = load i64, ptr %i1674
   %fault_step1683 = getelementptr inbounds i64, ptr %field1681, i64 %i_val1682
   store ptr %fault_step1683, ptr %p1679
-  %col1684 = alloca i64, align 8
   store i64 0, ptr %col1684
   %p_val1685 = load ptr, ptr %p1679
   %deref1686 = load i64, ptr %p_val1685
   store i64 %deref1686, ptr %col1684
-  %r1687 = alloca i64, align 8
   %col_val1688 = load i64, ptr %col1684
   %op1689 = sdiv i64 %col_val1688, 65536
   %op1690 = srem i64 %op1689, 256
   store i64 %op1690, ptr %r1687
-  %g1691 = alloca i64, align 8
   %col_val1692 = load i64, ptr %col1684
   %op1693 = sdiv i64 %col_val1692, 256
   %op1694 = srem i64 %op1693, 256
   store i64 %op1694, ptr %g1691
-  %b1695 = alloca i64, align 8
   %col_val1696 = load i64, ptr %col1684
   %op1697 = srem i64 %col_val1696, 256
   store i64 %op1697, ptr %b1695
@@ -4844,7 +4819,6 @@ while_body498:
   %post_old1707 = load i64, ptr %i1674
   %post_new1708 = add i64 %post_old1707, 1
   store i64 %post_new1708, ptr %i1674
-  call void @llvm.stackrestore(ptr %loop_stk1678)
   br label %while_cond497
 
 while_end499:
@@ -4859,8 +4833,12 @@ while_end499:
 define i32 @net__is_ipv4(ptr %host) {
 entry:
   %host.addr = alloca ptr, align 8
-  store ptr %host, ptr %host.addr
   %n1713 = alloca i64, align 8
+  %dots1718 = alloca i64, align 8
+  %i1719 = alloca i64, align 8
+  %c1724 = alloca i64, align 8
+  %sc_slot1732 = alloca i1, align 1
+  store ptr %host, ptr %host.addr
   %host_val1714 = load ptr, ptr %host.addr
   %strlen1715 = call i64 @ofs_str_len(ptr %host_val1714)
   store i64 %strlen1715, ptr %n1713
@@ -4875,9 +4853,7 @@ if_else501:
   br label %if_end502
 
 if_end502:
-  %dots1718 = alloca i64, align 8
   store i64 0, ptr %dots1718
-  %i1719 = alloca i64, align 8
   store i64 0, ptr %i1719
   br label %while_cond503
 
@@ -4888,9 +4864,7 @@ while_cond503:
   br i1 %cmp1722, label %while_body504, label %while_end505
 
 while_body504:
-  %loop_stk1723 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %c1724 = alloca i64, align 8
   %host_val1725 = load ptr, ptr %host.addr
   %i_val1726 = load i64, ptr %i1719
   %call1727 = call i64 @ofs_str_char_at_known(ptr %host_val1725, i64 %i_val1726)
@@ -4906,7 +4880,6 @@ if_then506:
   br label %if_end508
 
 if_else507:
-  %sc_slot1732 = alloca i1, align 1
   %c_val1733 = load i64, ptr %c1724
   %cmp1734 = icmp slt i64 %c_val1733, 48
   store i1 %cmp1734, ptr %sc_slot1732
@@ -4935,7 +4908,6 @@ if_end508:
   %post_old1738 = load i64, ptr %i1719
   %post_new1739 = add i64 %post_old1738, 1
   store i64 %post_new1739, ptr %i1719
-  call void @llvm.stackrestore(ptr %loop_stk1723)
   br label %while_cond503
 
 while_end505:
@@ -4948,6 +4920,19 @@ while_end505:
 define ptr @net__resolve(ptr %host) {
 entry:
   %host.addr = alloca ptr, align 8
+  %hints1747 = alloca ptr, align 8
+  %h11749 = alloca ptr, align 8
+  %res1755 = alloca ptr, align 8
+  %ai1762 = alloca i64, align 8
+  %pa1767 = alloca ptr, align 8
+  %pb1771 = alloca ptr, align 8
+  %sa1775 = alloca i64, align 8
+  %w1782 = alloca i64, align 8
+  %psa1783 = alloca ptr, align 8
+  %b01790 = alloca i64, align 8
+  %b11794 = alloca i64, align 8
+  %b21798 = alloca i64, align 8
+  %b31802 = alloca i64, align 8
   store ptr %host, ptr %host.addr
   %host_val1743 = load ptr, ptr %host.addr
   %call1744 = call i32 @net__is_ipv4(ptr %host_val1743)
@@ -4962,10 +4947,8 @@ if_else515:
   br label %if_end516
 
 if_end516:
-  %hints1747 = alloca ptr, align 8
   %call1748 = call ptr @ofs_alloc(i64 48)
   store ptr %call1748, ptr %hints1747
-  %h11749 = alloca ptr, align 8
   %hints_val1750 = load ptr, ptr %hints1747
   %fault_step1751 = getelementptr inbounds i64, ptr %hints_val1750, i64 1
   store ptr %fault_step1751, ptr %h11749
@@ -4974,7 +4957,6 @@ if_end516:
   store i64 %bit1753, ptr %hints_val1752
   %h1_val1754 = load ptr, ptr %h11749
   store i64 1, ptr %h1_val1754
-  %res1755 = alloca ptr, align 8
   %call1756 = call ptr @ofs_alloc(i64 8)
   store ptr %call1756, ptr %res1755
   %host_val1757 = load ptr, ptr %host.addr
@@ -4985,13 +4967,12 @@ if_end516:
   br i1 %cmp1761, label %if_then517, label %if_else518
 
 if_then517:
-  ret ptr @str.12
+  ret ptr @str.0
 
 if_else518:
   br label %if_end519
 
 if_end519:
-  %ai1762 = alloca i64, align 8
   store i64 0, ptr %ai1762
   %res_val1763 = load ptr, ptr %res1755
   %deref1764 = load i64, ptr %res_val1763
@@ -5001,23 +4982,20 @@ if_end519:
   br i1 %cmp1766, label %if_then520, label %if_else521
 
 if_then520:
-  ret ptr @str.12
+  ret ptr @str.0
 
 if_else521:
   br label %if_end522
 
 if_end522:
-  %pa1767 = alloca ptr, align 8
   %ai_val1768 = load i64, ptr %ai1762
   %cast1769 = inttoptr i64 %ai_val1768 to ptr
   %fault_step1770 = getelementptr inbounds i64, ptr %cast1769, i64 3
   store ptr %fault_step1770, ptr %pa1767
-  %pb1771 = alloca ptr, align 8
   %ai_val1772 = load i64, ptr %ai1762
   %cast1773 = inttoptr i64 %ai_val1772 to ptr
   %fault_step1774 = getelementptr inbounds i64, ptr %cast1773, i64 4
   store ptr %fault_step1774, ptr %pb1771
-  %sa1775 = alloca i64, align 8
   store i64 0, ptr %sa1775
   %pa_val1776 = load ptr, ptr %pa1767
   %deref1777 = load i64, ptr %pa_val1776
@@ -5036,9 +5014,7 @@ if_else524:
   br label %if_end525
 
 if_end525:
-  %w1782 = alloca i64, align 8
   store i64 0, ptr %w1782
-  %psa1783 = alloca ptr, align 8
   %sa_val1784 = load i64, ptr %sa1775
   %cast1785 = inttoptr i64 %sa_val1784 to ptr
   store ptr %cast1785, ptr %psa1783
@@ -5048,22 +5024,18 @@ if_end525:
   %ai_val1788 = load i64, ptr %ai1762
   %cast1789 = inttoptr i64 %ai_val1788 to ptr
   call void @freeaddrinfo(ptr %cast1789)
-  %b01790 = alloca i64, align 8
   %w_val1791 = load i64, ptr %w1782
   %bit1792 = ashr i64 %w_val1791, 32
   %bit1793 = and i64 %bit1792, 255
   store i64 %bit1793, ptr %b01790
-  %b11794 = alloca i64, align 8
   %w_val1795 = load i64, ptr %w1782
   %bit1796 = ashr i64 %w_val1795, 40
   %bit1797 = and i64 %bit1796, 255
   store i64 %bit1797, ptr %b11794
-  %b21798 = alloca i64, align 8
   %w_val1799 = load i64, ptr %w1782
   %bit1800 = ashr i64 %w_val1799, 48
   %bit1801 = and i64 %bit1800, 255
   store i64 %bit1801, ptr %b21798
-  %b31802 = alloca i64, align 8
   %w_val1803 = load i64, ptr %w1782
   %bit1804 = ashr i64 %w_val1803, 56
   %bit1805 = and i64 %bit1804, 255
@@ -5088,8 +5060,9 @@ if_end525:
 define void @net__set_timeout(i64 %fd, i64 %secs) {
 entry:
   %fd.addr = alloca i64, align 8
-  store i64 %fd, ptr %fd.addr
   %secs.addr = alloca i64, align 8
+  %tv1822 = alloca ptr, align 8
+  store i64 %fd, ptr %fd.addr
   store i64 %secs, ptr %secs.addr
   %secs_val1820 = load i64, ptr %secs.addr
   %cmp1821 = icmp sle i64 %secs_val1820, 0
@@ -5102,7 +5075,6 @@ if_else527:
   br label %if_end528
 
 if_end528:
-  %tv1822 = alloca ptr, align 8
   %call1823 = call ptr @ofs_alloc(i64 16)
   store ptr %call1823, ptr %tv1822
   %tv_val1824 = load ptr, ptr %tv1822
@@ -5120,10 +5092,15 @@ if_end528:
 define i64 @net__tcp_connect(ptr %ip, i64 %port) {
 entry:
   %ip.addr = alloca ptr, align 8
-  store ptr %ip, ptr %ip.addr
   %port.addr = alloca i64, align 8
-  store i64 %port, ptr %port.addr
   %s1832 = alloca i64, align 8
+  %addr1839 = alloca ptr, align 8
+  %port_net1841 = alloca i64, align 8
+  %ip_net1844 = alloca i64, align 8
+  %w01847 = alloca i64, align 8
+  %res1856 = alloca i64, align 8
+  store ptr %ip, ptr %ip.addr
+  store i64 %port, ptr %port.addr
   %call1833 = call i64 @socket(i64 2, i64 1, i64 0)
   store i64 %call1833, ptr %s1832
   %s_val1834 = load i64, ptr %s1832
@@ -5141,18 +5118,14 @@ if_end531:
   %s_val1837 = load i64, ptr %s1832
   %net__timeout_s_val1838 = load i64, ptr @net__timeout_s
   call void @net__set_timeout(i64 %s_val1837, i64 %net__timeout_s_val1838)
-  %addr1839 = alloca ptr, align 8
   %call1840 = call ptr @ofs_alloc(i64 16)
   store ptr %call1840, ptr %addr1839
-  %port_net1841 = alloca i64, align 8
   %port_val1842 = load i64, ptr %port.addr
   %call1843 = call i64 @htons(i64 %port_val1842)
   store i64 %call1843, ptr %port_net1841
-  %ip_net1844 = alloca i64, align 8
   %ip_val1845 = load ptr, ptr %ip.addr
   %call1846 = call i64 @inet_addr(ptr %ip_val1845)
   store i64 %call1846, ptr %ip_net1844
-  %w01847 = alloca i64, align 8
   %port_net_val1848 = load i64, ptr %port_net1841
   %op1849 = mul i64 %port_net_val1848, 65536
   %op1850 = add i64 2, %op1849
@@ -5163,7 +5136,6 @@ if_end531:
   %addr_val1854 = load ptr, ptr %addr1839
   %w0_val1855 = load i64, ptr %w01847
   store i64 %w0_val1855, ptr %addr_val1854
-  %res1856 = alloca i64, align 8
   %s_val1857 = load i64, ptr %s1832
   %addr_val1858 = load ptr, ptr %addr1839
   %call1859 = call i64 @connect(i64 %s_val1857, ptr %addr_val1858, i64 16)
@@ -5189,10 +5161,10 @@ if_end534:
 define i64 @net__tcp_send(i64 %fd, ptr %data) {
 entry:
   %fd.addr = alloca i64, align 8
-  store i64 %fd, ptr %fd.addr
   %data.addr = alloca ptr, align 8
-  store ptr %data, ptr %data.addr
   %len1866 = alloca i64, align 8
+  store i64 %fd, ptr %fd.addr
+  store ptr %data, ptr %data.addr
   %data_val1867 = load ptr, ptr %data.addr
   %strlen1868 = call i64 @ofs_str_len(ptr %data_val1867)
   store i64 %strlen1868, ptr %len1866
@@ -5206,15 +5178,15 @@ entry:
 define ptr @net__tcp_recv(i64 %fd, i64 %max_len) {
 entry:
   %fd.addr = alloca i64, align 8
-  store i64 %fd, ptr %fd.addr
   %max_len.addr = alloca i64, align 8
-  store i64 %max_len, ptr %max_len.addr
   %buf1873 = alloca ptr, align 8
+  %n1877 = alloca i64, align 8
+  store i64 %fd, ptr %fd.addr
+  store i64 %max_len, ptr %max_len.addr
   %max_len_val1874 = load i64, ptr %max_len.addr
   %op1875 = add i64 %max_len_val1874, 1
   %call1876 = call ptr @ofs_alloc(i64 %op1875)
   store ptr %call1876, ptr %buf1873
-  %n1877 = alloca i64, align 8
   %fd_val1878 = load i64, ptr %fd.addr
   %buf_val1879 = load ptr, ptr %buf1873
   %max_len_val1880 = load i64, ptr %max_len.addr
@@ -5225,7 +5197,7 @@ entry:
   br i1 %cmp1883, label %if_then535, label %if_else536
 
 if_then535:
-  ret ptr @str.12
+  ret ptr @str.0
 
 if_else536:
   br label %if_end537
@@ -5238,15 +5210,18 @@ if_end537:
 define ptr @net__recv_all(i64 %fd) {
 entry:
   %fd.addr = alloca i64, align 8
-  store i64 %fd, ptr %fd.addr
   %cap1885 = alloca i64, align 8
-  store i64 65536, ptr %cap1885
   %buf1886 = alloca ptr, align 8
+  %len1890 = alloca i64, align 8
+  %ncap1897 = alloca i64, align 8
+  %nb1900 = alloca ptr, align 8
+  %n1911 = alloca i64, align 8
+  store i64 %fd, ptr %fd.addr
+  store i64 65536, ptr %cap1885
   %cap_val1887 = load i64, ptr %cap1885
   %op1888 = add i64 %cap_val1887, 1
   %call1889 = call ptr @ofs_alloc(i64 %op1888)
   store ptr %call1889, ptr %buf1886
-  %len1890 = alloca i64, align 8
   store i64 0, ptr %len1890
   br label %while_cond538
 
@@ -5255,7 +5230,6 @@ while_cond538:
   br i1 %cond1891, label %while_body539, label %while_end540
 
 while_body539:
-  %loop_stk1892 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
   %cap_val1893 = load i64, ptr %cap1885
   %len_val1894 = load i64, ptr %len1890
@@ -5264,11 +5238,9 @@ while_body539:
   br i1 %cmp1896, label %if_then541, label %if_else542
 
 if_then541:
-  %ncap1897 = alloca i64, align 8
   %cap_val1898 = load i64, ptr %cap1885
   %op1899 = mul i64 %cap_val1898, 2
   store i64 %op1899, ptr %ncap1897
-  %nb1900 = alloca ptr, align 8
   %ncap_val1901 = load i64, ptr %ncap1897
   %op1902 = add i64 %ncap_val1901, 1
   %call1903 = call ptr @ofs_alloc(i64 %op1902)
@@ -5289,7 +5261,6 @@ if_else542:
   br label %if_end543
 
 if_end543:
-  %n1911 = alloca i64, align 8
   %fd_val1912 = load i64, ptr %fd.addr
   %buf_val1913 = load ptr, ptr %buf1886
   %cast1914 = ptrtoint ptr %buf_val1913 to i64
@@ -5316,7 +5287,6 @@ if_end546:
   %n_val1925 = load i64, ptr %n1911
   %op1926 = add i64 %len_val1924, %n_val1925
   store i64 %op1926, ptr %len1890
-  call void @llvm.stackrestore(ptr %loop_stk1892)
   br label %while_cond538
 
 while_end540:
@@ -5338,10 +5308,15 @@ entry:
 define i64 @net__tcp_listen(i64 %port, i64 %backlog) {
 entry:
   %port.addr = alloca i64, align 8
-  store i64 %port, ptr %port.addr
   %backlog.addr = alloca i64, align 8
-  store i64 %backlog, ptr %backlog.addr
   %s1931 = alloca i64, align 8
+  %addr1936 = alloca ptr, align 8
+  %port_net1938 = alloca i64, align 8
+  %w01941 = alloca i64, align 8
+  %b_res1947 = alloca i64, align 8
+  %l_res1956 = alloca i64, align 8
+  store i64 %port, ptr %port.addr
+  store i64 %backlog, ptr %backlog.addr
   %call1932 = call i64 @socket(i64 2, i64 1, i64 0)
   store i64 %call1932, ptr %s1931
   %s_val1933 = load i64, ptr %s1931
@@ -5356,14 +5331,11 @@ if_else548:
   br label %if_end549
 
 if_end549:
-  %addr1936 = alloca ptr, align 8
   %call1937 = call ptr @ofs_alloc(i64 16)
   store ptr %call1937, ptr %addr1936
-  %port_net1938 = alloca i64, align 8
   %port_val1939 = load i64, ptr %port.addr
   %call1940 = call i64 @htons(i64 %port_val1939)
   store i64 %call1940, ptr %port_net1938
-  %w01941 = alloca i64, align 8
   %port_net_val1942 = load i64, ptr %port_net1938
   %op1943 = mul i64 %port_net_val1942, 65536
   %op1944 = add i64 2, %op1943
@@ -5371,7 +5343,6 @@ if_end549:
   %addr_val1945 = load ptr, ptr %addr1936
   %w0_val1946 = load i64, ptr %w01941
   store i64 %w0_val1946, ptr %addr_val1945
-  %b_res1947 = alloca i64, align 8
   %s_val1948 = load i64, ptr %s1931
   %addr_val1949 = load ptr, ptr %addr1936
   %call1950 = call i64 @bind(i64 %s_val1948, ptr %addr_val1949, i64 16)
@@ -5390,7 +5361,6 @@ if_else551:
   br label %if_end552
 
 if_end552:
-  %l_res1956 = alloca i64, align 8
   %s_val1957 = load i64, ptr %s1931
   %backlog_val1958 = load i64, ptr %backlog.addr
   %call1959 = call i64 @listen(i64 %s_val1957, i64 %backlog_val1958)
@@ -5416,11 +5386,11 @@ if_end555:
 define i64 @net__tcp_accept(i64 %server_fd) {
 entry:
   %server_fd.addr = alloca i64, align 8
-  store i64 %server_fd, ptr %server_fd.addr
   %client_addr1966 = alloca ptr, align 8
+  %len_ptr1968 = alloca ptr, align 8
+  store i64 %server_fd, ptr %server_fd.addr
   %call1967 = call ptr @ofs_alloc(i64 16)
   store ptr %call1967, ptr %client_addr1966
-  %len_ptr1968 = alloca ptr, align 8
   %call1969 = call ptr @ofs_alloc(i64 8)
   store ptr %call1969, ptr %len_ptr1968
   %len_ptr_val1970 = load ptr, ptr %len_ptr1968
@@ -5435,15 +5405,19 @@ entry:
 define ptr @_ofs_webserver_response(ptr %content_type, ptr %body) {
 entry:
   %content_type.addr = alloca ptr, align 8
-  store ptr %content_type, ptr %content_type.addr
   %body.addr = alloca ptr, align 8
-  store ptr %body, ptr %body.addr
   %type1975 = alloca ptr, align 8
   %type1975_own = alloca i64, align 8
+  %sc_slot1977 = alloca i1, align 1
+  %payload1986 = alloca ptr, align 8
+  %payload1986_own = alloca i64, align 8
+  %response1992 = alloca ptr, align 8
+  %response1992_own = alloca i64, align 8
+  store ptr %content_type, ptr %content_type.addr
+  store ptr %body, ptr %body.addr
   store i64 0, ptr %type1975_own
   %content_type_val1976 = load ptr, ptr %content_type.addr
   store ptr %content_type_val1976, ptr %type1975
-  %sc_slot1977 = alloca i1, align 1
   %type_val1978 = load ptr, ptr %type1975
   %cmp1979 = icmp eq ptr %type_val1978, null
   store i1 %cmp1979, ptr %sc_slot1977
@@ -5451,7 +5425,7 @@ entry:
 
 sc_rhs556:
   %type_val1980 = load ptr, ptr %type1975
-  %cmp1981 = call i32 @ofs_str_eq(ptr %type_val1980, ptr @str.12)
+  %cmp1981 = call i32 @ofs_str_eq(ptr %type_val1980, ptr @str.0)
   %str_cmp1982 = icmp ne i32 %cmp1981, 0
   store i1 %str_cmp1982, ptr %sc_slot1977
   br label %sc_end557
@@ -5472,8 +5446,6 @@ if_else559:
   br label %if_end560
 
 if_end560:
-  %payload1986 = alloca ptr, align 8
-  %payload1986_own = alloca i64, align 8
   store i64 0, ptr %payload1986_own
   %body_val1987 = load ptr, ptr %body.addr
   store ptr %body_val1987, ptr %payload1986
@@ -5485,7 +5457,7 @@ if_then561:
   %own_old1990 = load ptr, ptr %payload1986
   %own_flag1991 = load i64, ptr %payload1986_own
   call void @ofs_str_release(ptr %own_old1990, i64 %own_flag1991)
-  store ptr @str.12, ptr %payload1986
+  store ptr @str.0, ptr %payload1986
   store i64 0, ptr %payload1986_own
   br label %if_end563
 
@@ -5493,8 +5465,6 @@ if_else562:
   br label %if_end563
 
 if_end563:
-  %response1992 = alloca ptr, align 8
-  %response1992_own = alloca i64, align 8
   store i64 0, ptr %response1992_own
   %type_val1993 = load ptr, ptr %type1975
   %concat1994 = call ptr @ofs_str_concat(ptr @str.34, ptr %type_val1993)
@@ -5529,12 +5499,17 @@ if_end563:
 define i64 @ofs_webserver_serve_once(i64 %port, ptr %content_type, ptr %body) {
 entry:
   %port.addr = alloca i64, align 8
-  store i64 %port, ptr %port.addr
   %content_type.addr = alloca ptr, align 8
-  store ptr %content_type, ptr %content_type.addr
   %body.addr = alloca ptr, align 8
-  store ptr %body, ptr %body.addr
   %sc_slot2012 = alloca i1, align 1
+  %response2018 = alloca ptr, align 8
+  %server2022 = alloca i64, align 8
+  %client2027 = alloca i64, align 8
+  %request2033 = alloca ptr, align 8
+  %sent2036 = alloca i64, align 8
+  store i64 %port, ptr %port.addr
+  store ptr %content_type, ptr %content_type.addr
+  store ptr %body, ptr %body.addr
   %port_val2013 = load i64, ptr %port.addr
   %cmp2014 = icmp sle i64 %port_val2013, 0
   store i1 %cmp2014, ptr %sc_slot2012
@@ -5558,12 +5533,10 @@ if_else567:
   br label %if_end568
 
 if_end568:
-  %response2018 = alloca ptr, align 8
   %content_type_val2019 = load ptr, ptr %content_type.addr
   %body_val2020 = load ptr, ptr %body.addr
   %call2021 = call ptr @_ofs_webserver_response(ptr %content_type_val2019, ptr %body_val2020)
   store ptr %call2021, ptr %response2018
-  %server2022 = alloca i64, align 8
   %port_val2023 = load i64, ptr %port.addr
   %call2024 = call i64 @net__tcp_listen(i64 %port_val2023, i64 16)
   store i64 %call2024, ptr %server2022
@@ -5578,7 +5551,6 @@ if_else570:
   br label %if_end571
 
 if_end571:
-  %client2027 = alloca i64, align 8
   %server_val2028 = load i64, ptr %server2022
   %call2029 = call i64 @net__tcp_accept(i64 %server_val2028)
   store i64 %call2029, ptr %client2027
@@ -5595,11 +5567,9 @@ if_else573:
   br label %if_end574
 
 if_end574:
-  %request2033 = alloca ptr, align 8
   %client_val2034 = load i64, ptr %client2027
   %call2035 = call ptr @net__tcp_recv(i64 %client_val2034, i64 2047)
   store ptr %call2035, ptr %request2033
-  %sent2036 = alloca i64, align 8
   %client_val2037 = load i64, ptr %client2027
   %response_val2038 = load ptr, ptr %response2018
   %call2039 = call i64 @net__tcp_send(i64 %client_val2037, ptr %response_val2038)
@@ -5629,12 +5599,16 @@ if_end577:
 define i64 @ofs_webserver_serve_forever(i64 %port, ptr %content_type, ptr %body) {
 entry:
   %port.addr = alloca i64, align 8
-  store i64 %port, ptr %port.addr
   %content_type.addr = alloca ptr, align 8
-  store ptr %content_type, ptr %content_type.addr
   %body.addr = alloca ptr, align 8
-  store ptr %body, ptr %body.addr
   %sc_slot2047 = alloca i1, align 1
+  %response2053 = alloca ptr, align 8
+  %server2057 = alloca i64, align 8
+  %client2067 = alloca i64, align 8
+  %request2072 = alloca ptr, align 8
+  store i64 %port, ptr %port.addr
+  store ptr %content_type, ptr %content_type.addr
+  store ptr %body, ptr %body.addr
   %port_val2048 = load i64, ptr %port.addr
   %cmp2049 = icmp sle i64 %port_val2048, 0
   store i1 %cmp2049, ptr %sc_slot2047
@@ -5658,12 +5632,10 @@ if_else581:
   br label %if_end582
 
 if_end582:
-  %response2053 = alloca ptr, align 8
   %content_type_val2054 = load ptr, ptr %content_type.addr
   %body_val2055 = load ptr, ptr %body.addr
   %call2056 = call ptr @_ofs_webserver_response(ptr %content_type_val2054, ptr %body_val2055)
   store ptr %call2056, ptr %response2053
-  %server2057 = alloca i64, align 8
   %port_val2058 = load i64, ptr %port.addr
   %call2059 = call i64 @net__tcp_listen(i64 %port_val2058, i64 16)
   store i64 %call2059, ptr %server2057
@@ -5690,9 +5662,7 @@ while_cond586:
   br i1 %cond2065, label %while_body587, label %while_end588
 
 while_body587:
-  %loop_stk2066 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %client2067 = alloca i64, align 8
   %server_val2068 = load i64, ptr %server2057
   %call2069 = call i64 @net__tcp_accept(i64 %server_val2068)
   store i64 %call2069, ptr %client2067
@@ -5701,7 +5671,6 @@ while_body587:
   br i1 %cmp2071, label %if_then589, label %if_else590
 
 if_then589:
-  %request2072 = alloca ptr, align 8
   %client_val2073 = load i64, ptr %client2067
   %call2074 = call ptr @net__tcp_recv(i64 %client_val2073, i64 2047)
   store ptr %call2074, ptr %request2072
@@ -5718,7 +5687,6 @@ if_else590:
   br label %if_end591
 
 if_end591:
-  call void @llvm.stackrestore(ptr %loop_stk2066)
   br label %while_cond586
 
 while_end588:
@@ -5728,9 +5696,15 @@ while_end588:
 define ptr @ofs_read_line() {
 entry:
   %buffer2080 = alloca ptr, align 8
+  %length2082 = alloca i64, align 8
+  %ch2086 = alloca i64, align 8
+  %sc_slot2088 = alloca i1, align 1
+  %dst2094 = alloca ptr, align 8
+  %byte2100 = alloca i8, align 8
+  %terminator2107 = alloca ptr, align 8
+  %zero2113 = alloca i8, align 8
   %call2081 = call ptr @ofs_alloc(i64 4096)
   store ptr %call2081, ptr %buffer2080
-  %length2082 = alloca i64, align 8
   store i64 0, ptr %length2082
   br label %while_cond592
 
@@ -5740,12 +5714,9 @@ while_cond592:
   br i1 %cmp2084, label %while_body593, label %while_end594
 
 while_body593:
-  %loop_stk2085 = call ptr @llvm.stacksave()
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %ch2086 = alloca i64, align 8
   %call2087 = call i64 @getchar()
   store i64 %call2087, ptr %ch2086
-  %sc_slot2088 = alloca i1, align 1
   %ch_val2089 = load i64, ptr %ch2086
   %cmp2090 = icmp slt i64 %ch_val2089, 0
   store i1 %cmp2090, ptr %sc_slot2088
@@ -5768,14 +5739,12 @@ if_else598:
   br label %if_end599
 
 if_end599:
-  %dst2094 = alloca ptr, align 8
   %buffer_val2095 = load ptr, ptr %buffer2080
   %cast2096 = ptrtoint ptr %buffer_val2095 to i64
   %length_val2097 = load i64, ptr %length2082
   %op2098 = add i64 %cast2096, %length_val2097
   %cast2099 = inttoptr i64 %op2098 to ptr
   store ptr %cast2099, ptr %dst2094
-  %byte2100 = alloca i8, align 8
   %ch_val2101 = load i64, ptr %ch2086
   %cast2102 = trunc i64 %ch_val2101 to i8
   store i8 %cast2102, ptr %byte2100
@@ -5785,18 +5754,15 @@ if_end599:
   %post_old2105 = load i64, ptr %length2082
   %post_new2106 = add i64 %post_old2105, 1
   store i64 %post_new2106, ptr %length2082
-  call void @llvm.stackrestore(ptr %loop_stk2085)
   br label %while_cond592
 
 while_end594:
-  %terminator2107 = alloca ptr, align 8
   %buffer_val2108 = load ptr, ptr %buffer2080
   %cast2109 = ptrtoint ptr %buffer_val2108 to i64
   %length_val2110 = load i64, ptr %length2082
   %op2111 = add i64 %cast2109, %length_val2110
   %cast2112 = inttoptr i64 %op2111 to ptr
   store ptr %cast2112, ptr %terminator2107
-  %zero2113 = alloca i8, align 8
   %cast2114 = trunc i64 0 to i8
   store i8 %cast2114, ptr %zero2113
   %terminator_val2115 = load ptr, ptr %terminator2107
@@ -5809,8 +5775,8 @@ while_end594:
 define double @ofs_pow(double %base, double %exp) {
 entry:
   %base.addr = alloca double, align 8
-  store double %base, ptr %base.addr
   %exp.addr = alloca double, align 8
+  store double %base, ptr %base.addr
   store double %exp, ptr %exp.addr
   %base_val2118 = load double, ptr %base.addr
   %exp_val2119 = load double, ptr %exp.addr

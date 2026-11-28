@@ -1,0 +1,8 @@
+// `basalt` (sinonimo de const) e palavra reservada: usar como nome da erro claro.
+vein basalt(x: stone) -> stone {
+    return x
+}
+
+core main() {
+    echo(basalt(1))
+}

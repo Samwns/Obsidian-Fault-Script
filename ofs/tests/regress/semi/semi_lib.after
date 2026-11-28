@@ -1,0 +1,3 @@
+vein dobro(x: stone) -> stone {
+    return x * 2;
+}
