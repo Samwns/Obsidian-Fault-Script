@@ -83,8 +83,13 @@ vein _rs_apply() -> stone {
 
 vein _rs(v: stone) -> stone { return (v * _rs_cur) / 100 }
 
+// pixels do canvas ja na ordem do ANativeWindow (RGBA_8888): o blit vira uma
+// copia por linha. Inicializado com os globais, antes de qualquer canvas.
+forge _oal_android_rgba: bool = canvas.set_rgba_order(true)
+
 vein android_event(ev: stone) -> void {
     if (ev == android.EV_CREATE) {
+        canvas.set_rgba_order(true)
         _base_dpi = _oal_android_density()
         oal.set_density(_base_dpi)
         oal.start("/system/fonts/Roboto-Regular.ttf", "/system/fonts/Roboto-Bold.ttf", "/system/fonts/DroidSans.ttf")

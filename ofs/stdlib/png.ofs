@@ -779,26 +779,33 @@ namespace png {
         forge b = canvas._vr_b
         forge cw = cv.width
         forge buf = cv.buffer
-        // mesmo resultado de set_pixel/blend_pixel por ponto, recortado uma vez
+        // mesmo resultado de set_pixel/blend_pixel por ponto, recortado uma vez.
+        // A imagem guarda 0xAARRGGBB; o canvas, u32 na ordem da janela
+        // (canvas.pixel_of), com a troca R/B decidida uma vez aqui.
+        forge swap = canvas.rgba_order()
         fracture {
+            forge bu: *u32 = buf as *u32
             forge yy = canvas._vr_t
             while (yy < b) {
                 forge srow = (sy + ((yy - y) * sh) / h) * iw
-                forge drow: *stone = fault_step(buf, yy * cw + l)
+                forge drow: *u32 = fault_step(bu, yy * cw + l)
                 forge xx = l
                 while (xx < r) {
                     forge sp: *stone = fault_step(pxb as *stone, srow + sx + ((xx - x) * sw) / w)
                     forge v = 0
                     v = *sp;
                     forge a = (v >> 24) & 255
-                    if (a >= 255) {
-                        *drow = v & 16777215;
-                    } else if (a > 0) {
-                        forge d = 0
-                        d = *drow;
-                        forge inv = 255 - a
+                    if (a > 0) {
                         forge c = v & 16777215
-                        *drow = (((a * ((c / 65536) % 256) + inv * ((d / 65536) % 256)) / 255) * 65536) + (((a * ((c / 256) % 256) + inv * ((d / 256) % 256)) / 255) * 256) + ((a * (c % 256) + inv * (d % 256)) / 255);
+                        if (swap) { c = ((c & 255) << 16) | (c & 65280) | ((c >> 16) & 255) }
+                        if (a >= 255) {
+                            *drow = (4278190080 | c) as u32;
+                        } else {
+                            forge du: u32 = *drow
+                            forge d = du as stone
+                            forge inv = 255 - a
+                            *drow = (4278190080 | (((a * ((c >> 16) & 255) + inv * ((d >> 16) & 255)) / 255) << 16) | (((a * ((c >> 8) & 255) + inv * ((d >> 8) & 255)) / 255) << 8) | ((a * (c & 255) + inv * (d & 255)) / 255)) as u32;
+                        }
                     }
                     drow = fault_step(drow, 1)
                     xx++

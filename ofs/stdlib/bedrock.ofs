@@ -51,8 +51,9 @@ vein bedrock_cell_drop(cell: *stone) -> void {
 
 vein bedrock_region_new(len: stone) -> *stone {
     forge region: *stone = ofs_alloc(len * 8)
-    cycle (forge i: stone = 0; i < len; i++) {
-        bedrock_region_write(region, i, 0)
+    // zera tudo de uma vez (antes uma chamada por celula)
+    if (len > 0) {
+        bedrock { fault_memset(region, 0, len * 8) }
     }
     return region
 }

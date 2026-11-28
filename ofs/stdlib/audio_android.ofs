@@ -35,6 +35,7 @@ rift vein _aa_pause(s: *stone) -> stone bind "AAudioStream_requestPause" abi c
 rift vein _aa_stop(s: *stone) -> stone bind "AAudioStream_requestStop" abi c
 rift vein _aa_close(s: *stone) -> stone bind "AAudioStream_close" abi c
 rift vein _aa_rate(s: *stone) -> stone bind "AAudioStream_getSampleRate" abi c
+rift vein _aa_clock(id: stone, ts: *stone) -> stone bind "clock_gettime" abi c
 
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
@@ -49,8 +50,11 @@ namespace audio {
 
     // bloco de controle (palavras de 64 bits):
     //   [0] ciclos do callback  [1] volume mestre 0-256  [2] taxa de saida
+    //   [3] instante do ultimo callback (ns, CLOCK_MONOTONIC)  [4] quadros dele
     //   canal c em 8 + c*8: pcm, quadros, pos (16.16), passo (16.16),
     //   loop, volume 0-256, canais do som, ativo
+    //   [40 + c] pos (16.16) do canal c no inicio do ultimo callback
+    //   [48..49] timespec do callback  [50..51] timespec da thread principal
     forge _ctl: *stone = null
     forge _stream: *stone = null
     forge _scratch: *stone = null
@@ -151,11 +155,46 @@ namespace audio {
         if (_ctl != null) { _set(8 + ch * 8 + 5, (pct * 256) / 100) }
     }
 
+    // CLOCK_MONOTONIC em ns, com o timespec nas palavras [slot, slot + 1]
+    // (o callback e a thread principal usam slots diferentes)
+    vein _now_ns(slot: stone) -> stone {
+        abyss {
+            forge ts: *stone = fault_step(_ctl, slot)
+            if (_aa_clock(1, ts) != 0) { return 0 }
+        }
+        return _w(slot) * 1000000000 + _w(slot + 1)
+    }
+
     // Posicao do canal, em quadros do som que ele toca (relogio para
-    // sincronizar video com audio).
+    // sincronizar video com audio). O callback avanca a posicao um bloco
+    // inteiro de cada vez (dezenas de ms); aqui ela e interpolada: posicao no
+    // inicio do ultimo bloco + tempo desde o callback x taxa, limitada ao fim
+    // do bloco. Sem medida de tempo, devolve a posicao do fim do bloco.
     vein position(ch: stone) -> stone {
         if (_ctl == null || ch < 0 || ch >= CHANNELS) { return 0 }
-        return _w(8 + ch * 8 + 2) >> 16
+        forge base = 8 + ch * 8
+        forge cur = _w(base + 2) >> 16
+        if (_w(base + 7) == 0) { return cur }
+        forge t_cb = _w(3)
+        forge n = _w(4)
+        if (t_cb <= 0 || n <= 0) { return cur }
+        forge now = _now_ns(50)
+        if (now <= 0) { return cur }
+        forge el = now - t_cb
+        if (el < 0) { el = 0 }
+        if (el > 1000000000) { el = 1000000000 }
+        forge ef = (el * out_rate) / 1000000000
+        if (ef > n) { ef = n }
+        forge p0 = _w(40 + ch)
+        forge est = (p0 + ef * _w(base + 3)) >> 16
+        if ((p0 >> 16) > cur) {
+            // voltou (loop deu a volta, ou som novo): no loop, da a volta tambem
+            forge frames = _w(base + 1)
+            if (_w(base + 4) != 0 && frames > 0) { return est % frames }
+            return cur
+        }
+        if (est > cur) { return cur }
+        return est
     }
 
     vein playing(ch: stone) -> bool {
@@ -176,6 +215,7 @@ namespace audio {
         _set(base + 0, wav.pcm(s))
         _set(base + 1, wav.frames(s))
         _set(base + 2, 0)
+        _set(40 + ch, 0)
         _set(base + 3, (wav.rate(s) * 65536) / out_rate)
         forge lp = 0
         if (loop) { lp = 1 }
@@ -272,6 +312,12 @@ namespace audio {
             forge n = nframes & 4294967295
             forge out = data as stone
             forge master = _w(1)
+            // posicao de cada canal no inicio do bloco (interpolacao do position)
+            forge pc = 0
+            while (pc < 4) {
+                _set(40 + pc, _w(8 + pc * 8 + 2))
+                pc++
+            }
             forge f = 0
             while (f < n) {
                 forge l = 0
@@ -315,6 +361,8 @@ namespace audio {
                 _wr16(out + f * 4 + 2, (r * master) / 256)
                 f++
             }
+            _set(4, n)
+            _set(3, _now_ns(48))
             _set(0, _w(0) + 1)
             return 0
         }

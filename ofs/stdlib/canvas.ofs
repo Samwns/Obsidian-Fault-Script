@@ -20,24 +20,86 @@ extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
 
 rift vein ofs_window_present_pixels(buf: *stone) -> void bind "ofs_window_present_stone_rgba" abi c
 
+// Pixel do buffer: 4 bytes (u32), ja na ordem da janela e com alfa 0xFF:
+//   ordem padrao (X11, XImage BGRA): 0xFFRRGGBB
+//   ordem RGBA (Android RGBA_8888, ligada pelo oal_android): 0xFFBBGGRR
+// A API continua recebendo e devolvendo cores 0xRRGGBB (pixel_of/rgb_of
+// convertem uma vez por chamada); a mistura alfa trata os 3 canais igual e
+// nao depende da ordem. Antes: 1 stone (8 bytes) por pixel, convertido a
+// cada quadro na copia para a janela.
 monolith Canvas {
     width: stone
     height: stone
-    buffer: *stone
+    buffer: *stone      // w*h pixels u32 (ver acima); use canvas.px_ptr/read_px/write_px
 }
 
 namespace canvas {
+    forge BYTES_PER_PIXEL: stone = 4
+    forge _rgba: bool = false
+
+    // Ordem RGBA_8888 (R no byte baixo). Chame antes de criar canvases.
+    vein set_rgba_order(on: bool) -> bool {
+        _rgba = on
+        return on
+    }
+
+    vein rgba_order() -> bool { return _rgba }
+
+    // 0xRRGGBB -> valor gravado no buffer
+    vein pixel_of(rgb: stone) -> stone {
+        forge v = rgb & 16777215
+        if (_rgba) { v = ((v & 255) << 16) | (v & 65280) | ((v >> 16) & 255) }
+        return 4278190080 | v
+    }
+
+    // valor do buffer -> 0xRRGGBB
+    vein rgb_of(px: stone) -> stone {
+        forge v = px & 16777215
+        if (_rgba) { v = ((v & 255) << 16) | (v & 65280) | ((v >> 16) & 255) }
+        return v
+    }
+
+    // ponteiro para o pixel i do buffer
+    vein px_ptr(buf: *stone, i: stone) -> *u32 {
+        fracture {
+            forge b: *u32 = buf as *u32
+            return fault_step(b, i)
+        }
+    }
+
+    vein read_px(buf: *stone, i: stone) -> stone {
+        fracture {
+            forge p: *u32 = px_ptr(buf, i)
+            forge v: u32 = *p
+            return v as stone
+        }
+    }
+
+    vein write_px(buf: *stone, i: stone, px: stone) -> void {
+        fracture {
+            forge p: *u32 = px_ptr(buf, i)
+            *p = px as u32;
+        }
+    }
+
+    // buffer de pixels w*h (para quem monta o proprio Canvas)
+    vein alloc_pixels(w: stone, h: stone) -> *stone {
+        forge n = w * h * 4
+        if (n < 4) { n = 4 }
+        return ofs_alloc(n)
+    }
+
     vein create(w: stone, h: stone) -> Canvas {
         forge cv: Canvas
         cv.width = w
         cv.height = h
-        cv.buffer = bedrock_region_new(w * h)
+        cv.buffer = alloc_pixels(w, h)
         clear(cv, 16777215)
         return cv
     }
 
     vein destroy(cv: Canvas) -> void {
-        bedrock_region_drop(cv.buffer)
+        ofs_free(cv.buffer)
     }
 
     vein index_of(cv: Canvas, x: stone, y: stone) -> stone {
@@ -48,10 +110,29 @@ namespace canvas {
         return x >= 0 && y >= 0 && x < cv.width && y < cv.height
     }
 
+    // Tela inteira (sem clip, a cor como veio): 1a linha direto no buffer e
+    // as outras copiadas dela (antes uma chamada por pixel).
     vein clear(cv: Canvas, color: stone) -> void {
-        forge total: stone = cv.width * cv.height
-        cycle (forge i: stone = 0; i < total; i++) {
-            bedrock_region_write(cv.buffer, i, color)
+        forge cw = cv.width
+        forge chh = cv.height
+        if (cw <= 0 || chh <= 0) { return }
+        forge buf = cv.buffer
+        forge px: u32 = pixel_of(color) as u32
+        fracture {
+            forge p: *u32 = buf as *u32
+            forge k = cw
+            while (k > 0) {
+                *p = px;
+                p = fault_step(p, 1)
+                k--
+            }
+            forge bytes = cw * 4
+            forge bu: *u32 = buf as *u32
+            forge yy = 1
+            while (yy < chh) {
+                memcpy(fault_step(bu, yy * cw) as *stone, buf, bytes)
+                yy++
+            }
         }
     }
 
@@ -63,7 +144,7 @@ namespace canvas {
             return
         }
         forge idx: stone = index_of(cv, x, y)
-        bedrock_region_write(cv.buffer, idx, color % 16777216)
+        write_px(cv.buffer, idx, pixel_of(color))
     }
 
     vein get_pixel(cv: Canvas, x: stone, y: stone) -> stone {
@@ -71,7 +152,7 @@ namespace canvas {
             return 0
         }
         forge idx: stone = index_of(cv, x, y)
-        return bedrock_region_read(cv.buffer, idx)
+        return rgb_of(read_px(cv.buffer, idx))
     }
 
     // Recorta o retangulo uma vez (tela + clip atual) e preenche as linhas direto
@@ -97,18 +178,19 @@ namespace canvas {
             if (b > cb) { b = cb }
         }
         if (r <= l || b <= t) { return }
-        forge c = color % 16777216
+        forge c: u32 = pixel_of(color) as u32
         forge cw = cv.width
         forge buf = cv.buffer
         fracture {
             // 1a linha pixel a pixel; as outras sao copias dela (memcpy)
-            forge row: *stone = fault_step(buf, t * cw + l)
-            forge p: *stone = row
+            forge bu: *u32 = buf as *u32
+            forge row: *u32 = fault_step(bu, t * cw + l)
+            forge p: *u32 = row
             forge k = r - l
             while (k >= 4) {
-                forge p1: *stone = fault_step(p, 1)
-                forge p2: *stone = fault_step(p, 2)
-                forge p3: *stone = fault_step(p, 3)
+                forge p1: *u32 = fault_step(p, 1)
+                forge p2: *u32 = fault_step(p, 2)
+                forge p3: *u32 = fault_step(p, 3)
                 *p = c;
                 *p1 = c;
                 *p2 = c;
@@ -121,16 +203,24 @@ namespace canvas {
                 p = fault_step(p, 1)
                 k--
             }
-            forge bytes = (r - l) * 8
+            forge bytes = (r - l) * 4
             forge yy = t + 1
             while (yy < b) {
-                memcpy(fault_step(buf, yy * cw + l), row, bytes)
+                memcpy(fault_step(bu, yy * cw + l) as *stone, row as *stone, bytes)
                 yy++
             }
         }
     }
 
     vein draw_rect(cv: Canvas, x: stone, y: stone, w: stone, h: stone, color: stone) -> void {
+        // as 4 bordas como faixas de 1 px (mesmo recorte do set_pixel)
+        if (w > 0 && h > 0) {
+            fill_rect(cv, x, y, w, 1, color)
+            fill_rect(cv, x, y + h - 1, w, 1, color)
+            fill_rect(cv, x, y, 1, h, color)
+            fill_rect(cv, x + w - 1, y, 1, h, color)
+            return
+        }
         cycle (forge xx: stone = 0; xx < w; xx++) {
             set_pixel(cv, x + xx, y, color)
             set_pixel(cv, x + xx, y + h - 1, color)
@@ -149,6 +239,23 @@ namespace canvas {
         if (r * 2 > w) { r = w / 2 }
         if (r * 2 > h) { r = h / 2 }
         forge r2 = r * r
+        // Cada linha e um trecho continuo: os cantos tiram `cut` pixels de
+        // cada lado (simetricos). Um fill_rect por linha, em vez de set_pixel.
+        if (w > 0 && h > 0) {
+            forge ry = 0
+            while (ry < h) {
+                forge cut = 0
+                forge dyc = 0
+                if (ry < r) { dyc = r - ry }
+                if (ry >= h - r) { dyc = ry - (h - r - 1) }
+                if (dyc > 0) {
+                    while (cut < r && ((r - cut) * (r - cut) + dyc * dyc) > r2) { cut++ }
+                }
+                if (w - 2 * cut > 0) { fill_rect(cv, x + cut, y + ry, w - 2 * cut, 1, color) }
+                ry++
+            }
+            return
+        }
         cycle (forge yy: stone = 0; yy < h; yy++) {
             cycle (forge xx: stone = 0; xx < w; xx++) {
                 forge inside = true
@@ -331,17 +438,19 @@ namespace canvas {
         if (w <= 0 || h <= 0) { return }
         if (!_visible(cv, x, y, w, h)) { return }
         forge ca = color_alpha(color)
-        forge rgb = color % 16777216
-        forge sr = (rgb >> 16) & 255
-        forge sg = (rgb >> 8) & 255
-        forge sb = rgb & 255
+        forge pc = pixel_of(color)
+        forge pcu: u32 = pc as u32
+        forge sr = (pc >> 16) & 255
+        forge sg = (pc >> 8) & 255
+        forge sb = pc & 255
         forge cw = cv.width
         forge buf = cv.buffer
         fracture {
+            forge bu: *u32 = buf as *u32
             forge yy = _vr_t
             while (yy < _vr_b) {
                 forge mrow: *stone = fault_step(mask, (yy - y) * w + (_vr_l - x))
-                forge drow: *stone = fault_step(buf, yy * cw + _vr_l)
+                forge drow: *u32 = fault_step(bu, yy * cw + _vr_l)
                 forge k = _vr_r - _vr_l
                 while (k > 0) {
                     forge cover = 0
@@ -349,15 +458,15 @@ namespace canvas {
                     if (cover > 0) {
                         forge a2 = _div255(ca * cover)
                         if (a2 >= 255) {
-                            *drow = rgb;
+                            *drow = pcu;
                         } else if (a2 > 0) {
-                            forge dst = 0
-                            dst = *drow;
+                            forge du: u32 = *drow
+                            forge dst = du as stone
                             forge inv = 255 - a2
                             forge mr = _div255(a2 * sr + inv * ((dst >> 16) & 255))
                             forge mg = _div255(a2 * sg + inv * ((dst >> 8) & 255))
                             forge mb = _div255(a2 * sb + inv * (dst & 255))
-                            *drow = (mr << 16) | (mg << 8) | mb;
+                            *drow = (4278190080 | (mr << 16) | (mg << 8) | mb) as u32;
                         }
                     }
                     mrow = fault_step(mrow, 1)
@@ -378,22 +487,23 @@ namespace canvas {
         forge a2 = (a * cover) / 255
         if (a2 <= 0) { return }
         forge idx: stone = index_of(cv, x, y)
+        forge pc = pixel_of(color)
         if (a2 >= 255) {
-            bedrock_region_write(cv.buffer, idx, color % 16777216)
+            write_px(cv.buffer, idx, pc)
             return
         }
-        forge dst = bedrock_region_read(cv.buffer, idx)
+        forge dst = read_px(cv.buffer, idx)
         forge inv = 255 - a2
-        forge sr = (color / 65536) % 256
-        forge sg = (color / 256) % 256
-        forge sb = color % 256
-        forge dr = (dst / 65536) % 256
-        forge dg = (dst / 256) % 256
-        forge db = dst % 256
+        forge sr = (pc >> 16) & 255
+        forge sg = (pc >> 8) & 255
+        forge sb = pc & 255
+        forge dr = (dst >> 16) & 255
+        forge dg = (dst >> 8) & 255
+        forge db = dst & 255
         forge out_r = (a2 * sr + inv * dr) / 255
         forge out_g = (a2 * sg + inv * dg) / 255
         forge out_b = (a2 * sb + inv * db) / 255
-        bedrock_region_write(cv.buffer, idx, (out_r * 65536) + (out_g * 256) + out_b)
+        write_px(cv.buffer, idx, 4278190080 | (out_r << 16) | (out_g << 8) | out_b)
     }
 
     // SDF de retangulo arredondado: retorna distancia assinalada em pixels
@@ -715,7 +825,7 @@ namespace canvas {
         forge g = 0
         forge b = 0
         while (i < total) {
-            col = bedrock_region_read(cv.buffer, i)
+            col = rgb_of(read_px(cv.buffer, i))
             r = (col / 65536) % 256
             g = (col / 256) % 256
             b = col % 256
@@ -728,6 +838,8 @@ namespace canvas {
         return true
     }
 
+    // window.ofs: o runtime (frame.ofs) ainda nao desenha nada aqui (stub);
+    // a janela de verdade e o x11win.present / oal (u32 direto).
     vein present(cv: Canvas) -> void {
         ofs_window_present_pixels(cv.buffer)
     }

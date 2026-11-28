@@ -179,7 +179,7 @@ namespace oal {
     forge _st_pink: Array<stone> = []
     forge _next_style: stone = -1
 
-    // Superficie de desenho (pixels 0xRRGGBB, 1 stone por pixel)
+    // Superficie de desenho: pixels u32 na ordem da janela (ver canvas.ofs)
     forge width: stone = 0
     forge height: stone = 0
     forge pixels: *stone = null
@@ -337,7 +337,7 @@ namespace oal {
         if (pixels != null) { ofs_free(pixels) }
         width = w
         height = h
-        pixels = ofs_alloc(w * h * 8)
+        pixels = canvas.alloc_pixels(w, h)
         _need_build = true
         _dirty = true
         if (had && was_portrait != is_portrait()) {

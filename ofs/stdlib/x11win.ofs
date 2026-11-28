@@ -261,38 +261,9 @@ namespace x11win {
             forge w = cv.width
             forge h = cv.height
             _ensure_image(w, h)
-            // canvas: 1 stone (0xRRGGBB) por pixel -> XImage: 1 u32 por pixel.
-            // Empacota dois pixels por palavra de 64 bits.
-            forge total = w * h
-            forge pairs = total / 2
-            forge i = 0
-            while (i < pairs) {
-                forge sp0: *stone = fault_step(cv.buffer, i * 2)
-                forge sp1: *stone = fault_step(cv.buffer, i * 2 + 1)
-                forge a = 0
-                forge b = 0
-                fracture {
-                    a = *sp0;
-                    b = *sp1;
-                }
-                forge dp: *stone = fault_step(_img_data, i)
-                fracture {
-                    *dp = (a & 16777215) | ((b & 16777215) << 32);
-                }
-                i++
-            }
-            if (total % 2 == 1) {
-                forge spl: *stone = fault_step(cv.buffer, total - 1)
-                forge last = 0
-                fracture {
-                    last = *spl;
-                }
-                forge dpl: *u32 = (((_img_data as stone) + (total - 1) * 4) as *u32)
-                forge lv: u32 = (last & 16777215) as u32
-                fracture {
-                    *dpl = lv;
-                }
-            }
+            // canvas: u32 0xFFRRGGBB por pixel, o mesmo formato do XImage
+            // (ZPixmap 32 bpp): copia direta
+            memcpy(_img_data, cv.buffer, w * h * 4)
             XPutImage(_disp, _win, _gc, _img, 0, 0, 0, 0, w, h)
             XFlush(_disp)
         }

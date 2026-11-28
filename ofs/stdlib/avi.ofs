@@ -306,7 +306,7 @@ namespace avi {
             while (c < frames(v) && c < 8) {
                 forge n = chunk(v, c)
                 if (n > 0) {
-                    if (mpeg4v.probe(_buf as stone, n)) { st = 1 } else { last_error = "MPEG-4: " + mpeg4v.error }
+                    if (mpeg4v.probe(chunk_ptr(), n)) { st = 1 } else { last_error = "MPEG-4: " + mpeg4v.error }
                     break
                 }
                 c++
@@ -329,7 +329,9 @@ namespace avi {
             return len
         }
     }
-    vein chunk_ptr() -> stone { return _buf as stone }
+    vein chunk_ptr() -> stone {
+        fracture { return _buf as stone }
+    }
 
     // Todo o audio do arquivo (blocos ##wb em ordem) num bloco novo de
     // memoria; libere com ofs_free. 0 se nao houver audio.
@@ -394,7 +396,7 @@ namespace avi {
                 while (c0 < frames(v) && c0 < 8) {
                     forge n0 = chunk(v, c0)
                     if (n0 > 0) {
-                        mpeg4v.probe(_buf as stone, n0)
+                        mpeg4v.probe(chunk_ptr(), n0)
                         break
                     }
                     c0++
@@ -412,7 +414,7 @@ namespace avi {
                 // atrasado: B-VOPs que nao chegam a aparecer nao sao decodificados
                 // (com "packed bitstream" o B de um bloco aparece no bloco seguinte)
                 mpeg4v.skip_b = k < i - 2
-                if (!mpeg4v.decode_chunk(_buf as stone, n)) {
+                if (!mpeg4v.decode_chunk(chunk_ptr(), n)) {
                     last_error = "MPEG-4: " + mpeg4v.error
                 }
             }

@@ -363,7 +363,7 @@ namespace mpeg4v {
         if (_pics != null) {
             forge i = 0
             while (i < NPIC) {
-                ofs_free(_r(_pics, i) as *stone)
+                fracture { ofs_free(_r(_pics, i) as *stone) }
                 i++
             }
             ofs_free(_pics)
@@ -397,9 +397,11 @@ namespace mpeg4v {
         while (pl < 3) {
             forge n = ln
             if (pl > 0) { n = cn }
-            ofs_array_push(_dc, _alloc0(n) as stone)
-            ofs_array_push(_ac, _alloc0(n * 16) as stone)
-            ofs_array_push(_dq, _alloc0(n) as stone)
+            fracture {
+                ofs_array_push(_dc, _alloc0(n) as stone)
+                ofs_array_push(_ac, _alloc0(n * 16) as stone)
+                ofs_array_push(_dq, _alloc0(n) as stone)
+            }
             pl++
         }
         reset()
@@ -934,9 +936,14 @@ namespace mpeg4v {
             idx = (mby + 1) * st + mbx + 1
             scale = ofs_array_get(C_DC_SCALE, _qs)
         }
-        forge dc = ofs_array_get(_dc, pl) as *stone
-        forge ac = ofs_array_get(_ac, pl) as *stone
-        forge dq = ofs_array_get(_dq, pl) as *stone
+        forge dc: *stone = null
+        forge ac: *stone = null
+        forge dq: *stone = null
+        fracture {
+            dc = ofs_array_get(_dc, pl) as *stone
+            ac = ofs_array_get(_ac, pl) as *stone
+            dq = ofs_array_get(_dq, pl) as *stone
+        }
         forge a = _r(dc, idx - 1)
         forge b = _r(dc, idx - st - 1)
         forge c = _r(dc, idx - st)
@@ -1089,7 +1096,8 @@ namespace mpeg4v {
         while (pl < 3) {
             forge n = _lw * (2 * MBH + 1)
             if (pl > 0) { n = _cw * (MBH + 1) }
-            forge dc = ofs_array_get(_dc, pl) as *stone
+            forge dc: *stone = null
+            fracture { dc = ofs_array_get(_dc, pl) as *stone }
             forge i = 0
             while (i < n) {
                 _w(dc, i, 1024)

@@ -29,6 +29,7 @@
 
 claim rift, abyss
 
+extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
 extern vein android_event(ev: stone) -> void
 
 // --- libandroid ---
@@ -1033,9 +1034,30 @@ namespace android {
         }
     }
 
-    // Copia um buffer de pixels OFS (1 stone por pixel, 0xRRGGBB, como o
-    // Canvas do stdlib) para o buffer travado. Copia a interseccao.
+    // Copia um Canvas do stdlib (u32 por pixel na ordem RGBA_8888, com
+    // canvas.set_rgba_order(true), que o oal_android liga) para o buffer
+    // travado: uma copia de memoria por linha, sem conversao. Copia a
+    // interseccao.
     vein blit(src: *stone, src_w: stone, src_h: stone) -> void {
+        fracture {
+            forge w = src_w
+            forge h = src_h
+            if (w > buf_w) { w = buf_w }
+            if (h > buf_h) { h = buf_h }
+            if (w <= 0 || h <= 0) { return }
+            forge sb: *u32 = src as *u32
+            forge db: *u32 = buf_bits as *u32
+            forge bytes = w * 4
+            forge y = 0
+            while (y < h) {
+                memcpy(fault_step(db, y * buf_stride) as *stone, fault_step(sb, y * src_w) as *stone, bytes)
+                y++
+            }
+        }
+    }
+
+    // Buffer antigo de 1 stone (0xRRGGBB) por pixel: converte cada pixel.
+    vein blit_stone(src: *stone, src_w: stone, src_h: stone) -> void {
         fracture {
             forge w = src_w
             forge h = src_h
