@@ -45,9 +45,48 @@ vein _oal_android_density() -> stone {
     }
 }
 
+// escala de renderizacao (oal.render_scale): buffer da janela reduzido
+forge _rs_cur: stone = 100      // escala aplicada no buffer agora
+forge _real_w: stone = 0        // tamanho real da janela (medido sem escala)
+forge _real_h: stone = 0
+forge _base_dpi: stone = 160
+
+vein _rs_reset() -> void {
+    if (_rs_cur != 100 && android.window != null) {
+        android.set_buffer_size(0, 0)
+        android._update_size()
+    }
+    _rs_cur = 100
+}
+
+// Aplica oal.render_scale ao buffer da janela; devolve a escala em uso.
+vein _rs_apply() -> stone {
+    forge want = oal.render_scale
+    if (want < 40) { want = 40 }
+    if (want > 100) { want = 100 }
+    if (_rs_cur == 100) {
+        _real_w = android.win_w
+        _real_h = android.win_h
+    }
+    if (want != _rs_cur && android.window != null && _real_w > 0) {
+        if (want == 100) {
+            android.set_buffer_size(0, 0)
+        } else {
+            android.set_buffer_size((_real_w * want) / 100, (_real_h * want) / 100)
+        }
+        _rs_cur = want
+        oal.set_density((_base_dpi * want) / 100)
+        android.redraw_needed = true
+    }
+    return _rs_cur
+}
+
+vein _rs(v: stone) -> stone { return (v * _rs_cur) / 100 }
+
 vein android_event(ev: stone) -> void {
     if (ev == android.EV_CREATE) {
-        oal.set_density(_oal_android_density())
+        _base_dpi = _oal_android_density()
+        oal.set_density(_base_dpi)
         oal.start("/system/fonts/Roboto-Regular.ttf", "/system/fonts/Roboto-Bold.ttf", "/system/fonts/DroidSans.ttf")
         oal.log("oal: dpi " + ofs_stone_to_obsidian(oal.density_dpi) + " dados " + android.internal_data_path())
         return
@@ -55,9 +94,17 @@ vein android_event(ev: stone) -> void {
     if (ev == android.EV_FRAME) {
         oal.frame(android.frame_ns / 1000000)
         android.continuous = oal.wants_frames()
-        oal.resize(android.win_w, android.win_h)
-        if (android.content_bottom > 0) {
-            oal.set_insets4(android.content_top, android.win_h - android.content_bottom, android.content_left, android.win_w - android.content_right)
+        forge rs = _rs_apply()
+        if (rs == 100) {
+            oal.resize(android.win_w, android.win_h)
+            if (android.content_bottom > 0) {
+                oal.set_insets4(android.content_top, android.win_h - android.content_bottom, android.content_left, android.win_w - android.content_right)
+            }
+        } else {
+            oal.resize(_rs(_real_w), _rs(_real_h))
+            if (android.content_bottom > 0) {
+                oal.set_insets4(_rs(android.content_top), _rs(_real_h - android.content_bottom), _rs(android.content_left), _rs(_real_w - android.content_right))
+            }
         }
         // so copia para a janela quando algo mudou (ou o sistema pediu)
         if (oal.render() || android.redraw_needed) {
@@ -69,12 +116,14 @@ vein android_event(ev: stone) -> void {
         }
         return
     }
+    if (ev == android.EV_WINDOW_CREATED) { _rs_cur = 100 }       // android.ofs volta o buffer ao tamanho nativo
+    if (ev == android.EV_RESIZE) { _rs_reset() }                 // mede o tamanho real de novo no proximo quadro
     if (ev == android.EV_TOUCH_DOWN || ev == android.EV_POINTER_DOWN) {
-        oal.touch_down_id(android.touch_id, android.touch_x, android.touch_y)
+        oal.touch_down_id(android.touch_id, _rs(android.touch_x), _rs(android.touch_y))
     } else if (ev == android.EV_TOUCH_MOVE) {
-        oal.touch_move_id(android.touch_id, android.touch_x, android.touch_y)
+        oal.touch_move_id(android.touch_id, _rs(android.touch_x), _rs(android.touch_y))
     } else if (ev == android.EV_TOUCH_UP || ev == android.EV_POINTER_UP) {
-        oal.touch_up_id(android.touch_id, android.touch_x, android.touch_y)
+        oal.touch_up_id(android.touch_id, _rs(android.touch_x), _rs(android.touch_y))
     } else if (ev == android.EV_TOUCH_CANCEL) {
         oal.touch_cancel()
     } else if (ev == android.EV_KEY) {
@@ -90,7 +139,8 @@ vein android_event(ev: stone) -> void {
         oal.on_lifecycle(oal.ON_LOW_MEMORY)
     }
     if (ev == android.EV_CONFIG) {
-        oal.set_density(_oal_android_density())
+        _base_dpi = _oal_android_density()
+        oal.set_density((_base_dpi * _rs_cur) / 100)
         return
     }
 }

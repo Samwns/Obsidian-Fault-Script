@@ -16,6 +16,7 @@ extern vein fopen(path: obsidian, mode: obsidian) -> *stone
 extern vein fclose(f: *stone) -> stone
 extern vein fputs(s: obsidian, f: *stone) -> stone
 extern vein fputc(c: stone, f: *stone) -> stone
+extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
 
 rift vein ofs_window_present_pixels(buf: *stone) -> void bind "ofs_window_present_stone_rgba" abi c
 
@@ -73,10 +74,58 @@ namespace canvas {
         return bedrock_region_read(cv.buffer, idx)
     }
 
+    // Recorta o retangulo uma vez (tela + clip atual) e preenche as linhas direto
+    // no buffer: o mesmo resultado de set_pixel em cada ponto, sem a chamada por pixel.
     vein fill_rect(cv: Canvas, x: stone, y: stone, w: stone, h: stone, color: stone) -> void {
-        cycle (forge yy: stone = 0; yy < h; yy++) {
-            cycle (forge xx: stone = 0; xx < w; xx++) {
-                set_pixel(cv, x + xx, y + yy, color)
+        forge l = x
+        forge t = y
+        forge r = x + w
+        forge b = y + h
+        if (l < 0) { l = 0 }
+        if (t < 0) { t = 0 }
+        if (r > cv.width) { r = cv.width }
+        if (b > cv.height) { b = cv.height }
+        forge n = ofs_array_len(_clip_l)
+        if (n > 0) {
+            forge cl = ofs_array_get(_clip_l, n - 1)
+            forge ct = ofs_array_get(_clip_t, n - 1)
+            forge cr = ofs_array_get(_clip_r, n - 1)
+            forge cb = ofs_array_get(_clip_b, n - 1)
+            if (l < cl) { l = cl }
+            if (t < ct) { t = ct }
+            if (r > cr) { r = cr }
+            if (b > cb) { b = cb }
+        }
+        if (r <= l || b <= t) { return }
+        forge c = color % 16777216
+        forge cw = cv.width
+        forge buf = cv.buffer
+        fracture {
+            // 1a linha pixel a pixel; as outras sao copias dela (memcpy)
+            forge row: *stone = fault_step(buf, t * cw + l)
+            forge p: *stone = row
+            forge k = r - l
+            while (k >= 4) {
+                forge p1: *stone = fault_step(p, 1)
+                forge p2: *stone = fault_step(p, 2)
+                forge p3: *stone = fault_step(p, 3)
+                *p = c;
+                *p1 = c;
+                *p2 = c;
+                *p3 = c;
+                p = fault_step(p, 4)
+                k = k - 4
+            }
+            while (k > 0) {
+                *p = c;
+                p = fault_step(p, 1)
+                k--
+            }
+            forge bytes = (r - l) * 8
+            forge yy = t + 1
+            while (yy < b) {
+                memcpy(fault_step(buf, yy * cw + l), row, bytes)
+                yy++
             }
         }
     }
@@ -237,6 +286,87 @@ namespace canvas {
         _clip_t = []
         _clip_r = []
         _clip_b = []
+    }
+
+    // Retangulo visivel (tela + clip atual) para desenhar (x,y,w,h): grava em
+    // _vr_l.._vr_b; devolve false se nada aparece.
+    forge _vr_l: stone = 0
+    forge _vr_t: stone = 0
+    forge _vr_r: stone = 0
+    forge _vr_b: stone = 0
+    vein _visible(cv: Canvas, x: stone, y: stone, w: stone, h: stone) -> bool {
+        forge l = x
+        forge t = y
+        forge r = x + w
+        forge b = y + h
+        if (l < 0) { l = 0 }
+        if (t < 0) { t = 0 }
+        if (r > cv.width) { r = cv.width }
+        if (b > cv.height) { b = cv.height }
+        forge n = ofs_array_len(_clip_l)
+        if (n > 0) {
+            forge cl = ofs_array_get(_clip_l, n - 1)
+            forge ct = ofs_array_get(_clip_t, n - 1)
+            forge cr = ofs_array_get(_clip_r, n - 1)
+            forge cb = ofs_array_get(_clip_b, n - 1)
+            if (l < cl) { l = cl }
+            if (t < ct) { t = ct }
+            if (r > cr) { r = cr }
+            if (b > cb) { b = cb }
+        }
+        _vr_l = l
+        _vr_t = t
+        _vr_r = r
+        _vr_b = b
+        return r > l && b > t
+    }
+
+    // v / 255 exato para 0 <= v <= 65025 = 255*255 (sem divisao)
+    vein _div255(v: stone) -> stone { return (v + 1 + (v >> 8)) >> 8 }
+
+    // Mascara alfa (w*h celulas 0..255, linha a linha) pintada com color em (x,y).
+    // Mesmo resultado de blend_pixel(cv, x+i, y+j, color, mask[j*w+i]) em cada
+    // ponto, mas recortando uma vez e lendo/gravando direto no buffer.
+    vein blend_mask(cv: Canvas, x: stone, y: stone, w: stone, h: stone, mask: *stone, color: stone) -> void {
+        if (w <= 0 || h <= 0) { return }
+        if (!_visible(cv, x, y, w, h)) { return }
+        forge ca = color_alpha(color)
+        forge rgb = color % 16777216
+        forge sr = (rgb >> 16) & 255
+        forge sg = (rgb >> 8) & 255
+        forge sb = rgb & 255
+        forge cw = cv.width
+        forge buf = cv.buffer
+        fracture {
+            forge yy = _vr_t
+            while (yy < _vr_b) {
+                forge mrow: *stone = fault_step(mask, (yy - y) * w + (_vr_l - x))
+                forge drow: *stone = fault_step(buf, yy * cw + _vr_l)
+                forge k = _vr_r - _vr_l
+                while (k > 0) {
+                    forge cover = 0
+                    cover = *mrow;
+                    if (cover > 0) {
+                        forge a2 = _div255(ca * cover)
+                        if (a2 >= 255) {
+                            *drow = rgb;
+                        } else if (a2 > 0) {
+                            forge dst = 0
+                            dst = *drow;
+                            forge inv = 255 - a2
+                            forge mr = _div255(a2 * sr + inv * ((dst >> 16) & 255))
+                            forge mg = _div255(a2 * sg + inv * ((dst >> 8) & 255))
+                            forge mb = _div255(a2 * sb + inv * (dst & 255))
+                            *drow = (mr << 16) | (mg << 8) | mb;
+                        }
+                    }
+                    mrow = fault_step(mrow, 1)
+                    drow = fault_step(drow, 1)
+                    k--
+                }
+                yy++
+            }
+        }
     }
 
     // Pixel com mistura alfa: cover 0..255 modula a cobertura da borda (AA).

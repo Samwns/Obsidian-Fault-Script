@@ -982,6 +982,12 @@ namespace android {
         }
     }
 
+    // Tamanho do buffer da janela (0,0 = nativo); o compositor amplia um buffer
+    // menor para a janela inteira. Formato sempre RGBA_8888.
+    vein set_buffer_size(w: stone, h: stone) -> void {
+        if (window != null) { _anw_set_geometry(window, w, h, 1) }
+    }
+
     vein unlock_post() -> void {
         if (window != null) { _anw_unlock_post(window) }
     }
@@ -1042,6 +1048,34 @@ namespace android {
                 forge srow = y * src_w
                 forge drow = y * half_stride
                 forge i = 0
+                // 2 pares por volta (o laco tem custo fixo alto por iteracao)
+                while (i + 1 < pairs) {
+                    forge q: *stone = fault_step(src, srow + i * 2)
+                    forge q1: *stone = fault_step(q, 1)
+                    forge q2: *stone = fault_step(q, 2)
+                    forge q3: *stone = fault_step(q, 3)
+                    forge a0 = 0
+                    forge a1 = 0
+                    forge a2 = 0
+                    forge a3 = 0
+                    fracture {
+                        a0 = *q;
+                        a1 = *q1;
+                        a2 = *q2;
+                        a3 = *q3;
+                    }
+                    forge w0 = 4278190080 | ((a0 & 255) << 16) | (a0 & 65280) | ((a0 >> 16) & 255)
+                    forge w1 = 4278190080 | ((a1 & 255) << 16) | (a1 & 65280) | ((a1 >> 16) & 255)
+                    forge w2 = 4278190080 | ((a2 & 255) << 16) | (a2 & 65280) | ((a2 >> 16) & 255)
+                    forge w3 = 4278190080 | ((a3 & 255) << 16) | (a3 & 65280) | ((a3 >> 16) & 255)
+                    forge d0: *stone = fault_step(buf_bits, drow + i)
+                    forge d1: *stone = fault_step(d0, 1)
+                    fracture {
+                        *d0 = w0 | (w1 << 32);
+                        *d1 = w2 | (w3 << 32);
+                    }
+                    i = i + 2
+                }
                 while (i < pairs) {
                     forge sp: *stone = fault_step(src, srow + i * 2)
                     forge a = 0

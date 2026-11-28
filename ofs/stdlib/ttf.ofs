@@ -1272,22 +1272,7 @@ namespace ttf {
             forge off = _get(_e_off, e)
             forge gx = x + _get(_e_left, e)
             forge gy = y + _get(_e_top, e)
-            forge yy = 0
-            while (yy < h) {
-                forge xx = 0
-                while (xx < w) {
-                    forge p: *stone = fault_step(_pool, off + yy * w + xx)
-                    forge a = 0
-                    fracture {
-                        a = *p;
-                    }
-                    if (a > 0) {
-                        canvas.blend_pixel(cv, gx + xx, gy + yy, color, a)
-                    }
-                    xx++
-                }
-                yy++
-            }
+            canvas.blend_mask(cv, gx, gy, w, h, fault_step(_pool, off), color)
         }
     }
 

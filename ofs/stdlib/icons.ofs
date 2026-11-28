@@ -81,6 +81,7 @@ namespace icons {
     forge BTN_SQUARE: stone = 61
     forge BTN_TRIANGLE: stone = 62
     forge KEY_ENTER: stone = 63          // seta de Enter
+    forge GODOT: stone = 64              // cabeca de robo (motor Godot)
 
     // Espessura do traco na grade 24x24.
     forge stroke: crystal = 2.0
@@ -498,17 +499,32 @@ namespace icons {
             _line(10.5, 15.0, 7.5, 17.0)
             _line(12.5, 17.0, 16.5, 17.0)
         } else if (id == RENPY) {
-            // balao de fala (visual novel com motor de script)
-            _line(5.0, 4.5, 19.0, 4.5)
-            _arc(19.0, 8.5, 4.0, 0.0 - 90.0, 90.0)
-            _line(19.0, 12.5, 11.0, 12.5)
-            _line(11.0, 12.5, 7.0, 17.0)
-            _line(7.0, 17.0, 7.5, 12.5)
-            _arc(5.0, 8.5, 4.0, 90.0, 270.0)
-            _dot(8.5, 8.5, 1.1)
-            _dot(12.0, 8.5, 1.1)
-            _dot(15.5, 8.5, 1.1)
-            _line(13.0, 19.5, 20.0, 19.5)
+            // cobra em S (Ren'Py e escrito em Python): corpo, cabeca com olho e lingua
+            _arc(12.0, 8.5, 3.75, 90.0, 320.0)
+            _arc(12.0, 16.0, 3.75, 0.0 - 90.0, 175.0)
+            _dot(15.6, 5.6, 2.7)
+            _cut_dot(16.3, 4.9, 0.8)
+            _line(18.6, 6.4, 20.2, 7.4)
+            _dot(20.6, 7.7, 0.35)
+        } else if (id == GODOT) {
+            // cabeca de robo do Godot: topo com duas bolas, olhos grandes, mandibula com dentes
+            _dot(8.0, 4.6, 1.5)
+            _dot(16.0, 4.6, 1.5)
+            _arc(8.0, 10.0, 4.5, 180.0, 270.0)
+            _line(8.0, 5.5, 16.0, 5.5)
+            _arc(16.0, 10.0, 4.5, 270.0, 360.0)
+            _line(3.5, 10.0, 3.5, 17.5)
+            _line(20.5, 10.0, 20.5, 17.5)
+            _ring(8.6, 11.0, 2.4)
+            _dot(9.2, 11.2, 1.0)
+            _ring(15.4, 11.0, 2.4)
+            _dot(14.8, 11.2, 1.0)
+            _arc(6.5, 17.5, 3.0, 90.0, 180.0)
+            _line(6.5, 20.5, 17.5, 20.5)
+            _arc(17.5, 17.5, 3.0, 0.0, 90.0)
+            _line(7.0, 16.5, 17.0, 16.5)
+            _line(10.0, 16.5, 10.0, 20.5)
+            _line(14.0, 16.5, 14.0, 20.5)
         } else if (id == UNITY) {
             // cubo isometrico (motor 3D)
             _line(12.0, 3.0, 20.0, 7.5)
@@ -706,6 +722,7 @@ namespace icons {
         if (ofs_str_eq(n, "storage") || ofs_str_eq(n, "sdcard") || ofs_str_eq(n, "armazenamento")) { return STORAGE }
         if (ofs_str_eq(n, "windows") || ofs_str_eq(n, "exe") || ofs_str_eq(n, "window")) { return WINDOWS }
         if (ofs_str_eq(n, "renpy") || ofs_str_eq(n, "vn") || ofs_str_eq(n, "chat")) { return RENPY }
+        if (ofs_str_eq(n, "godot")) { return GODOT }
         if (ofs_str_eq(n, "unity") || ofs_str_eq(n, "cube") || ofs_str_eq(n, "cubo")) { return UNITY }
         if (ofs_str_eq(n, "moon") || ofs_str_eq(n, "lua") || ofs_str_eq(n, "tactics_moon")) { return MOON }
         if (ofs_str_eq(n, "unknown") || ofs_str_eq(n, "desconhecido") || ofs_str_eq(n, "help") || ofs_str_eq(n, "ajuda")) { return UNKNOWN }
@@ -737,22 +754,7 @@ namespace icons {
             forge e = _entry(id, size)
             forge off: stone = ofs_array_get(_e_off, e)
             forge n: stone = ofs_array_get(_e_size, e)
-            forge yy = 0
-            while (yy < n) {
-                forge xx = 0
-                while (xx < n) {
-                    forge p: *stone = fault_step(_pool, off + yy * n + xx)
-                    forge a = 0
-                    fracture {
-                        a = *p;
-                    }
-                    if (a > 0) {
-                        canvas.blend_pixel(cv, x - 1 + xx, y - 1 + yy, color, a)
-                    }
-                    xx++
-                }
-                yy++
-            }
+            canvas.blend_mask(cv, x - 1, y - 1, n, n, fault_step(_pool, off), color)
         }
     }
 

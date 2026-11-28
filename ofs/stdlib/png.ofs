@@ -771,24 +771,40 @@ namespace png {
     // Desenha a regiao (sx, sy, sw, sh) da imagem em (x, y, w, h) (vizinho mais proximo).
     vein draw_region(cv: Canvas, id: stone, sx: stone, sy: stone, sw: stone, sh: stone, x: stone, y: stone, w: stone, h: stone) -> void {
         if (id < 0 || w <= 0 || h <= 0) { return }
+        if (!canvas._visible(cv, x, y, w, h)) { return }
         forge iw: stone = ofs_array_get(img_w, id)
         forge pxb: stone = ofs_array_get(img_px, id)
-        forge yy = 0
-        while (yy < h) {
-            forge srcy = sy + yy * sh / h
-            forge xx = 0
-            while (xx < w) {
-                forge srcx = sx + xx * sw / w
-                forge v = _rw(pxb, srcy * iw + srcx)
-                forge a = (v >> 24) & 255
-                if (a >= 255) {
-                    canvas.set_pixel(cv, x + xx, y + yy, v & 16777215)
-                } else if (a > 0) {
-                    canvas.blend_pixel(cv, x + xx, y + yy, v & 16777215, a)
+        forge l = canvas._vr_l
+        forge r = canvas._vr_r
+        forge b = canvas._vr_b
+        forge cw = cv.width
+        forge buf = cv.buffer
+        // mesmo resultado de set_pixel/blend_pixel por ponto, recortado uma vez
+        fracture {
+            forge yy = canvas._vr_t
+            while (yy < b) {
+                forge srow = (sy + ((yy - y) * sh) / h) * iw
+                forge drow: *stone = fault_step(buf, yy * cw + l)
+                forge xx = l
+                while (xx < r) {
+                    forge sp: *stone = fault_step(pxb as *stone, srow + sx + ((xx - x) * sw) / w)
+                    forge v = 0
+                    v = *sp;
+                    forge a = (v >> 24) & 255
+                    if (a >= 255) {
+                        *drow = v & 16777215;
+                    } else if (a > 0) {
+                        forge d = 0
+                        d = *drow;
+                        forge inv = 255 - a
+                        forge c = v & 16777215
+                        *drow = (((a * ((c / 65536) % 256) + inv * ((d / 65536) % 256)) / 255) * 65536) + (((a * ((c / 256) % 256) + inv * ((d / 256) % 256)) / 255) * 256) + ((a * (c % 256) + inv * (d % 256)) / 255);
+                    }
+                    drow = fault_step(drow, 1)
+                    xx++
                 }
-                xx++
+                yy++
             }
-            yy++
         }
     }
 

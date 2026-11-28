@@ -131,6 +131,11 @@ namespace oal {
     forge overlay_scale: stone = 100      // tamanho de fab/dpad (%)
     forge text_scale: stone = 100         // tamanho do texto (%)
     forge animating: bool = false         // true: ON_FRAME a cada quadro
+    // Escala do buffer de desenho em % da tela (40..100). No Android o buffer da
+    // janela fica menor e o compositor amplia (sem custo de CPU); a densidade
+    // acompanha, entao a interface mantem o tamanho fisico. Util para video e
+    // jogos, onde o conteudo ja tem resolucao menor que a da tela.
+    forge render_scale: stone = 100
     forge edit_state: stone = 0           // entrada de texto do sistema: 0 livre, 1 aberta, 2 confirmada, 3 cancelada
     forge edit_ok_label: obsidian = "OK"     // rotulos dos botoes do dialogo de texto do sistema
     forge edit_cancel_label: obsidian = "Cancelar"

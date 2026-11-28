@@ -135,11 +135,22 @@ detect_crt_paths() {
   done
 }
 
+# Passada no IR antes do clang (ver ir_hoist.awk): alloca dos loops para a
+# entrada da funcao, sem stacksave/stackrestore por volta. Android: sempre
+# (OFS_IR_HOIST=0 desliga). Desktop: so com OFS_IR_HOIST=1 (clang do host
+# pode ser LLVM 14, que precisa da barreira dos loops: ela e mantida).
+ir_hoist() {
+  local ll="$1" awkf="$ROOT/ir_hoist.awk"
+  [ -f "$awkf" ] || return 0
+  awk -f "$awkf" "$ll" > "$ll.hoist" && mv "$ll.hoist" "$ll"
+}
+
 native_link() {
   local in_ll="$1"
   local out_bin="$2"
   local target_os="${3:-linux}"
   local obj="${in_ll%.*}.o"
+  if [ "${OFS_IR_HOIST:-}" = 1 ]; then OFS_IR_KEEP_LAA_GUARD=1 ir_hoist "$in_ll"; fi
 
   local runtime_file=""
   if [ -n "${OFS_RUNTIME:-}" ] && [ -f "${OFS_RUNTIME}" ]; then
@@ -671,6 +682,7 @@ android_ir() {
   env "$@" OFSCC_TARGET=android OFSCC_INPUT="$in" OFSCC_MODE=ir OFSCC_C_OUT="$out" "$A_OFSCC" >"$out.log" 2>&1 \
     || { cat "$out.log" >&2; android_die "ofscc falhou em $in"; }
   [ -s "$out" ] || { cat "$out.log" >&2; android_die "ofscc nao gerou $out"; }
+  if [ "${OFS_IR_HOIST:-1}" != 0 ]; then ir_hoist "$out"; fi
 }
 
 android_build() {
