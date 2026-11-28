@@ -6,6 +6,22 @@ All notable changes to this project are recorded here.
 
 ## [Unreleased]
 
+- **Compiler** (bugs reported by M.O.O.N and Migmatite OS):
+  - `forge l = ["a", "b"]` infers `Array<obsidian>` (`ofs_array_get(l, i)` concatenated into text used to become a number or an address).
+  - Calling a missing vein (`a.nao_existe()`, `println`) is a `[ERRO SEMANTICO file:l:c]` compile error; it used to fail only in llc, pointing at the `.ll`. There is a hint for a `rift vein` outside the namespace.
+  - Globals with non-literal initializers (`const X: stone = 32 + 8 * 256`) get their value in native builds; they used to be `0` silently, and `crystal` produced invalid IR.
+  - Unsigned types are truly unsigned in both modes: `>>`/`>>=` are logical; on `u64` also comparisons, `/`, `%` and the text/`echo` form above 2^63. `u64` is kept through operations.
+  - `*p as T` means `(*p) as T`.
+  - `/*` inside a `//` header comment no longer opens a block.
+  - `;` after `}` is a separator.
+  - `%= &= |= ^= <<= >>=` exist.
+  - `Array<Array<T>>` and `Array<T>= x` are accepted.
+  - `fault_vload(p)`/`fault_vstore(p, v)`: volatile access (MMIO).
+  - The same module attached through `{F:path}` and `{name}` is included once (it used to be doubled, with invalid IR).
+  - The `[typeck trace]` line only appears with `OFSCC_TRACE=1` (it used to go to the `ofs run` output).
+  - Loop allocas go to the entry block, with no per-iteration `stacksave`/`stackrestore`. The LLVM 14 LAA guard is emitted off Android only; `OFSCC_LAA_GUARD=0/1` controls it.
+- **stdlib:** the canvas uses 4 bytes per pixel in the window's channel order (it used to be 8). `android.blit` becomes one memory copy per row and `x11win.present` a single copy. Code that writes the buffer uses `canvas.pixel_of`/`rgb_of`/`read_px`/`write_px`/`alloc_pixels`; `android.blit_stone` handles the old format. `canvas.clear`/`draw_rect`/`fill_rounded_rect` no longer call a function per pixel. `audio_android.position()` is interpolated. `io.etch`, `etch_stone`, `etch_crystal` (input), with `prompt` unchanged; the interpreter's `etch`/`etchln` builtins were removed. Runtime `echo_*` symbols need no `claim`. `avi`/`mpeg4v` pass strict mode. **Packages:** `ir_hoist.awk` ships next to the wrapper. Tests: `ofs/tests/regress/run.sh`. Self-host fixed point kept.
+
 ## [2.0.0] - 2026-11-17 — Fault Refract, crystallization and safe low level
 
 Highlights (details are in the sections below):

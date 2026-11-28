@@ -72,6 +72,12 @@ forge resultado = soma(
 )
 ```
 
+A stray `;` (for example right after `}`) is an empty separator, so several statements can follow a block on the same line:
+
+```ofs
+while (q < n) { o = f(o); if (o > 0) { o = o + 4 }; q++ }
+```
+
 ### Reserved words
 
 | Word | Token | Purpose |
@@ -164,6 +170,12 @@ forge g: u8 = 128
 forge pixel: u32 = (r as u32 << 16) | (g as u32 << 8)
 ```
 
+The `uN` types are truly **unsigned**, in the interpreter and in native builds:
+
+- `>>` and `>>=` are logical shifts (zeros come in from the left); on `stone`/`iN` they stay arithmetic (`-16 >> 2` is `-4`).
+- On `u64`, comparisons (`<`, `<=`, `>`, `>=`), `/`, `%`, `/=` and `%=` are unsigned, and so is the text form (`echo`, `"" + x`): `0xFFFFFFFFFFFFFFFF as u64` shows as `18446744073709551615`.
+- `u8`/`u16`/`u32` are zero-extended to 64 bits in arithmetic; `u64` stays `u64` through `+ - * / %` and the bit operators, so `(a ^ b) >> k` remains logical.
+
 ### Composite types
 
 | Type | Example |
@@ -171,6 +183,8 @@ forge pixel: u32 = (r as u32 << 16) | (g as u32 << 8)
 | `Array<T>` | `Array<stone>` |
 | function type | `vein(stone) -> stone` |
 | `monolith` | `monolith Player { ... }` |
+
+Nested generic types may close with an adjacent `>>`, and `=` may follow the `>` directly: `forge m: Array<Array<stone>>= []`.
 
 ### Inference
 
@@ -180,6 +194,8 @@ forge nome = "Ana"
 forge ativo = true
 forge nums = [1, 2, 3]
 ```
+
+A list literal whose elements all have the same basic type (`stone`, `obsidian`, `crystal` or `bool`) becomes `Array<T>`: `nums` above is `Array<stone>`, and `ofs_array_get(names, i)` from `forge names = ["a", "b"]` is `obsidian`. An empty or mixed list needs a declared type (`forge l: Array<crystal> = [1, 2.5]`).
 
 ### Implicit conversions and operations (single rule)
 
@@ -257,6 +273,15 @@ forge canal: u8 = 255
 
 ```ofs
 const limite: stone = 10
+```
+
+A global's initializer (`const` or `forge`, inside or outside a `namespace`) may be an expression; it is evaluated when the program starts, before `core main`:
+
+```ofs
+namespace ipc {
+    const BOX_BYTES: stone = 32 + 8 * 256    // 2080
+}
+forge NAME: obsidian = "o" + "fs"
 ```
 
 ### Common assignments
@@ -751,6 +776,7 @@ vein copiar(origem: obsidian) -> stone {
 - comparison: `==`, `!=`, `<`, `<=`, `>`, `>=`
 - logical: `&&`, `||`, `!`
 - bitwise: `&`, `|`, `^`, `<<`, `>>`
+- compound assignment: `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`
 
 ### Cast with `as`
 
@@ -783,6 +809,8 @@ forge n: u8 = c as u8
 | 9 | `+` `-` | Left |
 | 10 | `*` `/` `%` | Left |
 | 11 | Unary: `-` `!` `&` `*` `++` `--` `~` | Right |
+
+`as` is postfix and binds tighter than binary operators (`a + b as T` is `a + (b as T)`). With unary `*` and `&` the cast stays outside, as in C/Rust: `*p as T` is `(*p) as T` and `&x as T` is `(&x) as T`. With `-`, `!` and `~` the cast applies to the operand (`-x as crystal` is `-(x as crystal)`). Use parentheses for the other meaning: `*(p as *u8)`.
 
 ### Allowed casts
 
@@ -856,6 +884,14 @@ Using a name that was not declared (variable, global, constant) is a **compile e
 ```
 
 Top-level globals can be used in a `vein` before the line that declares them. A module checked on its own (`ofs check module.ofs`) does not see the names of whoever attaches it: check the main file. Incompatible types in an operation (`[AVISO DE TIPO]`) are still only a warning.
+
+Calling a vein that does not exist is also a compile error (it used to pass and only `llc`/`clang` complained, pointing at the temporary `.ll`):
+
+```
+[ERRO SEMANTICO app.ofs:5:23]: funcao 'a.nao_existe' nao existe
+```
+
+If the vein exists outside the namespace used (for example a `rift vein`, which lives at file level), the message says so: `'_c_labs' esta declarada fora do namespace: chame '_c_labs(...)' sem o prefixo`.
 
 ---
 

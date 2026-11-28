@@ -10,43 +10,47 @@ All notable changes to this project are recorded here.
   - `forge l = ["a", "b"]` infere `Array<obsidian>` (antes `ofs_array_get(l, i)` concatenado em texto virava número ou endereço).
   - Chamada a vein inexistente (`a.nao_existe()`, `println`) é `[ERRO SEMANTICO arq:l:c]`. Antes só o llc acusava, apontando o `.ll`. Há uma dica para `rift vein` fora do namespace.
   - Global com inicializador não literal (`const X: stone = 32 + 8 * 256`) recebe o valor no nativo. Antes era `0` sem aviso, e `crystal` gerava IR inválido.
-  - `>>` e `>>=` em sem sinal são lógicos (`lshr`) nos dois modos. O `u64` segue por `+ - *` e pelos operadores de bit.
+  - Tipos sem sinal de verdade nos dois modos: `>>`/`>>=` lógicos; em `u64` também comparação, `/`, `%` e o texto/`echo` acima de 2^63. O `u64` segue pelas operações.
   - `*p as T` é `(*p) as T`.
   - `/*` dentro de `//` no cabeçalho não abre bloco.
   - `;` depois de `}` é separador.
   - `%= &= |= ^= <<= >>=` existem.
   - `Array<Array<T>>` e `Array<T>= x` são aceitos.
-  - u64 sem sinal também em comparação, `/`, `%` e no texto/`echo` (acima de 2^63), nos dois modos.
   - `fault_vload(p)`/`fault_vstore(p, v)`: acesso volátil (MMIO).
+  - O mesmo módulo anexado por `{F:caminho}` e por `{nome}` entra uma vez só (antes, monolith dobrado e IR inválido).
+  - O traço `[typeck trace]` só sai com `OFSCC_TRACE=1` (antes ia para a saída do `ofs run`).
   - O IR sai com os `alloca` no bloco de entrada e sem `stacksave`/`stackrestore` por volta de loop. A barreira de LAA (LLVM 14) só aparece fora do Android; `OFSCC_LAA_GUARD=0/1` controla.
-
-  **stdlib:** canvas com 4 bytes por pixel na ordem da janela (antes 8; o `android.blit` vira cópia de memória por linha, o `x11win.present` uma cópia só; `canvas.pixel_of`/`rgb_of`/`read_px`/`write_px` para quem escreve no buffer); `canvas.clear`/`draw_rect`/`fill_rounded_rect` sem chamada por pixel; `audio_android.position()` interpolada (posição do bloco + tempo desde o callback); `io.etch`, `etch_stone`, `etch_crystal` (entrada de dados), e `prompt` igual a antes; os builtins `etch`/`etchln` do interpretador saíram. Os símbolos `echo_*` do runtime não pedem `claim`. **Pacotes:** o `ir_hoist.awk` vai junto do wrapper. Testes: `ofs/tests/regress/run.sh`. Ponto fixo do self-host mantido.
+- **PT** — **stdlib:** canvas com 4 bytes por pixel na ordem da janela (antes 8). O `android.blit` vira cópia de memória por linha e o `x11win.present` uma cópia só. Quem escreve no buffer usa `canvas.pixel_of`/`rgb_of`/`read_px`/`write_px`/`alloc_pixels`; `android.blit_stone` atende o formato antigo. `canvas.clear`/`draw_rect`/`fill_rounded_rect` sem chamada por pixel. `audio_android.position()` interpolada. `io.etch`, `etch_stone`, `etch_crystal` (entrada de dados), com `prompt` igual a antes; os builtins `etch`/`etchln` do interpretador saíram. Os símbolos `echo_*` do runtime não pedem `claim`. `avi`/`mpeg4v` válidos no modo estrito. **Pacotes:** o `ir_hoist.awk` vai junto do wrapper. Testes: `ofs/tests/regress/run.sh`. Ponto fixo do self-host mantido.
 - **EN** — **Compiler** (bugs reported by M.O.O.N and Migmatite OS):
-  - `forge l = ["a", "b"]` infers `Array<obsidian>`.
-  - Calling a missing vein is a `[ERRO SEMANTICO file:l:c]` compile error, instead of an llc error on the temporary `.ll`.
-  - Globals with non-literal initializers get their value in native builds (they used to be `0`).
-  - `>>`/`>>=` on unsigned types are logical in both modes.
+  - `forge l = ["a", "b"]` infers `Array<obsidian>` (`ofs_array_get(l, i)` concatenated into text used to become a number or an address).
+  - Calling a missing vein (`a.nao_existe()`, `println`) is a `[ERRO SEMANTICO file:l:c]` compile error; it used to fail only in llc, pointing at the `.ll`. There is a hint for a `rift vein` outside the namespace.
+  - Globals with non-literal initializers (`const X: stone = 32 + 8 * 256`) get their value in native builds; they used to be `0` silently, and `crystal` produced invalid IR.
+  - Unsigned types are truly unsigned in both modes: `>>`/`>>=` are logical; on `u64` also comparisons, `/`, `%` and the text/`echo` form above 2^63. `u64` is kept through operations.
   - `*p as T` means `(*p) as T`.
   - `/*` inside a `//` header comment no longer opens a block.
-  - `;` after `}` is accepted.
+  - `;` after `}` is a separator.
   - `%= &= |= ^= <<= >>=` exist.
-  - `Array<Array<T>>` parses.
-  - Loop allocas are hoisted to the entry block, with no per-iteration stacksave. The LLVM 14 LAA guard is emitted off Android only (`OFSCC_LAA_GUARD`).
-
-  **stdlib:** `io.etch`/`etch_stone`/`etch_crystal`.
+  - `Array<Array<T>>` and `Array<T>= x` are accepted.
+  - `fault_vload(p)`/`fault_vstore(p, v)`: volatile access (MMIO).
+  - The same module attached through `{F:path}` and `{name}` is included once (it used to be doubled, with invalid IR).
+  - The `[typeck trace]` line only appears with `OFSCC_TRACE=1` (it used to go to the `ofs run` output).
+  - Loop allocas go to the entry block, with no per-iteration `stacksave`/`stackrestore`. The LLVM 14 LAA guard is emitted off Android only; `OFSCC_LAA_GUARD=0/1` controls it.
+- **EN** — **stdlib:** the canvas uses 4 bytes per pixel in the window's channel order (it used to be 8). `android.blit` becomes one memory copy per row and `x11win.present` a single copy. Code that writes the buffer uses `canvas.pixel_of`/`rgb_of`/`read_px`/`write_px`/`alloc_pixels`; `android.blit_stone` handles the old format. `canvas.clear`/`draw_rect`/`fill_rounded_rect` no longer call a function per pixel. `audio_android.position()` is interpolated. `io.etch`, `etch_stone`, `etch_crystal` (input), with `prompt` unchanged; the interpreter's `etch`/`etchln` builtins were removed. Runtime `echo_*` symbols need no `claim`. `avi`/`mpeg4v` pass strict mode. **Packages:** `ir_hoist.awk` ships next to the wrapper. Tests: `ofs/tests/regress/run.sh`. Self-host fixed point kept.
 - **ES** — **Compilador** (bugs reportados por M.O.O.N y Migmatite OS):
-  - `forge l = ["a", "b"]` infiere `Array<obsidian>`.
-  - Llamar a una vein inexistente es un error de compilación con la ubicación en el `.ofs`.
-  - Los globales con inicializador no literal reciben su valor en nativo.
-  - `>>`/`>>=` sin signo son lógicos en los dos modos.
+  - `forge l = ["a", "b"]` infiere `Array<obsidian>` (antes `ofs_array_get(l, i)` concatenado en texto se volvía un número o una dirección).
+  - Llamar a una vein inexistente (`a.nao_existe()`, `println`) es un error de compilación `[ERRO SEMANTICO arch:l:c]`; antes solo fallaba en llc, señalando el `.ll`. Hay una pista para un `rift vein` fuera del namespace.
+  - Los globales con inicializador no literal (`const X: stone = 32 + 8 * 256`) reciben su valor en nativo; antes quedaban en `0` sin aviso, y `crystal` generaba IR inválido.
+  - Los tipos sin signo son realmente sin signo en los dos modos: `>>`/`>>=` lógicos; en `u64` también comparaciones, `/`, `%` y el texto/`echo` por encima de 2^63. `u64` se mantiene en las operaciones.
   - `*p as T` es `(*p) as T`.
   - `/*` dentro de `//` en la cabecera ya no abre un bloque.
-  - Se acepta `;` tras `}`.
+  - `;` después de `}` es un separador.
   - Existen `%= &= |= ^= <<= >>=`.
-  - Se acepta `Array<Array<T>>`.
-  - Los `alloca` de los bucles van al bloque de entrada, sin `stacksave` por vuelta. La barrera de LAA solo se emite fuera de Android.
-
-  **stdlib:** `io.etch`/`etch_stone`/`etch_crystal`.
+  - Se aceptan `Array<Array<T>>` y `Array<T>= x`.
+  - `fault_vload(p)`/`fault_vstore(p, v)`: acceso volátil (MMIO).
+  - El mismo módulo adjuntado por `{F:ruta}` y por `{nombre}` entra una sola vez (antes se duplicaba, con IR inválido).
+  - La línea `[typeck trace]` solo sale con `OFSCC_TRACE=1` (antes iba a la salida de `ofs run`).
+  - Los `alloca` de los bucles van al bloque de entrada, sin `stacksave`/`stackrestore` por vuelta. La barrera de LAA (LLVM 14) solo se emite fuera de Android; `OFSCC_LAA_GUARD=0/1` la controla.
+- **ES** — **stdlib:** el canvas usa 4 bytes por píxel en el orden de canales de la ventana (antes 8). `android.blit` pasa a ser una copia de memoria por línea y `x11win.present` una sola copia. Quien escribe en el buffer usa `canvas.pixel_of`/`rgb_of`/`read_px`/`write_px`/`alloc_pixels`; `android.blit_stone` atiende el formato antiguo. `canvas.clear`/`draw_rect`/`fill_rounded_rect` ya no llaman a una función por píxel. `audio_android.position()` interpolada. `io.etch`, `etch_stone`, `etch_crystal` (entrada de datos), con `prompt` igual que antes; se quitaron los builtins `etch`/`etchln` del intérprete. Los símbolos `echo_*` del runtime no piden `claim`. `avi`/`mpeg4v` válidos en modo estricto. **Paquetes:** `ir_hoist.awk` va junto al wrapper. Pruebas: `ofs/tests/regress/run.sh`. Punto fijo del self-host mantenido.
 
 ## [2.0.0] - 2026-11-17 — Fault Refract, cristalização e baixo nível seguro
 

@@ -6,6 +6,22 @@ Todos los cambios notables de este proyecto se registran aquí.
 
 ## [Unreleased]
 
+- **Compilador** (bugs reportados por M.O.O.N y Migmatite OS):
+  - `forge l = ["a", "b"]` infiere `Array<obsidian>` (antes `ofs_array_get(l, i)` concatenado en texto se volvía un número o una dirección).
+  - Llamar a una vein inexistente (`a.nao_existe()`, `println`) es un error de compilación `[ERRO SEMANTICO arch:l:c]`; antes solo fallaba en llc, señalando el `.ll`. Hay una pista para un `rift vein` fuera del namespace.
+  - Los globales con inicializador no literal (`const X: stone = 32 + 8 * 256`) reciben su valor en nativo; antes quedaban en `0` sin aviso, y `crystal` generaba IR inválido.
+  - Los tipos sin signo son realmente sin signo en los dos modos: `>>`/`>>=` lógicos; en `u64` también comparaciones, `/`, `%` y el texto/`echo` por encima de 2^63. `u64` se mantiene en las operaciones.
+  - `*p as T` es `(*p) as T`.
+  - `/*` dentro de `//` en la cabecera ya no abre un bloque.
+  - `;` después de `}` es un separador.
+  - Existen `%= &= |= ^= <<= >>=`.
+  - Se aceptan `Array<Array<T>>` y `Array<T>= x`.
+  - `fault_vload(p)`/`fault_vstore(p, v)`: acceso volátil (MMIO).
+  - El mismo módulo adjuntado por `{F:ruta}` y por `{nombre}` entra una sola vez (antes se duplicaba, con IR inválido).
+  - La línea `[typeck trace]` solo sale con `OFSCC_TRACE=1` (antes iba a la salida de `ofs run`).
+  - Los `alloca` de los bucles van al bloque de entrada, sin `stacksave`/`stackrestore` por vuelta. La barrera de LAA (LLVM 14) solo se emite fuera de Android; `OFSCC_LAA_GUARD=0/1` la controla.
+- **stdlib:** el canvas usa 4 bytes por píxel en el orden de canales de la ventana (antes 8). `android.blit` pasa a ser una copia de memoria por línea y `x11win.present` una sola copia. Quien escribe en el buffer usa `canvas.pixel_of`/`rgb_of`/`read_px`/`write_px`/`alloc_pixels`; `android.blit_stone` atiende el formato antiguo. `canvas.clear`/`draw_rect`/`fill_rounded_rect` ya no llaman a una función por píxel. `audio_android.position()` interpolada. `io.etch`, `etch_stone`, `etch_crystal` (entrada de datos), con `prompt` igual que antes; se quitaron los builtins `etch`/`etchln` del intérprete. Los símbolos `echo_*` del runtime no piden `claim`. `avi`/`mpeg4v` válidos en modo estricto. **Paquetes:** `ir_hoist.awk` va junto al wrapper. Pruebas: `ofs/tests/regress/run.sh`. Punto fijo del self-host mantenido.
+
 ## [2.0.0] - 2026-11-17 — Fault Refract, cristalización y bajo nivel seguro
 
 Resumen de lo destacado (el detalle está en las secciones de abajo):

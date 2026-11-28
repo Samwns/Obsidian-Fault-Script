@@ -411,6 +411,16 @@ Sem a variável, o IR sai com o triple do host (x86-64 Linux/Windows/macOS), id�
 
 Um `extern vein` que o próprio módulo define não é mais declarado de novo (antes: `invalid redefinition`).
 
+### Loop IR and the LAA guard
+
+`llvmgen` emits each `forge`'s `alloca` at the declaration point. So that LLVM's `mem2reg` can promote these variables to registers, output goes through `fileio.cg_emit`, which buffers each function (`define ... {` to `}`) and, at the `}`, moves every fixed-size `alloca` to the entry block. The initial `store` stays where it was, so each iteration still resets the variable. When a function has no variable-sized `alloca`, the per-iteration `llvm.stacksave`/`stackrestore` (`%loop_stk*`) are dropped, since there is nothing left to free. `src/packaging/linux/ir_hoist.awk` does the same for IR from an older `ofscc`.
+
+`emit_loop_laa_guard` puts an `asm sideeffect ""` in each loop body to work around an LLVM 14 LoopAccessAnalysis crash with opaque pointers, but this also blocks vectorization. The guard is kept on the host (CI uses clang 14) and dropped for the Android target (NDK clang). `OFSCC_LAA_GUARD=0` removes it and `=1` adds it on any target.
+
+Debugging: `OFSCC_TRACE=1` prints `[typeck trace] visited N nodes` every 5000 checked nodes.
+
+`attach` uses the absolute path (with `PWD`) as its key, so the same file through `{F:path}` and `{name}` is included once.
+
 ### Function address (`fault_addr`, `fault_call`)
 
 `fault_addr(name)`: typeck replaces the argument with the mangled symbol (`ns.fn` → `ns__fn`) and requires it to be a vein (`SYM_FN`); llvmgen resolves the `bind` of an `extern`/`rift` and emits `ptrtoint ptr @symbol to i64`. `fault_call(address, args...)` emits `inttoptr` + `call i64 %p(...)` with the LLVM types of the arguments. See [LANGUAGE_REFERENCE.md](LANGUAGE_REFERENCE.md).

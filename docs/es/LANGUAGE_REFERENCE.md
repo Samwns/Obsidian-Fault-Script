@@ -72,6 +72,12 @@ forge resultado = soma(
 )
 ```
 
+Un `;` suelto (por ejemplo justo después de `}`) es un separador vacío, así que se pueden escribir varias instrucciones en la misma línea después de un bloque:
+
+```ofs
+while (q < n) { o = f(o); if (o > 0) { o = o + 4 }; q++ }
+```
+
 ### Palabras reservadas
 
 | Palabra | Token | Finalidad |
@@ -164,6 +170,12 @@ forge g: u8 = 128
 forge pixel: u32 = (r as u32 << 16) | (g as u32 << 8)
 ```
 
+Los tipos `uN` son realmente **sin signo**, en el intérprete y en nativo:
+
+- `>>` y `>>=` son desplazamiento lógico (entran ceros por la izquierda); en `stone`/`iN` siguen siendo aritméticos (`-16 >> 2` es `-4`).
+- En `u64`, las comparaciones (`<`, `<=`, `>`, `>=`), `/`, `%`, `/=` y `%=` son sin signo, y también el texto (`echo`, `"" + x`): `0xFFFFFFFFFFFFFFFF as u64` aparece como `18446744073709551615`.
+- `u8`/`u16`/`u32` se extienden con ceros a 64 bits en las cuentas; `u64` sigue siendo `u64` en `+ - * / %` y en los operadores de bits, para que `(a ^ b) >> k` siga siendo lógico.
+
 ### Tipos compuestos
 
 | Tipo | Ejemplo |
@@ -171,6 +183,8 @@ forge pixel: u32 = (r as u32 << 16) | (g as u32 << 8)
 | `Array<T>` | `Array<stone>` |
 | tipo de función | `vein(stone) -> stone` |
 | `monolith` | `monolith Player { ... }` |
+
+Los tipos genéricos anidados pueden cerrar con `>>` junto, y el `=` puede ir pegado al `>`: `forge m: Array<Array<stone>>= []`.
 
 ### Inferencia
 
@@ -180,6 +194,8 @@ forge nome = "Ana"
 forge ativo = true
 forge nums = [1, 2, 3]
 ```
+
+Una lista literal cuyos elementos son todos del mismo tipo básico (`stone`, `obsidian`, `crystal` o `bool`) pasa a ser `Array<T>`: `nums` arriba es `Array<stone>`, y `ofs_array_get(nombres, i)` de `forge nombres = ["a", "b"]` es `obsidian`. Una lista vacía o con tipos mezclados necesita el tipo declarado (`forge l: Array<crystal> = [1, 2.5]`).
 
 ### Conversiones implícitas y operaciones (regla única)
 
@@ -257,6 +273,15 @@ forge canal: u8 = 255
 
 ```ofs
 const limite: stone = 10
+```
+
+El inicializador de un global (`const` o `forge`, dentro o fuera de un `namespace`) puede ser una expresión; se calcula cuando el programa empieza, antes de `core main`:
+
+```ofs
+namespace ipc {
+    const BOX_BYTES: stone = 32 + 8 * 256    // 2080
+}
+forge NOMBRE: obsidian = "o" + "fs"
 ```
 
 ### Asignaciones comunes
@@ -751,6 +776,7 @@ vein copiar(origem: obsidian) -> stone {
 - comparación: `==`, `!=`, `<`, `<=`, `>`, `>=`
 - lógicos: `&&`, `||`, `!`
 - bit a bit: `&`, `|`, `^`, `<<`, `>>`
+- asignación compuesta: `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`
 
 ### Cast con `as`
 
@@ -783,6 +809,8 @@ forge n: u8 = c as u8
 | 9 | `+` `-` | Izquierda |
 | 10 | `*` `/` `%` | Izquierda |
 | 11 | Unarios: `-` `!` `&` `*` `++` `--` `~` | Derecha |
+
+`as` es posfijo y liga más fuerte que los operadores binarios (`a + b as T` es `a + (b as T)`). Con `*` y `&` unarios el cast queda afuera, como en C/Rust: `*p as T` es `(*p) as T` y `&x as T` es `(&x) as T`. Con `-`, `!` y `~` el cast se aplica al operando (`-x as crystal` es `-(x as crystal)`). Use paréntesis para el otro sentido: `*(p as *u8)`.
 
 ### Casts permitidos
 
@@ -856,6 +884,14 @@ Usar un nombre que no fue declarado (variable, global, constante) es **error de 
 ```
 
 Los globales de nivel superior pueden usarse en una `vein` antes de la línea que los declara. Un módulo verificado solo (`ofs check modulo.ofs`) no ve los nombres de quien lo adjunta: verifique el archivo principal. Los tipos incompatibles en una operación (`[AVISO DE TIPO]`) siguen siendo solo un aviso.
+
+Llamar a una vein que no existe también es un error de compilación (antes pasaba y solo `llc`/`clang` se quejaba, señalando el `.ll` temporal):
+
+```
+[ERRO SEMANTICO app.ofs:5:23]: funcao 'a.nao_existe' nao existe
+```
+
+Si la vein existe fuera del namespace usado (por ejemplo un `rift vein`, que va a nivel de archivo), el mensaje lo dice: `'_c_labs' esta declarada fora do namespace: chame '_c_labs(...)' sem o prefixo`.
 
 ---
 
