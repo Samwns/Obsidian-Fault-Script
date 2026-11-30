@@ -8,6 +8,7 @@ build-debug/
 !ofs/dist/ofscc.ll
 !ofs/dist/magma.ll
 !ofs/dist/magma_windows.ll
+!ofs/dist/magma_macos.ll
 *.out
 /tmp/
 *.exe

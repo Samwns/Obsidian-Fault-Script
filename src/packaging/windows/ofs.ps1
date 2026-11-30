@@ -645,7 +645,7 @@ function Get-FirstError([string] $Log) {
 # Bibliotecas do link Windows: ws2_32 sempre; bcrypt se o IR usa BCryptGenRandom
 # (random_windows); OFS_LINK_LIBS do usuario (ex.: "-lssl -lcrypto" ou "foo.lib").
 function Get-WinLinkLibs([string] $Ll) {
-    $libs = @('-lws2_32', '-lpthread')  # onda 4: plume usa pthread (winpthreads no mingw)
+    $libs = @('-lws2_32')  # plume no Windows e plume_win32.ofs (kernel32), sem pthread
     if (Select-String -Path $Ll -Pattern 'BCryptGenRandom' -SimpleMatch -Quiet) { $libs += '-lbcrypt' }
     if (Select-String -Path $Ll -Pattern '@magma__cast(' -SimpleMatch -Quiet) {
         [Console]::Error.WriteLine('ofs: aviso: magma.cast nao existe no Windows (so Linux e macOS); o runtime devolve erro')

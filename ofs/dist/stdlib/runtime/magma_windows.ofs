@@ -13,7 +13,7 @@ attach {F:frame.ofs}
 attach {F:impulse.ofs}
 attach {F:prism.ofs}
 attach {F:input.ofs}
-attach {F:plume.ofs}
+attach {F:plume_win32.ofs}
 attach {F:../net_windows.ofs}
 attach {F:webserver_windows.ofs}
 

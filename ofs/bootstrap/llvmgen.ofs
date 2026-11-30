@@ -1951,7 +1951,7 @@ namespace llvmgen {
         cg_emit(fast + ":");
         forge data = arr_hdr_load(arr, 0, "ptr");
         forge fp = next_tmp("arr_fp");
-        cg_emit("  " + fp + " = getelementptr i64, ptr " + data + ", i64 " + idx);
+        arr_emit_fast_gep(fp, data, idx, s8);
         if (s8) { return fp; }
         cg_emit("  br label %" + done);
         cg_emit("");
@@ -1972,6 +1972,20 @@ namespace llvmgen {
         return p;
     }
 
+    // Endereco do caminho rapido (elem_size == 8). Com caminho lento ao lado, o GEP sai em
+    // bytes (`gep i8` sobre idx*8), do mesmo tipo do lento (`gep i8` sobre idx*elem_size): o
+    // SimplifyCFG do LLVM 14 (ponteiros opacos) junta os dois GEPs de tipos diferentes num so e
+    // perde a escala de 8 (endereco errado; corrigido no LLVM 15). Sem caminho lento, `gep i64`.
+    vein arr_emit_fast_gep(fp: obsidian, data: obsidian, idx: obsidian, s8: bool) -> void {
+        if (s8) {
+            cg_emit("  " + fp + " = getelementptr i64, ptr " + data + ", i64 " + idx);
+            return;
+        }
+        forge off = next_tmp("arr_fo");
+        cg_emit("  " + off + " = shl i64 " + idx + ", 3");
+        cg_emit("  " + fp + " = getelementptr i8, ptr " + data + ", i64 " + off);
+    }
+
     // a[idx] = v (como ofs_array_set com um slot de `lt`).
     vein emit_arr_store(arr: obsidian, idx: obsidian, lt: obsidian, v: obsidian) -> void {
         forge s8 = _arr_s8;
@@ -1984,7 +1998,7 @@ namespace llvmgen {
         cg_emit(fast + ":");
         forge data = arr_hdr_load(arr, 0, "ptr");
         forge fp = next_tmp("arr_fp");
-        cg_emit("  " + fp + " = getelementptr i64, ptr " + data + ", i64 " + idx);
+        arr_emit_fast_gep(fp, data, idx, s8);
         cg_emit("  store " + lt + " " + v + ", ptr " + fp + ", !tbaa !906");
         if (s8) { return; }
         cg_emit("  br label %" + done);

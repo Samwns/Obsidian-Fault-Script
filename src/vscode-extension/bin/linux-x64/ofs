@@ -252,10 +252,9 @@ win_runtime_obj() {
 win_link() {
   local in_ll="$1" obj="$2" out_bin="$3"
   local rt linker_win="/usr/lib64/rocm/llvm/bin/ld.lld" win_lib_dir="/opt/wine-staging/lib64/wine/x86_64-windows"
-  # plume usa pthread: no mingw o winpthreads entra ESTATICO (sem libwinpthread-1.dll
-  # ao lado do .exe); no ld.lld e no lld-link a biblioteca e -lpthread / pthread.lib.
+  # plume no Windows e plume_win32.ofs (CreateThread/SRWLOCK do kernel32): sem pthread,
+  # entao nem winpthreads (mingw) nem pthread.lib (que o MSVC nao tem).
   local win_libs=(-lws2_32)
-  local pth_libs=(-lpthread)
   rt="$(win_runtime_obj)" || { echo "ofs: erro: runtime Windows magma_win.o nao encontrado (defina OFS_RUNTIME_WIN)" >&2; return 1; }
   if grep -q 'BCryptGenRandom' "$in_ll" 2>/dev/null; then win_libs+=(-lbcrypt); fi
   if grep -q '@magma__cast(' "$in_ll" 2>/dev/null; then
@@ -265,17 +264,14 @@ win_link() {
   local rc=0
   if command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
     x86_64-w64-mingw32-gcc -o "$out_bin" "$obj" "$rt" -Wl,--allow-multiple-definition \
-      "${win_libs[@]}" -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic ${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"} || rc=$?
+      "${win_libs[@]}" ${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"} || rc=$?
   elif [ -x "$linker_win" ] && [ -d "$win_lib_dir" ]; then
     local win_cmd=("$linker_win" -m i386pep --allow-multiple-definition "$obj" "$rt" -L"$win_lib_dir" \
-      "${win_libs[@]}" "${pth_libs[@]}" -lmsvcrt -luser32 -lgdi32 -lkernel32 -lcomctl32 ${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"} -e main -o "$out_bin")
+      "${win_libs[@]}" -lmsvcrt -luser32 -lgdi32 -lkernel32 -lcomctl32 ${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"} -e main -o "$out_bin")
     "${win_cmd[@]}" || rc=$?
   elif [ -x /usr/lib64/rocm/llvm/bin/lld-link ]; then
     local lib win_cmd=(/usr/lib64/rocm/llvm/bin/lld-link /entry:main /subsystem:windows "$obj" "$rt")
     for lib in "${win_libs[@]}"; do win_cmd+=("${lib#-l}.lib"); done
-    # magma_win.o sempre traz plume (pthread_create): pthread.lib entra sempre. Nao resolvido:
-    # no MSVC nao existe pthread.lib; falta um pthread.lib (ou o libwinpthread.a) do mingw.
-    win_cmd+=(pthread.lib)
     win_cmd+=(${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"} /out:"$out_bin")
     "${win_cmd[@]}" || rc=$?
   else

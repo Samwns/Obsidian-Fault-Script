@@ -191,7 +191,7 @@ jobs:
         run: |
           mkdir -p selfhost
           cp ofs/dist/ofscc.ll selfhost/ofscc.ll
-          cp ofs/dist/magma.ll selfhost/magma.ll
+          cp ofs/dist/magma_macos.ll selfhost/magma.ll  # runtime do alvo Apple: sem a syscall direta (asm) do Linux
           LLVM_IR_FLAGS=()
           clang --version | grep -Eq 'version 14\.|clang-1400\.' && LLVM_IR_FLAGS=(-mllvm -opaque-pointers)
           clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -O2 -c selfhost/magma.ll -o selfhost/magma.o
@@ -283,11 +283,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-13
+          - runner: macos-15-intel   # macos-13 foi retirado do GitHub
             arch: x86_64
             triple_own: x86_64-apple-macosx10.15
             triple_other: arm64-apple-macosx11
-          - runner: macos-14
+          - runner: macos-latest     # macos-14 nao e mais aceito
             arch: arm64
             triple_own: arm64-apple-macosx11
             triple_other: x86_64-apple-macosx10.15
@@ -303,7 +303,7 @@ jobs:
         run: |
           mkdir -p selfhost
           cp ofs/dist/ofscc.ll selfhost/ofscc.ll
-          cp ofs/dist/magma.ll selfhost/magma.ll
+          cp ofs/dist/magma_macos.ll selfhost/magma.ll  # runtime do alvo Apple
           LLVM_IR_FLAGS=()
           clang --version | grep -Eq 'version 14\.|clang-1400\.' && LLVM_IR_FLAGS=(-mllvm -opaque-pointers)
           clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -O2 -c selfhost/magma.ll -o selfhost/magma.o

@@ -10874,21 +10874,22 @@ arr_oob1172:
 
 arr_fast1166:
   %ah4041 = load ptr, ptr %arr_val4032, !tbaa !904
-  %arr_fp4042 = getelementptr i64, ptr %ah4041, i64 %idx_val4033
+  %arr_fo4043 = shl i64 %idx_val4033, 3
+  %arr_fp4042 = getelementptr i8, ptr %ah4041, i64 %arr_fo4043
   br label %arr_end1168
 
 arr_slow1167:
-  %ah4043 = load ptr, ptr %arr_val4032, !tbaa !904
-  %ahp4045 = getelementptr i64, ptr %arr_val4032, i64 3
-  %ah4044 = load i64, ptr %ahp4045, !tbaa !902, !invariant.load !909
-  %arr_off4046 = mul i64 %idx_val4033, %ah4044
-  %arr_sp4047 = getelementptr i8, ptr %ah4043, i64 %arr_off4046
+  %ah4044 = load ptr, ptr %arr_val4032, !tbaa !904
+  %ahp4046 = getelementptr i64, ptr %arr_val4032, i64 3
+  %ah4045 = load i64, ptr %ahp4046, !tbaa !902, !invariant.load !909
+  %arr_off4047 = mul i64 %idx_val4033, %ah4045
+  %arr_sp4048 = getelementptr i8, ptr %ah4044, i64 %arr_off4047
   br label %arr_end1168
 
 arr_end1168:
-  %arr_ptr4048 = phi ptr [ %arr_fp4042, %arr_fast1166 ], [ %arr_sp4047, %arr_slow1167 ]
-  %arr_item4049 = load i64, ptr %arr_ptr4048, !tbaa !906
-  ret i64 %arr_item4049
+  %arr_ptr4049 = phi ptr [ %arr_fp4042, %arr_fast1166 ], [ %arr_sp4048, %arr_slow1167 ]
+  %arr_item4050 = load i64, ptr %arr_ptr4049, !tbaa !906
+  ret i64 %arr_item4050
 }
 
 define void @matrix__set(ptr %arr, i64 %idx, i64 %val) {
@@ -10896,62 +10897,63 @@ entry:
   %arr.addr = alloca ptr, align 8
   %idx.addr = alloca i64, align 8
   %val.addr = alloca i64, align 8
-  %idx_set4062 = alloca i64, align 8
+  %idx_set4064 = alloca i64, align 8
   store ptr %arr, ptr %arr.addr
   store i64 %idx, ptr %idx.addr
   store i64 %val, ptr %val.addr
-  %arr_val4050 = load ptr, ptr %arr.addr
-  %idx_val4051 = load i64, ptr %idx.addr
-  %val_val4052 = load i64, ptr %val.addr
-  %arr_isnull4053 = icmp eq ptr %arr_val4050, null
-  br i1 %arr_isnull4053, label %arr_nil1178, label %arr_chk1176
+  %arr_val4051 = load ptr, ptr %arr.addr
+  %idx_val4052 = load i64, ptr %idx.addr
+  %val_val4053 = load i64, ptr %val.addr
+  %arr_isnull4054 = icmp eq ptr %arr_val4051, null
+  br i1 %arr_isnull4054, label %arr_nil1178, label %arr_chk1176
 
 arr_chk1176:
-  %ahp4055 = getelementptr i64, ptr %arr_val4050, i64 1
-  %ah4054 = load i64, ptr %ahp4055, !tbaa !902
-  %arr_inb4056 = icmp ult i64 %idx_val4051, %ah4054
-  br i1 %arr_inb4056, label %arr_szok1177, label %arr_oob1179
+  %ahp4056 = getelementptr i64, ptr %arr_val4051, i64 1
+  %ah4055 = load i64, ptr %ahp4056, !tbaa !902
+  %arr_inb4057 = icmp ult i64 %idx_val4052, %ah4055
+  br i1 %arr_inb4057, label %arr_szok1177, label %arr_oob1179
 
 arr_szok1177:
-  %ahp4058 = getelementptr i64, ptr %arr_val4050, i64 3
-  %ah4057 = load i64, ptr %ahp4058, !tbaa !902, !invariant.load !909
-  %arr_e84059 = icmp eq i64 %ah4057, 8
-  br i1 %arr_e84059, label %arr_fast1173, label %arr_slow1174
+  %ahp4059 = getelementptr i64, ptr %arr_val4051, i64 3
+  %ah4058 = load i64, ptr %ahp4059, !tbaa !902, !invariant.load !909
+  %arr_e84060 = icmp eq i64 %ah4058, 8
+  br i1 %arr_e84060, label %arr_fast1173, label %arr_slow1174
 
 arr_nil1178:
   call void @ofs_array_nil()
   unreachable
 
 arr_oob1179:
-  call void @ofs_array_oob(i64 %idx_val4051, i64 %ah4054)
+  call void @ofs_array_oob(i64 %idx_val4052, i64 %ah4055)
   unreachable
 
 arr_fast1173:
-  %ah4060 = load ptr, ptr %arr_val4050, !tbaa !904
-  %arr_fp4061 = getelementptr i64, ptr %ah4060, i64 %idx_val4051
-  store i64 %val_val4052, ptr %arr_fp4061, !tbaa !906
+  %ah4061 = load ptr, ptr %arr_val4051, !tbaa !904
+  %arr_fo4063 = shl i64 %idx_val4052, 3
+  %arr_fp4062 = getelementptr i8, ptr %ah4061, i64 %arr_fo4063
+  store i64 %val_val4053, ptr %arr_fp4062, !tbaa !906
   br label %arr_end1175
 
 arr_slow1174:
-  store i64 %val_val4052, ptr %idx_set4062
-  %ah4063 = load ptr, ptr %arr_val4050, !tbaa !904
-  %ahp4065 = getelementptr i64, ptr %arr_val4050, i64 3
-  %ah4064 = load i64, ptr %ahp4065, !tbaa !902, !invariant.load !909
-  %arr_off4066 = mul i64 %idx_val4051, %ah4064
-  %arr_dst4067 = getelementptr i8, ptr %ah4063, i64 %arr_off4066
+  store i64 %val_val4053, ptr %idx_set4064
+  %ah4065 = load ptr, ptr %arr_val4051, !tbaa !904
+  %ahp4067 = getelementptr i64, ptr %arr_val4051, i64 3
+  %ah4066 = load i64, ptr %ahp4067, !tbaa !902, !invariant.load !909
+  %arr_off4068 = mul i64 %idx_val4052, %ah4066
+  %arr_dst4069 = getelementptr i8, ptr %ah4065, i64 %arr_off4068
   br label %arr_cpl1180
 
 arr_cpl1180:
-  %arr_k4068 = phi i64 [ 0, %arr_slow1174 ], [ %arr_kn4069, %arr_cpb1181 ]
-  %arr_kc4070 = icmp ult i64 %arr_k4068, %ah4064
-  br i1 %arr_kc4070, label %arr_cpb1181, label %arr_cpx1182
+  %arr_k4070 = phi i64 [ 0, %arr_slow1174 ], [ %arr_kn4071, %arr_cpb1181 ]
+  %arr_kc4072 = icmp ult i64 %arr_k4070, %ah4066
+  br i1 %arr_kc4072, label %arr_cpb1181, label %arr_cpx1182
 
 arr_cpb1181:
-  %arr_ks4071 = getelementptr i8, ptr %idx_set4062, i64 %arr_k4068
-  %arr_kb4073 = load volatile i8, ptr %arr_ks4071
-  %arr_kd4072 = getelementptr i8, ptr %arr_dst4067, i64 %arr_k4068
-  store volatile i8 %arr_kb4073, ptr %arr_kd4072, !tbaa !906
-  %arr_kn4069 = add i64 %arr_k4068, 1
+  %arr_ks4073 = getelementptr i8, ptr %idx_set4064, i64 %arr_k4070
+  %arr_kb4075 = load volatile i8, ptr %arr_ks4073
+  %arr_kd4074 = getelementptr i8, ptr %arr_dst4069, i64 %arr_k4070
+  store volatile i8 %arr_kb4075, ptr %arr_kd4074, !tbaa !906
+  %arr_kn4071 = add i64 %arr_k4070, 1
   br label %arr_cpl1180
 
 arr_cpx1182:
@@ -10965,9 +10967,9 @@ define ptr @matrix__pop(ptr %arr) {
 entry:
   %arr.addr = alloca ptr, align 8
   store ptr %arr, ptr %arr.addr
-  %arr_val4074 = load ptr, ptr %arr.addr
-  %arr_pop4075 = call ptr @ofs_array_pop(ptr %arr_val4074)
-  ret ptr %arr_pop4075
+  %arr_val4076 = load ptr, ptr %arr.addr
+  %arr_pop4077 = call ptr @ofs_array_pop(ptr %arr_val4076)
+  ret ptr %arr_pop4077
 }
 
 define void @echo_obsidian(ptr nocapture readonly %s) {
@@ -10976,59 +10978,59 @@ entry:
   %s.addr_own = alloca i64, align 8
   store ptr %s, ptr %s.addr
   store i64 0, ptr %s.addr_own
-  %s_val4076 = load ptr, ptr %s.addr
-  %cmp4077 = icmp eq ptr %s_val4076, null
-  br i1 %cmp4077, label %if_then1183, label %if_else1184
+  %s_val4078 = load ptr, ptr %s.addr
+  %cmp4079 = icmp eq ptr %s_val4078, null
+  br i1 %cmp4079, label %if_then1183, label %if_else1184
 
 if_then1183:
-  %call4078 = call i64 @puts(ptr @str.78)
+  %call4080 = call i64 @puts(ptr @str.78)
   br label %if_end1185
 
 if_else1184:
-  %s_val4079 = load ptr, ptr %s.addr
-  %call4080 = call i64 @puts(ptr %s_val4079)
+  %s_val4081 = load ptr, ptr %s.addr
+  %call4082 = call i64 @puts(ptr %s_val4081)
   br label %if_end1185
 
 if_end1185:
-  %sf_val4081 = load ptr, ptr %s.addr
-  %sf_own4082 = load i64, ptr %s.addr_own
-  call void @ofs_str_release(ptr %sf_val4081, i64 %sf_own4082)
+  %sf_val4083 = load ptr, ptr %s.addr
+  %sf_own4084 = load i64, ptr %s.addr_own
+  call void @ofs_str_release(ptr %sf_val4083, i64 %sf_own4084)
   ret void
 }
 
 define void @echo_stone(i64 %v) {
 entry:
   %v.addr = alloca i64, align 8
-  %s4083 = alloca ptr, align 8
-  %s4083_own = alloca i64, align 8
+  %s4085 = alloca ptr, align 8
+  %s4085_own = alloca i64, align 8
   store i64 %v, ptr %v.addr
-  store i64 0, ptr %s4083_own
-  %v_val4084 = load i64, ptr %v.addr
-  %stone_to_str4085 = call ptr @ofs_stone_to_obsidian(i64 %v_val4084)
-  store ptr %stone_to_str4085, ptr %s4083
-  %s_val4086 = load ptr, ptr %s4083
-  call void @echo_obsidian(ptr %s_val4086)
-  %sf_val4087 = load ptr, ptr %s4083
-  %sf_own4088 = load i64, ptr %s4083_own
-  call void @ofs_str_release(ptr %sf_val4087, i64 %sf_own4088)
+  store i64 0, ptr %s4085_own
+  %v_val4086 = load i64, ptr %v.addr
+  %stone_to_str4087 = call ptr @ofs_stone_to_obsidian(i64 %v_val4086)
+  store ptr %stone_to_str4087, ptr %s4085
+  %s_val4088 = load ptr, ptr %s4085
+  call void @echo_obsidian(ptr %s_val4088)
+  %sf_val4089 = load ptr, ptr %s4085
+  %sf_own4090 = load i64, ptr %s4085_own
+  call void @ofs_str_release(ptr %sf_val4089, i64 %sf_own4090)
   ret void
 }
 
 define void @echo_crystal(double %v) {
 entry:
   %v.addr = alloca double, align 8
-  %s4089 = alloca ptr, align 8
-  %s4089_own = alloca i64, align 8
+  %s4091 = alloca ptr, align 8
+  %s4091_own = alloca i64, align 8
   store double %v, ptr %v.addr
-  store i64 0, ptr %s4089_own
-  %v_val4090 = load double, ptr %v.addr
-  %call4091 = call ptr @ofs_crystal_to_obsidian(double %v_val4090)
-  store ptr %call4091, ptr %s4089
-  %s_val4092 = load ptr, ptr %s4089
-  call void @echo_obsidian(ptr %s_val4092)
-  %sf_val4093 = load ptr, ptr %s4089
-  %sf_own4094 = load i64, ptr %s4089_own
-  call void @ofs_str_release(ptr %sf_val4093, i64 %sf_own4094)
+  store i64 0, ptr %s4091_own
+  %v_val4092 = load double, ptr %v.addr
+  %call4093 = call ptr @ofs_crystal_to_obsidian(double %v_val4092)
+  store ptr %call4093, ptr %s4091
+  %s_val4094 = load ptr, ptr %s4091
+  call void @echo_obsidian(ptr %s_val4094)
+  %sf_val4095 = load ptr, ptr %s4091
+  %sf_own4096 = load i64, ptr %s4091_own
+  call void @ofs_str_release(ptr %sf_val4095, i64 %sf_own4096)
   ret void
 }
 
@@ -11036,16 +11038,16 @@ define void @echo_bool(i64 %v) {
 entry:
   %v.addr = alloca i64, align 8
   store i64 %v, ptr %v.addr
-  %v_val4095 = load i64, ptr %v.addr
-  %cmp4096 = icmp ne i64 %v_val4095, 0
-  br i1 %cmp4096, label %if_then1186, label %if_else1187
+  %v_val4097 = load i64, ptr %v.addr
+  %cmp4098 = icmp ne i64 %v_val4097, 0
+  br i1 %cmp4098, label %if_then1186, label %if_else1187
 
 if_then1186:
-  %call4097 = call i64 @puts(ptr @str.79)
+  %call4099 = call i64 @puts(ptr @str.79)
   br label %if_end1188
 
 if_else1187:
-  %call4098 = call i64 @puts(ptr @str.80)
+  %call4100 = call i64 @puts(ptr @str.80)
   br label %if_end1188
 
 if_end1188:
@@ -11054,7 +11056,7 @@ if_end1188:
 
 define void @echo_newline() {
 entry:
-  %call4099 = call i64 @putchar(i64 10)
+  %call4101 = call i64 @putchar(i64 10)
   ret void
 }
 
@@ -11062,13 +11064,13 @@ define void @echo_obsidian_nn(ptr %s) {
 entry:
   %s.addr = alloca ptr, align 8
   store ptr %s, ptr %s.addr
-  %s_val4100 = load ptr, ptr %s.addr
-  %cmp4101 = icmp ne ptr %s_val4100, null
-  br i1 %cmp4101, label %if_then1189, label %if_else1190
+  %s_val4102 = load ptr, ptr %s.addr
+  %cmp4103 = icmp ne ptr %s_val4102, null
+  br i1 %cmp4103, label %if_then1189, label %if_else1190
 
 if_then1189:
-  %s_val4102 = load ptr, ptr %s.addr
-  %call4103 = call i64 (ptr, ...) @printf(ptr @str.81, ptr %s_val4102)
+  %s_val4104 = load ptr, ptr %s.addr
+  %call4105 = call i64 (ptr, ...) @printf(ptr @str.81, ptr %s_val4104)
   br label %if_end1191
 
 if_else1190:
@@ -11081,26 +11083,26 @@ if_end1191:
 define void @echo_stone_nn(i64 %v) {
 entry:
   %v.addr = alloca i64, align 8
-  %s4104 = alloca ptr, align 8
+  %s4106 = alloca ptr, align 8
   store i64 %v, ptr %v.addr
-  %v_val4105 = load i64, ptr %v.addr
-  %stone_to_str4106 = call ptr @ofs_stone_to_obsidian(i64 %v_val4105)
-  store ptr %stone_to_str4106, ptr %s4104
-  %s_val4107 = load ptr, ptr %s4104
-  call void @echo_obsidian_nn(ptr %s_val4107)
+  %v_val4107 = load i64, ptr %v.addr
+  %stone_to_str4108 = call ptr @ofs_stone_to_obsidian(i64 %v_val4107)
+  store ptr %stone_to_str4108, ptr %s4106
+  %s_val4109 = load ptr, ptr %s4106
+  call void @echo_obsidian_nn(ptr %s_val4109)
   ret void
 }
 
 define void @echo_crystal_nn(double %v) {
 entry:
   %v.addr = alloca double, align 8
-  %s4108 = alloca ptr, align 8
+  %s4110 = alloca ptr, align 8
   store double %v, ptr %v.addr
-  %v_val4109 = load double, ptr %v.addr
-  %call4110 = call ptr @ofs_crystal_to_obsidian(double %v_val4109)
-  store ptr %call4110, ptr %s4108
-  %s_val4111 = load ptr, ptr %s4108
-  call void @echo_obsidian_nn(ptr %s_val4111)
+  %v_val4111 = load double, ptr %v.addr
+  %call4112 = call ptr @ofs_crystal_to_obsidian(double %v_val4111)
+  store ptr %call4112, ptr %s4110
+  %s_val4113 = load ptr, ptr %s4110
+  call void @echo_obsidian_nn(ptr %s_val4113)
   ret void
 }
 
@@ -11108,23 +11110,23 @@ define void @echo_err(ptr %s) {
 entry:
   %s.addr = alloca ptr, align 8
   store ptr %s, ptr %s.addr
-  %s_val4112 = load ptr, ptr %s.addr
-  %cmp4113 = icmp eq ptr %s_val4112, null
-  br i1 %cmp4113, label %if_then1192, label %if_else1193
+  %s_val4114 = load ptr, ptr %s.addr
+  %cmp4115 = icmp eq ptr %s_val4114, null
+  br i1 %cmp4115, label %if_then1192, label %if_else1193
 
 if_then1192:
-  %call4114 = call i64 @write(i64 2, ptr @str.78, i64 4)
+  %call4116 = call i64 @write(i64 2, ptr @str.78, i64 4)
   br label %if_end1194
 
 if_else1193:
-  %s_val4115 = load ptr, ptr %s.addr
-  %s_val4116 = load ptr, ptr %s.addr
-  %strlen4117 = call i64 @ofs_str_len(ptr %s_val4116)
-  %call4118 = call i64 @write(i64 2, ptr %s_val4115, i64 %strlen4117)
+  %s_val4117 = load ptr, ptr %s.addr
+  %s_val4118 = load ptr, ptr %s.addr
+  %strlen4119 = call i64 @ofs_str_len(ptr %s_val4118)
+  %call4120 = call i64 @write(i64 2, ptr %s_val4117, i64 %strlen4119)
   br label %if_end1194
 
 if_end1194:
-  %call4119 = call i64 @write(i64 2, ptr @str.30, i64 1)
+  %call4121 = call i64 @write(i64 2, ptr @str.30, i64 1)
   ret void
 }
 
@@ -11132,17 +11134,17 @@ define void @echo_part_obsidian(ptr %s) {
 entry:
   %s.addr = alloca ptr, align 8
   store ptr %s, ptr %s.addr
-  %s_val4120 = load ptr, ptr %s.addr
-  %cmp4121 = icmp eq ptr %s_val4120, null
-  br i1 %cmp4121, label %if_then1195, label %if_else1196
+  %s_val4122 = load ptr, ptr %s.addr
+  %cmp4123 = icmp eq ptr %s_val4122, null
+  br i1 %cmp4123, label %if_then1195, label %if_else1196
 
 if_then1195:
-  %call4122 = call i64 (ptr, ...) @printf(ptr @str.81, ptr @str.78)
+  %call4124 = call i64 (ptr, ...) @printf(ptr @str.81, ptr @str.78)
   br label %if_end1197
 
 if_else1196:
-  %s_val4123 = load ptr, ptr %s.addr
-  %call4124 = call i64 (ptr, ...) @printf(ptr @str.81, ptr %s_val4123)
+  %s_val4125 = load ptr, ptr %s.addr
+  %call4126 = call i64 (ptr, ...) @printf(ptr @str.81, ptr %s_val4125)
   br label %if_end1197
 
 if_end1197:
@@ -11153,16 +11155,16 @@ define void @echo_part_bool(i32 %v) {
 entry:
   %v.addr = alloca i32, align 8
   store i32 %v, ptr %v.addr
-  %v_val4125 = load i32, ptr %v.addr
-  %cond4126 = icmp ne i32 %v_val4125, 0
-  br i1 %cond4126, label %if_then1198, label %if_else1199
+  %v_val4127 = load i32, ptr %v.addr
+  %cond4128 = icmp ne i32 %v_val4127, 0
+  br i1 %cond4128, label %if_then1198, label %if_else1199
 
 if_then1198:
-  %call4127 = call i64 (ptr, ...) @printf(ptr @str.81, ptr @str.79)
+  %call4129 = call i64 (ptr, ...) @printf(ptr @str.81, ptr @str.79)
   br label %if_end1200
 
 if_else1199:
-  %call4128 = call i64 (ptr, ...) @printf(ptr @str.81, ptr @str.80)
+  %call4130 = call i64 (ptr, ...) @printf(ptr @str.81, ptr @str.80)
   br label %if_end1200
 
 if_end1200:
@@ -11173,62 +11175,62 @@ define void @ofs_echo_color(ptr readonly %ansi, ptr readonly %text) {
 entry:
   %ansi.addr = alloca ptr, align 8
   %text.addr = alloca ptr, align 8
-  %c4129 = alloca ptr, align 8
-  %c4129_own = alloca i64, align 8
-  %t4135 = alloca ptr, align 8
-  %t4135_own = alloca i64, align 8
+  %c4131 = alloca ptr, align 8
+  %c4131_own = alloca i64, align 8
+  %t4137 = alloca ptr, align 8
+  %t4137_own = alloca i64, align 8
   store ptr %ansi, ptr %ansi.addr
   store ptr %text, ptr %text.addr
-  store i64 0, ptr %c4129_own
-  %ansi_val4130 = load ptr, ptr %ansi.addr
-  store ptr %ansi_val4130, ptr %c4129
-  %c_val4131 = load ptr, ptr %c4129
-  %cmp4132 = icmp eq ptr %c_val4131, null
-  br i1 %cmp4132, label %if_then1201, label %if_else1202
+  store i64 0, ptr %c4131_own
+  %ansi_val4132 = load ptr, ptr %ansi.addr
+  store ptr %ansi_val4132, ptr %c4131
+  %c_val4133 = load ptr, ptr %c4131
+  %cmp4134 = icmp eq ptr %c_val4133, null
+  br i1 %cmp4134, label %if_then1201, label %if_else1202
 
 if_then1201:
-  %own_old4133 = load ptr, ptr %c4129
-  %own_flag4134 = load i64, ptr %c4129_own
-  call void @ofs_str_release(ptr %own_old4133, i64 %own_flag4134)
-  store ptr @str.82, ptr %c4129
-  store i64 0, ptr %c4129_own
+  %own_old4135 = load ptr, ptr %c4131
+  %own_flag4136 = load i64, ptr %c4131_own
+  call void @ofs_str_release(ptr %own_old4135, i64 %own_flag4136)
+  store ptr @str.82, ptr %c4131
+  store i64 0, ptr %c4131_own
   br label %if_end1203
 
 if_else1202:
   br label %if_end1203
 
 if_end1203:
-  store i64 0, ptr %t4135_own
-  %text_val4136 = load ptr, ptr %text.addr
-  store ptr %text_val4136, ptr %t4135
-  %t_val4137 = load ptr, ptr %t4135
-  %cmp4138 = icmp eq ptr %t_val4137, null
-  br i1 %cmp4138, label %if_then1204, label %if_else1205
+  store i64 0, ptr %t4137_own
+  %text_val4138 = load ptr, ptr %text.addr
+  store ptr %text_val4138, ptr %t4137
+  %t_val4139 = load ptr, ptr %t4137
+  %cmp4140 = icmp eq ptr %t_val4139, null
+  br i1 %cmp4140, label %if_then1204, label %if_else1205
 
 if_then1204:
-  %own_old4139 = load ptr, ptr %t4135
-  %own_flag4140 = load i64, ptr %t4135_own
-  call void @ofs_str_release(ptr %own_old4139, i64 %own_flag4140)
-  store ptr @str.0, ptr %t4135
-  store i64 0, ptr %t4135_own
+  %own_old4141 = load ptr, ptr %t4137
+  %own_flag4142 = load i64, ptr %t4137_own
+  call void @ofs_str_release(ptr %own_old4141, i64 %own_flag4142)
+  store ptr @str.0, ptr %t4137
+  store i64 0, ptr %t4137_own
   br label %if_end1206
 
 if_else1205:
   br label %if_end1206
 
 if_end1206:
-  %c_val4141 = load ptr, ptr %c4129
-  %t_val4142 = load ptr, ptr %t4135
-  %concat4143 = call ptr @ofs_str_concat(ptr %c_val4141, ptr %t_val4142)
-  %concat4144 = call ptr @ofs_str_concat_ex(ptr %concat4143, ptr @str.82, i64 1)
-  call void @echo_obsidian(ptr %concat4144)
-  call void @ofs_str_release(ptr %concat4144, i64 1)
-  %sf_val4145 = load ptr, ptr %t4135
-  %sf_own4146 = load i64, ptr %t4135_own
-  call void @ofs_str_release(ptr %sf_val4145, i64 %sf_own4146)
-  %sf_val4147 = load ptr, ptr %c4129
-  %sf_own4148 = load i64, ptr %c4129_own
+  %c_val4143 = load ptr, ptr %c4131
+  %t_val4144 = load ptr, ptr %t4137
+  %concat4145 = call ptr @ofs_str_concat(ptr %c_val4143, ptr %t_val4144)
+  %concat4146 = call ptr @ofs_str_concat_ex(ptr %concat4145, ptr @str.82, i64 1)
+  call void @echo_obsidian(ptr %concat4146)
+  call void @ofs_str_release(ptr %concat4146, i64 1)
+  %sf_val4147 = load ptr, ptr %t4137
+  %sf_own4148 = load i64, ptr %t4137_own
   call void @ofs_str_release(ptr %sf_val4147, i64 %sf_own4148)
+  %sf_val4149 = load ptr, ptr %c4131
+  %sf_own4150 = load i64, ptr %c4131_own
+  call void @ofs_str_release(ptr %sf_val4149, i64 %sf_own4150)
   ret void
 }
 
@@ -11236,8 +11238,8 @@ define void @outlet__print(ptr %s) {
 entry:
   %s.addr = alloca ptr, align 8
   store ptr %s, ptr %s.addr
-  %s_val4149 = load ptr, ptr %s.addr
-  call void @echo_obsidian_nn(ptr %s_val4149)
+  %s_val4151 = load ptr, ptr %s.addr
+  call void @echo_obsidian_nn(ptr %s_val4151)
   ret void
 }
 
@@ -11247,11 +11249,11 @@ entry:
   %s.addr_own = alloca i64, align 8
   store ptr %s, ptr %s.addr
   store i64 0, ptr %s.addr_own
-  %s_val4150 = load ptr, ptr %s.addr
-  call void @echo_obsidian(ptr %s_val4150)
-  %sf_val4151 = load ptr, ptr %s.addr
-  %sf_own4152 = load i64, ptr %s.addr_own
-  call void @ofs_str_release(ptr %sf_val4151, i64 %sf_own4152)
+  %s_val4152 = load ptr, ptr %s.addr
+  call void @echo_obsidian(ptr %s_val4152)
+  %sf_val4153 = load ptr, ptr %s.addr
+  %sf_own4154 = load i64, ptr %s.addr_own
+  call void @ofs_str_release(ptr %sf_val4153, i64 %sf_own4154)
   ret void
 }
 
@@ -11259,8 +11261,8 @@ define void @outlet__print_stone(i64 %v) {
 entry:
   %v.addr = alloca i64, align 8
   store i64 %v, ptr %v.addr
-  %v_val4153 = load i64, ptr %v.addr
-  call void @echo_stone_nn(i64 %v_val4153)
+  %v_val4155 = load i64, ptr %v.addr
+  call void @echo_stone_nn(i64 %v_val4155)
   ret void
 }
 
@@ -11268,8 +11270,8 @@ define void @outlet__println_stone(i64 %v) {
 entry:
   %v.addr = alloca i64, align 8
   store i64 %v, ptr %v.addr
-  %v_val4154 = load i64, ptr %v.addr
-  call void @echo_stone(i64 %v_val4154)
+  %v_val4156 = load i64, ptr %v.addr
+  call void @echo_stone(i64 %v_val4156)
   ret void
 }
 
@@ -11277,8 +11279,8 @@ define void @outlet__print_crystal(double %v) {
 entry:
   %v.addr = alloca double, align 8
   store double %v, ptr %v.addr
-  %v_val4155 = load double, ptr %v.addr
-  call void @echo_crystal_nn(double %v_val4155)
+  %v_val4157 = load double, ptr %v.addr
+  call void @echo_crystal_nn(double %v_val4157)
   ret void
 }
 
@@ -11286,8 +11288,8 @@ define void @outlet__println_crystal(double %v) {
 entry:
   %v.addr = alloca double, align 8
   store double %v, ptr %v.addr
-  %v_val4156 = load double, ptr %v.addr
-  call void @echo_crystal(double %v_val4156)
+  %v_val4158 = load double, ptr %v.addr
+  call void @echo_crystal(double %v_val4158)
   ret void
 }
 
@@ -11303,21 +11305,21 @@ entry:
   %text.addr = alloca ptr, align 8
   store ptr %ansi, ptr %ansi.addr
   store ptr %text, ptr %text.addr
-  %ansi_val4157 = load ptr, ptr %ansi.addr
-  %text_val4158 = load ptr, ptr %text.addr
-  call void @ofs_echo_color(ptr %ansi_val4157, ptr %text_val4158)
+  %ansi_val4159 = load ptr, ptr %ansi.addr
+  %text_val4160 = load ptr, ptr %text.addr
+  call void @ofs_echo_color(ptr %ansi_val4159, ptr %text_val4160)
   ret void
 }
 
 define ptr @ofs_getenv(ptr %name) {
 entry:
   %name.addr = alloca ptr, align 8
-  %v4161 = alloca ptr, align 8
-  %v4161_own = alloca i64, align 8
+  %v4163 = alloca ptr, align 8
+  %v4163_own = alloca i64, align 8
   store ptr %name, ptr %name.addr
-  %name_val4159 = load ptr, ptr %name.addr
-  %cmp4160 = icmp eq ptr %name_val4159, null
-  br i1 %cmp4160, label %if_then1207, label %if_else1208
+  %name_val4161 = load ptr, ptr %name.addr
+  %cmp4162 = icmp eq ptr %name_val4161, null
+  br i1 %cmp4162, label %if_then1207, label %if_else1208
 
 if_then1207:
   ret ptr @str.0
@@ -11326,13 +11328,13 @@ if_else1208:
   br label %if_end1209
 
 if_end1209:
-  store i64 0, ptr %v4161_own
-  %name_val4162 = load ptr, ptr %name.addr
-  %call4163 = call ptr @getenv(ptr %name_val4162)
-  store ptr %call4163, ptr %v4161
-  %v_val4164 = load ptr, ptr %v4161
-  %cmp4165 = icmp eq ptr %v_val4164, null
-  br i1 %cmp4165, label %if_then1210, label %if_else1211
+  store i64 0, ptr %v4163_own
+  %name_val4164 = load ptr, ptr %name.addr
+  %call4165 = call ptr @getenv(ptr %name_val4164)
+  store ptr %call4165, ptr %v4163
+  %v_val4166 = load ptr, ptr %v4163
+  %cmp4167 = icmp eq ptr %v_val4166, null
+  br i1 %cmp4167, label %if_then1210, label %if_else1211
 
 if_then1210:
   ret ptr @str.0
@@ -11341,20 +11343,20 @@ if_else1211:
   br label %if_end1212
 
 if_end1212:
-  %v_val4166 = load ptr, ptr %v4161
-  ret ptr %v_val4166
+  %v_val4168 = load ptr, ptr %v4163
+  ret ptr %v_val4168
 }
 
 define i64 @ofs_mod(i64 %a, i64 %b) {
 entry:
   %a.addr = alloca i64, align 8
   %b.addr = alloca i64, align 8
-  %r4169 = alloca i64, align 8
+  %r4171 = alloca i64, align 8
   store i64 %a, ptr %a.addr
   store i64 %b, ptr %b.addr
-  %b_val4167 = load i64, ptr %b.addr
-  %cmp4168 = icmp eq i64 %b_val4167, 0
-  br i1 %cmp4168, label %if_then1213, label %if_else1214
+  %b_val4169 = load i64, ptr %b.addr
+  %cmp4170 = icmp eq i64 %b_val4169, 0
+  br i1 %cmp4170, label %if_then1213, label %if_else1214
 
 if_then1213:
   call void @exit(i64 1)
@@ -11364,39 +11366,39 @@ if_else1214:
   br label %if_end1215
 
 if_end1215:
-  %a_val4170 = load i64, ptr %a.addr
-  %b_val4171 = load i64, ptr %b.addr
-  %dz4172 = icmp eq i64 %b_val4171, 0
-  br i1 %dz4172, label %divz1216, label %divok1217
+  %a_val4172 = load i64, ptr %a.addr
+  %b_val4173 = load i64, ptr %b.addr
+  %dz4174 = icmp eq i64 %b_val4173, 0
+  br i1 %dz4174, label %divz1216, label %divok1217
 divz1216:
   call void @ofs_div_zero(ptr @str.83)
   unreachable
 divok1217:
-  %divm14174 = icmp eq i64 %b_val4171, -1
-  %divsafe4175 = select i1 %divm14174, i64 1, i64 %b_val4171
-  %op4173 = srem i64 %a_val4170, %divsafe4175
-  store i64 %op4173, ptr %r4169
-  %r_val4176 = load i64, ptr %r4169
-  %cmp4177 = icmp slt i64 %r_val4176, 0
-  br i1 %cmp4177, label %if_then1218, label %if_else1219
+  %divm14176 = icmp eq i64 %b_val4173, -1
+  %divsafe4177 = select i1 %divm14176, i64 1, i64 %b_val4173
+  %op4175 = srem i64 %a_val4172, %divsafe4177
+  store i64 %op4175, ptr %r4171
+  %r_val4178 = load i64, ptr %r4171
+  %cmp4179 = icmp slt i64 %r_val4178, 0
+  br i1 %cmp4179, label %if_then1218, label %if_else1219
 
 if_then1218:
-  %b_val4178 = load i64, ptr %b.addr
-  %cmp4179 = icmp slt i64 %b_val4178, 0
-  br i1 %cmp4179, label %if_then1221, label %if_else1222
+  %b_val4180 = load i64, ptr %b.addr
+  %cmp4181 = icmp slt i64 %b_val4180, 0
+  br i1 %cmp4181, label %if_then1221, label %if_else1222
 
 if_then1221:
-  %r_val4180 = load i64, ptr %r4169
-  %b_val4181 = load i64, ptr %b.addr
-  %op4182 = sub i64 %r_val4180, %b_val4181
-  store i64 %op4182, ptr %r4169
+  %r_val4182 = load i64, ptr %r4171
+  %b_val4183 = load i64, ptr %b.addr
+  %op4184 = sub i64 %r_val4182, %b_val4183
+  store i64 %op4184, ptr %r4171
   br label %if_end1223
 
 if_else1222:
-  %r_val4183 = load i64, ptr %r4169
-  %b_val4184 = load i64, ptr %b.addr
-  %op4185 = add i64 %r_val4183, %b_val4184
-  store i64 %op4185, ptr %r4169
+  %r_val4185 = load i64, ptr %r4171
+  %b_val4186 = load i64, ptr %b.addr
+  %op4187 = add i64 %r_val4185, %b_val4186
+  store i64 %op4187, ptr %r4171
   br label %if_end1223
 
 if_end1223:
@@ -11406,16 +11408,16 @@ if_else1219:
   br label %if_end1220
 
 if_end1220:
-  %r_val4186 = load i64, ptr %r4169
-  ret i64 %r_val4186
+  %r_val4188 = load i64, ptr %r4171
+  ret i64 %r_val4188
 }
 
 define void @ofs_exit(i64 %code) {
 entry:
   %code.addr = alloca i64, align 8
   store i64 %code, ptr %code.addr
-  %code_val4187 = load i64, ptr %code.addr
-  call void @exit(i64 %code_val4187)
+  %code_val4189 = load i64, ptr %code.addr
+  call void @exit(i64 %code_val4189)
   ret void
 }
 
@@ -11423,17 +11425,17 @@ define ptr @foundation__get_env(ptr %name) {
 entry:
   %name.addr = alloca ptr, align 8
   store ptr %name, ptr %name.addr
-  %name_val4188 = load ptr, ptr %name.addr
-  %call4189 = call ptr @ofs_getenv(ptr %name_val4188)
-  ret ptr %call4189
+  %name_val4190 = load ptr, ptr %name.addr
+  %call4191 = call ptr @ofs_getenv(ptr %name_val4190)
+  ret ptr %call4191
 }
 
 define void @foundation__terminate(i64 %code) {
 entry:
   %code.addr = alloca i64, align 8
   store i64 %code, ptr %code.addr
-  %code_val4190 = load i64, ptr %code.addr
-  call void @ofs_exit(i64 %code_val4190)
+  %code_val4192 = load i64, ptr %code.addr
+  call void @ofs_exit(i64 %code_val4192)
   ret void
 }
 
@@ -11443,76 +11445,76 @@ entry:
   %b.addr = alloca i64, align 8
   store i64 %a, ptr %a.addr
   store i64 %b, ptr %b.addr
-  %a_val4191 = load i64, ptr %a.addr
-  %b_val4192 = load i64, ptr %b.addr
-  %call4193 = call i64 @ofs_mod(i64 %a_val4191, i64 %b_val4192)
-  ret i64 %call4193
+  %a_val4193 = load i64, ptr %a.addr
+  %b_val4194 = load i64, ptr %b.addr
+  %call4195 = call i64 @ofs_mod(i64 %a_val4193, i64 %b_val4194)
+  ret i64 %call4195
 }
 
 define i64 @pulse__now_ms() {
 entry:
-  %ts4194 = alloca ptr, align 8
-  %res4196 = alloca i32, align 8
-  %s4202 = alloca i64, align 8
-  %sec4207 = alloca i64, align 8
-  %nsec4208 = alloca i64, align 8
-  %pnsec4211 = alloca ptr, align 8
-  %call4195 = call ptr @ofs_alloc(i64 16)
-  store ptr %call4195, ptr %ts4194
-  %ts_val4197 = load ptr, ptr %ts4194
-  %call4198 = call i32 @clock_gettime(i64 1, ptr %ts_val4197)
-  store i32 %call4198, ptr %res4196
-  %res_val4199 = load i32, ptr %res4196
-  %widen4200 = sext i32 %res_val4199 to i64
-  %cmp4201 = icmp ne i64 %widen4200, 0
-  br i1 %cmp4201, label %if_then1224, label %if_else1225
+  %ts4196 = alloca ptr, align 8
+  %res4198 = alloca i32, align 8
+  %s4204 = alloca i64, align 8
+  %sec4209 = alloca i64, align 8
+  %nsec4210 = alloca i64, align 8
+  %pnsec4213 = alloca ptr, align 8
+  %call4197 = call ptr @ofs_alloc(i64 16)
+  store ptr %call4197, ptr %ts4196
+  %ts_val4199 = load ptr, ptr %ts4196
+  %call4200 = call i32 @clock_gettime(i64 1, ptr %ts_val4199)
+  store i32 %call4200, ptr %res4198
+  %res_val4201 = load i32, ptr %res4198
+  %widen4202 = sext i32 %res_val4201 to i64
+  %cmp4203 = icmp ne i64 %widen4202, 0
+  br i1 %cmp4203, label %if_then1224, label %if_else1225
 
 if_then1224:
-  %call4203 = call i64 @time(ptr null)
-  store i64 %call4203, ptr %s4202
-  %ts_val4204 = load ptr, ptr %ts4194
-  call void @ofs_free(ptr %ts_val4204)
-  %s_val4205 = load i64, ptr %s4202
-  %op4206 = mul i64 %s_val4205, 1000
-  ret i64 %op4206
+  %call4205 = call i64 @time(ptr null)
+  store i64 %call4205, ptr %s4204
+  %ts_val4206 = load ptr, ptr %ts4196
+  call void @ofs_free(ptr %ts_val4206)
+  %s_val4207 = load i64, ptr %s4204
+  %op4208 = mul i64 %s_val4207, 1000
+  ret i64 %op4208
 
 if_else1225:
   br label %if_end1226
 
 if_end1226:
-  store i64 0, ptr %sec4207
-  store i64 0, ptr %nsec4208
-  %ts_val4209 = load ptr, ptr %ts4194
-  %deref4210 = load i64, ptr %ts_val4209
-  store i64 %deref4210, ptr %sec4207
-  %ts_val4212 = load ptr, ptr %ts4194
-  %fault_step4213 = getelementptr inbounds i64, ptr %ts_val4212, i64 1
-  store ptr %fault_step4213, ptr %pnsec4211
-  %pnsec_val4214 = load ptr, ptr %pnsec4211
-  %deref4215 = load i64, ptr %pnsec_val4214
-  store i64 %deref4215, ptr %nsec4208
-  %ts_val4216 = load ptr, ptr %ts4194
-  call void @ofs_free(ptr %ts_val4216)
-  %sec_val4217 = load i64, ptr %sec4207
-  %op4218 = mul i64 %sec_val4217, 1000
-  %nsec_val4219 = load i64, ptr %nsec4208
-  %op4220 = sdiv i64 %nsec_val4219, 1000000
-  %op4221 = add i64 %op4218, %op4220
-  ret i64 %op4221
+  store i64 0, ptr %sec4209
+  store i64 0, ptr %nsec4210
+  %ts_val4211 = load ptr, ptr %ts4196
+  %deref4212 = load i64, ptr %ts_val4211
+  store i64 %deref4212, ptr %sec4209
+  %ts_val4214 = load ptr, ptr %ts4196
+  %fault_step4215 = getelementptr inbounds i64, ptr %ts_val4214, i64 1
+  store ptr %fault_step4215, ptr %pnsec4213
+  %pnsec_val4216 = load ptr, ptr %pnsec4213
+  %deref4217 = load i64, ptr %pnsec_val4216
+  store i64 %deref4217, ptr %nsec4210
+  %ts_val4218 = load ptr, ptr %ts4196
+  call void @ofs_free(ptr %ts_val4218)
+  %sec_val4219 = load i64, ptr %sec4209
+  %op4220 = mul i64 %sec_val4219, 1000
+  %nsec_val4221 = load i64, ptr %nsec4210
+  %op4222 = sdiv i64 %nsec_val4221, 1000000
+  %op4223 = add i64 %op4220, %op4222
+  ret i64 %op4223
 }
 
 define void @pulse__sleep_ms(i64 %ms) {
 entry:
   %ms.addr = alloca i64, align 8
   store i64 %ms, ptr %ms.addr
-  %ms_val4222 = load i64, ptr %ms.addr
-  %cmp4223 = icmp sgt i64 %ms_val4222, 0
-  br i1 %cmp4223, label %if_then1227, label %if_else1228
+  %ms_val4224 = load i64, ptr %ms.addr
+  %cmp4225 = icmp sgt i64 %ms_val4224, 0
+  br i1 %cmp4225, label %if_then1227, label %if_else1228
 
 if_then1227:
-  %ms_val4224 = load i64, ptr %ms.addr
-  %op4225 = mul i64 %ms_val4224, 1000
-  %call4226 = call i32 @usleep(i64 %op4225)
+  %ms_val4226 = load i64, ptr %ms.addr
+  %op4227 = mul i64 %ms_val4226, 1000
+  %call4228 = call i32 @usleep(i64 %op4227)
   br label %if_end1229
 
 if_else1228:
@@ -11524,8 +11526,8 @@ if_end1229:
 
 define i64 @pulse__wall_time() {
 entry:
-  %call4227 = call i64 @time(ptr null)
-  ret i64 %call4227
+  %call4229 = call i64 @time(ptr null)
+  ret i64 %call4229
 }
 
 define void @ofs_window_create(ptr %title, i64 %w, i64 %h) {
@@ -11536,28 +11538,28 @@ entry:
   store ptr %title, ptr %title.addr
   store i64 %w, ptr %w.addr
   store i64 %h, ptr %h.addr
-  %title_val4228 = load ptr, ptr %title.addr
-  store ptr %title_val4228, ptr @_frame_title
-  %w_val4229 = load i64, ptr %w.addr
-  %cmp4230 = icmp sgt i64 %w_val4229, 0
-  br i1 %cmp4230, label %if_then1230, label %if_else1231
+  %title_val4230 = load ptr, ptr %title.addr
+  store ptr %title_val4230, ptr @_frame_title
+  %w_val4231 = load i64, ptr %w.addr
+  %cmp4232 = icmp sgt i64 %w_val4231, 0
+  br i1 %cmp4232, label %if_then1230, label %if_else1231
 
 if_then1230:
-  %w_val4231 = load i64, ptr %w.addr
-  store i64 %w_val4231, ptr @_frame_width
+  %w_val4233 = load i64, ptr %w.addr
+  store i64 %w_val4233, ptr @_frame_width
   br label %if_end1232
 
 if_else1231:
   br label %if_end1232
 
 if_end1232:
-  %h_val4232 = load i64, ptr %h.addr
-  %cmp4233 = icmp sgt i64 %h_val4232, 0
-  br i1 %cmp4233, label %if_then1233, label %if_else1234
+  %h_val4234 = load i64, ptr %h.addr
+  %cmp4235 = icmp sgt i64 %h_val4234, 0
+  br i1 %cmp4235, label %if_then1233, label %if_else1234
 
 if_then1233:
-  %h_val4234 = load i64, ptr %h.addr
-  store i64 %h_val4234, ptr @_frame_height
+  %h_val4236 = load i64, ptr %h.addr
+  store i64 %h_val4236, ptr @_frame_height
   br label %if_end1235
 
 if_else1234:
@@ -11590,34 +11592,34 @@ entry:
 
 define i64 @ofs_window_poll() {
 entry:
-  %_frame_open_val4235 = load i64, ptr @_frame_open
-  ret i64 %_frame_open_val4235
+  %_frame_open_val4237 = load i64, ptr @_frame_open
+  ret i64 %_frame_open_val4237
 }
 
 define i64 @ofs_window_is_open() {
 entry:
-  %_frame_open_val4236 = load i64, ptr @_frame_open
-  ret i64 %_frame_open_val4236
+  %_frame_open_val4238 = load i64, ptr @_frame_open
+  ret i64 %_frame_open_val4238
 }
 
 define i64 @ofs_window_width() {
 entry:
-  %_frame_width_val4237 = load i64, ptr @_frame_width
-  ret i64 %_frame_width_val4237
+  %_frame_width_val4239 = load i64, ptr @_frame_width
+  ret i64 %_frame_width_val4239
 }
 
 define i64 @ofs_window_height() {
 entry:
-  %_frame_height_val4238 = load i64, ptr @_frame_height
-  ret i64 %_frame_height_val4238
+  %_frame_height_val4240 = load i64, ptr @_frame_height
+  ret i64 %_frame_height_val4240
 }
 
 define void @ofs_window_set_title(ptr %t) {
 entry:
   %t.addr = alloca ptr, align 8
   store ptr %t, ptr %t.addr
-  %t_val4239 = load ptr, ptr %t.addr
-  store ptr %t_val4239, ptr @_frame_title
+  %t_val4241 = load ptr, ptr %t.addr
+  store ptr %t_val4241, ptr @_frame_title
   ret void
 }
 
@@ -11629,10 +11631,10 @@ entry:
   store ptr %title, ptr %title.addr
   store i64 %w, ptr %w.addr
   store i64 %h, ptr %h.addr
-  %title_val4240 = load ptr, ptr %title.addr
-  %w_val4241 = load i64, ptr %w.addr
-  %h_val4242 = load i64, ptr %h.addr
-  call void @ofs_window_create(ptr %title_val4240, i64 %w_val4241, i64 %h_val4242)
+  %title_val4242 = load ptr, ptr %title.addr
+  %w_val4243 = load i64, ptr %w.addr
+  %h_val4244 = load i64, ptr %h.addr
+  call void @ofs_window_create(ptr %title_val4242, i64 %w_val4243, i64 %h_val4244)
   ret void
 }
 
@@ -11646,143 +11648,143 @@ define void @frame__present(i64 %buf) {
 entry:
   %buf.addr = alloca i64, align 8
   store i64 %buf, ptr %buf.addr
-  %buf_val4243 = load i64, ptr %buf.addr
-  call void @ofs_window_present(i64 %buf_val4243)
+  %buf_val4245 = load i64, ptr %buf.addr
+  call void @ofs_window_present(i64 %buf_val4245)
   ret void
 }
 
 define i32 @frame__poll() {
 entry:
-  %call4244 = call i64 @ofs_window_poll()
-  %cmp4245 = icmp ne i64 %call4244, 0
-  %zext4246 = zext i1 %cmp4245 to i32
-  ret i32 %zext4246
+  %call4246 = call i64 @ofs_window_poll()
+  %cmp4247 = icmp ne i64 %call4246, 0
+  %zext4248 = zext i1 %cmp4247 to i32
+  ret i32 %zext4248
 }
 
 define i32 @frame__is_open() {
 entry:
-  %call4247 = call i64 @ofs_window_is_open()
-  %cmp4248 = icmp ne i64 %call4247, 0
-  %zext4249 = zext i1 %cmp4248 to i32
-  ret i32 %zext4249
+  %call4249 = call i64 @ofs_window_is_open()
+  %cmp4250 = icmp ne i64 %call4249, 0
+  %zext4251 = zext i1 %cmp4250 to i32
+  ret i32 %zext4251
 }
 
 define i64 @frame__width() {
 entry:
-  %call4250 = call i64 @ofs_window_width()
-  ret i64 %call4250
+  %call4252 = call i64 @ofs_window_width()
+  ret i64 %call4252
 }
 
 define i64 @frame__height() {
 entry:
-  %call4251 = call i64 @ofs_window_height()
-  ret i64 %call4251
+  %call4253 = call i64 @ofs_window_height()
+  ret i64 %call4253
 }
 
 define void @frame__set_title(ptr %t) {
 entry:
   %t.addr = alloca ptr, align 8
   store ptr %t, ptr %t.addr
-  %t_val4252 = load ptr, ptr %t.addr
-  call void @ofs_window_set_title(ptr %t_val4252)
+  %t_val4254 = load ptr, ptr %t.addr
+  call void @ofs_window_set_title(ptr %t_val4254)
   ret void
 }
 
 define i64 @ofs_mouse_x() {
 entry:
-  %_impulse_mx_val4253 = load i64, ptr @_impulse_mx
-  ret i64 %_impulse_mx_val4253
+  %_impulse_mx_val4255 = load i64, ptr @_impulse_mx
+  ret i64 %_impulse_mx_val4255
 }
 
 define i64 @ofs_mouse_y() {
 entry:
-  %_impulse_my_val4254 = load i64, ptr @_impulse_my
-  ret i64 %_impulse_my_val4254
+  %_impulse_my_val4256 = load i64, ptr @_impulse_my
+  ret i64 %_impulse_my_val4256
 }
 
 define i64 @ofs_mouse_btn(i64 %b) {
 entry:
   %b.addr = alloca i64, align 8
   store i64 %b, ptr %b.addr
-  %_impulse_mbtn_val4255 = load i64, ptr @_impulse_mbtn
-  ret i64 %_impulse_mbtn_val4255
+  %_impulse_mbtn_val4257 = load i64, ptr @_impulse_mbtn
+  ret i64 %_impulse_mbtn_val4257
 }
 
 define i64 @ofs_key_down(i64 %k) {
 entry:
   %k.addr = alloca i64, align 8
   store i64 %k, ptr %k.addr
-  %_impulse_key_val4256 = load i64, ptr @_impulse_key
-  ret i64 %_impulse_key_val4256
+  %_impulse_key_val4258 = load i64, ptr @_impulse_key
+  ret i64 %_impulse_key_val4258
 }
 
 define i64 @impulse__mouse_x() {
 entry:
-  %call4257 = call i64 @ofs_mouse_x()
-  ret i64 %call4257
+  %call4259 = call i64 @ofs_mouse_x()
+  ret i64 %call4259
 }
 
 define i64 @impulse__mouse_y() {
 entry:
-  %call4258 = call i64 @ofs_mouse_y()
-  ret i64 %call4258
+  %call4260 = call i64 @ofs_mouse_y()
+  ret i64 %call4260
 }
 
 define i32 @impulse__is_down(i64 %btn) {
 entry:
   %btn.addr = alloca i64, align 8
   store i64 %btn, ptr %btn.addr
-  %btn_val4259 = load i64, ptr %btn.addr
-  %call4260 = call i64 @ofs_mouse_btn(i64 %btn_val4259)
-  %cmp4261 = icmp ne i64 %call4260, 0
-  %zext4262 = zext i1 %cmp4261 to i32
-  ret i32 %zext4262
+  %btn_val4261 = load i64, ptr %btn.addr
+  %call4262 = call i64 @ofs_mouse_btn(i64 %btn_val4261)
+  %cmp4263 = icmp ne i64 %call4262, 0
+  %zext4264 = zext i1 %cmp4263 to i32
+  ret i32 %zext4264
 }
 
 define i32 @impulse__key(i64 %sc) {
 entry:
   %sc.addr = alloca i64, align 8
   store i64 %sc, ptr %sc.addr
-  %sc_val4263 = load i64, ptr %sc.addr
-  %call4264 = call i64 @ofs_key_down(i64 %sc_val4263)
-  %cmp4265 = icmp ne i64 %call4264, 0
-  %zext4266 = zext i1 %cmp4265 to i32
-  ret i32 %zext4266
+  %sc_val4265 = load i64, ptr %sc.addr
+  %call4266 = call i64 @ofs_key_down(i64 %sc_val4265)
+  %cmp4267 = icmp ne i64 %call4266, 0
+  %zext4268 = zext i1 %cmp4267 to i32
+  ret i32 %zext4268
 }
 
 define ptr @prism__create(i64 %w, i64 %h) {
 entry:
   %w.addr = alloca i64, align 8
   %h.addr = alloca i64, align 8
-  %sobj4268 = alloca %Surface, align 8
+  %sobj4270 = alloca %Surface, align 8
   store i64 %w, ptr %w.addr
   store i64 %h, ptr %h.addr
-  store %Surface zeroinitializer, ptr %sobj4268
-  %field_ptr4269 = getelementptr inbounds %Surface, ptr %sobj4268, i32 0, i32 0
-  %w_val4270 = load i64, ptr %w.addr
-  store i64 %w_val4270, ptr %field_ptr4269
-  %field_ptr4271 = getelementptr inbounds %Surface, ptr %sobj4268, i32 0, i32 1
-  %h_val4272 = load i64, ptr %h.addr
-  store i64 %h_val4272, ptr %field_ptr4271
-  %field_ptr4273 = getelementptr inbounds %Surface, ptr %sobj4268, i32 0, i32 2
-  %w_val4274 = load i64, ptr %w.addr
-  %h_val4275 = load i64, ptr %h.addr
-  %op4276 = mul i64 %w_val4274, %h_val4275
-  %op4277 = mul i64 %op4276, 8
-  %call4278 = call ptr @ofs_alloc(i64 %op4277)
-  store ptr %call4278, ptr %field_ptr4273
-  call void @prism__clear(ptr %sobj4268, i64 16777215)
-  %ret_obj4279 = call ptr @ofs_alloc(i64 24)
-  %ret_copy4280 = load %Surface, ptr %sobj4268
-  store %Surface %ret_copy4280, ptr %ret_obj4279
-  ret ptr %ret_obj4279
+  store %Surface zeroinitializer, ptr %sobj4270
+  %field_ptr4271 = getelementptr inbounds %Surface, ptr %sobj4270, i32 0, i32 0
+  %w_val4272 = load i64, ptr %w.addr
+  store i64 %w_val4272, ptr %field_ptr4271
+  %field_ptr4273 = getelementptr inbounds %Surface, ptr %sobj4270, i32 0, i32 1
+  %h_val4274 = load i64, ptr %h.addr
+  store i64 %h_val4274, ptr %field_ptr4273
+  %field_ptr4275 = getelementptr inbounds %Surface, ptr %sobj4270, i32 0, i32 2
+  %w_val4276 = load i64, ptr %w.addr
+  %h_val4277 = load i64, ptr %h.addr
+  %op4278 = mul i64 %w_val4276, %h_val4277
+  %op4279 = mul i64 %op4278, 8
+  %call4280 = call ptr @ofs_alloc(i64 %op4279)
+  store ptr %call4280, ptr %field_ptr4275
+  call void @prism__clear(ptr %sobj4270, i64 16777215)
+  %ret_obj4281 = call ptr @ofs_alloc(i64 24)
+  %ret_copy4282 = load %Surface, ptr %sobj4270
+  store %Surface %ret_copy4282, ptr %ret_obj4281
+  ret ptr %ret_obj4281
 }
 
 define void @prism__destroy(ptr nocapture %surf) {
 entry:
-  %field_ptr4281 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
-  %field4282 = load ptr, ptr %field_ptr4281
-  call void @ofs_free(ptr %field4282)
+  %field_ptr4283 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
+  %field4284 = load ptr, ptr %field_ptr4283
+  call void @ofs_free(ptr %field4284)
   ret void
 }
 
@@ -11790,89 +11792,89 @@ define i32 @prism__in_bounds(ptr nocapture readonly %surf, i64 %x, i64 %y) {
 entry:
   %x.addr = alloca i64, align 8
   %y.addr = alloca i64, align 8
-  %sc_slot4283 = alloca i1, align 1
-  %sc_slot4284 = alloca i1, align 1
   %sc_slot4285 = alloca i1, align 1
+  %sc_slot4286 = alloca i1, align 1
+  %sc_slot4287 = alloca i1, align 1
   store i64 %x, ptr %x.addr
   store i64 %y, ptr %y.addr
-  %x_val4286 = load i64, ptr %x.addr
-  %cmp4287 = icmp sge i64 %x_val4286, 0
-  store i1 %cmp4287, ptr %sc_slot4285
-  br i1 %cmp4287, label %sc_rhs1240, label %sc_end1241
+  %x_val4288 = load i64, ptr %x.addr
+  %cmp4289 = icmp sge i64 %x_val4288, 0
+  store i1 %cmp4289, ptr %sc_slot4287
+  br i1 %cmp4289, label %sc_rhs1240, label %sc_end1241
 
 sc_rhs1240:
-  %y_val4288 = load i64, ptr %y.addr
-  %cmp4289 = icmp sge i64 %y_val4288, 0
-  store i1 %cmp4289, ptr %sc_slot4285
+  %y_val4290 = load i64, ptr %y.addr
+  %cmp4291 = icmp sge i64 %y_val4290, 0
+  store i1 %cmp4291, ptr %sc_slot4287
   br label %sc_end1241
 
 sc_end1241:
-  %sc4290 = load i1, ptr %sc_slot4285
-  store i1 %sc4290, ptr %sc_slot4284
-  br i1 %sc4290, label %sc_rhs1238, label %sc_end1239
+  %sc4292 = load i1, ptr %sc_slot4287
+  store i1 %sc4292, ptr %sc_slot4286
+  br i1 %sc4292, label %sc_rhs1238, label %sc_end1239
 
 sc_rhs1238:
-  %x_val4291 = load i64, ptr %x.addr
-  %field_ptr4292 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
-  %field4293 = load i64, ptr %field_ptr4292
-  %cmp4294 = icmp slt i64 %x_val4291, %field4293
-  store i1 %cmp4294, ptr %sc_slot4284
+  %x_val4293 = load i64, ptr %x.addr
+  %field_ptr4294 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
+  %field4295 = load i64, ptr %field_ptr4294
+  %cmp4296 = icmp slt i64 %x_val4293, %field4295
+  store i1 %cmp4296, ptr %sc_slot4286
   br label %sc_end1239
 
 sc_end1239:
-  %sc4295 = load i1, ptr %sc_slot4284
-  store i1 %sc4295, ptr %sc_slot4283
-  br i1 %sc4295, label %sc_rhs1236, label %sc_end1237
+  %sc4297 = load i1, ptr %sc_slot4286
+  store i1 %sc4297, ptr %sc_slot4285
+  br i1 %sc4297, label %sc_rhs1236, label %sc_end1237
 
 sc_rhs1236:
-  %y_val4296 = load i64, ptr %y.addr
-  %field_ptr4297 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 1
-  %field4298 = load i64, ptr %field_ptr4297
-  %cmp4299 = icmp slt i64 %y_val4296, %field4298
-  store i1 %cmp4299, ptr %sc_slot4283
+  %y_val4298 = load i64, ptr %y.addr
+  %field_ptr4299 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 1
+  %field4300 = load i64, ptr %field_ptr4299
+  %cmp4301 = icmp slt i64 %y_val4298, %field4300
+  store i1 %cmp4301, ptr %sc_slot4285
   br label %sc_end1237
 
 sc_end1237:
-  %sc4300 = load i1, ptr %sc_slot4283
-  %zext4301 = zext i1 %sc4300 to i32
-  ret i32 %zext4301
+  %sc4302 = load i1, ptr %sc_slot4285
+  %zext4303 = zext i1 %sc4302 to i32
+  ret i32 %zext4303
 }
 
 define void @prism__clear(ptr nocapture %surf, i64 %color) {
 entry:
   %color.addr = alloca i64, align 8
-  %total4302 = alloca i64, align 8
-  %i4308 = alloca i64, align 8
-  %p4313 = alloca ptr, align 8
+  %total4304 = alloca i64, align 8
+  %i4310 = alloca i64, align 8
+  %p4315 = alloca ptr, align 8
   store i64 %color, ptr %color.addr
-  %field_ptr4303 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
-  %field4304 = load i64, ptr %field_ptr4303
-  %field_ptr4305 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 1
+  %field_ptr4305 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
   %field4306 = load i64, ptr %field_ptr4305
-  %op4307 = mul i64 %field4304, %field4306
-  store i64 %op4307, ptr %total4302
-  store i64 0, ptr %i4308
+  %field_ptr4307 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 1
+  %field4308 = load i64, ptr %field_ptr4307
+  %op4309 = mul i64 %field4306, %field4308
+  store i64 %op4309, ptr %total4304
+  store i64 0, ptr %i4310
   br label %while_cond1242
 
 while_cond1242:
-  %i_val4309 = load i64, ptr %i4308
-  %total_val4310 = load i64, ptr %total4302
-  %cmp4311 = icmp slt i64 %i_val4309, %total_val4310
-  br i1 %cmp4311, label %while_body1243, label %while_end1244
+  %i_val4311 = load i64, ptr %i4310
+  %total_val4312 = load i64, ptr %total4304
+  %cmp4313 = icmp slt i64 %i_val4311, %total_val4312
+  br i1 %cmp4313, label %while_body1243, label %while_end1244
 
 while_body1243:
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %field_ptr4314 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
-  %field4315 = load ptr, ptr %field_ptr4314
-  %i_val4316 = load i64, ptr %i4308
-  %fault_step4317 = getelementptr inbounds i64, ptr %field4315, i64 %i_val4316
-  store ptr %fault_step4317, ptr %p4313
-  %p_val4318 = load ptr, ptr %p4313
-  %color_val4319 = load i64, ptr %color.addr
-  store i64 %color_val4319, ptr %p_val4318
-  %post_old4320 = load i64, ptr %i4308
-  %post_new4321 = add i64 %post_old4320, 1
-  store i64 %post_new4321, ptr %i4308
+  %field_ptr4316 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
+  %field4317 = load ptr, ptr %field_ptr4316
+  %i_val4318 = load i64, ptr %i4310
+  %fault_step4319 = getelementptr inbounds i64, ptr %field4317, i64 %i_val4318
+  store ptr %fault_step4319, ptr %p4315
+  %p_val4320 = load ptr, ptr %p4315
+  %color_val4321 = load i64, ptr %color.addr
+  store i64 %color_val4321, ptr %p_val4320
+  %post_old4322 = load i64, ptr %i4310
+  %post_new4323 = add i64 %post_old4322, 1
+  store i64 %post_new4323, ptr %i4310
   br label %while_cond1242
 
 while_end1244:
@@ -11884,17 +11886,17 @@ entry:
   %x.addr = alloca i64, align 8
   %y.addr = alloca i64, align 8
   %color.addr = alloca i64, align 8
-  %idx4327 = alloca i64, align 8
-  %p4334 = alloca ptr, align 8
+  %idx4329 = alloca i64, align 8
+  %p4336 = alloca ptr, align 8
   store i64 %x, ptr %x.addr
   store i64 %y, ptr %y.addr
   store i64 %color, ptr %color.addr
-  %x_val4322 = load i64, ptr %x.addr
-  %y_val4323 = load i64, ptr %y.addr
-  %call4324 = call i32 @prism__in_bounds(ptr %surf, i64 %x_val4322, i64 %y_val4323)
-  %cond4325 = icmp ne i32 %call4324, 0
-  %not4326 = xor i1 %cond4325, true
-  br i1 %not4326, label %if_then1245, label %if_else1246
+  %x_val4324 = load i64, ptr %x.addr
+  %y_val4325 = load i64, ptr %y.addr
+  %call4326 = call i32 @prism__in_bounds(ptr %surf, i64 %x_val4324, i64 %y_val4325)
+  %cond4327 = icmp ne i32 %call4326, 0
+  %not4328 = xor i1 %cond4327, true
+  br i1 %not4328, label %if_then1245, label %if_else1246
 
 if_then1245:
   ret void
@@ -11903,21 +11905,21 @@ if_else1246:
   br label %if_end1247
 
 if_end1247:
-  %y_val4328 = load i64, ptr %y.addr
-  %field_ptr4329 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
-  %field4330 = load i64, ptr %field_ptr4329
-  %op4331 = mul i64 %y_val4328, %field4330
-  %x_val4332 = load i64, ptr %x.addr
-  %op4333 = add i64 %op4331, %x_val4332
-  store i64 %op4333, ptr %idx4327
-  %field_ptr4335 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
-  %field4336 = load ptr, ptr %field_ptr4335
-  %idx_val4337 = load i64, ptr %idx4327
-  %fault_step4338 = getelementptr inbounds i64, ptr %field4336, i64 %idx_val4337
-  store ptr %fault_step4338, ptr %p4334
-  %p_val4339 = load ptr, ptr %p4334
-  %color_val4340 = load i64, ptr %color.addr
-  store i64 %color_val4340, ptr %p_val4339
+  %y_val4330 = load i64, ptr %y.addr
+  %field_ptr4331 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
+  %field4332 = load i64, ptr %field_ptr4331
+  %op4333 = mul i64 %y_val4330, %field4332
+  %x_val4334 = load i64, ptr %x.addr
+  %op4335 = add i64 %op4333, %x_val4334
+  store i64 %op4335, ptr %idx4329
+  %field_ptr4337 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
+  %field4338 = load ptr, ptr %field_ptr4337
+  %idx_val4339 = load i64, ptr %idx4329
+  %fault_step4340 = getelementptr inbounds i64, ptr %field4338, i64 %idx_val4339
+  store ptr %fault_step4340, ptr %p4336
+  %p_val4341 = load ptr, ptr %p4336
+  %color_val4342 = load i64, ptr %color.addr
+  store i64 %color_val4342, ptr %p_val4341
   ret void
 }
 
@@ -11925,16 +11927,16 @@ define i64 @prism__get_pixel(ptr nocapture %surf, i64 %x, i64 %y) {
 entry:
   %x.addr = alloca i64, align 8
   %y.addr = alloca i64, align 8
-  %idx4346 = alloca i64, align 8
-  %p4353 = alloca ptr, align 8
+  %idx4348 = alloca i64, align 8
+  %p4355 = alloca ptr, align 8
   store i64 %x, ptr %x.addr
   store i64 %y, ptr %y.addr
-  %x_val4341 = load i64, ptr %x.addr
-  %y_val4342 = load i64, ptr %y.addr
-  %call4343 = call i32 @prism__in_bounds(ptr %surf, i64 %x_val4341, i64 %y_val4342)
-  %cond4344 = icmp ne i32 %call4343, 0
-  %not4345 = xor i1 %cond4344, true
-  br i1 %not4345, label %if_then1248, label %if_else1249
+  %x_val4343 = load i64, ptr %x.addr
+  %y_val4344 = load i64, ptr %y.addr
+  %call4345 = call i32 @prism__in_bounds(ptr %surf, i64 %x_val4343, i64 %y_val4344)
+  %cond4346 = icmp ne i32 %call4345, 0
+  %not4347 = xor i1 %cond4346, true
+  br i1 %not4347, label %if_then1248, label %if_else1249
 
 if_then1248:
   ret i64 0
@@ -11943,21 +11945,21 @@ if_else1249:
   br label %if_end1250
 
 if_end1250:
-  %y_val4347 = load i64, ptr %y.addr
-  %field_ptr4348 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
-  %field4349 = load i64, ptr %field_ptr4348
-  %op4350 = mul i64 %y_val4347, %field4349
-  %x_val4351 = load i64, ptr %x.addr
-  %op4352 = add i64 %op4350, %x_val4351
-  store i64 %op4352, ptr %idx4346
-  %field_ptr4354 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
-  %field4355 = load ptr, ptr %field_ptr4354
-  %idx_val4356 = load i64, ptr %idx4346
-  %fault_step4357 = getelementptr inbounds i64, ptr %field4355, i64 %idx_val4356
-  store ptr %fault_step4357, ptr %p4353
-  %p_val4358 = load ptr, ptr %p4353
-  %deref4359 = load i64, ptr %p_val4358
-  ret i64 %deref4359
+  %y_val4349 = load i64, ptr %y.addr
+  %field_ptr4350 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
+  %field4351 = load i64, ptr %field_ptr4350
+  %op4352 = mul i64 %y_val4349, %field4351
+  %x_val4353 = load i64, ptr %x.addr
+  %op4354 = add i64 %op4352, %x_val4353
+  store i64 %op4354, ptr %idx4348
+  %field_ptr4356 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
+  %field4357 = load ptr, ptr %field_ptr4356
+  %idx_val4358 = load i64, ptr %idx4348
+  %fault_step4359 = getelementptr inbounds i64, ptr %field4357, i64 %idx_val4358
+  store ptr %fault_step4359, ptr %p4355
+  %p_val4360 = load ptr, ptr %p4355
+  %deref4361 = load i64, ptr %p_val4360
+  ret i64 %deref4361
 }
 
 define void @prism__fill_rect(ptr nocapture %surf, i64 %x, i64 %y, i64 %w, i64 %h, i64 %color) {
@@ -11967,52 +11969,52 @@ entry:
   %w.addr = alloca i64, align 8
   %h.addr = alloca i64, align 8
   %color.addr = alloca i64, align 8
-  %yy4360 = alloca i64, align 8
-  %xx4365 = alloca i64, align 8
+  %yy4362 = alloca i64, align 8
+  %xx4367 = alloca i64, align 8
   store i64 %x, ptr %x.addr
   store i64 %y, ptr %y.addr
   store i64 %w, ptr %w.addr
   store i64 %h, ptr %h.addr
   store i64 %color, ptr %color.addr
-  store i64 0, ptr %yy4360
+  store i64 0, ptr %yy4362
   br label %while_cond1251
 
 while_cond1251:
-  %yy_val4361 = load i64, ptr %yy4360
-  %h_val4362 = load i64, ptr %h.addr
-  %cmp4363 = icmp slt i64 %yy_val4361, %h_val4362
-  br i1 %cmp4363, label %while_body1252, label %while_end1253
+  %yy_val4363 = load i64, ptr %yy4362
+  %h_val4364 = load i64, ptr %h.addr
+  %cmp4365 = icmp slt i64 %yy_val4363, %h_val4364
+  br i1 %cmp4365, label %while_body1252, label %while_end1253
 
 while_body1252:
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  store i64 0, ptr %xx4365
+  store i64 0, ptr %xx4367
   br label %while_cond1254
 
 while_cond1254:
-  %xx_val4366 = load i64, ptr %xx4365
-  %w_val4367 = load i64, ptr %w.addr
-  %cmp4368 = icmp slt i64 %xx_val4366, %w_val4367
-  br i1 %cmp4368, label %while_body1255, label %while_end1256
+  %xx_val4368 = load i64, ptr %xx4367
+  %w_val4369 = load i64, ptr %w.addr
+  %cmp4370 = icmp slt i64 %xx_val4368, %w_val4369
+  br i1 %cmp4370, label %while_body1255, label %while_end1256
 
 while_body1255:
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %x_val4370 = load i64, ptr %x.addr
-  %xx_val4371 = load i64, ptr %xx4365
-  %op4372 = add i64 %x_val4370, %xx_val4371
-  %y_val4373 = load i64, ptr %y.addr
-  %yy_val4374 = load i64, ptr %yy4360
-  %op4375 = add i64 %y_val4373, %yy_val4374
-  %color_val4376 = load i64, ptr %color.addr
-  call void @prism__set_pixel(ptr %surf, i64 %op4372, i64 %op4375, i64 %color_val4376)
-  %post_old4377 = load i64, ptr %xx4365
-  %post_new4378 = add i64 %post_old4377, 1
-  store i64 %post_new4378, ptr %xx4365
+  %x_val4372 = load i64, ptr %x.addr
+  %xx_val4373 = load i64, ptr %xx4367
+  %op4374 = add i64 %x_val4372, %xx_val4373
+  %y_val4375 = load i64, ptr %y.addr
+  %yy_val4376 = load i64, ptr %yy4362
+  %op4377 = add i64 %y_val4375, %yy_val4376
+  %color_val4378 = load i64, ptr %color.addr
+  call void @prism__set_pixel(ptr %surf, i64 %op4374, i64 %op4377, i64 %color_val4378)
+  %post_old4379 = load i64, ptr %xx4367
+  %post_new4380 = add i64 %post_old4379, 1
+  store i64 %post_new4380, ptr %xx4367
   br label %while_cond1254
 
 while_end1256:
-  %post_old4379 = load i64, ptr %yy4360
-  %post_new4380 = add i64 %post_old4379, 1
-  store i64 %post_new4380, ptr %yy4360
+  %post_old4381 = load i64, ptr %yy4362
+  %post_new4382 = add i64 %post_old4381, 1
+  store i64 %post_new4382, ptr %yy4362
   br label %while_cond1251
 
 while_end1253:
@@ -12022,23 +12024,23 @@ while_end1253:
 define i32 @prism__save_ppm(ptr nocapture %surf, ptr %path) {
 entry:
   %path.addr = alloca ptr, align 8
-  %f4381 = alloca ptr, align 8
-  %header4386 = alloca ptr, align 8
-  %header4386_own = alloca i64, align 8
-  %total4400 = alloca i64, align 8
-  %i4406 = alloca i64, align 8
-  %p4411 = alloca ptr, align 8
-  %col4416 = alloca i64, align 8
-  %r4419 = alloca i64, align 8
-  %g4423 = alloca i64, align 8
-  %b4427 = alloca i64, align 8
+  %f4383 = alloca ptr, align 8
+  %header4388 = alloca ptr, align 8
+  %header4388_own = alloca i64, align 8
+  %total4402 = alloca i64, align 8
+  %i4408 = alloca i64, align 8
+  %p4413 = alloca ptr, align 8
+  %col4418 = alloca i64, align 8
+  %r4421 = alloca i64, align 8
+  %g4425 = alloca i64, align 8
+  %b4429 = alloca i64, align 8
   store ptr %path, ptr %path.addr
-  %path_val4382 = load ptr, ptr %path.addr
-  %call4383 = call ptr @fopen(ptr %path_val4382, ptr @str.86)
-  store ptr %call4383, ptr %f4381
-  %f_val4384 = load ptr, ptr %f4381
-  %cmp4385 = icmp eq ptr %f_val4384, null
-  br i1 %cmp4385, label %if_then1257, label %if_else1258
+  %path_val4384 = load ptr, ptr %path.addr
+  %call4385 = call ptr @fopen(ptr %path_val4384, ptr @str.86)
+  store ptr %call4385, ptr %f4383
+  %f_val4386 = load ptr, ptr %f4383
+  %cmp4387 = icmp eq ptr %f_val4386, null
+  br i1 %cmp4387, label %if_then1257, label %if_else1258
 
 if_then1257:
   ret i32 0
@@ -12047,114 +12049,114 @@ if_else1258:
   br label %if_end1259
 
 if_end1259:
-  store i64 0, ptr %header4386_own
-  %field_ptr4387 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
-  %field4388 = load i64, ptr %field_ptr4387
-  %stone_to_str4389 = call ptr @ofs_stone_to_obsidian(i64 %field4388)
-  %concat4390 = call ptr @ofs_str_concat(ptr @str.87, ptr %stone_to_str4389)
-  %concat4391 = call ptr @ofs_str_concat_ex(ptr %concat4390, ptr @str.28, i64 1)
-  %field_ptr4392 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 1
-  %field4393 = load i64, ptr %field_ptr4392
-  %stone_to_str4394 = call ptr @ofs_stone_to_obsidian(i64 %field4393)
-  %concat4395 = call ptr @ofs_str_concat_ex(ptr %concat4391, ptr %stone_to_str4394, i64 1)
-  %concat4396 = call ptr @ofs_str_concat_ex(ptr %concat4395, ptr @str.88, i64 1)
-  store ptr %concat4396, ptr %header4386
-  store i64 1, ptr %header4386_own
-  %header_val4397 = load ptr, ptr %header4386
-  %f_val4398 = load ptr, ptr %f4381
-  %call4399 = call i32 @fputs(ptr %header_val4397, ptr %f_val4398)
-  %field_ptr4401 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
-  %field4402 = load i64, ptr %field_ptr4401
-  %field_ptr4403 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 1
+  store i64 0, ptr %header4388_own
+  %field_ptr4389 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
+  %field4390 = load i64, ptr %field_ptr4389
+  %stone_to_str4391 = call ptr @ofs_stone_to_obsidian(i64 %field4390)
+  %concat4392 = call ptr @ofs_str_concat(ptr @str.87, ptr %stone_to_str4391)
+  %concat4393 = call ptr @ofs_str_concat_ex(ptr %concat4392, ptr @str.28, i64 1)
+  %field_ptr4394 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 1
+  %field4395 = load i64, ptr %field_ptr4394
+  %stone_to_str4396 = call ptr @ofs_stone_to_obsidian(i64 %field4395)
+  %concat4397 = call ptr @ofs_str_concat_ex(ptr %concat4393, ptr %stone_to_str4396, i64 1)
+  %concat4398 = call ptr @ofs_str_concat_ex(ptr %concat4397, ptr @str.88, i64 1)
+  store ptr %concat4398, ptr %header4388
+  store i64 1, ptr %header4388_own
+  %header_val4399 = load ptr, ptr %header4388
+  %f_val4400 = load ptr, ptr %f4383
+  %call4401 = call i32 @fputs(ptr %header_val4399, ptr %f_val4400)
+  %field_ptr4403 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 0
   %field4404 = load i64, ptr %field_ptr4403
-  %op4405 = mul i64 %field4402, %field4404
-  store i64 %op4405, ptr %total4400
-  store i64 0, ptr %i4406
+  %field_ptr4405 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 1
+  %field4406 = load i64, ptr %field_ptr4405
+  %op4407 = mul i64 %field4404, %field4406
+  store i64 %op4407, ptr %total4402
+  store i64 0, ptr %i4408
   br label %while_cond1260
 
 while_cond1260:
-  %i_val4407 = load i64, ptr %i4406
-  %total_val4408 = load i64, ptr %total4400
-  %cmp4409 = icmp slt i64 %i_val4407, %total_val4408
-  br i1 %cmp4409, label %while_body1261, label %while_end1262
+  %i_val4409 = load i64, ptr %i4408
+  %total_val4410 = load i64, ptr %total4402
+  %cmp4411 = icmp slt i64 %i_val4409, %total_val4410
+  br i1 %cmp4411, label %while_body1261, label %while_end1262
 
 while_body1261:
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %field_ptr4412 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
-  %field4413 = load ptr, ptr %field_ptr4412
-  %i_val4414 = load i64, ptr %i4406
-  %fault_step4415 = getelementptr inbounds i64, ptr %field4413, i64 %i_val4414
-  store ptr %fault_step4415, ptr %p4411
-  store i64 0, ptr %col4416
-  %p_val4417 = load ptr, ptr %p4411
-  %deref4418 = load i64, ptr %p_val4417
-  store i64 %deref4418, ptr %col4416
-  %col_val4420 = load i64, ptr %col4416
-  %op4421 = sdiv i64 %col_val4420, 65536
-  %op4422 = srem i64 %op4421, 256
-  store i64 %op4422, ptr %r4419
-  %col_val4424 = load i64, ptr %col4416
-  %op4425 = sdiv i64 %col_val4424, 256
-  %op4426 = srem i64 %op4425, 256
-  store i64 %op4426, ptr %g4423
-  %col_val4428 = load i64, ptr %col4416
-  %op4429 = srem i64 %col_val4428, 256
-  store i64 %op4429, ptr %b4427
-  %r_val4430 = load i64, ptr %r4419
-  %f_val4431 = load ptr, ptr %f4381
-  %call4432 = call i64 @fputc(i64 %r_val4430, ptr %f_val4431)
-  %g_val4433 = load i64, ptr %g4423
-  %f_val4434 = load ptr, ptr %f4381
-  %call4435 = call i64 @fputc(i64 %g_val4433, ptr %f_val4434)
-  %b_val4436 = load i64, ptr %b4427
-  %f_val4437 = load ptr, ptr %f4381
-  %call4438 = call i64 @fputc(i64 %b_val4436, ptr %f_val4437)
-  %post_old4439 = load i64, ptr %i4406
-  %post_new4440 = add i64 %post_old4439, 1
-  store i64 %post_new4440, ptr %i4406
+  %field_ptr4414 = getelementptr inbounds %Surface, ptr %surf, i32 0, i32 2
+  %field4415 = load ptr, ptr %field_ptr4414
+  %i_val4416 = load i64, ptr %i4408
+  %fault_step4417 = getelementptr inbounds i64, ptr %field4415, i64 %i_val4416
+  store ptr %fault_step4417, ptr %p4413
+  store i64 0, ptr %col4418
+  %p_val4419 = load ptr, ptr %p4413
+  %deref4420 = load i64, ptr %p_val4419
+  store i64 %deref4420, ptr %col4418
+  %col_val4422 = load i64, ptr %col4418
+  %op4423 = sdiv i64 %col_val4422, 65536
+  %op4424 = srem i64 %op4423, 256
+  store i64 %op4424, ptr %r4421
+  %col_val4426 = load i64, ptr %col4418
+  %op4427 = sdiv i64 %col_val4426, 256
+  %op4428 = srem i64 %op4427, 256
+  store i64 %op4428, ptr %g4425
+  %col_val4430 = load i64, ptr %col4418
+  %op4431 = srem i64 %col_val4430, 256
+  store i64 %op4431, ptr %b4429
+  %r_val4432 = load i64, ptr %r4421
+  %f_val4433 = load ptr, ptr %f4383
+  %call4434 = call i64 @fputc(i64 %r_val4432, ptr %f_val4433)
+  %g_val4435 = load i64, ptr %g4425
+  %f_val4436 = load ptr, ptr %f4383
+  %call4437 = call i64 @fputc(i64 %g_val4435, ptr %f_val4436)
+  %b_val4438 = load i64, ptr %b4429
+  %f_val4439 = load ptr, ptr %f4383
+  %call4440 = call i64 @fputc(i64 %b_val4438, ptr %f_val4439)
+  %post_old4441 = load i64, ptr %i4408
+  %post_new4442 = add i64 %post_old4441, 1
+  store i64 %post_new4442, ptr %i4408
   br label %while_cond1260
 
 while_end1262:
-  %f_val4441 = load ptr, ptr %f4381
-  %call4442 = call i32 @fclose(ptr %f_val4441)
-  %sf_val4443 = load ptr, ptr %header4386
-  %sf_own4444 = load i64, ptr %header4386_own
-  call void @ofs_str_release(ptr %sf_val4443, i64 %sf_own4444)
+  %f_val4443 = load ptr, ptr %f4383
+  %call4444 = call i32 @fclose(ptr %f_val4443)
+  %sf_val4445 = load ptr, ptr %header4388
+  %sf_own4446 = load i64, ptr %header4388_own
+  call void @ofs_str_release(ptr %sf_val4445, i64 %sf_own4446)
   ret i32 1
 }
 
 define i64 @net__port_be(i64 %port) {
 entry:
   %port.addr = alloca i64, align 8
-  %p4445 = alloca i64, align 8
+  %p4447 = alloca i64, align 8
   store i64 %port, ptr %port.addr
-  %port_val4446 = load i64, ptr %port.addr
-  %bit4447 = and i64 %port_val4446, 65535
-  store i64 %bit4447, ptr %p4445
-  %p_val4448 = load i64, ptr %p4445
-  %bit4449 = and i64 %p_val4448, 255
-  %bit4450 = shl i64 %bit4449, 8
-  %p_val4451 = load i64, ptr %p4445
-  %bit4452 = ashr i64 %p_val4451, 8
-  %bit4453 = or i64 %bit4450, %bit4452
-  ret i64 %bit4453
+  %port_val4448 = load i64, ptr %port.addr
+  %bit4449 = and i64 %port_val4448, 65535
+  store i64 %bit4449, ptr %p4447
+  %p_val4450 = load i64, ptr %p4447
+  %bit4451 = and i64 %p_val4450, 255
+  %bit4452 = shl i64 %bit4451, 8
+  %p_val4453 = load i64, ptr %p4447
+  %bit4454 = ashr i64 %p_val4453, 8
+  %bit4455 = or i64 %bit4452, %bit4454
+  ret i64 %bit4455
 }
 
 define i32 @net__is_ipv4(ptr readonly %host) {
 entry:
   %host.addr = alloca ptr, align 8
-  %n4454 = alloca i64, align 8
-  %dots4459 = alloca i64, align 8
-  %i4460 = alloca i64, align 8
-  %c4465 = alloca i64, align 8
-  %sc_slot4473 = alloca i1, align 1
+  %n4456 = alloca i64, align 8
+  %dots4461 = alloca i64, align 8
+  %i4462 = alloca i64, align 8
+  %c4467 = alloca i64, align 8
+  %sc_slot4475 = alloca i1, align 1
   store ptr %host, ptr %host.addr
-  %host_val4455 = load ptr, ptr %host.addr
-  %strlen4456 = call i64 @ofs_str_len(ptr %host_val4455)
-  store i64 %strlen4456, ptr %n4454
-  %n_val4457 = load i64, ptr %n4454
-  %cmp4458 = icmp eq i64 %n_val4457, 0
-  br i1 %cmp4458, label %if_then1263, label %if_else1264
+  %host_val4457 = load ptr, ptr %host.addr
+  %strlen4458 = call i64 @ofs_str_len(ptr %host_val4457)
+  store i64 %strlen4458, ptr %n4456
+  %n_val4459 = load i64, ptr %n4456
+  %cmp4460 = icmp eq i64 %n_val4459, 0
+  br i1 %cmp4460, label %if_then1263, label %if_else1264
 
 if_then1263:
   ret i32 0
@@ -12163,47 +12165,47 @@ if_else1264:
   br label %if_end1265
 
 if_end1265:
-  store i64 0, ptr %dots4459
-  store i64 0, ptr %i4460
+  store i64 0, ptr %dots4461
+  store i64 0, ptr %i4462
   br label %while_cond1266
 
 while_cond1266:
-  %i_val4461 = load i64, ptr %i4460
-  %n_val4462 = load i64, ptr %n4454
-  %cmp4463 = icmp slt i64 %i_val4461, %n_val4462
-  br i1 %cmp4463, label %while_body1267, label %while_end1268
+  %i_val4463 = load i64, ptr %i4462
+  %n_val4464 = load i64, ptr %n4456
+  %cmp4465 = icmp slt i64 %i_val4463, %n_val4464
+  br i1 %cmp4465, label %while_body1267, label %while_end1268
 
 while_body1267:
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %host_val4466 = load ptr, ptr %host.addr
-  %i_val4467 = load i64, ptr %i4460
-  %call4468 = call i64 @ofs_str_char_at_known(ptr %host_val4466, i64 %i_val4467)
-  store i64 %call4468, ptr %c4465
-  %c_val4469 = load i64, ptr %c4465
-  %cmp4470 = icmp eq i64 %c_val4469, 46
-  br i1 %cmp4470, label %if_then1269, label %if_else1270
+  %host_val4468 = load ptr, ptr %host.addr
+  %i_val4469 = load i64, ptr %i4462
+  %call4470 = call i64 @ofs_str_char_at_known(ptr %host_val4468, i64 %i_val4469)
+  store i64 %call4470, ptr %c4467
+  %c_val4471 = load i64, ptr %c4467
+  %cmp4472 = icmp eq i64 %c_val4471, 46
+  br i1 %cmp4472, label %if_then1269, label %if_else1270
 
 if_then1269:
-  %post_old4471 = load i64, ptr %dots4459
-  %post_new4472 = add i64 %post_old4471, 1
-  store i64 %post_new4472, ptr %dots4459
+  %post_old4473 = load i64, ptr %dots4461
+  %post_new4474 = add i64 %post_old4473, 1
+  store i64 %post_new4474, ptr %dots4461
   br label %if_end1271
 
 if_else1270:
-  %c_val4474 = load i64, ptr %c4465
-  %cmp4475 = icmp slt i64 %c_val4474, 48
-  store i1 %cmp4475, ptr %sc_slot4473
-  br i1 %cmp4475, label %sc_end1273, label %sc_rhs1272
+  %c_val4476 = load i64, ptr %c4467
+  %cmp4477 = icmp slt i64 %c_val4476, 48
+  store i1 %cmp4477, ptr %sc_slot4475
+  br i1 %cmp4477, label %sc_end1273, label %sc_rhs1272
 
 sc_rhs1272:
-  %c_val4476 = load i64, ptr %c4465
-  %cmp4477 = icmp sgt i64 %c_val4476, 57
-  store i1 %cmp4477, ptr %sc_slot4473
+  %c_val4478 = load i64, ptr %c4467
+  %cmp4479 = icmp sgt i64 %c_val4478, 57
+  store i1 %cmp4479, ptr %sc_slot4475
   br label %sc_end1273
 
 sc_end1273:
-  %sc4478 = load i1, ptr %sc_slot4473
-  br i1 %sc4478, label %if_then1274, label %if_else1275
+  %sc4480 = load i1, ptr %sc_slot4475
+  br i1 %sc4480, label %if_then1274, label %if_else1275
 
 if_then1274:
   ret i32 0
@@ -12215,67 +12217,67 @@ if_end1276:
   br label %if_end1271
 
 if_end1271:
-  %post_old4479 = load i64, ptr %i4460
-  %post_new4480 = add i64 %post_old4479, 1
-  store i64 %post_new4480, ptr %i4460
+  %post_old4481 = load i64, ptr %i4462
+  %post_new4482 = add i64 %post_old4481, 1
+  store i64 %post_new4482, ptr %i4462
   br label %while_cond1266
 
 while_end1268:
-  %dots_val4481 = load i64, ptr %dots4459
-  %cmp4482 = icmp eq i64 %dots_val4481, 3
-  %zext4483 = zext i1 %cmp4482 to i32
-  ret i32 %zext4483
+  %dots_val4483 = load i64, ptr %dots4461
+  %cmp4484 = icmp eq i64 %dots_val4483, 3
+  %zext4485 = zext i1 %cmp4484 to i32
+  ret i32 %zext4485
 }
 
 define ptr @net__resolve(ptr %host) {
 entry:
   %host.addr = alloca ptr, align 8
-  %hints4488 = alloca ptr, align 8
-  %h14490 = alloca ptr, align 8
-  %res4496 = alloca ptr, align 8
-  %ai4504 = alloca i64, align 8
-  %pa4509 = alloca ptr, align 8
-  %pb4513 = alloca ptr, align 8
-  %sa4517 = alloca i64, align 8
-  %w4524 = alloca i64, align 8
-  %psa4525 = alloca ptr, align 8
-  %b04532 = alloca i64, align 8
-  %b14536 = alloca i64, align 8
-  %b24540 = alloca i64, align 8
-  %b34544 = alloca i64, align 8
+  %hints4490 = alloca ptr, align 8
+  %h14492 = alloca ptr, align 8
+  %res4498 = alloca ptr, align 8
+  %ai4506 = alloca i64, align 8
+  %pa4511 = alloca ptr, align 8
+  %pb4515 = alloca ptr, align 8
+  %sa4519 = alloca i64, align 8
+  %w4526 = alloca i64, align 8
+  %psa4527 = alloca ptr, align 8
+  %b04534 = alloca i64, align 8
+  %b14538 = alloca i64, align 8
+  %b24542 = alloca i64, align 8
+  %b34546 = alloca i64, align 8
   store ptr %host, ptr %host.addr
-  %host_val4484 = load ptr, ptr %host.addr
-  %call4485 = call i32 @net__is_ipv4(ptr %host_val4484)
-  %cond4486 = icmp ne i32 %call4485, 0
-  br i1 %cond4486, label %if_then1277, label %if_else1278
+  %host_val4486 = load ptr, ptr %host.addr
+  %call4487 = call i32 @net__is_ipv4(ptr %host_val4486)
+  %cond4488 = icmp ne i32 %call4487, 0
+  br i1 %cond4488, label %if_then1277, label %if_else1278
 
 if_then1277:
-  %host_val4487 = load ptr, ptr %host.addr
-  ret ptr %host_val4487
+  %host_val4489 = load ptr, ptr %host.addr
+  ret ptr %host_val4489
 
 if_else1278:
   br label %if_end1279
 
 if_end1279:
-  %call4489 = call ptr @ofs_alloc(i64 48)
-  store ptr %call4489, ptr %hints4488
-  %hints_val4491 = load ptr, ptr %hints4488
-  %fault_step4492 = getelementptr inbounds i64, ptr %hints_val4491, i64 1
-  store ptr %fault_step4492, ptr %h14490
-  %hints_val4493 = load ptr, ptr %hints4488
-  %bit4494 = shl i64 2, 32
-  store i64 %bit4494, ptr %hints_val4493
-  %h1_val4495 = load ptr, ptr %h14490
-  store i64 1, ptr %h1_val4495
-  %call4497 = call ptr @ofs_alloc(i64 8)
-  store ptr %call4497, ptr %res4496
-  %host_val4498 = load ptr, ptr %host.addr
-  %hints_val4499 = load ptr, ptr %hints4488
-  %res_val4500 = load ptr, ptr %res4496
-  %call4501 = call i32 @getaddrinfo(ptr %host_val4498, ptr null, ptr %hints_val4499, ptr %res_val4500)
-  %widen4502 = sext i32 %call4501 to i64
-  %cmp4503 = icmp ne i64 %widen4502, 0
-  br i1 %cmp4503, label %if_then1280, label %if_else1281
+  %call4491 = call ptr @ofs_alloc(i64 48)
+  store ptr %call4491, ptr %hints4490
+  %hints_val4493 = load ptr, ptr %hints4490
+  %fault_step4494 = getelementptr inbounds i64, ptr %hints_val4493, i64 1
+  store ptr %fault_step4494, ptr %h14492
+  %hints_val4495 = load ptr, ptr %hints4490
+  %bit4496 = shl i64 2, 32
+  store i64 %bit4496, ptr %hints_val4495
+  %h1_val4497 = load ptr, ptr %h14492
+  store i64 1, ptr %h1_val4497
+  %call4499 = call ptr @ofs_alloc(i64 8)
+  store ptr %call4499, ptr %res4498
+  %host_val4500 = load ptr, ptr %host.addr
+  %hints_val4501 = load ptr, ptr %hints4490
+  %res_val4502 = load ptr, ptr %res4498
+  %call4503 = call i32 @getaddrinfo(ptr %host_val4500, ptr null, ptr %hints_val4501, ptr %res_val4502)
+  %widen4504 = sext i32 %call4503 to i64
+  %cmp4505 = icmp ne i64 %widen4504, 0
+  br i1 %cmp4505, label %if_then1280, label %if_else1281
 
 if_then1280:
   ret ptr @str.0
@@ -12284,13 +12286,13 @@ if_else1281:
   br label %if_end1282
 
 if_end1282:
-  store i64 0, ptr %ai4504
-  %res_val4505 = load ptr, ptr %res4496
-  %deref4506 = load i64, ptr %res_val4505
-  store i64 %deref4506, ptr %ai4504
-  %ai_val4507 = load i64, ptr %ai4504
-  %cmp4508 = icmp eq i64 %ai_val4507, 0
-  br i1 %cmp4508, label %if_then1283, label %if_else1284
+  store i64 0, ptr %ai4506
+  %res_val4507 = load ptr, ptr %res4498
+  %deref4508 = load i64, ptr %res_val4507
+  store i64 %deref4508, ptr %ai4506
+  %ai_val4509 = load i64, ptr %ai4506
+  %cmp4510 = icmp eq i64 %ai_val4509, 0
+  br i1 %cmp4510, label %if_then1283, label %if_else1284
 
 if_then1283:
   ret ptr @str.0
@@ -12299,85 +12301,85 @@ if_else1284:
   br label %if_end1285
 
 if_end1285:
-  %ai_val4510 = load i64, ptr %ai4504
-  %cast4511 = inttoptr i64 %ai_val4510 to ptr
-  %fault_step4512 = getelementptr inbounds i64, ptr %cast4511, i64 3
-  store ptr %fault_step4512, ptr %pa4509
-  %ai_val4514 = load i64, ptr %ai4504
-  %cast4515 = inttoptr i64 %ai_val4514 to ptr
-  %fault_step4516 = getelementptr inbounds i64, ptr %cast4515, i64 4
-  store ptr %fault_step4516, ptr %pb4513
-  store i64 0, ptr %sa4517
-  %pa_val4518 = load ptr, ptr %pa4509
-  %deref4519 = load i64, ptr %pa_val4518
-  store i64 %deref4519, ptr %sa4517
-  %sa_val4520 = load i64, ptr %sa4517
-  %cmp4521 = icmp eq i64 %sa_val4520, 0
-  br i1 %cmp4521, label %if_then1286, label %if_else1287
+  %ai_val4512 = load i64, ptr %ai4506
+  %cast4513 = inttoptr i64 %ai_val4512 to ptr
+  %fault_step4514 = getelementptr inbounds i64, ptr %cast4513, i64 3
+  store ptr %fault_step4514, ptr %pa4511
+  %ai_val4516 = load i64, ptr %ai4506
+  %cast4517 = inttoptr i64 %ai_val4516 to ptr
+  %fault_step4518 = getelementptr inbounds i64, ptr %cast4517, i64 4
+  store ptr %fault_step4518, ptr %pb4515
+  store i64 0, ptr %sa4519
+  %pa_val4520 = load ptr, ptr %pa4511
+  %deref4521 = load i64, ptr %pa_val4520
+  store i64 %deref4521, ptr %sa4519
+  %sa_val4522 = load i64, ptr %sa4519
+  %cmp4523 = icmp eq i64 %sa_val4522, 0
+  br i1 %cmp4523, label %if_then1286, label %if_else1287
 
 if_then1286:
-  %pb_val4522 = load ptr, ptr %pb4513
-  %deref4523 = load i64, ptr %pb_val4522
-  store i64 %deref4523, ptr %sa4517
+  %pb_val4524 = load ptr, ptr %pb4515
+  %deref4525 = load i64, ptr %pb_val4524
+  store i64 %deref4525, ptr %sa4519
   br label %if_end1288
 
 if_else1287:
   br label %if_end1288
 
 if_end1288:
-  store i64 0, ptr %w4524
-  %sa_val4526 = load i64, ptr %sa4517
-  %cast4527 = inttoptr i64 %sa_val4526 to ptr
-  store ptr %cast4527, ptr %psa4525
-  %psa_val4528 = load ptr, ptr %psa4525
-  %deref4529 = load i64, ptr %psa_val4528
-  store i64 %deref4529, ptr %w4524
-  %ai_val4530 = load i64, ptr %ai4504
-  %cast4531 = inttoptr i64 %ai_val4530 to ptr
-  call void @freeaddrinfo(ptr %cast4531)
-  %w_val4533 = load i64, ptr %w4524
-  %bit4534 = ashr i64 %w_val4533, 32
-  %bit4535 = and i64 %bit4534, 255
-  store i64 %bit4535, ptr %b04532
-  %w_val4537 = load i64, ptr %w4524
-  %bit4538 = ashr i64 %w_val4537, 40
-  %bit4539 = and i64 %bit4538, 255
-  store i64 %bit4539, ptr %b14536
-  %w_val4541 = load i64, ptr %w4524
-  %bit4542 = ashr i64 %w_val4541, 48
-  %bit4543 = and i64 %bit4542, 255
-  store i64 %bit4543, ptr %b24540
-  %w_val4545 = load i64, ptr %w4524
-  %bit4546 = ashr i64 %w_val4545, 56
-  %bit4547 = and i64 %bit4546, 255
-  store i64 %bit4547, ptr %b34544
-  %b0_val4548 = load i64, ptr %b04532
-  %stone_to_str4549 = call ptr @ofs_stone_to_obsidian(i64 %b0_val4548)
-  %concat4550 = call ptr @ofs_str_concat(ptr %stone_to_str4549, ptr @str.92)
-  %b1_val4551 = load i64, ptr %b14536
-  %stone_to_str4552 = call ptr @ofs_stone_to_obsidian(i64 %b1_val4551)
-  %concat4553 = call ptr @ofs_str_concat_ex(ptr %concat4550, ptr %stone_to_str4552, i64 1)
-  %concat4554 = call ptr @ofs_str_concat_ex(ptr %concat4553, ptr @str.92, i64 1)
-  %b2_val4555 = load i64, ptr %b24540
-  %stone_to_str4556 = call ptr @ofs_stone_to_obsidian(i64 %b2_val4555)
-  %concat4557 = call ptr @ofs_str_concat_ex(ptr %concat4554, ptr %stone_to_str4556, i64 1)
-  %concat4558 = call ptr @ofs_str_concat_ex(ptr %concat4557, ptr @str.92, i64 1)
-  %b3_val4559 = load i64, ptr %b34544
-  %stone_to_str4560 = call ptr @ofs_stone_to_obsidian(i64 %b3_val4559)
-  %concat4561 = call ptr @ofs_str_concat_ex(ptr %concat4558, ptr %stone_to_str4560, i64 1)
-  ret ptr %concat4561
+  store i64 0, ptr %w4526
+  %sa_val4528 = load i64, ptr %sa4519
+  %cast4529 = inttoptr i64 %sa_val4528 to ptr
+  store ptr %cast4529, ptr %psa4527
+  %psa_val4530 = load ptr, ptr %psa4527
+  %deref4531 = load i64, ptr %psa_val4530
+  store i64 %deref4531, ptr %w4526
+  %ai_val4532 = load i64, ptr %ai4506
+  %cast4533 = inttoptr i64 %ai_val4532 to ptr
+  call void @freeaddrinfo(ptr %cast4533)
+  %w_val4535 = load i64, ptr %w4526
+  %bit4536 = ashr i64 %w_val4535, 32
+  %bit4537 = and i64 %bit4536, 255
+  store i64 %bit4537, ptr %b04534
+  %w_val4539 = load i64, ptr %w4526
+  %bit4540 = ashr i64 %w_val4539, 40
+  %bit4541 = and i64 %bit4540, 255
+  store i64 %bit4541, ptr %b14538
+  %w_val4543 = load i64, ptr %w4526
+  %bit4544 = ashr i64 %w_val4543, 48
+  %bit4545 = and i64 %bit4544, 255
+  store i64 %bit4545, ptr %b24542
+  %w_val4547 = load i64, ptr %w4526
+  %bit4548 = ashr i64 %w_val4547, 56
+  %bit4549 = and i64 %bit4548, 255
+  store i64 %bit4549, ptr %b34546
+  %b0_val4550 = load i64, ptr %b04534
+  %stone_to_str4551 = call ptr @ofs_stone_to_obsidian(i64 %b0_val4550)
+  %concat4552 = call ptr @ofs_str_concat(ptr %stone_to_str4551, ptr @str.92)
+  %b1_val4553 = load i64, ptr %b14538
+  %stone_to_str4554 = call ptr @ofs_stone_to_obsidian(i64 %b1_val4553)
+  %concat4555 = call ptr @ofs_str_concat_ex(ptr %concat4552, ptr %stone_to_str4554, i64 1)
+  %concat4556 = call ptr @ofs_str_concat_ex(ptr %concat4555, ptr @str.92, i64 1)
+  %b2_val4557 = load i64, ptr %b24542
+  %stone_to_str4558 = call ptr @ofs_stone_to_obsidian(i64 %b2_val4557)
+  %concat4559 = call ptr @ofs_str_concat_ex(ptr %concat4556, ptr %stone_to_str4558, i64 1)
+  %concat4560 = call ptr @ofs_str_concat_ex(ptr %concat4559, ptr @str.92, i64 1)
+  %b3_val4561 = load i64, ptr %b34546
+  %stone_to_str4562 = call ptr @ofs_stone_to_obsidian(i64 %b3_val4561)
+  %concat4563 = call ptr @ofs_str_concat_ex(ptr %concat4560, ptr %stone_to_str4562, i64 1)
+  ret ptr %concat4563
 }
 
 define void @net__set_timeout(i64 %fd, i64 %secs) {
 entry:
   %fd.addr = alloca i64, align 8
   %secs.addr = alloca i64, align 8
-  %tv4564 = alloca ptr, align 8
+  %tv4566 = alloca ptr, align 8
   store i64 %fd, ptr %fd.addr
   store i64 %secs, ptr %secs.addr
-  %secs_val4562 = load i64, ptr %secs.addr
-  %cmp4563 = icmp sle i64 %secs_val4562, 0
-  br i1 %cmp4563, label %if_then1289, label %if_else1290
+  %secs_val4564 = load i64, ptr %secs.addr
+  %cmp4565 = icmp sle i64 %secs_val4564, 0
+  br i1 %cmp4565, label %if_then1289, label %if_else1290
 
 if_then1289:
   ret void
@@ -12386,19 +12388,19 @@ if_else1290:
   br label %if_end1291
 
 if_end1291:
-  %call4565 = call ptr @ofs_alloc(i64 16)
-  store ptr %call4565, ptr %tv4564
-  %tv_val4566 = load ptr, ptr %tv4564
-  %secs_val4567 = load i64, ptr %secs.addr
-  store i64 %secs_val4567, ptr %tv_val4566
-  %fd_val4568 = load i64, ptr %fd.addr
-  %cast4569 = trunc i64 %fd_val4568 to i32
-  %tv_val4570 = load ptr, ptr %tv4564
-  %call4571 = call i32 @setsockopt(i32 %cast4569, i64 1, i64 20, ptr %tv_val4570, i64 16)
-  %fd_val4572 = load i64, ptr %fd.addr
-  %cast4573 = trunc i64 %fd_val4572 to i32
-  %tv_val4574 = load ptr, ptr %tv4564
-  %call4575 = call i32 @setsockopt(i32 %cast4573, i64 1, i64 21, ptr %tv_val4574, i64 16)
+  %call4567 = call ptr @ofs_alloc(i64 16)
+  store ptr %call4567, ptr %tv4566
+  %tv_val4568 = load ptr, ptr %tv4566
+  %secs_val4569 = load i64, ptr %secs.addr
+  store i64 %secs_val4569, ptr %tv_val4568
+  %fd_val4570 = load i64, ptr %fd.addr
+  %cast4571 = trunc i64 %fd_val4570 to i32
+  %tv_val4572 = load ptr, ptr %tv4566
+  %call4573 = call i32 @setsockopt(i32 %cast4571, i64 1, i64 20, ptr %tv_val4572, i64 16)
+  %fd_val4574 = load i64, ptr %fd.addr
+  %cast4575 = trunc i64 %fd_val4574 to i32
+  %tv_val4576 = load ptr, ptr %tv4566
+  %call4577 = call i32 @setsockopt(i32 %cast4575, i64 1, i64 21, ptr %tv_val4576, i64 16)
   ret void
 }
 
@@ -12406,93 +12408,93 @@ define i64 @net__tcp_connect(ptr %ip, i64 %port) {
 entry:
   %ip.addr = alloca ptr, align 8
   %port.addr = alloca i64, align 8
-  %s4576 = alloca i64, align 8
-  %addr4584 = alloca ptr, align 8
-  %port_net4586 = alloca i64, align 8
-  %ip_net4589 = alloca i64, align 8
-  %w04594 = alloca i64, align 8
-  %res4603 = alloca i64, align 8
+  %s4578 = alloca i64, align 8
+  %addr4586 = alloca ptr, align 8
+  %port_net4588 = alloca i64, align 8
+  %ip_net4591 = alloca i64, align 8
+  %w04596 = alloca i64, align 8
+  %res4605 = alloca i64, align 8
   store ptr %ip, ptr %ip.addr
   store i64 %port, ptr %port.addr
-  %call4577 = call i32 @socket(i64 2, i64 1, i64 0)
-  %cast4578 = sext i32 %call4577 to i64
-  store i64 %cast4578, ptr %s4576
-  %s_val4579 = load i64, ptr %s4576
-  %cmp4580 = icmp slt i64 %s_val4579, 0
-  br i1 %cmp4580, label %if_then1292, label %if_else1293
+  %call4579 = call i32 @socket(i64 2, i64 1, i64 0)
+  %cast4580 = sext i32 %call4579 to i64
+  store i64 %cast4580, ptr %s4578
+  %s_val4581 = load i64, ptr %s4578
+  %cmp4582 = icmp slt i64 %s_val4581, 0
+  br i1 %cmp4582, label %if_then1292, label %if_else1293
 
 if_then1292:
-  %neg4581 = sub i64 0, 1
-  ret i64 %neg4581
+  %neg4583 = sub i64 0, 1
+  ret i64 %neg4583
 
 if_else1293:
   br label %if_end1294
 
 if_end1294:
-  %s_val4582 = load i64, ptr %s4576
-  %net__timeout_s_val4583 = load i64, ptr @net__timeout_s
-  call void @net__set_timeout(i64 %s_val4582, i64 %net__timeout_s_val4583)
-  %call4585 = call ptr @ofs_alloc(i64 16)
-  store ptr %call4585, ptr %addr4584
-  %port_val4587 = load i64, ptr %port.addr
-  %call4588 = call i64 @net__port_be(i64 %port_val4587)
-  store i64 %call4588, ptr %port_net4586
-  %ip_val4590 = load ptr, ptr %ip.addr
-  %call4591 = call i32 @inet_addr(ptr %ip_val4590)
-  %cast4592 = zext i32 %call4591 to i64
-  %bit4593 = and i64 %cast4592, 4294967295
-  store i64 %bit4593, ptr %ip_net4589
-  %port_net_val4595 = load i64, ptr %port_net4586
-  %op4596 = mul i64 %port_net_val4595, 65536
-  %op4597 = add i64 2, %op4596
-  %ip_net_val4598 = load i64, ptr %ip_net4589
-  %op4599 = mul i64 %ip_net_val4598, 4294967296
-  %op4600 = add i64 %op4597, %op4599
-  store i64 %op4600, ptr %w04594
-  %addr_val4601 = load ptr, ptr %addr4584
-  %w0_val4602 = load i64, ptr %w04594
-  store i64 %w0_val4602, ptr %addr_val4601
-  %s_val4604 = load i64, ptr %s4576
-  %cast4605 = trunc i64 %s_val4604 to i32
-  %addr_val4606 = load ptr, ptr %addr4584
-  %call4607 = call i32 @connect(i32 %cast4605, ptr %addr_val4606, i64 16)
-  %cast4608 = sext i32 %call4607 to i64
-  store i64 %cast4608, ptr %res4603
-  %res_val4609 = load i64, ptr %res4603
-  %cmp4610 = icmp ne i64 %res_val4609, 0
-  br i1 %cmp4610, label %if_then1295, label %if_else1296
+  %s_val4584 = load i64, ptr %s4578
+  %net__timeout_s_val4585 = load i64, ptr @net__timeout_s
+  call void @net__set_timeout(i64 %s_val4584, i64 %net__timeout_s_val4585)
+  %call4587 = call ptr @ofs_alloc(i64 16)
+  store ptr %call4587, ptr %addr4586
+  %port_val4589 = load i64, ptr %port.addr
+  %call4590 = call i64 @net__port_be(i64 %port_val4589)
+  store i64 %call4590, ptr %port_net4588
+  %ip_val4592 = load ptr, ptr %ip.addr
+  %call4593 = call i32 @inet_addr(ptr %ip_val4592)
+  %cast4594 = zext i32 %call4593 to i64
+  %bit4595 = and i64 %cast4594, 4294967295
+  store i64 %bit4595, ptr %ip_net4591
+  %port_net_val4597 = load i64, ptr %port_net4588
+  %op4598 = mul i64 %port_net_val4597, 65536
+  %op4599 = add i64 2, %op4598
+  %ip_net_val4600 = load i64, ptr %ip_net4591
+  %op4601 = mul i64 %ip_net_val4600, 4294967296
+  %op4602 = add i64 %op4599, %op4601
+  store i64 %op4602, ptr %w04596
+  %addr_val4603 = load ptr, ptr %addr4586
+  %w0_val4604 = load i64, ptr %w04596
+  store i64 %w0_val4604, ptr %addr_val4603
+  %s_val4606 = load i64, ptr %s4578
+  %cast4607 = trunc i64 %s_val4606 to i32
+  %addr_val4608 = load ptr, ptr %addr4586
+  %call4609 = call i32 @connect(i32 %cast4607, ptr %addr_val4608, i64 16)
+  %cast4610 = sext i32 %call4609 to i64
+  store i64 %cast4610, ptr %res4605
+  %res_val4611 = load i64, ptr %res4605
+  %cmp4612 = icmp ne i64 %res_val4611, 0
+  br i1 %cmp4612, label %if_then1295, label %if_else1296
 
 if_then1295:
-  %s_val4611 = load i64, ptr %s4576
-  %cast4612 = trunc i64 %s_val4611 to i32
-  %call4613 = call i32 @close(i32 %cast4612)
-  %neg4614 = sub i64 0, 1
-  ret i64 %neg4614
+  %s_val4613 = load i64, ptr %s4578
+  %cast4614 = trunc i64 %s_val4613 to i32
+  %call4615 = call i32 @close(i32 %cast4614)
+  %neg4616 = sub i64 0, 1
+  ret i64 %neg4616
 
 if_else1296:
   br label %if_end1297
 
 if_end1297:
-  %s_val4615 = load i64, ptr %s4576
-  ret i64 %s_val4615
+  %s_val4617 = load i64, ptr %s4578
+  ret i64 %s_val4617
 }
 
 define i64 @net__tcp_send(i64 %fd, ptr %data) {
 entry:
   %fd.addr = alloca i64, align 8
   %data.addr = alloca ptr, align 8
-  %len4616 = alloca i64, align 8
+  %len4618 = alloca i64, align 8
   store i64 %fd, ptr %fd.addr
   store ptr %data, ptr %data.addr
-  %data_val4617 = load ptr, ptr %data.addr
-  %strlen4618 = call i64 @ofs_str_len(ptr %data_val4617)
-  store i64 %strlen4618, ptr %len4616
-  %fd_val4619 = load i64, ptr %fd.addr
-  %cast4620 = trunc i64 %fd_val4619 to i32
-  %data_val4621 = load ptr, ptr %data.addr
-  %len_val4622 = load i64, ptr %len4616
-  %call4623 = call i64 @send(i32 %cast4620, ptr %data_val4621, i64 %len_val4622, i64 0)
-  ret i64 %call4623
+  %data_val4619 = load ptr, ptr %data.addr
+  %strlen4620 = call i64 @ofs_str_len(ptr %data_val4619)
+  store i64 %strlen4620, ptr %len4618
+  %fd_val4621 = load i64, ptr %fd.addr
+  %cast4622 = trunc i64 %fd_val4621 to i32
+  %data_val4623 = load ptr, ptr %data.addr
+  %len_val4624 = load i64, ptr %len4618
+  %call4625 = call i64 @send(i32 %cast4622, ptr %data_val4623, i64 %len_val4624, i64 0)
+  ret i64 %call4625
 }
 
 define i64 @net__tcp_send_bytes(i64 %fd, ptr %buf, i64 %len) {
@@ -12500,24 +12502,24 @@ entry:
   %fd.addr = alloca i64, align 8
   %buf.addr = alloca ptr, align 8
   %len.addr = alloca i64, align 8
-  %sc_slot4624 = alloca i1, align 1
+  %sc_slot4626 = alloca i1, align 1
   store i64 %fd, ptr %fd.addr
   store ptr %buf, ptr %buf.addr
   store i64 %len, ptr %len.addr
-  %buf_val4625 = load ptr, ptr %buf.addr
-  %cmp4626 = icmp eq ptr %buf_val4625, null
-  store i1 %cmp4626, ptr %sc_slot4624
-  br i1 %cmp4626, label %sc_end1299, label %sc_rhs1298
+  %buf_val4627 = load ptr, ptr %buf.addr
+  %cmp4628 = icmp eq ptr %buf_val4627, null
+  store i1 %cmp4628, ptr %sc_slot4626
+  br i1 %cmp4628, label %sc_end1299, label %sc_rhs1298
 
 sc_rhs1298:
-  %len_val4627 = load i64, ptr %len.addr
-  %cmp4628 = icmp sle i64 %len_val4627, 0
-  store i1 %cmp4628, ptr %sc_slot4624
+  %len_val4629 = load i64, ptr %len.addr
+  %cmp4630 = icmp sle i64 %len_val4629, 0
+  store i1 %cmp4630, ptr %sc_slot4626
   br label %sc_end1299
 
 sc_end1299:
-  %sc4629 = load i1, ptr %sc_slot4624
-  br i1 %sc4629, label %if_then1300, label %if_else1301
+  %sc4631 = load i1, ptr %sc_slot4626
+  br i1 %sc4631, label %if_then1300, label %if_else1301
 
 if_then1300:
   ret i64 0
@@ -12526,209 +12528,209 @@ if_else1301:
   br label %if_end1302
 
 if_end1302:
-  %fd_val4630 = load i64, ptr %fd.addr
-  %cast4631 = trunc i64 %fd_val4630 to i32
-  %buf_val4632 = load ptr, ptr %buf.addr
-  %cast4633 = ptrtoint ptr %buf_val4632 to i64
-  %cast4634 = inttoptr i64 %cast4633 to ptr
-  %len_val4635 = load i64, ptr %len.addr
-  %call4636 = call i64 @send(i32 %cast4631, ptr %cast4634, i64 %len_val4635, i64 0)
-  ret i64 %call4636
+  %fd_val4632 = load i64, ptr %fd.addr
+  %cast4633 = trunc i64 %fd_val4632 to i32
+  %buf_val4634 = load ptr, ptr %buf.addr
+  %cast4635 = ptrtoint ptr %buf_val4634 to i64
+  %cast4636 = inttoptr i64 %cast4635 to ptr
+  %len_val4637 = load i64, ptr %len.addr
+  %call4638 = call i64 @send(i32 %cast4633, ptr %cast4636, i64 %len_val4637, i64 0)
+  ret i64 %call4638
 }
 
 define i64 @net__tcp_connect_host(ptr %host, i64 %port) {
 entry:
   %host.addr = alloca ptr, align 8
   %port.addr = alloca i64, align 8
-  %hints4637 = alloca ptr, align 8
-  %res4645 = alloca ptr, align 8
-  %rc4648 = alloca i32, align 8
-  %head4661 = alloca i64, align 8
-  %cur4668 = alloca i64, align 8
-  %chosen4670 = alloca i64, align 8
-  %ai_i324675 = alloca ptr, align 8
-  %ai_u324678 = alloca ptr, align 8
-  %ai_ptr4681 = alloca ptr, align 8
-  %fam4684 = alloca i64, align 8
-  %stype4689 = alloca i64, align 8
-  %proto4694 = alloca i64, align 8
-  %alen4699 = alloca i64, align 8
-  %sa4704 = alloca i64, align 8
-  %sc_slot4713 = alloca i1, align 1
-  %s4719 = alloca i64, align 8
+  %hints4639 = alloca ptr, align 8
+  %res4647 = alloca ptr, align 8
+  %rc4650 = alloca i32, align 8
+  %head4663 = alloca i64, align 8
+  %cur4670 = alloca i64, align 8
+  %chosen4672 = alloca i64, align 8
+  %ai_i324677 = alloca ptr, align 8
+  %ai_u324680 = alloca ptr, align 8
+  %ai_ptr4683 = alloca ptr, align 8
+  %fam4686 = alloca i64, align 8
+  %stype4691 = alloca i64, align 8
+  %proto4696 = alloca i64, align 8
+  %alen4701 = alloca i64, align 8
+  %sa4706 = alloca i64, align 8
+  %sc_slot4715 = alloca i1, align 1
+  %s4721 = alloca i64, align 8
   store ptr %host, ptr %host.addr
   store i64 %port, ptr %port.addr
-  %call4638 = call ptr @ofs_alloc(i64 48)
-  store ptr %call4638, ptr %hints4637
-  %hints_val4639 = load ptr, ptr %hints4637
-  %cast4640 = trunc i64 0 to i32
-  %call4641 = call ptr @memset(ptr %hints_val4639, i32 %cast4640, i64 48)
-  %hints_val4642 = load ptr, ptr %hints4637
-  %fault_step4643 = getelementptr inbounds i32, ptr %hints_val4642, i64 2
-  %cast4644 = trunc i64 1 to i32
-  store i32 %cast4644, ptr %fault_step4643
-  %call4646 = call ptr @ofs_alloc(i64 8)
-  store ptr %call4646, ptr %res4645
-  %res_val4647 = load ptr, ptr %res4645
-  store i64 0, ptr %res_val4647
-  %host_val4649 = load ptr, ptr %host.addr
-  %port_val4650 = load i64, ptr %port.addr
-  %stone_to_str4651 = call ptr @ofs_stone_to_obsidian(i64 %port_val4650)
-  %hints_val4652 = load ptr, ptr %hints4637
-  %res_val4653 = load ptr, ptr %res4645
-  %call4654 = call i32 @getaddrinfo(ptr %host_val4649, ptr %stone_to_str4651, ptr %hints_val4652, ptr %res_val4653)
-  store i32 %call4654, ptr %rc4648
-  %hints_val4655 = load ptr, ptr %hints4637
-  call void @ofs_free(ptr %hints_val4655)
-  %rc_val4656 = load i32, ptr %rc4648
-  %widen4657 = sext i32 %rc_val4656 to i64
-  %cmp4658 = icmp ne i64 %widen4657, 0
-  br i1 %cmp4658, label %if_then1303, label %if_else1304
+  %call4640 = call ptr @ofs_alloc(i64 48)
+  store ptr %call4640, ptr %hints4639
+  %hints_val4641 = load ptr, ptr %hints4639
+  %cast4642 = trunc i64 0 to i32
+  %call4643 = call ptr @memset(ptr %hints_val4641, i32 %cast4642, i64 48)
+  %hints_val4644 = load ptr, ptr %hints4639
+  %fault_step4645 = getelementptr inbounds i32, ptr %hints_val4644, i64 2
+  %cast4646 = trunc i64 1 to i32
+  store i32 %cast4646, ptr %fault_step4645
+  %call4648 = call ptr @ofs_alloc(i64 8)
+  store ptr %call4648, ptr %res4647
+  %res_val4649 = load ptr, ptr %res4647
+  store i64 0, ptr %res_val4649
+  %host_val4651 = load ptr, ptr %host.addr
+  %port_val4652 = load i64, ptr %port.addr
+  %stone_to_str4653 = call ptr @ofs_stone_to_obsidian(i64 %port_val4652)
+  %hints_val4654 = load ptr, ptr %hints4639
+  %res_val4655 = load ptr, ptr %res4647
+  %call4656 = call i32 @getaddrinfo(ptr %host_val4651, ptr %stone_to_str4653, ptr %hints_val4654, ptr %res_val4655)
+  store i32 %call4656, ptr %rc4650
+  %hints_val4657 = load ptr, ptr %hints4639
+  call void @ofs_free(ptr %hints_val4657)
+  %rc_val4658 = load i32, ptr %rc4650
+  %widen4659 = sext i32 %rc_val4658 to i64
+  %cmp4660 = icmp ne i64 %widen4659, 0
+  br i1 %cmp4660, label %if_then1303, label %if_else1304
 
 if_then1303:
-  %res_val4659 = load ptr, ptr %res4645
-  call void @ofs_free(ptr %res_val4659)
-  %neg4660 = sub i64 0, 1
-  ret i64 %neg4660
+  %res_val4661 = load ptr, ptr %res4647
+  call void @ofs_free(ptr %res_val4661)
+  %neg4662 = sub i64 0, 1
+  ret i64 %neg4662
 
 if_else1304:
   br label %if_end1305
 
 if_end1305:
-  %res_val4662 = load ptr, ptr %res4645
-  %deref4663 = load i64, ptr %res_val4662
-  store i64 %deref4663, ptr %head4661
-  %res_val4664 = load ptr, ptr %res4645
-  call void @ofs_free(ptr %res_val4664)
-  %head_val4665 = load i64, ptr %head4661
-  %cmp4666 = icmp eq i64 %head_val4665, 0
-  br i1 %cmp4666, label %if_then1306, label %if_else1307
+  %res_val4664 = load ptr, ptr %res4647
+  %deref4665 = load i64, ptr %res_val4664
+  store i64 %deref4665, ptr %head4663
+  %res_val4666 = load ptr, ptr %res4647
+  call void @ofs_free(ptr %res_val4666)
+  %head_val4667 = load i64, ptr %head4663
+  %cmp4668 = icmp eq i64 %head_val4667, 0
+  br i1 %cmp4668, label %if_then1306, label %if_else1307
 
 if_then1306:
-  %neg4667 = sub i64 0, 1
-  ret i64 %neg4667
+  %neg4669 = sub i64 0, 1
+  ret i64 %neg4669
 
 if_else1307:
   br label %if_end1308
 
 if_end1308:
-  %head_val4669 = load i64, ptr %head4661
-  store i64 %head_val4669, ptr %cur4668
-  %neg4671 = sub i64 0, 1
-  store i64 %neg4671, ptr %chosen4670
+  %head_val4671 = load i64, ptr %head4663
+  store i64 %head_val4671, ptr %cur4670
+  %neg4673 = sub i64 0, 1
+  store i64 %neg4673, ptr %chosen4672
   br label %while_cond1309
 
 while_cond1309:
-  %cur_val4672 = load i64, ptr %cur4668
-  %cmp4673 = icmp ne i64 %cur_val4672, 0
-  br i1 %cmp4673, label %while_body1310, label %while_end1311
+  %cur_val4674 = load i64, ptr %cur4670
+  %cmp4675 = icmp ne i64 %cur_val4674, 0
+  br i1 %cmp4675, label %while_body1310, label %while_end1311
 
 while_body1310:
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %cur_val4676 = load i64, ptr %cur4668
-  %cast4677 = inttoptr i64 %cur_val4676 to ptr
-  store ptr %cast4677, ptr %ai_i324675
-  %cur_val4679 = load i64, ptr %cur4668
-  %cast4680 = inttoptr i64 %cur_val4679 to ptr
-  store ptr %cast4680, ptr %ai_u324678
-  %cur_val4682 = load i64, ptr %cur4668
-  %cast4683 = inttoptr i64 %cur_val4682 to ptr
-  store ptr %cast4683, ptr %ai_ptr4681
-  %ai_i32_val4685 = load ptr, ptr %ai_i324675
-  %fault_step4686 = getelementptr inbounds i32, ptr %ai_i32_val4685, i64 1
-  %deref4687 = load i32, ptr %fault_step4686
-  %cast4688 = sext i32 %deref4687 to i64
-  store i64 %cast4688, ptr %fam4684
-  %ai_i32_val4690 = load ptr, ptr %ai_i324675
-  %fault_step4691 = getelementptr inbounds i32, ptr %ai_i32_val4690, i64 2
-  %deref4692 = load i32, ptr %fault_step4691
-  %cast4693 = sext i32 %deref4692 to i64
-  store i64 %cast4693, ptr %stype4689
-  %ai_i32_val4695 = load ptr, ptr %ai_i324675
-  %fault_step4696 = getelementptr inbounds i32, ptr %ai_i32_val4695, i64 3
-  %deref4697 = load i32, ptr %fault_step4696
-  %cast4698 = sext i32 %deref4697 to i64
-  store i64 %cast4698, ptr %proto4694
-  %ai_u32_val4700 = load ptr, ptr %ai_u324678
-  %fault_step4701 = getelementptr inbounds i32, ptr %ai_u32_val4700, i64 4
-  %deref4702 = load i32, ptr %fault_step4701
-  %cast4703 = zext i32 %deref4702 to i64
-  store i64 %cast4703, ptr %alen4699
-  %ai_ptr_val4705 = load ptr, ptr %ai_ptr4681
-  %fault_step4706 = getelementptr inbounds i64, ptr %ai_ptr_val4705, i64 3
-  %deref4707 = load i64, ptr %fault_step4706
-  store i64 %deref4707, ptr %sa4704
-  %sa_val4708 = load i64, ptr %sa4704
-  %cmp4709 = icmp eq i64 %sa_val4708, 0
-  br i1 %cmp4709, label %if_then1312, label %if_else1313
+  %cur_val4678 = load i64, ptr %cur4670
+  %cast4679 = inttoptr i64 %cur_val4678 to ptr
+  store ptr %cast4679, ptr %ai_i324677
+  %cur_val4681 = load i64, ptr %cur4670
+  %cast4682 = inttoptr i64 %cur_val4681 to ptr
+  store ptr %cast4682, ptr %ai_u324680
+  %cur_val4684 = load i64, ptr %cur4670
+  %cast4685 = inttoptr i64 %cur_val4684 to ptr
+  store ptr %cast4685, ptr %ai_ptr4683
+  %ai_i32_val4687 = load ptr, ptr %ai_i324677
+  %fault_step4688 = getelementptr inbounds i32, ptr %ai_i32_val4687, i64 1
+  %deref4689 = load i32, ptr %fault_step4688
+  %cast4690 = sext i32 %deref4689 to i64
+  store i64 %cast4690, ptr %fam4686
+  %ai_i32_val4692 = load ptr, ptr %ai_i324677
+  %fault_step4693 = getelementptr inbounds i32, ptr %ai_i32_val4692, i64 2
+  %deref4694 = load i32, ptr %fault_step4693
+  %cast4695 = sext i32 %deref4694 to i64
+  store i64 %cast4695, ptr %stype4691
+  %ai_i32_val4697 = load ptr, ptr %ai_i324677
+  %fault_step4698 = getelementptr inbounds i32, ptr %ai_i32_val4697, i64 3
+  %deref4699 = load i32, ptr %fault_step4698
+  %cast4700 = sext i32 %deref4699 to i64
+  store i64 %cast4700, ptr %proto4696
+  %ai_u32_val4702 = load ptr, ptr %ai_u324680
+  %fault_step4703 = getelementptr inbounds i32, ptr %ai_u32_val4702, i64 4
+  %deref4704 = load i32, ptr %fault_step4703
+  %cast4705 = zext i32 %deref4704 to i64
+  store i64 %cast4705, ptr %alen4701
+  %ai_ptr_val4707 = load ptr, ptr %ai_ptr4683
+  %fault_step4708 = getelementptr inbounds i64, ptr %ai_ptr_val4707, i64 3
+  %deref4709 = load i64, ptr %fault_step4708
+  store i64 %deref4709, ptr %sa4706
+  %sa_val4710 = load i64, ptr %sa4706
+  %cmp4711 = icmp eq i64 %sa_val4710, 0
+  br i1 %cmp4711, label %if_then1312, label %if_else1313
 
 if_then1312:
-  %ai_ptr_val4710 = load ptr, ptr %ai_ptr4681
-  %fault_step4711 = getelementptr inbounds i64, ptr %ai_ptr_val4710, i64 4
-  %deref4712 = load i64, ptr %fault_step4711
-  store i64 %deref4712, ptr %sa4704
+  %ai_ptr_val4712 = load ptr, ptr %ai_ptr4683
+  %fault_step4713 = getelementptr inbounds i64, ptr %ai_ptr_val4712, i64 4
+  %deref4714 = load i64, ptr %fault_step4713
+  store i64 %deref4714, ptr %sa4706
   br label %if_end1314
 
 if_else1313:
   br label %if_end1314
 
 if_end1314:
-  %sa_val4714 = load i64, ptr %sa4704
-  %cmp4715 = icmp ne i64 %sa_val4714, 0
-  store i1 %cmp4715, ptr %sc_slot4713
-  br i1 %cmp4715, label %sc_rhs1315, label %sc_end1316
+  %sa_val4716 = load i64, ptr %sa4706
+  %cmp4717 = icmp ne i64 %sa_val4716, 0
+  store i1 %cmp4717, ptr %sc_slot4715
+  br i1 %cmp4717, label %sc_rhs1315, label %sc_end1316
 
 sc_rhs1315:
-  %alen_val4716 = load i64, ptr %alen4699
-  %cmp4717 = icmp sgt i64 %alen_val4716, 0
-  store i1 %cmp4717, ptr %sc_slot4713
+  %alen_val4718 = load i64, ptr %alen4701
+  %cmp4719 = icmp sgt i64 %alen_val4718, 0
+  store i1 %cmp4719, ptr %sc_slot4715
   br label %sc_end1316
 
 sc_end1316:
-  %sc4718 = load i1, ptr %sc_slot4713
-  br i1 %sc4718, label %if_then1317, label %if_else1318
+  %sc4720 = load i1, ptr %sc_slot4715
+  br i1 %sc4720, label %if_then1317, label %if_else1318
 
 if_then1317:
-  %fam_val4720 = load i64, ptr %fam4684
-  %cast4721 = trunc i64 %fam_val4720 to i32
-  %stype_val4722 = load i64, ptr %stype4689
-  %cast4723 = trunc i64 %stype_val4722 to i32
-  %proto_val4724 = load i64, ptr %proto4694
-  %cast4725 = trunc i64 %proto_val4724 to i32
-  %call4726 = call i32 @socket(i32 %cast4721, i32 %cast4723, i32 %cast4725)
-  %cast4727 = sext i32 %call4726 to i64
-  store i64 %cast4727, ptr %s4719
-  %s_val4728 = load i64, ptr %s4719
-  %cmp4729 = icmp sge i64 %s_val4728, 0
-  br i1 %cmp4729, label %if_then1320, label %if_else1321
+  %fam_val4722 = load i64, ptr %fam4686
+  %cast4723 = trunc i64 %fam_val4722 to i32
+  %stype_val4724 = load i64, ptr %stype4691
+  %cast4725 = trunc i64 %stype_val4724 to i32
+  %proto_val4726 = load i64, ptr %proto4696
+  %cast4727 = trunc i64 %proto_val4726 to i32
+  %call4728 = call i32 @socket(i32 %cast4723, i32 %cast4725, i32 %cast4727)
+  %cast4729 = sext i32 %call4728 to i64
+  store i64 %cast4729, ptr %s4721
+  %s_val4730 = load i64, ptr %s4721
+  %cmp4731 = icmp sge i64 %s_val4730, 0
+  br i1 %cmp4731, label %if_then1320, label %if_else1321
 
 if_then1320:
-  %s_val4730 = load i64, ptr %s4719
-  %net__timeout_s_val4731 = load i64, ptr @net__timeout_s
-  call void @net__set_timeout(i64 %s_val4730, i64 %net__timeout_s_val4731)
-  %s_val4732 = load i64, ptr %s4719
-  %cast4733 = trunc i64 %s_val4732 to i32
-  %sa_val4734 = load i64, ptr %sa4704
-  %cast4735 = inttoptr i64 %sa_val4734 to ptr
-  %alen_val4736 = load i64, ptr %alen4699
-  %cast4737 = trunc i64 %alen_val4736 to i32
-  %call4738 = call i32 @connect(i32 %cast4733, ptr %cast4735, i32 %cast4737)
-  %widen4739 = sext i32 %call4738 to i64
-  %cmp4740 = icmp eq i64 %widen4739, 0
-  br i1 %cmp4740, label %if_then1323, label %if_else1324
+  %s_val4732 = load i64, ptr %s4721
+  %net__timeout_s_val4733 = load i64, ptr @net__timeout_s
+  call void @net__set_timeout(i64 %s_val4732, i64 %net__timeout_s_val4733)
+  %s_val4734 = load i64, ptr %s4721
+  %cast4735 = trunc i64 %s_val4734 to i32
+  %sa_val4736 = load i64, ptr %sa4706
+  %cast4737 = inttoptr i64 %sa_val4736 to ptr
+  %alen_val4738 = load i64, ptr %alen4701
+  %cast4739 = trunc i64 %alen_val4738 to i32
+  %call4740 = call i32 @connect(i32 %cast4735, ptr %cast4737, i32 %cast4739)
+  %widen4741 = sext i32 %call4740 to i64
+  %cmp4742 = icmp eq i64 %widen4741, 0
+  br i1 %cmp4742, label %if_then1323, label %if_else1324
 
 if_then1323:
-  %s_val4741 = load i64, ptr %s4719
-  store i64 %s_val4741, ptr %chosen4670
+  %s_val4743 = load i64, ptr %s4721
+  store i64 %s_val4743, ptr %chosen4672
   br label %while_end1311
 
 if_else1324:
   br label %if_end1325
 
 if_end1325:
-  %s_val4742 = load i64, ptr %s4719
-  %cast4743 = trunc i64 %s_val4742 to i32
-  %call4744 = call i32 @close(i32 %cast4743)
+  %s_val4744 = load i64, ptr %s4721
+  %cast4745 = trunc i64 %s_val4744 to i32
+  %call4746 = call i32 @close(i32 %cast4745)
   br label %if_end1322
 
 if_else1321:
@@ -12741,42 +12743,42 @@ if_else1318:
   br label %if_end1319
 
 if_end1319:
-  %ai_ptr_val4745 = load ptr, ptr %ai_ptr4681
-  %fault_step4746 = getelementptr inbounds i64, ptr %ai_ptr_val4745, i64 5
-  %deref4747 = load i64, ptr %fault_step4746
-  store i64 %deref4747, ptr %cur4668
+  %ai_ptr_val4747 = load ptr, ptr %ai_ptr4683
+  %fault_step4748 = getelementptr inbounds i64, ptr %ai_ptr_val4747, i64 5
+  %deref4749 = load i64, ptr %fault_step4748
+  store i64 %deref4749, ptr %cur4670
   br label %while_cond1309
 
 while_end1311:
-  %head_val4748 = load i64, ptr %head4661
-  %cast4749 = inttoptr i64 %head_val4748 to ptr
-  call void @freeaddrinfo(ptr %cast4749)
-  %chosen_val4750 = load i64, ptr %chosen4670
-  ret i64 %chosen_val4750
+  %head_val4750 = load i64, ptr %head4663
+  %cast4751 = inttoptr i64 %head_val4750 to ptr
+  call void @freeaddrinfo(ptr %cast4751)
+  %chosen_val4752 = load i64, ptr %chosen4672
+  ret i64 %chosen_val4752
 }
 
 define ptr @net__tcp_recv(i64 %fd, i64 %max_len) {
 entry:
   %fd.addr = alloca i64, align 8
   %max_len.addr = alloca i64, align 8
-  %buf4751 = alloca ptr, align 8
-  %n4755 = alloca i64, align 8
+  %buf4753 = alloca ptr, align 8
+  %n4757 = alloca i64, align 8
   store i64 %fd, ptr %fd.addr
   store i64 %max_len, ptr %max_len.addr
-  store ptr null, ptr %buf4751
-  %max_len_val4752 = load i64, ptr %max_len.addr
-  %op4753 = add i64 %max_len_val4752, 1
-  %call4754 = call ptr @ofs_alloc(i64 %op4753)
-  store ptr %call4754, ptr %buf4751
-  %fd_val4756 = load i64, ptr %fd.addr
-  %cast4757 = trunc i64 %fd_val4756 to i32
-  %buf_val4758 = load ptr, ptr %buf4751
-  %max_len_val4759 = load i64, ptr %max_len.addr
-  %call4760 = call i64 @recv(i32 %cast4757, ptr %buf_val4758, i64 %max_len_val4759, i64 0)
-  store i64 %call4760, ptr %n4755
-  %n_val4761 = load i64, ptr %n4755
-  %cmp4762 = icmp sle i64 %n_val4761, 0
-  br i1 %cmp4762, label %if_then1326, label %if_else1327
+  store ptr null, ptr %buf4753
+  %max_len_val4754 = load i64, ptr %max_len.addr
+  %op4755 = add i64 %max_len_val4754, 1
+  %call4756 = call ptr @ofs_alloc(i64 %op4755)
+  store ptr %call4756, ptr %buf4753
+  %fd_val4758 = load i64, ptr %fd.addr
+  %cast4759 = trunc i64 %fd_val4758 to i32
+  %buf_val4760 = load ptr, ptr %buf4753
+  %max_len_val4761 = load i64, ptr %max_len.addr
+  %call4762 = call i64 @recv(i32 %cast4759, ptr %buf_val4760, i64 %max_len_val4761, i64 0)
+  store i64 %call4762, ptr %n4757
+  %n_val4763 = load i64, ptr %n4757
+  %cmp4764 = icmp sle i64 %n_val4763, 0
+  br i1 %cmp4764, label %if_then1326, label %if_else1327
 
 if_then1326:
   ret ptr @str.0
@@ -12785,79 +12787,79 @@ if_else1327:
   br label %if_end1328
 
 if_end1328:
-  %buf_val4763 = load ptr, ptr %buf4751
-  ret ptr %buf_val4763
+  %buf_val4765 = load ptr, ptr %buf4753
+  ret ptr %buf_val4765
 }
 
 define ptr @net__recv_all(i64 %fd) {
 entry:
   %fd.addr = alloca i64, align 8
-  %cap4764 = alloca i64, align 8
-  %buf4765 = alloca ptr, align 8
-  %len4769 = alloca i64, align 8
-  %ncap4776 = alloca i64, align 8
-  %nb4779 = alloca ptr, align 8
-  %n4790 = alloca i64, align 8
+  %cap4766 = alloca i64, align 8
+  %buf4767 = alloca ptr, align 8
+  %len4771 = alloca i64, align 8
+  %ncap4778 = alloca i64, align 8
+  %nb4781 = alloca ptr, align 8
+  %n4792 = alloca i64, align 8
   store i64 %fd, ptr %fd.addr
-  store i64 65536, ptr %cap4764
-  %cap_val4766 = load i64, ptr %cap4764
-  %op4767 = add i64 %cap_val4766, 1
-  %call4768 = call ptr @ofs_alloc(i64 %op4767)
-  store ptr %call4768, ptr %buf4765
-  store i64 0, ptr %len4769
+  store i64 65536, ptr %cap4766
+  %cap_val4768 = load i64, ptr %cap4766
+  %op4769 = add i64 %cap_val4768, 1
+  %call4770 = call ptr @ofs_alloc(i64 %op4769)
+  store ptr %call4770, ptr %buf4767
+  store i64 0, ptr %len4771
   br label %while_cond1329
 
 while_cond1329:
-  %cond4770 = icmp ne i32 1, 0
-  br i1 %cond4770, label %while_body1330, label %while_end1331
+  %cond4772 = icmp ne i32 1, 0
+  br i1 %cond4772, label %while_body1330, label %while_end1331
 
 while_body1330:
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %cap_val4772 = load i64, ptr %cap4764
-  %len_val4773 = load i64, ptr %len4769
-  %op4774 = sub i64 %cap_val4772, %len_val4773
-  %cmp4775 = icmp slt i64 %op4774, 16384
-  br i1 %cmp4775, label %if_then1332, label %if_else1333
+  %cap_val4774 = load i64, ptr %cap4766
+  %len_val4775 = load i64, ptr %len4771
+  %op4776 = sub i64 %cap_val4774, %len_val4775
+  %cmp4777 = icmp slt i64 %op4776, 16384
+  br i1 %cmp4777, label %if_then1332, label %if_else1333
 
 if_then1332:
-  %cap_val4777 = load i64, ptr %cap4764
-  %op4778 = mul i64 %cap_val4777, 2
-  store i64 %op4778, ptr %ncap4776
-  %ncap_val4780 = load i64, ptr %ncap4776
-  %op4781 = add i64 %ncap_val4780, 1
-  %call4782 = call ptr @ofs_alloc(i64 %op4781)
-  store ptr %call4782, ptr %nb4779
-  %nb_val4783 = load ptr, ptr %nb4779
-  %buf_val4784 = load ptr, ptr %buf4765
-  %len_val4785 = load i64, ptr %len4769
-  %call4786 = call ptr @memcpy(ptr %nb_val4783, ptr %buf_val4784, i64 %len_val4785)
-  %buf_val4787 = load ptr, ptr %buf4765
-  call void @ofs_free(ptr %buf_val4787)
-  %nb_val4788 = load ptr, ptr %nb4779
-  store ptr %nb_val4788, ptr %buf4765
-  %ncap_val4789 = load i64, ptr %ncap4776
-  store i64 %ncap_val4789, ptr %cap4764
+  %cap_val4779 = load i64, ptr %cap4766
+  %op4780 = mul i64 %cap_val4779, 2
+  store i64 %op4780, ptr %ncap4778
+  %ncap_val4782 = load i64, ptr %ncap4778
+  %op4783 = add i64 %ncap_val4782, 1
+  %call4784 = call ptr @ofs_alloc(i64 %op4783)
+  store ptr %call4784, ptr %nb4781
+  %nb_val4785 = load ptr, ptr %nb4781
+  %buf_val4786 = load ptr, ptr %buf4767
+  %len_val4787 = load i64, ptr %len4771
+  %call4788 = call ptr @memcpy(ptr %nb_val4785, ptr %buf_val4786, i64 %len_val4787)
+  %buf_val4789 = load ptr, ptr %buf4767
+  call void @ofs_free(ptr %buf_val4789)
+  %nb_val4790 = load ptr, ptr %nb4781
+  store ptr %nb_val4790, ptr %buf4767
+  %ncap_val4791 = load i64, ptr %ncap4778
+  store i64 %ncap_val4791, ptr %cap4766
   br label %if_end1334
 
 if_else1333:
   br label %if_end1334
 
 if_end1334:
-  %fd_val4791 = load i64, ptr %fd.addr
-  %cast4792 = trunc i64 %fd_val4791 to i32
-  %buf_val4793 = load ptr, ptr %buf4765
-  %cast4794 = ptrtoint ptr %buf_val4793 to i64
-  %len_val4795 = load i64, ptr %len4769
-  %op4796 = add i64 %cast4794, %len_val4795
-  %cast4797 = inttoptr i64 %op4796 to ptr
-  %cap_val4798 = load i64, ptr %cap4764
-  %len_val4799 = load i64, ptr %len4769
-  %op4800 = sub i64 %cap_val4798, %len_val4799
-  %call4801 = call i64 @recv(i32 %cast4792, ptr %cast4797, i64 %op4800, i64 0)
-  store i64 %call4801, ptr %n4790
-  %n_val4802 = load i64, ptr %n4790
-  %cmp4803 = icmp sle i64 %n_val4802, 0
-  br i1 %cmp4803, label %if_then1335, label %if_else1336
+  %fd_val4793 = load i64, ptr %fd.addr
+  %cast4794 = trunc i64 %fd_val4793 to i32
+  %buf_val4795 = load ptr, ptr %buf4767
+  %cast4796 = ptrtoint ptr %buf_val4795 to i64
+  %len_val4797 = load i64, ptr %len4771
+  %op4798 = add i64 %cast4796, %len_val4797
+  %cast4799 = inttoptr i64 %op4798 to ptr
+  %cap_val4800 = load i64, ptr %cap4766
+  %len_val4801 = load i64, ptr %len4771
+  %op4802 = sub i64 %cap_val4800, %len_val4801
+  %call4803 = call i64 @recv(i32 %cast4794, ptr %cast4799, i64 %op4802, i64 0)
+  store i64 %call4803, ptr %n4792
+  %n_val4804 = load i64, ptr %n4792
+  %cmp4805 = icmp sle i64 %n_val4804, 0
+  br i1 %cmp4805, label %if_then1335, label %if_else1336
 
 if_then1335:
   br label %while_end1331
@@ -12866,26 +12868,26 @@ if_else1336:
   br label %if_end1337
 
 if_end1337:
-  %len_val4804 = load i64, ptr %len4769
-  %n_val4805 = load i64, ptr %n4790
-  %op4806 = add i64 %len_val4804, %n_val4805
-  store i64 %op4806, ptr %len4769
+  %len_val4806 = load i64, ptr %len4771
+  %n_val4807 = load i64, ptr %n4792
+  %op4808 = add i64 %len_val4806, %n_val4807
+  store i64 %op4808, ptr %len4771
   br label %while_cond1329
 
 while_end1331:
-  %len_val4807 = load i64, ptr %len4769
-  store i64 %len_val4807, ptr @net__last_len
-  %buf_val4808 = load ptr, ptr %buf4765
-  ret ptr %buf_val4808
+  %len_val4809 = load i64, ptr %len4771
+  store i64 %len_val4809, ptr @net__last_len
+  %buf_val4810 = load ptr, ptr %buf4767
+  ret ptr %buf_val4810
 }
 
 define void @net__tcp_close(i64 %fd) {
 entry:
   %fd.addr = alloca i64, align 8
   store i64 %fd, ptr %fd.addr
-  %fd_val4809 = load i64, ptr %fd.addr
-  %cast4810 = trunc i64 %fd_val4809 to i32
-  %call4811 = call i32 @close(i32 %cast4810)
+  %fd_val4811 = load i64, ptr %fd.addr
+  %cast4812 = trunc i64 %fd_val4811 to i32
+  %call4813 = call i32 @close(i32 %cast4812)
   ret void
 }
 
@@ -12893,201 +12895,201 @@ define i64 @net__tcp_listen(i64 %port, i64 %backlog) {
 entry:
   %port.addr = alloca i64, align 8
   %backlog.addr = alloca i64, align 8
-  %s4812 = alloca i64, align 8
-  %addr4818 = alloca ptr, align 8
-  %port_net4820 = alloca i64, align 8
-  %w04823 = alloca i64, align 8
-  %b_res4829 = alloca i32, align 8
-  %l_res4841 = alloca i32, align 8
+  %s4814 = alloca i64, align 8
+  %addr4820 = alloca ptr, align 8
+  %port_net4822 = alloca i64, align 8
+  %w04825 = alloca i64, align 8
+  %b_res4831 = alloca i32, align 8
+  %l_res4843 = alloca i32, align 8
   store i64 %port, ptr %port.addr
   store i64 %backlog, ptr %backlog.addr
-  %call4813 = call i32 @socket(i64 2, i64 1, i64 0)
-  %cast4814 = sext i32 %call4813 to i64
-  store i64 %cast4814, ptr %s4812
-  %s_val4815 = load i64, ptr %s4812
-  %cmp4816 = icmp slt i64 %s_val4815, 0
-  br i1 %cmp4816, label %if_then1338, label %if_else1339
+  %call4815 = call i32 @socket(i64 2, i64 1, i64 0)
+  %cast4816 = sext i32 %call4815 to i64
+  store i64 %cast4816, ptr %s4814
+  %s_val4817 = load i64, ptr %s4814
+  %cmp4818 = icmp slt i64 %s_val4817, 0
+  br i1 %cmp4818, label %if_then1338, label %if_else1339
 
 if_then1338:
-  %neg4817 = sub i64 0, 1
-  ret i64 %neg4817
+  %neg4819 = sub i64 0, 1
+  ret i64 %neg4819
 
 if_else1339:
   br label %if_end1340
 
 if_end1340:
-  %call4819 = call ptr @ofs_alloc(i64 16)
-  store ptr %call4819, ptr %addr4818
-  %port_val4821 = load i64, ptr %port.addr
-  %call4822 = call i64 @net__port_be(i64 %port_val4821)
-  store i64 %call4822, ptr %port_net4820
-  %port_net_val4824 = load i64, ptr %port_net4820
-  %op4825 = mul i64 %port_net_val4824, 65536
-  %op4826 = add i64 2, %op4825
-  store i64 %op4826, ptr %w04823
-  %addr_val4827 = load ptr, ptr %addr4818
-  %w0_val4828 = load i64, ptr %w04823
-  store i64 %w0_val4828, ptr %addr_val4827
-  %s_val4830 = load i64, ptr %s4812
-  %cast4831 = trunc i64 %s_val4830 to i32
-  %addr_val4832 = load ptr, ptr %addr4818
-  %call4833 = call i32 @bind(i32 %cast4831, ptr %addr_val4832, i64 16)
-  store i32 %call4833, ptr %b_res4829
-  %b_res_val4834 = load i32, ptr %b_res4829
-  %widen4835 = sext i32 %b_res_val4834 to i64
-  %cmp4836 = icmp ne i64 %widen4835, 0
-  br i1 %cmp4836, label %if_then1341, label %if_else1342
+  %call4821 = call ptr @ofs_alloc(i64 16)
+  store ptr %call4821, ptr %addr4820
+  %port_val4823 = load i64, ptr %port.addr
+  %call4824 = call i64 @net__port_be(i64 %port_val4823)
+  store i64 %call4824, ptr %port_net4822
+  %port_net_val4826 = load i64, ptr %port_net4822
+  %op4827 = mul i64 %port_net_val4826, 65536
+  %op4828 = add i64 2, %op4827
+  store i64 %op4828, ptr %w04825
+  %addr_val4829 = load ptr, ptr %addr4820
+  %w0_val4830 = load i64, ptr %w04825
+  store i64 %w0_val4830, ptr %addr_val4829
+  %s_val4832 = load i64, ptr %s4814
+  %cast4833 = trunc i64 %s_val4832 to i32
+  %addr_val4834 = load ptr, ptr %addr4820
+  %call4835 = call i32 @bind(i32 %cast4833, ptr %addr_val4834, i64 16)
+  store i32 %call4835, ptr %b_res4831
+  %b_res_val4836 = load i32, ptr %b_res4831
+  %widen4837 = sext i32 %b_res_val4836 to i64
+  %cmp4838 = icmp ne i64 %widen4837, 0
+  br i1 %cmp4838, label %if_then1341, label %if_else1342
 
 if_then1341:
-  %s_val4837 = load i64, ptr %s4812
-  %cast4838 = trunc i64 %s_val4837 to i32
-  %call4839 = call i32 @close(i32 %cast4838)
-  %neg4840 = sub i64 0, 1
-  ret i64 %neg4840
+  %s_val4839 = load i64, ptr %s4814
+  %cast4840 = trunc i64 %s_val4839 to i32
+  %call4841 = call i32 @close(i32 %cast4840)
+  %neg4842 = sub i64 0, 1
+  ret i64 %neg4842
 
 if_else1342:
   br label %if_end1343
 
 if_end1343:
-  %s_val4842 = load i64, ptr %s4812
-  %cast4843 = trunc i64 %s_val4842 to i32
-  %backlog_val4844 = load i64, ptr %backlog.addr
-  %cast4845 = trunc i64 %backlog_val4844 to i32
-  %call4846 = call i32 @listen(i32 %cast4843, i32 %cast4845)
-  store i32 %call4846, ptr %l_res4841
-  %l_res_val4847 = load i32, ptr %l_res4841
-  %widen4848 = sext i32 %l_res_val4847 to i64
-  %cmp4849 = icmp ne i64 %widen4848, 0
-  br i1 %cmp4849, label %if_then1344, label %if_else1345
+  %s_val4844 = load i64, ptr %s4814
+  %cast4845 = trunc i64 %s_val4844 to i32
+  %backlog_val4846 = load i64, ptr %backlog.addr
+  %cast4847 = trunc i64 %backlog_val4846 to i32
+  %call4848 = call i32 @listen(i32 %cast4845, i32 %cast4847)
+  store i32 %call4848, ptr %l_res4843
+  %l_res_val4849 = load i32, ptr %l_res4843
+  %widen4850 = sext i32 %l_res_val4849 to i64
+  %cmp4851 = icmp ne i64 %widen4850, 0
+  br i1 %cmp4851, label %if_then1344, label %if_else1345
 
 if_then1344:
-  %s_val4850 = load i64, ptr %s4812
-  %cast4851 = trunc i64 %s_val4850 to i32
-  %call4852 = call i32 @close(i32 %cast4851)
-  %neg4853 = sub i64 0, 1
-  ret i64 %neg4853
+  %s_val4852 = load i64, ptr %s4814
+  %cast4853 = trunc i64 %s_val4852 to i32
+  %call4854 = call i32 @close(i32 %cast4853)
+  %neg4855 = sub i64 0, 1
+  ret i64 %neg4855
 
 if_else1345:
   br label %if_end1346
 
 if_end1346:
-  %s_val4854 = load i64, ptr %s4812
-  ret i64 %s_val4854
+  %s_val4856 = load i64, ptr %s4814
+  ret i64 %s_val4856
 }
 
 define i64 @net__tcp_accept(i64 %server_fd) {
 entry:
   %server_fd.addr = alloca i64, align 8
-  %client_addr4855 = alloca ptr, align 8
-  %len_ptr4857 = alloca ptr, align 8
+  %client_addr4857 = alloca ptr, align 8
+  %len_ptr4859 = alloca ptr, align 8
   store i64 %server_fd, ptr %server_fd.addr
-  %call4856 = call ptr @ofs_alloc(i64 16)
-  store ptr %call4856, ptr %client_addr4855
-  %call4858 = call ptr @ofs_alloc(i64 8)
-  store ptr %call4858, ptr %len_ptr4857
-  %len_ptr_val4859 = load ptr, ptr %len_ptr4857
-  store i64 16, ptr %len_ptr_val4859
-  %server_fd_val4860 = load i64, ptr %server_fd.addr
-  %cast4861 = trunc i64 %server_fd_val4860 to i32
-  %client_addr_val4862 = load ptr, ptr %client_addr4855
-  %len_ptr_val4863 = load ptr, ptr %len_ptr4857
-  %call4864 = call i32 @accept(i32 %cast4861, ptr %client_addr_val4862, ptr %len_ptr_val4863)
-  %cast4865 = sext i32 %call4864 to i64
-  ret i64 %cast4865
+  %call4858 = call ptr @ofs_alloc(i64 16)
+  store ptr %call4858, ptr %client_addr4857
+  %call4860 = call ptr @ofs_alloc(i64 8)
+  store ptr %call4860, ptr %len_ptr4859
+  %len_ptr_val4861 = load ptr, ptr %len_ptr4859
+  store i64 16, ptr %len_ptr_val4861
+  %server_fd_val4862 = load i64, ptr %server_fd.addr
+  %cast4863 = trunc i64 %server_fd_val4862 to i32
+  %client_addr_val4864 = load ptr, ptr %client_addr4857
+  %len_ptr_val4865 = load ptr, ptr %len_ptr4859
+  %call4866 = call i32 @accept(i32 %cast4863, ptr %client_addr_val4864, ptr %len_ptr_val4865)
+  %cast4867 = sext i32 %call4866 to i64
+  ret i64 %cast4867
 }
 
 define ptr @_ofs_webserver_response(ptr %content_type, ptr %body) {
 entry:
   %content_type.addr = alloca ptr, align 8
   %body.addr = alloca ptr, align 8
-  %type4866 = alloca ptr, align 8
-  %type4866_own = alloca i64, align 8
-  %sc_slot4868 = alloca i1, align 1
-  %payload4877 = alloca ptr, align 8
-  %payload4877_own = alloca i64, align 8
-  %response4883 = alloca ptr, align 8
-  %response4883_own = alloca i64, align 8
+  %type4868 = alloca ptr, align 8
+  %type4868_own = alloca i64, align 8
+  %sc_slot4870 = alloca i1, align 1
+  %payload4879 = alloca ptr, align 8
+  %payload4879_own = alloca i64, align 8
+  %response4885 = alloca ptr, align 8
+  %response4885_own = alloca i64, align 8
   store ptr %content_type, ptr %content_type.addr
   store ptr %body, ptr %body.addr
-  store i64 0, ptr %type4866_own
-  %content_type_val4867 = load ptr, ptr %content_type.addr
-  store ptr %content_type_val4867, ptr %type4866
-  %type_val4869 = load ptr, ptr %type4866
-  %cmp4870 = icmp eq ptr %type_val4869, null
-  store i1 %cmp4870, ptr %sc_slot4868
-  br i1 %cmp4870, label %sc_end1348, label %sc_rhs1347
+  store i64 0, ptr %type4868_own
+  %content_type_val4869 = load ptr, ptr %content_type.addr
+  store ptr %content_type_val4869, ptr %type4868
+  %type_val4871 = load ptr, ptr %type4868
+  %cmp4872 = icmp eq ptr %type_val4871, null
+  store i1 %cmp4872, ptr %sc_slot4870
+  br i1 %cmp4872, label %sc_end1348, label %sc_rhs1347
 
 sc_rhs1347:
-  %type_val4871 = load ptr, ptr %type4866
-  %cmp4872 = call i32 @ofs_str_eq(ptr %type_val4871, ptr @str.0)
-  %str_cmp4873 = icmp ne i32 %cmp4872, 0
-  store i1 %str_cmp4873, ptr %sc_slot4868
+  %type_val4873 = load ptr, ptr %type4868
+  %cmp4874 = call i32 @ofs_str_eq(ptr %type_val4873, ptr @str.0)
+  %str_cmp4875 = icmp ne i32 %cmp4874, 0
+  store i1 %str_cmp4875, ptr %sc_slot4870
   br label %sc_end1348
 
 sc_end1348:
-  %sc4874 = load i1, ptr %sc_slot4868
-  br i1 %sc4874, label %if_then1349, label %if_else1350
+  %sc4876 = load i1, ptr %sc_slot4870
+  br i1 %sc4876, label %if_then1349, label %if_else1350
 
 if_then1349:
-  %own_old4875 = load ptr, ptr %type4866
-  %own_flag4876 = load i64, ptr %type4866_own
-  call void @ofs_str_release(ptr %own_old4875, i64 %own_flag4876)
-  store ptr @str.93, ptr %type4866
-  store i64 0, ptr %type4866_own
+  %own_old4877 = load ptr, ptr %type4868
+  %own_flag4878 = load i64, ptr %type4868_own
+  call void @ofs_str_release(ptr %own_old4877, i64 %own_flag4878)
+  store ptr @str.93, ptr %type4868
+  store i64 0, ptr %type4868_own
   br label %if_end1351
 
 if_else1350:
   br label %if_end1351
 
 if_end1351:
-  store i64 0, ptr %payload4877_own
-  %body_val4878 = load ptr, ptr %body.addr
-  store ptr %body_val4878, ptr %payload4877
-  %payload_val4879 = load ptr, ptr %payload4877
-  %cmp4880 = icmp eq ptr %payload_val4879, null
-  br i1 %cmp4880, label %if_then1352, label %if_else1353
+  store i64 0, ptr %payload4879_own
+  %body_val4880 = load ptr, ptr %body.addr
+  store ptr %body_val4880, ptr %payload4879
+  %payload_val4881 = load ptr, ptr %payload4879
+  %cmp4882 = icmp eq ptr %payload_val4881, null
+  br i1 %cmp4882, label %if_then1352, label %if_else1353
 
 if_then1352:
-  %own_old4881 = load ptr, ptr %payload4877
-  %own_flag4882 = load i64, ptr %payload4877_own
-  call void @ofs_str_release(ptr %own_old4881, i64 %own_flag4882)
-  store ptr @str.0, ptr %payload4877
-  store i64 0, ptr %payload4877_own
+  %own_old4883 = load ptr, ptr %payload4879
+  %own_flag4884 = load i64, ptr %payload4879_own
+  call void @ofs_str_release(ptr %own_old4883, i64 %own_flag4884)
+  store ptr @str.0, ptr %payload4879
+  store i64 0, ptr %payload4879_own
   br label %if_end1354
 
 if_else1353:
   br label %if_end1354
 
 if_end1354:
-  store i64 0, ptr %response4883_own
-  %type_val4884 = load ptr, ptr %type4866
-  %concat4885 = call ptr @ofs_str_concat(ptr @str.94, ptr %type_val4884)
-  store ptr %concat4885, ptr %response4883
-  store i64 1, ptr %response4883_own
-  %response_val4886 = load ptr, ptr %response4883
-  %own_flag4888 = load i64, ptr %response4883_own
-  %concat4887 = call ptr @ofs_str_concat_ex(ptr %response_val4886, ptr @str.95, i64 %own_flag4888)
-  %payload_val4889 = load ptr, ptr %payload4877
-  %strlen4890 = call i64 @ofs_str_len(ptr %payload_val4889)
-  %stone_to_str4891 = call ptr @ofs_stone_to_obsidian(i64 %strlen4890)
-  %concat4892 = call ptr @ofs_str_concat_ex(ptr %concat4887, ptr %stone_to_str4891, i64 1)
-  store ptr %concat4892, ptr %response4883
-  store i64 1, ptr %response4883_own
-  %response_val4893 = load ptr, ptr %response4883
-  %own_flag4895 = load i64, ptr %response4883_own
-  %concat4894 = call ptr @ofs_str_concat_ex(ptr %response_val4893, ptr @str.96, i64 %own_flag4895)
-  %payload_val4896 = load ptr, ptr %payload4877
-  %concat4897 = call ptr @ofs_str_concat_ex(ptr %concat4894, ptr %payload_val4896, i64 1)
-  store ptr %concat4897, ptr %response4883
-  store i64 1, ptr %response4883_own
-  %response_val4898 = load ptr, ptr %response4883
-  %sf_val4899 = load ptr, ptr %payload4877
-  %sf_own4900 = load i64, ptr %payload4877_own
-  call void @ofs_str_release(ptr %sf_val4899, i64 %sf_own4900)
-  %sf_val4901 = load ptr, ptr %type4866
-  %sf_own4902 = load i64, ptr %type4866_own
+  store i64 0, ptr %response4885_own
+  %type_val4886 = load ptr, ptr %type4868
+  %concat4887 = call ptr @ofs_str_concat(ptr @str.94, ptr %type_val4886)
+  store ptr %concat4887, ptr %response4885
+  store i64 1, ptr %response4885_own
+  %response_val4888 = load ptr, ptr %response4885
+  %own_flag4890 = load i64, ptr %response4885_own
+  %concat4889 = call ptr @ofs_str_concat_ex(ptr %response_val4888, ptr @str.95, i64 %own_flag4890)
+  %payload_val4891 = load ptr, ptr %payload4879
+  %strlen4892 = call i64 @ofs_str_len(ptr %payload_val4891)
+  %stone_to_str4893 = call ptr @ofs_stone_to_obsidian(i64 %strlen4892)
+  %concat4894 = call ptr @ofs_str_concat_ex(ptr %concat4889, ptr %stone_to_str4893, i64 1)
+  store ptr %concat4894, ptr %response4885
+  store i64 1, ptr %response4885_own
+  %response_val4895 = load ptr, ptr %response4885
+  %own_flag4897 = load i64, ptr %response4885_own
+  %concat4896 = call ptr @ofs_str_concat_ex(ptr %response_val4895, ptr @str.96, i64 %own_flag4897)
+  %payload_val4898 = load ptr, ptr %payload4879
+  %concat4899 = call ptr @ofs_str_concat_ex(ptr %concat4896, ptr %payload_val4898, i64 1)
+  store ptr %concat4899, ptr %response4885
+  store i64 1, ptr %response4885_own
+  %response_val4900 = load ptr, ptr %response4885
+  %sf_val4901 = load ptr, ptr %payload4879
+  %sf_own4902 = load i64, ptr %payload4879_own
   call void @ofs_str_release(ptr %sf_val4901, i64 %sf_own4902)
-  ret ptr %response_val4898
+  %sf_val4903 = load ptr, ptr %type4868
+  %sf_own4904 = load i64, ptr %type4868_own
+  call void @ofs_str_release(ptr %sf_val4903, i64 %sf_own4904)
+  ret ptr %response_val4900
 }
 
 define i64 @ofs_webserver_serve_once(i64 %port, ptr %content_type, ptr %body) {
@@ -13095,29 +13097,29 @@ entry:
   %port.addr = alloca i64, align 8
   %content_type.addr = alloca ptr, align 8
   %body.addr = alloca ptr, align 8
-  %sc_slot4903 = alloca i1, align 1
-  %response4909 = alloca ptr, align 8
-  %server4913 = alloca i64, align 8
-  %client4918 = alloca i64, align 8
-  %request4924 = alloca ptr, align 8
-  %sent4927 = alloca i64, align 8
+  %sc_slot4905 = alloca i1, align 1
+  %response4911 = alloca ptr, align 8
+  %server4915 = alloca i64, align 8
+  %client4920 = alloca i64, align 8
+  %request4926 = alloca ptr, align 8
+  %sent4929 = alloca i64, align 8
   store i64 %port, ptr %port.addr
   store ptr %content_type, ptr %content_type.addr
   store ptr %body, ptr %body.addr
-  %port_val4904 = load i64, ptr %port.addr
-  %cmp4905 = icmp sle i64 %port_val4904, 0
-  store i1 %cmp4905, ptr %sc_slot4903
-  br i1 %cmp4905, label %sc_end1356, label %sc_rhs1355
+  %port_val4906 = load i64, ptr %port.addr
+  %cmp4907 = icmp sle i64 %port_val4906, 0
+  store i1 %cmp4907, ptr %sc_slot4905
+  br i1 %cmp4907, label %sc_end1356, label %sc_rhs1355
 
 sc_rhs1355:
-  %port_val4906 = load i64, ptr %port.addr
-  %cmp4907 = icmp sgt i64 %port_val4906, 65535
-  store i1 %cmp4907, ptr %sc_slot4903
+  %port_val4908 = load i64, ptr %port.addr
+  %cmp4909 = icmp sgt i64 %port_val4908, 65535
+  store i1 %cmp4909, ptr %sc_slot4905
   br label %sc_end1356
 
 sc_end1356:
-  %sc4908 = load i1, ptr %sc_slot4903
-  br i1 %sc4908, label %if_then1357, label %if_else1358
+  %sc4910 = load i1, ptr %sc_slot4905
+  br i1 %sc4910, label %if_then1357, label %if_else1358
 
 if_then1357:
   store i64 8080, ptr %port.addr
@@ -13127,16 +13129,16 @@ if_else1358:
   br label %if_end1359
 
 if_end1359:
-  %content_type_val4910 = load ptr, ptr %content_type.addr
-  %body_val4911 = load ptr, ptr %body.addr
-  %call4912 = call ptr @_ofs_webserver_response(ptr %content_type_val4910, ptr %body_val4911)
-  store ptr %call4912, ptr %response4909
-  %port_val4914 = load i64, ptr %port.addr
-  %call4915 = call i64 @net__tcp_listen(i64 %port_val4914, i64 16)
-  store i64 %call4915, ptr %server4913
-  %server_val4916 = load i64, ptr %server4913
-  %cmp4917 = icmp slt i64 %server_val4916, 0
-  br i1 %cmp4917, label %if_then1360, label %if_else1361
+  %content_type_val4912 = load ptr, ptr %content_type.addr
+  %body_val4913 = load ptr, ptr %body.addr
+  %call4914 = call ptr @_ofs_webserver_response(ptr %content_type_val4912, ptr %body_val4913)
+  store ptr %call4914, ptr %response4911
+  %port_val4916 = load i64, ptr %port.addr
+  %call4917 = call i64 @net__tcp_listen(i64 %port_val4916, i64 16)
+  store i64 %call4917, ptr %server4915
+  %server_val4918 = load i64, ptr %server4915
+  %cmp4919 = icmp slt i64 %server_val4918, 0
+  br i1 %cmp4919, label %if_then1360, label %if_else1361
 
 if_then1360:
   ret i64 2
@@ -13145,40 +13147,40 @@ if_else1361:
   br label %if_end1362
 
 if_end1362:
-  %server_val4919 = load i64, ptr %server4913
-  %call4920 = call i64 @net__tcp_accept(i64 %server_val4919)
-  store i64 %call4920, ptr %client4918
-  %client_val4921 = load i64, ptr %client4918
-  %cmp4922 = icmp slt i64 %client_val4921, 0
-  br i1 %cmp4922, label %if_then1363, label %if_else1364
+  %server_val4921 = load i64, ptr %server4915
+  %call4922 = call i64 @net__tcp_accept(i64 %server_val4921)
+  store i64 %call4922, ptr %client4920
+  %client_val4923 = load i64, ptr %client4920
+  %cmp4924 = icmp slt i64 %client_val4923, 0
+  br i1 %cmp4924, label %if_then1363, label %if_else1364
 
 if_then1363:
-  %server_val4923 = load i64, ptr %server4913
-  call void @net__tcp_close(i64 %server_val4923)
+  %server_val4925 = load i64, ptr %server4915
+  call void @net__tcp_close(i64 %server_val4925)
   ret i64 3
 
 if_else1364:
   br label %if_end1365
 
 if_end1365:
-  %client_val4925 = load i64, ptr %client4918
-  %call4926 = call ptr @net__tcp_recv(i64 %client_val4925, i64 2047)
-  store ptr %call4926, ptr %request4924
-  %client_val4928 = load i64, ptr %client4918
-  %response_val4929 = load ptr, ptr %response4909
-  %call4930 = call i64 @net__tcp_send(i64 %client_val4928, ptr %response_val4929)
-  store i64 %call4930, ptr %sent4927
-  %request_val4931 = load ptr, ptr %request4924
-  call void @ofs_free(ptr %request_val4931)
-  %client_val4932 = load i64, ptr %client4918
-  call void @net__tcp_close(i64 %client_val4932)
-  %server_val4933 = load i64, ptr %server4913
-  call void @net__tcp_close(i64 %server_val4933)
-  %sent_val4934 = load i64, ptr %sent4927
-  %response_val4935 = load ptr, ptr %response4909
-  %strlen4936 = call i64 @ofs_str_len(ptr %response_val4935)
-  %cmp4937 = icmp slt i64 %sent_val4934, %strlen4936
-  br i1 %cmp4937, label %if_then1366, label %if_else1367
+  %client_val4927 = load i64, ptr %client4920
+  %call4928 = call ptr @net__tcp_recv(i64 %client_val4927, i64 2047)
+  store ptr %call4928, ptr %request4926
+  %client_val4930 = load i64, ptr %client4920
+  %response_val4931 = load ptr, ptr %response4911
+  %call4932 = call i64 @net__tcp_send(i64 %client_val4930, ptr %response_val4931)
+  store i64 %call4932, ptr %sent4929
+  %request_val4933 = load ptr, ptr %request4926
+  call void @ofs_free(ptr %request_val4933)
+  %client_val4934 = load i64, ptr %client4920
+  call void @net__tcp_close(i64 %client_val4934)
+  %server_val4935 = load i64, ptr %server4915
+  call void @net__tcp_close(i64 %server_val4935)
+  %sent_val4936 = load i64, ptr %sent4929
+  %response_val4937 = load ptr, ptr %response4911
+  %strlen4938 = call i64 @ofs_str_len(ptr %response_val4937)
+  %cmp4939 = icmp slt i64 %sent_val4936, %strlen4938
+  br i1 %cmp4939, label %if_then1366, label %if_else1367
 
 if_then1366:
   ret i64 3
@@ -13195,28 +13197,28 @@ entry:
   %port.addr = alloca i64, align 8
   %content_type.addr = alloca ptr, align 8
   %body.addr = alloca ptr, align 8
-  %sc_slot4938 = alloca i1, align 1
-  %response4944 = alloca ptr, align 8
-  %server4948 = alloca i64, align 8
-  %client4958 = alloca i64, align 8
-  %request4963 = alloca ptr, align 8
+  %sc_slot4940 = alloca i1, align 1
+  %response4946 = alloca ptr, align 8
+  %server4950 = alloca i64, align 8
+  %client4960 = alloca i64, align 8
+  %request4965 = alloca ptr, align 8
   store i64 %port, ptr %port.addr
   store ptr %content_type, ptr %content_type.addr
   store ptr %body, ptr %body.addr
-  %port_val4939 = load i64, ptr %port.addr
-  %cmp4940 = icmp sle i64 %port_val4939, 0
-  store i1 %cmp4940, ptr %sc_slot4938
-  br i1 %cmp4940, label %sc_end1370, label %sc_rhs1369
+  %port_val4941 = load i64, ptr %port.addr
+  %cmp4942 = icmp sle i64 %port_val4941, 0
+  store i1 %cmp4942, ptr %sc_slot4940
+  br i1 %cmp4942, label %sc_end1370, label %sc_rhs1369
 
 sc_rhs1369:
-  %port_val4941 = load i64, ptr %port.addr
-  %cmp4942 = icmp sgt i64 %port_val4941, 65535
-  store i1 %cmp4942, ptr %sc_slot4938
+  %port_val4943 = load i64, ptr %port.addr
+  %cmp4944 = icmp sgt i64 %port_val4943, 65535
+  store i1 %cmp4944, ptr %sc_slot4940
   br label %sc_end1370
 
 sc_end1370:
-  %sc4943 = load i1, ptr %sc_slot4938
-  br i1 %sc4943, label %if_then1371, label %if_else1372
+  %sc4945 = load i1, ptr %sc_slot4940
+  br i1 %sc4945, label %if_then1371, label %if_else1372
 
 if_then1371:
   store i64 8080, ptr %port.addr
@@ -13226,16 +13228,16 @@ if_else1372:
   br label %if_end1373
 
 if_end1373:
-  %content_type_val4945 = load ptr, ptr %content_type.addr
-  %body_val4946 = load ptr, ptr %body.addr
-  %call4947 = call ptr @_ofs_webserver_response(ptr %content_type_val4945, ptr %body_val4946)
-  store ptr %call4947, ptr %response4944
-  %port_val4949 = load i64, ptr %port.addr
-  %call4950 = call i64 @net__tcp_listen(i64 %port_val4949, i64 16)
-  store i64 %call4950, ptr %server4948
-  %server_val4951 = load i64, ptr %server4948
-  %cmp4952 = icmp slt i64 %server_val4951, 0
-  br i1 %cmp4952, label %if_then1374, label %if_else1375
+  %content_type_val4947 = load ptr, ptr %content_type.addr
+  %body_val4948 = load ptr, ptr %body.addr
+  %call4949 = call ptr @_ofs_webserver_response(ptr %content_type_val4947, ptr %body_val4948)
+  store ptr %call4949, ptr %response4946
+  %port_val4951 = load i64, ptr %port.addr
+  %call4952 = call i64 @net__tcp_listen(i64 %port_val4951, i64 16)
+  store i64 %call4952, ptr %server4950
+  %server_val4953 = load i64, ptr %server4950
+  %cmp4954 = icmp slt i64 %server_val4953, 0
+  br i1 %cmp4954, label %if_then1374, label %if_else1375
 
 if_then1374:
   ret i64 2
@@ -13244,37 +13246,37 @@ if_else1375:
   br label %if_end1376
 
 if_end1376:
-  %port_val4953 = load i64, ptr %port.addr
-  %stone_to_str4954 = call ptr @ofs_stone_to_obsidian(i64 %port_val4953)
-  %concat4955 = call ptr @ofs_str_concat(ptr @str.97, ptr %stone_to_str4954)
-  call void @echo_obsidian(ptr %concat4955)
-  call void @ofs_str_release(ptr %concat4955, i64 1)
+  %port_val4955 = load i64, ptr %port.addr
+  %stone_to_str4956 = call ptr @ofs_stone_to_obsidian(i64 %port_val4955)
+  %concat4957 = call ptr @ofs_str_concat(ptr @str.97, ptr %stone_to_str4956)
+  call void @echo_obsidian(ptr %concat4957)
+  call void @ofs_str_release(ptr %concat4957, i64 1)
   br label %while_cond1377
 
 while_cond1377:
-  %cond4956 = icmp ne i32 1, 0
-  br i1 %cond4956, label %while_body1378, label %while_end1379
+  %cond4958 = icmp ne i32 1, 0
+  br i1 %cond4958, label %while_body1378, label %while_end1379
 
 while_body1378:
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %server_val4959 = load i64, ptr %server4948
-  %call4960 = call i64 @net__tcp_accept(i64 %server_val4959)
-  store i64 %call4960, ptr %client4958
-  %client_val4961 = load i64, ptr %client4958
-  %cmp4962 = icmp sge i64 %client_val4961, 0
-  br i1 %cmp4962, label %if_then1380, label %if_else1381
+  %server_val4961 = load i64, ptr %server4950
+  %call4962 = call i64 @net__tcp_accept(i64 %server_val4961)
+  store i64 %call4962, ptr %client4960
+  %client_val4963 = load i64, ptr %client4960
+  %cmp4964 = icmp sge i64 %client_val4963, 0
+  br i1 %cmp4964, label %if_then1380, label %if_else1381
 
 if_then1380:
-  %client_val4964 = load i64, ptr %client4958
-  %call4965 = call ptr @net__tcp_recv(i64 %client_val4964, i64 2047)
-  store ptr %call4965, ptr %request4963
-  %client_val4966 = load i64, ptr %client4958
-  %response_val4967 = load ptr, ptr %response4944
-  %call4968 = call i64 @net__tcp_send(i64 %client_val4966, ptr %response_val4967)
-  %request_val4969 = load ptr, ptr %request4963
-  call void @ofs_free(ptr %request_val4969)
-  %client_val4970 = load i64, ptr %client4958
-  call void @net__tcp_close(i64 %client_val4970)
+  %client_val4966 = load i64, ptr %client4960
+  %call4967 = call ptr @net__tcp_recv(i64 %client_val4966, i64 2047)
+  store ptr %call4967, ptr %request4965
+  %client_val4968 = load i64, ptr %client4960
+  %response_val4969 = load ptr, ptr %response4946
+  %call4970 = call i64 @net__tcp_send(i64 %client_val4968, ptr %response_val4969)
+  %request_val4971 = load ptr, ptr %request4965
+  call void @ofs_free(ptr %request_val4971)
+  %client_val4972 = load i64, ptr %client4960
+  call void @net__tcp_close(i64 %client_val4972)
   br label %if_end1382
 
 if_else1381:
@@ -13289,54 +13291,54 @@ while_end1379:
 
 define i64 @ofs_input_eof() {
 entry:
-  %__ofs_input_eof_val4971 = load i64, ptr @__ofs_input_eof
-  ret i64 %__ofs_input_eof_val4971
+  %__ofs_input_eof_val4973 = load i64, ptr @__ofs_input_eof
+  ret i64 %__ofs_input_eof_val4973
 }
 
 define ptr @ofs_read_line() {
 entry:
-  %buffer4972 = alloca ptr, align 8
-  %length4974 = alloca i64, align 8
-  %ch4978 = alloca i64, align 8
-  %sc_slot4980 = alloca i1, align 1
-  %dst4990 = alloca ptr, align 8
-  %byte4996 = alloca i8, align 8
-  %terminator5003 = alloca ptr, align 8
-  %zero5009 = alloca i8, align 8
-  %call4973 = call ptr @ofs_alloc(i64 4096)
-  store ptr %call4973, ptr %buffer4972
-  store i64 0, ptr %length4974
+  %buffer4974 = alloca ptr, align 8
+  %length4976 = alloca i64, align 8
+  %ch4980 = alloca i64, align 8
+  %sc_slot4982 = alloca i1, align 1
+  %dst4992 = alloca ptr, align 8
+  %byte4998 = alloca i8, align 8
+  %terminator5005 = alloca ptr, align 8
+  %zero5011 = alloca i8, align 8
+  %call4975 = call ptr @ofs_alloc(i64 4096)
+  store ptr %call4975, ptr %buffer4974
+  store i64 0, ptr %length4976
   store i64 0, ptr @__ofs_input_eof
   br label %while_cond1383
 
 while_cond1383:
-  %length_val4975 = load i64, ptr %length4974
-  %cmp4976 = icmp slt i64 %length_val4975, 4095
-  br i1 %cmp4976, label %while_body1384, label %while_end1385
+  %length_val4977 = load i64, ptr %length4976
+  %cmp4978 = icmp slt i64 %length_val4977, 4095
+  br i1 %cmp4978, label %while_body1384, label %while_end1385
 
 while_body1384:
   call void asm sideeffect "", ""() inaccessiblememonly nounwind
-  %call4979 = call i64 @getchar()
-  store i64 %call4979, ptr %ch4978
-  %ch_val4981 = load i64, ptr %ch4978
-  %cmp4982 = icmp slt i64 %ch_val4981, 0
-  store i1 %cmp4982, ptr %sc_slot4980
-  br i1 %cmp4982, label %sc_end1387, label %sc_rhs1386
+  %call4981 = call i64 @getchar()
+  store i64 %call4981, ptr %ch4980
+  %ch_val4983 = load i64, ptr %ch4980
+  %cmp4984 = icmp slt i64 %ch_val4983, 0
+  store i1 %cmp4984, ptr %sc_slot4982
+  br i1 %cmp4984, label %sc_end1387, label %sc_rhs1386
 
 sc_rhs1386:
-  %ch_val4983 = load i64, ptr %ch4978
-  %cmp4984 = icmp sgt i64 %ch_val4983, 255
-  store i1 %cmp4984, ptr %sc_slot4980
+  %ch_val4985 = load i64, ptr %ch4980
+  %cmp4986 = icmp sgt i64 %ch_val4985, 255
+  store i1 %cmp4986, ptr %sc_slot4982
   br label %sc_end1387
 
 sc_end1387:
-  %sc4985 = load i1, ptr %sc_slot4980
-  br i1 %sc4985, label %if_then1388, label %if_else1389
+  %sc4987 = load i1, ptr %sc_slot4982
+  br i1 %sc4987, label %if_then1388, label %if_else1389
 
 if_then1388:
-  %length_val4986 = load i64, ptr %length4974
-  %cmp4987 = icmp eq i64 %length_val4986, 0
-  br i1 %cmp4987, label %if_then1391, label %if_else1392
+  %length_val4988 = load i64, ptr %length4976
+  %cmp4989 = icmp eq i64 %length_val4988, 0
+  br i1 %cmp4989, label %if_then1391, label %if_else1392
 
 if_then1391:
   store i64 1, ptr @__ofs_input_eof
@@ -13352,9 +13354,9 @@ if_else1389:
   br label %if_end1390
 
 if_end1390:
-  %ch_val4988 = load i64, ptr %ch4978
-  %cmp4989 = icmp eq i64 %ch_val4988, 10
-  br i1 %cmp4989, label %if_then1394, label %if_else1395
+  %ch_val4990 = load i64, ptr %ch4980
+  %cmp4991 = icmp eq i64 %ch_val4990, 10
+  br i1 %cmp4991, label %if_then1394, label %if_else1395
 
 if_then1394:
   br label %while_end1385
@@ -13363,71 +13365,71 @@ if_else1395:
   br label %if_end1396
 
 if_end1396:
-  %buffer_val4991 = load ptr, ptr %buffer4972
-  %cast4992 = ptrtoint ptr %buffer_val4991 to i64
-  %length_val4993 = load i64, ptr %length4974
-  %op4994 = add i64 %cast4992, %length_val4993
-  %cast4995 = inttoptr i64 %op4994 to ptr
-  store ptr %cast4995, ptr %dst4990
-  %ch_val4997 = load i64, ptr %ch4978
-  %cast4998 = trunc i64 %ch_val4997 to i8
-  store i8 %cast4998, ptr %byte4996
-  %dst_val4999 = load ptr, ptr %dst4990
-  %byte_val5000 = load i8, ptr %byte4996
-  store i8 %byte_val5000, ptr %dst_val4999
-  %post_old5001 = load i64, ptr %length4974
-  %post_new5002 = add i64 %post_old5001, 1
-  store i64 %post_new5002, ptr %length4974
+  %buffer_val4993 = load ptr, ptr %buffer4974
+  %cast4994 = ptrtoint ptr %buffer_val4993 to i64
+  %length_val4995 = load i64, ptr %length4976
+  %op4996 = add i64 %cast4994, %length_val4995
+  %cast4997 = inttoptr i64 %op4996 to ptr
+  store ptr %cast4997, ptr %dst4992
+  %ch_val4999 = load i64, ptr %ch4980
+  %cast5000 = trunc i64 %ch_val4999 to i8
+  store i8 %cast5000, ptr %byte4998
+  %dst_val5001 = load ptr, ptr %dst4992
+  %byte_val5002 = load i8, ptr %byte4998
+  store i8 %byte_val5002, ptr %dst_val5001
+  %post_old5003 = load i64, ptr %length4976
+  %post_new5004 = add i64 %post_old5003, 1
+  store i64 %post_new5004, ptr %length4976
   br label %while_cond1383
 
 while_end1385:
-  %buffer_val5004 = load ptr, ptr %buffer4972
-  %cast5005 = ptrtoint ptr %buffer_val5004 to i64
-  %length_val5006 = load i64, ptr %length4974
-  %op5007 = add i64 %cast5005, %length_val5006
-  %cast5008 = inttoptr i64 %op5007 to ptr
-  store ptr %cast5008, ptr %terminator5003
-  %cast5010 = trunc i64 0 to i8
-  store i8 %cast5010, ptr %zero5009
-  %terminator_val5011 = load ptr, ptr %terminator5003
-  %zero_val5012 = load i8, ptr %zero5009
-  store i8 %zero_val5012, ptr %terminator_val5011
-  %buffer_val5013 = load ptr, ptr %buffer4972
-  ret ptr %buffer_val5013
+  %buffer_val5006 = load ptr, ptr %buffer4974
+  %cast5007 = ptrtoint ptr %buffer_val5006 to i64
+  %length_val5008 = load i64, ptr %length4976
+  %op5009 = add i64 %cast5007, %length_val5008
+  %cast5010 = inttoptr i64 %op5009 to ptr
+  store ptr %cast5010, ptr %terminator5005
+  %cast5012 = trunc i64 0 to i8
+  store i8 %cast5012, ptr %zero5011
+  %terminator_val5013 = load ptr, ptr %terminator5005
+  %zero_val5014 = load i8, ptr %zero5011
+  store i8 %zero_val5014, ptr %terminator_val5013
+  %buffer_val5015 = load ptr, ptr %buffer4974
+  ret ptr %buffer_val5015
 }
 
 define void @__ofs_plume_deadlock() {
 entry:
-  %msg5014 = alloca ptr, align 8
-  store ptr @str.98, ptr %msg5014
-  %msg_val5015 = load ptr, ptr %msg5014
-  %msg_val5016 = load ptr, ptr %msg5014
-  %strlen5017 = call i64 @ofs_str_len(ptr %msg_val5016)
-  %call5018 = call i64 @write(i64 2, ptr %msg_val5015, i64 %strlen5017)
+  %msg5016 = alloca ptr, align 8
+  store ptr @str.98, ptr %msg5016
+  %msg_val5017 = load ptr, ptr %msg5016
+  %msg_val5018 = load ptr, ptr %msg5016
+  %strlen5019 = call i64 @ofs_str_len(ptr %msg_val5018)
+  %call5020 = call i64 @write(i64 2, ptr %msg_val5017, i64 %strlen5019)
   call void @exit(i64 1)
   ret void
 }
 
 define ptr @__ofs_plume_obj() {
 entry:
-  %call5019 = call ptr @calloc(i64 1, i64 64)
-  ret ptr %call5019
+  %call5021 = call ptr @calloc(i64 1, i64 64)
+  ret ptr %call5021
 }
 
 define void @__ofs_plume_cond_ready(ptr %c) {
 entry:
   %c.addr = alloca ptr, align 8
   store ptr %c, ptr %c.addr
-  %c_val5020 = load ptr, ptr %c.addr
-  %call5021 = call i64 @__ofs_ar_get(ptr %c_val5020, i64 7)
-  %cmp5022 = icmp eq i64 %call5021, 0
-  br i1 %cmp5022, label %if_then1397, label %if_else1398
+  %c_val5022 = load ptr, ptr %c.addr
+  %call5023 = call i64 @__ofs_ar_get(ptr %c_val5022, i64 7)
+  %cmp5024 = icmp eq i64 %call5023, 0
+  br i1 %cmp5024, label %if_then1397, label %if_else1398
 
 if_then1397:
-  %c_val5023 = load ptr, ptr %c.addr
-  %call5024 = call i32 @pthread_cond_init(ptr %c_val5023, ptr null)
   %c_val5025 = load ptr, ptr %c.addr
-  call void @__ofs_ar_set(ptr %c_val5025, i64 7, i64 1)
+  %call5026 = call i32 @pthread_cond_init(ptr %c_val5025, ptr null)
+  %c_val5027 = load ptr, ptr %c.addr
+  call void @__ofs_ar_set(ptr %c_val5027, i64 7, i64 1)
   br label %if_end1399
 
 if_else1398:
@@ -13439,74 +13441,74 @@ if_end1399:
 
 define ptr @__ofs_plume_mutex_new() {
 entry:
-  %m5026 = alloca ptr, align 8
-  %call5027 = call ptr @calloc(i64 1, i64 64)
-  store ptr %call5027, ptr %m5026
-  %m_val5028 = load ptr, ptr %m5026
-  %call5029 = call i32 @pthread_mutex_init(ptr %m_val5028, ptr null)
-  %m_val5030 = load ptr, ptr %m5026
-  ret ptr %m_val5030
+  %m5028 = alloca ptr, align 8
+  %call5029 = call ptr @calloc(i64 1, i64 64)
+  store ptr %call5029, ptr %m5028
+  %m_val5030 = load ptr, ptr %m5028
+  %call5031 = call i32 @pthread_mutex_init(ptr %m_val5030, ptr null)
+  %m_val5032 = load ptr, ptr %m5028
+  ret ptr %m_val5032
 }
 
 define void @__ofs_plume_spawn(ptr %h, ptr %tramp) {
 entry:
   %h.addr = alloca ptr, align 8
   %tramp.addr = alloca ptr, align 8
-  %rc5043 = alloca i32, align 8
-  %th5045 = alloca ptr, align 8
-  %emsg5056 = alloca ptr, align 8
+  %rc5045 = alloca i32, align 8
+  %th5047 = alloca ptr, align 8
+  %emsg5058 = alloca ptr, align 8
   store ptr %h, ptr %h.addr
   store ptr %tramp, ptr %tramp.addr
-  %__ofs_plume_mtx_val5031 = load ptr, ptr @__ofs_plume_mtx
-  %cmp5032 = icmp eq ptr %__ofs_plume_mtx_val5031, null
-  br i1 %cmp5032, label %if_then1400, label %if_else1401
+  %__ofs_plume_mtx_val5033 = load ptr, ptr @__ofs_plume_mtx
+  %cmp5034 = icmp eq ptr %__ofs_plume_mtx_val5033, null
+  br i1 %cmp5034, label %if_then1400, label %if_else1401
 
 if_then1400:
-  %call5033 = call ptr @__ofs_plume_mutex_new()
-  store ptr %call5033, ptr @__ofs_plume_mtx
-  %call5034 = call ptr @__ofs_plume_obj()
-  store ptr %call5034, ptr @__ofs_plume_cnd
-  %__ofs_plume_cnd_val5035 = load ptr, ptr @__ofs_plume_cnd
-  call void @__ofs_plume_cond_ready(ptr %__ofs_plume_cnd_val5035)
+  %call5035 = call ptr @__ofs_plume_mutex_new()
+  store ptr %call5035, ptr @__ofs_plume_mtx
+  %call5036 = call ptr @__ofs_plume_obj()
+  store ptr %call5036, ptr @__ofs_plume_cnd
+  %__ofs_plume_cnd_val5037 = load ptr, ptr @__ofs_plume_cnd
+  call void @__ofs_plume_cond_ready(ptr %__ofs_plume_cnd_val5037)
   br label %if_end1402
 
 if_else1401:
   br label %if_end1402
 
 if_end1402:
-  %h_val5036 = load ptr, ptr %h.addr
-  call void @__ofs_ar_set(ptr %h_val5036, i64 5, i64 0)
-  %__ofs_plume_mtx_val5037 = load ptr, ptr @__ofs_plume_mtx
-  %call5038 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5037)
-  %__ofs_plume_live_val5039 = load i64, ptr @__ofs_plume_live
-  %op5040 = add i64 %__ofs_plume_live_val5039, 1
-  store i64 %op5040, ptr @__ofs_plume_live
-  %__ofs_plume_mtx_val5041 = load ptr, ptr @__ofs_plume_mtx
-  %call5042 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5041)
+  %h_val5038 = load ptr, ptr %h.addr
+  call void @__ofs_ar_set(ptr %h_val5038, i64 5, i64 0)
+  %__ofs_plume_mtx_val5039 = load ptr, ptr @__ofs_plume_mtx
+  %call5040 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5039)
+  %__ofs_plume_live_val5041 = load i64, ptr @__ofs_plume_live
+  %op5042 = add i64 %__ofs_plume_live_val5041, 1
+  store i64 %op5042, ptr @__ofs_plume_live
+  %__ofs_plume_mtx_val5043 = load ptr, ptr @__ofs_plume_mtx
+  %call5044 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5043)
   call void @__ofs_gen_mt_init()
-  %cast5044 = trunc i64 0 to i32
-  store i32 %cast5044, ptr %rc5043
-  %h_val5046 = load ptr, ptr %h.addr
-  %fault_step5047 = getelementptr inbounds i64, ptr %h_val5046, i64 1
-  store ptr %fault_step5047, ptr %th5045
-  %th_val5048 = load ptr, ptr %th5045
-  %tramp_val5049 = load ptr, ptr %tramp.addr
-  %h_val5050 = load ptr, ptr %h.addr
-  %call5051 = call i32 @pthread_create(ptr %th_val5048, ptr null, ptr %tramp_val5049, ptr %h_val5050)
-  store i32 %call5051, ptr %rc5043
-  %rc_val5052 = load i32, ptr %rc5043
-  %widen5053 = sext i32 %rc_val5052 to i64
-  %cmp5054 = icmp ne i64 %widen5053, 0
-  br i1 %cmp5054, label %if_then1403, label %if_else1404
+  %cast5046 = trunc i64 0 to i32
+  store i32 %cast5046, ptr %rc5045
+  %h_val5048 = load ptr, ptr %h.addr
+  %fault_step5049 = getelementptr inbounds i64, ptr %h_val5048, i64 1
+  store ptr %fault_step5049, ptr %th5047
+  %th_val5050 = load ptr, ptr %th5047
+  %tramp_val5051 = load ptr, ptr %tramp.addr
+  %h_val5052 = load ptr, ptr %h.addr
+  %call5053 = call i32 @pthread_create(ptr %th_val5050, ptr null, ptr %tramp_val5051, ptr %h_val5052)
+  store i32 %call5053, ptr %rc5045
+  %rc_val5054 = load i32, ptr %rc5045
+  %widen5055 = sext i32 %rc_val5054 to i64
+  %cmp5056 = icmp ne i64 %widen5055, 0
+  br i1 %cmp5056, label %if_then1403, label %if_else1404
 
 if_then1403:
-  %h_val5055 = load ptr, ptr %h.addr
-  call void @__ofs_plume_done(ptr %h_val5055)
-  store ptr @str.99, ptr %emsg5056
-  %emsg_val5057 = load ptr, ptr %emsg5056
-  %emsg_val5058 = load ptr, ptr %emsg5056
-  %strlen5059 = call i64 @ofs_str_len(ptr %emsg_val5058)
-  %call5060 = call i64 @write(i64 2, ptr %emsg_val5057, i64 %strlen5059)
+  %h_val5057 = load ptr, ptr %h.addr
+  call void @__ofs_plume_done(ptr %h_val5057)
+  store ptr @str.99, ptr %emsg5058
+  %emsg_val5059 = load ptr, ptr %emsg5058
+  %emsg_val5060 = load ptr, ptr %emsg5058
+  %strlen5061 = call i64 @ofs_str_len(ptr %emsg_val5060)
+  %call5062 = call i64 @write(i64 2, ptr %emsg_val5059, i64 %strlen5061)
   call void @exit(i64 1)
   br label %if_end1405
 
@@ -13521,35 +13523,35 @@ define void @__ofs_plume_done(ptr %h) {
 entry:
   %h.addr = alloca ptr, align 8
   store ptr %h, ptr %h.addr
-  %__ofs_plume_mtx_val5061 = load ptr, ptr @__ofs_plume_mtx
-  %call5062 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5061)
-  %h_val5063 = load ptr, ptr %h.addr
-  call void @__ofs_ar_set(ptr %h_val5063, i64 5, i64 1)
-  %__ofs_plume_live_val5064 = load i64, ptr @__ofs_plume_live
-  %op5065 = sub i64 %__ofs_plume_live_val5064, 1
-  store i64 %op5065, ptr @__ofs_plume_live
-  %__ofs_plume_epoch_val5066 = load i64, ptr @__ofs_plume_epoch
-  %op5067 = add i64 %__ofs_plume_epoch_val5066, 1
-  store i64 %op5067, ptr @__ofs_plume_epoch
+  %__ofs_plume_mtx_val5063 = load ptr, ptr @__ofs_plume_mtx
+  %call5064 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5063)
+  %h_val5065 = load ptr, ptr %h.addr
+  call void @__ofs_ar_set(ptr %h_val5065, i64 5, i64 1)
+  %__ofs_plume_live_val5066 = load i64, ptr @__ofs_plume_live
+  %op5067 = sub i64 %__ofs_plume_live_val5066, 1
+  store i64 %op5067, ptr @__ofs_plume_live
+  %__ofs_plume_epoch_val5068 = load i64, ptr @__ofs_plume_epoch
+  %op5069 = add i64 %__ofs_plume_epoch_val5068, 1
+  store i64 %op5069, ptr @__ofs_plume_epoch
   store i64 0, ptr @__ofs_plume_blocked
-  %__ofs_plume_cnd_val5068 = load ptr, ptr @__ofs_plume_cnd
-  %call5069 = call i32 @pthread_cond_broadcast(ptr %__ofs_plume_cnd_val5068)
-  %__ofs_plume_mtx_val5070 = load ptr, ptr @__ofs_plume_mtx
-  %call5071 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5070)
+  %__ofs_plume_cnd_val5070 = load ptr, ptr @__ofs_plume_cnd
+  %call5071 = call i32 @pthread_cond_broadcast(ptr %__ofs_plume_cnd_val5070)
+  %__ofs_plume_mtx_val5072 = load ptr, ptr @__ofs_plume_mtx
+  %call5073 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5072)
   ret void
 }
 
 define void @__ofs_plume_join(ptr %h) {
 entry:
   %h.addr = alloca ptr, align 8
-  %conta5080 = alloca i64, align 8
-  %ep5081 = alloca i64, align 8
-  %sc_slot5098 = alloca i1, align 1
+  %conta5082 = alloca i64, align 8
+  %ep5083 = alloca i64, align 8
+  %sc_slot5100 = alloca i1, align 1
   store ptr %h, ptr %h.addr
-  %h_val5072 = load ptr, ptr %h.addr
-  %call5073 = call i64 @__ofs_ar_get(ptr %h_val5072, i64 4)
-  %cmp5074 = icmp ne i64 %call5073, 0
-  br i1 %cmp5074, label %if_then1406, label %if_else1407
+  %h_val5074 = load ptr, ptr %h.addr
+  %call5075 = call i64 @__ofs_ar_get(ptr %h_val5074, i64 4)
+  %cmp5076 = icmp ne i64 %call5075, 0
+  br i1 %cmp5076, label %if_then1406, label %if_else1407
 
 if_then1406:
   ret void
@@ -13558,11 +13560,11 @@ if_else1407:
   br label %if_end1408
 
 if_end1408:
-  %h_val5075 = load ptr, ptr %h.addr
-  call void @__ofs_ar_set(ptr %h_val5075, i64 4, i64 1)
-  %__ofs_plume_mtx_val5076 = load ptr, ptr @__ofs_plume_mtx
-  %cmp5077 = icmp eq ptr %__ofs_plume_mtx_val5076, null
-  br i1 %cmp5077, label %if_then1409, label %if_else1410
+  %h_val5077 = load ptr, ptr %h.addr
+  call void @__ofs_ar_set(ptr %h_val5077, i64 4, i64 1)
+  %__ofs_plume_mtx_val5078 = load ptr, ptr @__ofs_plume_mtx
+  %cmp5079 = icmp eq ptr %__ofs_plume_mtx_val5078, null
+  br i1 %cmp5079, label %if_then1409, label %if_else1410
 
 if_then1409:
   call void @__ofs_plume_deadlock()
@@ -13572,25 +13574,25 @@ if_else1410:
   br label %if_end1411
 
 if_end1411:
-  %__ofs_plume_mtx_val5078 = load ptr, ptr @__ofs_plume_mtx
-  %call5079 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5078)
-  store i64 0, ptr %conta5080
-  %__ofs_plume_epoch_val5082 = load i64, ptr @__ofs_plume_epoch
-  store i64 %__ofs_plume_epoch_val5082, ptr %ep5081
-  %h_val5083 = load ptr, ptr %h.addr
-  %call5084 = call i64 @__ofs_ar_get(ptr %h_val5083, i64 5)
-  %cmp5085 = icmp eq i64 %call5084, 0
-  br i1 %cmp5085, label %if_then1412, label %if_else1413
+  %__ofs_plume_mtx_val5080 = load ptr, ptr @__ofs_plume_mtx
+  %call5081 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5080)
+  store i64 0, ptr %conta5082
+  %__ofs_plume_epoch_val5084 = load i64, ptr @__ofs_plume_epoch
+  store i64 %__ofs_plume_epoch_val5084, ptr %ep5083
+  %h_val5085 = load ptr, ptr %h.addr
+  %call5086 = call i64 @__ofs_ar_get(ptr %h_val5085, i64 5)
+  %cmp5087 = icmp eq i64 %call5086, 0
+  br i1 %cmp5087, label %if_then1412, label %if_else1413
 
 if_then1412:
-  store i64 1, ptr %conta5080
-  %__ofs_plume_blocked_val5086 = load i64, ptr @__ofs_plume_blocked
-  %op5087 = add i64 %__ofs_plume_blocked_val5086, 1
-  store i64 %op5087, ptr @__ofs_plume_blocked
+  store i64 1, ptr %conta5082
   %__ofs_plume_blocked_val5088 = load i64, ptr @__ofs_plume_blocked
-  %__ofs_plume_live_val5089 = load i64, ptr @__ofs_plume_live
-  %cmp5090 = icmp sgt i64 %__ofs_plume_blocked_val5088, %__ofs_plume_live_val5089
-  br i1 %cmp5090, label %if_then1415, label %if_else1416
+  %op5089 = add i64 %__ofs_plume_blocked_val5088, 1
+  store i64 %op5089, ptr @__ofs_plume_blocked
+  %__ofs_plume_blocked_val5090 = load i64, ptr @__ofs_plume_blocked
+  %__ofs_plume_live_val5091 = load i64, ptr @__ofs_plume_live
+  %cmp5092 = icmp sgt i64 %__ofs_plume_blocked_val5090, %__ofs_plume_live_val5091
+  br i1 %cmp5092, label %if_then1415, label %if_else1416
 
 if_then1415:
   call void @__ofs_plume_deadlock()
@@ -13606,41 +13608,41 @@ if_else1413:
   br label %if_end1414
 
 if_end1414:
-  %__ofs_plume_mtx_val5091 = load ptr, ptr @__ofs_plume_mtx
-  %call5092 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5091)
-  %h_val5093 = load ptr, ptr %h.addr
-  %call5094 = call i64 @__ofs_ar_get(ptr %h_val5093, i64 1)
-  %call5095 = call i32 @pthread_join(i64 %call5094, ptr null)
-  %__ofs_plume_mtx_val5096 = load ptr, ptr @__ofs_plume_mtx
-  %call5097 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5096)
-  %conta_val5099 = load i64, ptr %conta5080
-  %cmp5100 = icmp eq i64 %conta_val5099, 1
-  store i1 %cmp5100, ptr %sc_slot5098
-  br i1 %cmp5100, label %sc_rhs1418, label %sc_end1419
+  %__ofs_plume_mtx_val5093 = load ptr, ptr @__ofs_plume_mtx
+  %call5094 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5093)
+  %h_val5095 = load ptr, ptr %h.addr
+  %call5096 = call i64 @__ofs_ar_get(ptr %h_val5095, i64 1)
+  %call5097 = call i32 @pthread_join(i64 %call5096, ptr null)
+  %__ofs_plume_mtx_val5098 = load ptr, ptr @__ofs_plume_mtx
+  %call5099 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5098)
+  %conta_val5101 = load i64, ptr %conta5082
+  %cmp5102 = icmp eq i64 %conta_val5101, 1
+  store i1 %cmp5102, ptr %sc_slot5100
+  br i1 %cmp5102, label %sc_rhs1418, label %sc_end1419
 
 sc_rhs1418:
-  %__ofs_plume_epoch_val5101 = load i64, ptr @__ofs_plume_epoch
-  %ep_val5102 = load i64, ptr %ep5081
-  %cmp5103 = icmp eq i64 %__ofs_plume_epoch_val5101, %ep_val5102
-  store i1 %cmp5103, ptr %sc_slot5098
+  %__ofs_plume_epoch_val5103 = load i64, ptr @__ofs_plume_epoch
+  %ep_val5104 = load i64, ptr %ep5083
+  %cmp5105 = icmp eq i64 %__ofs_plume_epoch_val5103, %ep_val5104
+  store i1 %cmp5105, ptr %sc_slot5100
   br label %sc_end1419
 
 sc_end1419:
-  %sc5104 = load i1, ptr %sc_slot5098
-  br i1 %sc5104, label %if_then1420, label %if_else1421
+  %sc5106 = load i1, ptr %sc_slot5100
+  br i1 %sc5106, label %if_then1420, label %if_else1421
 
 if_then1420:
-  %__ofs_plume_blocked_val5105 = load i64, ptr @__ofs_plume_blocked
-  %op5106 = sub i64 %__ofs_plume_blocked_val5105, 1
-  store i64 %op5106, ptr @__ofs_plume_blocked
+  %__ofs_plume_blocked_val5107 = load i64, ptr @__ofs_plume_blocked
+  %op5108 = sub i64 %__ofs_plume_blocked_val5107, 1
+  store i64 %op5108, ptr @__ofs_plume_blocked
   br label %if_end1422
 
 if_else1421:
   br label %if_end1422
 
 if_end1422:
-  %__ofs_plume_mtx_val5107 = load ptr, ptr @__ofs_plume_mtx
-  %call5108 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5107)
+  %__ofs_plume_mtx_val5109 = load ptr, ptr @__ofs_plume_mtx
+  %call5110 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5109)
   ret void
 }
 
@@ -13648,8 +13650,8 @@ define void @__ofs_plume_lock(ptr %m) {
 entry:
   %m.addr = alloca ptr, align 8
   store ptr %m, ptr %m.addr
-  %m_val5109 = load ptr, ptr %m.addr
-  %call5110 = call i32 @pthread_mutex_lock(ptr %m_val5109)
+  %m_val5111 = load ptr, ptr %m.addr
+  %call5112 = call i32 @pthread_mutex_lock(ptr %m_val5111)
   ret void
 }
 
@@ -13657,8 +13659,8 @@ define void @__ofs_plume_unlock(ptr %m) {
 entry:
   %m.addr = alloca ptr, align 8
   store ptr %m, ptr %m.addr
-  %m_val5111 = load ptr, ptr %m.addr
-  %call5112 = call i32 @pthread_mutex_unlock(ptr %m_val5111)
+  %m_val5113 = load ptr, ptr %m.addr
+  %call5114 = call i32 @pthread_mutex_unlock(ptr %m_val5113)
   ret void
 }
 
@@ -13666,31 +13668,31 @@ define void @__ofs_plume_signal(ptr %c) {
 entry:
   %c.addr = alloca ptr, align 8
   store ptr %c, ptr %c.addr
-  %c_val5113 = load ptr, ptr %c.addr
-  call void @__ofs_plume_cond_ready(ptr %c_val5113)
-  %__ofs_plume_mtx_val5114 = load ptr, ptr @__ofs_plume_mtx
-  %cmp5115 = icmp ne ptr %__ofs_plume_mtx_val5114, null
-  br i1 %cmp5115, label %if_then1423, label %if_else1424
+  %c_val5115 = load ptr, ptr %c.addr
+  call void @__ofs_plume_cond_ready(ptr %c_val5115)
+  %__ofs_plume_mtx_val5116 = load ptr, ptr @__ofs_plume_mtx
+  %cmp5117 = icmp ne ptr %__ofs_plume_mtx_val5116, null
+  br i1 %cmp5117, label %if_then1423, label %if_else1424
 
 if_then1423:
-  %__ofs_plume_mtx_val5116 = load ptr, ptr @__ofs_plume_mtx
-  %call5117 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5116)
-  %__ofs_plume_epoch_val5118 = load i64, ptr @__ofs_plume_epoch
-  %op5119 = add i64 %__ofs_plume_epoch_val5118, 1
-  store i64 %op5119, ptr @__ofs_plume_epoch
+  %__ofs_plume_mtx_val5118 = load ptr, ptr @__ofs_plume_mtx
+  %call5119 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5118)
+  %__ofs_plume_epoch_val5120 = load i64, ptr @__ofs_plume_epoch
+  %op5121 = add i64 %__ofs_plume_epoch_val5120, 1
+  store i64 %op5121, ptr @__ofs_plume_epoch
   store i64 0, ptr @__ofs_plume_blocked
-  %c_val5120 = load ptr, ptr %c.addr
-  %call5121 = call i32 @pthread_cond_broadcast(ptr %c_val5120)
-  %__ofs_plume_mtx_val5122 = load ptr, ptr @__ofs_plume_mtx
-  %call5123 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5122)
+  %c_val5122 = load ptr, ptr %c.addr
+  %call5123 = call i32 @pthread_cond_broadcast(ptr %c_val5122)
+  %__ofs_plume_mtx_val5124 = load ptr, ptr @__ofs_plume_mtx
+  %call5125 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5124)
   ret void
 
 if_else1424:
   br label %if_end1425
 
 if_end1425:
-  %c_val5124 = load ptr, ptr %c.addr
-  %call5125 = call i32 @pthread_cond_broadcast(ptr %c_val5124)
+  %c_val5126 = load ptr, ptr %c.addr
+  %call5127 = call i32 @pthread_cond_broadcast(ptr %c_val5126)
   ret void
 }
 
@@ -13698,15 +13700,15 @@ define void @__ofs_plume_wait(ptr %m, ptr %c) {
 entry:
   %m.addr = alloca ptr, align 8
   %c.addr = alloca ptr, align 8
-  %ep5131 = alloca i64, align 8
-  %ts5140 = alloca ptr, align 8
-  %sec5144 = alloca i64, align 8
-  %nsec5147 = alloca i64, align 8
+  %ep5133 = alloca i64, align 8
+  %ts5142 = alloca ptr, align 8
+  %sec5146 = alloca i64, align 8
+  %nsec5149 = alloca i64, align 8
   store ptr %m, ptr %m.addr
   store ptr %c, ptr %c.addr
-  %__ofs_plume_mtx_val5126 = load ptr, ptr @__ofs_plume_mtx
-  %cmp5127 = icmp eq ptr %__ofs_plume_mtx_val5126, null
-  br i1 %cmp5127, label %if_then1426, label %if_else1427
+  %__ofs_plume_mtx_val5128 = load ptr, ptr @__ofs_plume_mtx
+  %cmp5129 = icmp eq ptr %__ofs_plume_mtx_val5128, null
+  br i1 %cmp5129, label %if_then1426, label %if_else1427
 
 if_then1426:
   call void @__ofs_plume_deadlock()
@@ -13716,19 +13718,19 @@ if_else1427:
   br label %if_end1428
 
 if_end1428:
-  %c_val5128 = load ptr, ptr %c.addr
-  call void @__ofs_plume_cond_ready(ptr %c_val5128)
-  %__ofs_plume_mtx_val5129 = load ptr, ptr @__ofs_plume_mtx
-  %call5130 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5129)
-  %__ofs_plume_epoch_val5132 = load i64, ptr @__ofs_plume_epoch
-  store i64 %__ofs_plume_epoch_val5132, ptr %ep5131
-  %__ofs_plume_blocked_val5133 = load i64, ptr @__ofs_plume_blocked
-  %op5134 = add i64 %__ofs_plume_blocked_val5133, 1
-  store i64 %op5134, ptr @__ofs_plume_blocked
+  %c_val5130 = load ptr, ptr %c.addr
+  call void @__ofs_plume_cond_ready(ptr %c_val5130)
+  %__ofs_plume_mtx_val5131 = load ptr, ptr @__ofs_plume_mtx
+  %call5132 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5131)
+  %__ofs_plume_epoch_val5134 = load i64, ptr @__ofs_plume_epoch
+  store i64 %__ofs_plume_epoch_val5134, ptr %ep5133
   %__ofs_plume_blocked_val5135 = load i64, ptr @__ofs_plume_blocked
-  %__ofs_plume_live_val5136 = load i64, ptr @__ofs_plume_live
-  %cmp5137 = icmp sgt i64 %__ofs_plume_blocked_val5135, %__ofs_plume_live_val5136
-  br i1 %cmp5137, label %if_then1429, label %if_else1430
+  %op5136 = add i64 %__ofs_plume_blocked_val5135, 1
+  store i64 %op5136, ptr @__ofs_plume_blocked
+  %__ofs_plume_blocked_val5137 = load i64, ptr @__ofs_plume_blocked
+  %__ofs_plume_live_val5138 = load i64, ptr @__ofs_plume_live
+  %cmp5139 = icmp sgt i64 %__ofs_plume_blocked_val5137, %__ofs_plume_live_val5138
+  br i1 %cmp5139, label %if_then1429, label %if_else1430
 
 if_then1429:
   call void @__ofs_plume_deadlock()
@@ -13738,67 +13740,67 @@ if_else1430:
   br label %if_end1431
 
 if_end1431:
-  %__ofs_plume_mtx_val5138 = load ptr, ptr @__ofs_plume_mtx
-  %call5139 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5138)
-  %call5141 = call ptr @calloc(i64 2, i64 8)
-  store ptr %call5141, ptr %ts5140
-  %ts_val5142 = load ptr, ptr %ts5140
-  %call5143 = call i32 @clock_gettime(i64 0, ptr %ts_val5142)
-  %ts_val5145 = load ptr, ptr %ts5140
-  %call5146 = call i64 @__ofs_ar_get(ptr %ts_val5145, i64 0)
-  store i64 %call5146, ptr %sec5144
-  %ts_val5148 = load ptr, ptr %ts5140
-  %call5149 = call i64 @__ofs_ar_get(ptr %ts_val5148, i64 1)
-  %op5150 = add i64 %call5149, 10000000
-  store i64 %op5150, ptr %nsec5147
-  %nsec_val5151 = load i64, ptr %nsec5147
-  %cmp5152 = icmp sge i64 %nsec_val5151, 1000000000
-  br i1 %cmp5152, label %if_then1432, label %if_else1433
+  %__ofs_plume_mtx_val5140 = load ptr, ptr @__ofs_plume_mtx
+  %call5141 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5140)
+  %call5143 = call ptr @calloc(i64 2, i64 8)
+  store ptr %call5143, ptr %ts5142
+  %ts_val5144 = load ptr, ptr %ts5142
+  %call5145 = call i32 @clock_gettime(i64 0, ptr %ts_val5144)
+  %ts_val5147 = load ptr, ptr %ts5142
+  %call5148 = call i64 @__ofs_ar_get(ptr %ts_val5147, i64 0)
+  store i64 %call5148, ptr %sec5146
+  %ts_val5150 = load ptr, ptr %ts5142
+  %call5151 = call i64 @__ofs_ar_get(ptr %ts_val5150, i64 1)
+  %op5152 = add i64 %call5151, 10000000
+  store i64 %op5152, ptr %nsec5149
+  %nsec_val5153 = load i64, ptr %nsec5149
+  %cmp5154 = icmp sge i64 %nsec_val5153, 1000000000
+  br i1 %cmp5154, label %if_then1432, label %if_else1433
 
 if_then1432:
-  %nsec_val5153 = load i64, ptr %nsec5147
-  %op5154 = sub i64 %nsec_val5153, 1000000000
-  store i64 %op5154, ptr %nsec5147
-  %sec_val5155 = load i64, ptr %sec5144
-  %op5156 = add i64 %sec_val5155, 1
-  store i64 %op5156, ptr %sec5144
+  %nsec_val5155 = load i64, ptr %nsec5149
+  %op5156 = sub i64 %nsec_val5155, 1000000000
+  store i64 %op5156, ptr %nsec5149
+  %sec_val5157 = load i64, ptr %sec5146
+  %op5158 = add i64 %sec_val5157, 1
+  store i64 %op5158, ptr %sec5146
   br label %if_end1434
 
 if_else1433:
   br label %if_end1434
 
 if_end1434:
-  %ts_val5157 = load ptr, ptr %ts5140
-  %sec_val5158 = load i64, ptr %sec5144
-  call void @__ofs_ar_set(ptr %ts_val5157, i64 0, i64 %sec_val5158)
-  %ts_val5159 = load ptr, ptr %ts5140
-  %nsec_val5160 = load i64, ptr %nsec5147
-  call void @__ofs_ar_set(ptr %ts_val5159, i64 1, i64 %nsec_val5160)
-  %c_val5161 = load ptr, ptr %c.addr
-  %m_val5162 = load ptr, ptr %m.addr
-  %ts_val5163 = load ptr, ptr %ts5140
-  %call5164 = call i32 @pthread_cond_timedwait(ptr %c_val5161, ptr %m_val5162, ptr %ts_val5163)
-  %ts_val5165 = load ptr, ptr %ts5140
-  call void @free(ptr %ts_val5165)
-  %__ofs_plume_mtx_val5166 = load ptr, ptr @__ofs_plume_mtx
-  %call5167 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5166)
-  %__ofs_plume_epoch_val5168 = load i64, ptr @__ofs_plume_epoch
-  %ep_val5169 = load i64, ptr %ep5131
-  %cmp5170 = icmp eq i64 %__ofs_plume_epoch_val5168, %ep_val5169
-  br i1 %cmp5170, label %if_then1435, label %if_else1436
+  %ts_val5159 = load ptr, ptr %ts5142
+  %sec_val5160 = load i64, ptr %sec5146
+  call void @__ofs_ar_set(ptr %ts_val5159, i64 0, i64 %sec_val5160)
+  %ts_val5161 = load ptr, ptr %ts5142
+  %nsec_val5162 = load i64, ptr %nsec5149
+  call void @__ofs_ar_set(ptr %ts_val5161, i64 1, i64 %nsec_val5162)
+  %c_val5163 = load ptr, ptr %c.addr
+  %m_val5164 = load ptr, ptr %m.addr
+  %ts_val5165 = load ptr, ptr %ts5142
+  %call5166 = call i32 @pthread_cond_timedwait(ptr %c_val5163, ptr %m_val5164, ptr %ts_val5165)
+  %ts_val5167 = load ptr, ptr %ts5142
+  call void @free(ptr %ts_val5167)
+  %__ofs_plume_mtx_val5168 = load ptr, ptr @__ofs_plume_mtx
+  %call5169 = call i32 @pthread_mutex_lock(ptr %__ofs_plume_mtx_val5168)
+  %__ofs_plume_epoch_val5170 = load i64, ptr @__ofs_plume_epoch
+  %ep_val5171 = load i64, ptr %ep5133
+  %cmp5172 = icmp eq i64 %__ofs_plume_epoch_val5170, %ep_val5171
+  br i1 %cmp5172, label %if_then1435, label %if_else1436
 
 if_then1435:
-  %__ofs_plume_blocked_val5171 = load i64, ptr @__ofs_plume_blocked
-  %op5172 = sub i64 %__ofs_plume_blocked_val5171, 1
-  store i64 %op5172, ptr @__ofs_plume_blocked
+  %__ofs_plume_blocked_val5173 = load i64, ptr @__ofs_plume_blocked
+  %op5174 = sub i64 %__ofs_plume_blocked_val5173, 1
+  store i64 %op5174, ptr @__ofs_plume_blocked
   br label %if_end1437
 
 if_else1436:
   br label %if_end1437
 
 if_end1437:
-  %__ofs_plume_mtx_val5173 = load ptr, ptr @__ofs_plume_mtx
-  %call5174 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5173)
+  %__ofs_plume_mtx_val5175 = load ptr, ptr @__ofs_plume_mtx
+  %call5176 = call i32 @pthread_mutex_unlock(ptr %__ofs_plume_mtx_val5175)
   ret void
 }
 
@@ -13808,19 +13810,19 @@ entry:
   %exp.addr = alloca double, align 8
   store double %base, ptr %base.addr
   store double %exp, ptr %exp.addr
-  %base_val5175 = load double, ptr %base.addr
-  %exp_val5176 = load double, ptr %exp.addr
-  %call5177 = call double @pow(double %base_val5175, double %exp_val5176)
-  ret double %call5177
+  %base_val5177 = load double, ptr %base.addr
+  %exp_val5178 = load double, ptr %exp.addr
+  %call5179 = call double @pow(double %base_val5177, double %exp_val5178)
+  ret double %call5179
 }
 
 define double @ofs_sqrt(double %value) {
 entry:
   %value.addr = alloca double, align 8
   store double %value, ptr %value.addr
-  %value_val5178 = load double, ptr %value.addr
-  %call5179 = call double @sqrt(double %value_val5178)
-  ret double %call5179
+  %value_val5180 = load double, ptr %value.addr
+  %call5181 = call double @sqrt(double %value_val5180)
+  ret double %call5181
 }
 
 @__ofs_plm_heads = internal thread_local global [16 x ptr] zeroinitializer, align 8
