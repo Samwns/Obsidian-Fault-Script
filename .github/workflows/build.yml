@@ -192,8 +192,11 @@ jobs:
           python3 - <<'PY'
           import sys
           casos = {"exit": (1, ["_exit", "__exit"]), "read": (3, ["_read"]),
-                   "write": (4, ["_write"]), "open": (5, ["_open"]),
-                   "close": (6, ["_close"]), "getpid": (20, ["_getpid"])}
+                   "write": (4, ["_write"]),
+                   # na libsystem_kernel real _open e _getpid sao envoltorios (cancelamento, cache do pid):
+                   # o stub da syscall fica num nome interno
+                   "open": (5, ["_open", "__open", "___open"]),
+                   "close": (6, ["_close"]), "getpid": (20, ["_getpid", "__getpid", "___getpid"])}
           achados = {}
           for linha in open("selfhost/stubs.txt"):
               p = linha.split()
@@ -206,6 +209,7 @@ jobs:
               print(("ok " if ok else "FALHA ") + nome + " -> " + (ok[0] if ok else "esperado " + str(esperado) + ", recebido " + str({c: achados.get(c) for c in cand})))
               if not ok:
                   falhas.append(nome)
+                  print("   stubs com o numero " + str(esperado) + ": " + ", ".join(sorted(n for n, v in achados.items() if v == esperado)))
           sys.exit(1 if falhas else 0)
           PY
 
