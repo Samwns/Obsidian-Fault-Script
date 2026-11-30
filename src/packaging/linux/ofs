@@ -190,6 +190,12 @@ ir_hoist() {
 # (ou opt -passes=default<On> + llc, se nao houver clang). Vale para o IR do programa
 # e para o runtime Windows (que e sempre -O2).
 ofs_opt_level() {
+  # clang 14: os ponteiros opacos (-mllvm -opaque-pointers) ainda eram experimentais e os
+  # passes de -O1/-O2 erram com eles (GEP com outro tipo de origem: offset de struct packed,
+  # indice de array; corrigido no LLVM 15). Sem OFS_OPT explicito, o clang 14 fica em -O0.
+  if [ -z "${OFS_OPT:-}" ] && [[ " ${OFS_LLVM_IR_FLAGS[*]:-} " == *" -opaque-pointers "* ]]; then
+    printf '0'; return
+  fi
   case "${OFS_OPT:-2}" in 0|1|2|3|s) printf '%s' "${OFS_OPT:-2}" ;; *) printf '2' ;; esac
 }
 # IR -> objeto: ir_to_obj_O <nivel> <in.ll> <out.o> [triple]

@@ -122,6 +122,8 @@ export OFS_STRICT_FAULT=1
 # padrao 2). OFS_TEST_OPT=0 volta ao -O0. Com nivel > 0 e clang >= 15 o IR sai sem a
 # barreira de laco (OFSCC_LAA_GUARD=0), como faz o launcher.
 OPT_LVL="${OFS_TEST_OPT:-2}"
+# clang 14 (ponteiros opacos experimentais) compila errado com -O1/-O2: -O0, como o ofs build
+if [ -z "${OFS_TEST_OPT:-}" ] && clang --version 2>/dev/null | grep -Eq 'version 14\.|clang-1400\.'; then OPT_LVL=0; fi
 case "$OPT_LVL" in 0|1|2|3|s) ;; *) echo "OFS_TEST_OPT deve ser 0, 1, 2, 3 ou s (padrao 2)" >&2; exit 2 ;; esac
 # Alinhamento das funcoes do programa, igual ao OFS_ALIGN do ofs build (padrao 6; 0 = sem
 # alinhamento). So nas ligacoes do IR do programa; o runtime (magma) segue como esta.

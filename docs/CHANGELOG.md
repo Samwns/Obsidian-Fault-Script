@@ -8,6 +8,7 @@ All notable changes to this project are recorded here.
 - **PT** — CI da 3.0 (30/11):
   - **Linux (clang 14):** o compilador gerado dava segfault no Ubuntu 22.04. O SimplifyCFG do LLVM 14 (ponteiros opacos) junta o `getelementptr i64` do caminho rápido de `a[i]` com o `getelementptr i8` do caminho lento e perde a escala de 8 (bug do LLVM, corrigido no 15). O caminho rápido agora sai em bytes quando há caminho lento ao lado; o binário do bench sai idêntico no clang 22. Conferido num contêiner Ubuntu 22.04 com clang 14: o compilador se recompila com IR idêntico e o job Linux do CI passa.
   - **macOS:** novo `ofs/dist/magma_macos.ll` (runtime do alvo Apple, sem a syscall direta em asm de x86-64 do Linux), usado pelos jobs de macOS; `src/packaging/macos/regen_magma_macos.sh` o regenera. Runners `macos-13`/`macos-14`, retirados pelo GitHub, trocados por `macos-15-intel`/`macos-latest`.
+  - **clang 14:** os ponteiros opacos ainda eram experimentais e os passes de -O1/-O2 compilam errado (offset de struct `layout(packed)`, entre outros). Com clang 14 e sem `OFS_OPT` explícito, o `ofs build` (e os testes) usa -O0; do clang 15 em diante nada muda.
   - **Windows:** o runtime com o C runtime do sistema usa `plume_win32.ofs` (threads por `CreateThread`, `SRWLOCK` e `CONDITION_VARIABLE` do kernel32) em vez de pthread, que o MSVC não tem; o link não pede mais `pthread.lib`/`-lwinpthread`.
 
 ## [3.0.0] - 2026-11-30 — sem libc por padrão, xenolith e OFS à frente de C/C++/Rust/Go/Zig no bench

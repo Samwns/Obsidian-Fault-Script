@@ -10,6 +10,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 OFSCC="${OFSCC:-${OFSCC_BIN:-$ROOT/ofs/dist/ofscc}}"
 OPT_LVL="${OFS_TEST_OPT:-2}"
+# clang 14 (ponteiros opacos experimentais) compila errado com -O1/-O2: -O0, como o ofs build
+if [ -z "${OFS_TEST_OPT:-}" ] && clang --version 2>/dev/null | grep -Eq 'version 14\.|clang-1400\.'; then OPT_LVL=0; fi
 [ "$(uname -s)" = "Linux" ] || { echo "vdso: pulado (so Linux)"; exit 0; }
 T="$(mktemp -d "${TMPDIR:-/tmp}/ofs-vdso-XXXXXX")"
 trap 'rm -rf "$T"' EXIT
