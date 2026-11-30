@@ -1,0 +1,61 @@
+// Teste da fase G5 (3D): o cubo texturizado em angulos fixos, sem tela (headless).
+// Para cada angulo: checksum da imagem (read_pixels) e uma amostra do centro.
+// Depois, um triangulo 2D desenhado sobre o 3D (o 2D continua funcionando depois
+// do gpu3d.end). Sem EGL/GLES imprime SKIP e sai com 0.
+// Roda igual no `ofs build` e no `ofs run`; compara com gpu3d_cubo.gles.expected.
+
+claim rift, abyss
+
+attach {gpu}
+attach {gpu3d}
+attach {vecmath}
+
+namespace teste3d {
+    // checksum estavel: polinomio mod primo sobre os 0xRRGGBB de cada pixel
+    vein hash_canvas(cv: Canvas) -> stone {
+        forge h: stone = 7;
+        forge y = 0;
+        while (y < cv.height) {
+            forge x = 0;
+            while (x < cv.width) {
+                h = (h * 31 + canvas.get_pixel(cv, x, y)) % 1000000007;
+                x = x + 1;
+            }
+            y = y + 1;
+        }
+        return h;
+    }
+}
+
+core main() {
+    forge g = gpu.open_headless(128, 96);
+    if (!gpu.ok(g) || gpu.backend(g) != "gles" && gpu.backend(g) != "vulkan") {
+        echo("SKIP: " + gpu.crack());
+        return;
+    }
+    echo("backend=" + gpu.backend(g));
+    forge cubo = gpu3d.mesh_cube();
+    forge tex = gpu3d.texture_checker(g, 64, 64, 16755200, 2123456, 8);
+    gpu3d.light(0.4, 0.8, 0.6, 0.25, 0.75);
+    gpu3d.camera(g, 0.0, 1.6, 4.0, 0.0, 0.0, 0.0, 0.9, 0.1, 100.0);
+
+    forge angulos: Array<crystal> = [0.0, 0.7, 1.5];
+    forge i = 0;
+    while (i < 3) {
+        gpu.frame_begin(g);
+        gpu3d.begin(g);
+        gpu3d.clear(g, 2105392);
+        forge m = vecmath.mat4_mul(vecmath.mat4_rotate(0.0, 1.0, 0.0, angulos[i]), vecmath.mat4_rotate(1.0, 0.0, 0.0, 0.4));
+        gpu3d.draw_mesh(g, cubo, m, tex);
+        gpu3d.end(g);
+        // 2D por cima do 3D: triangulo verde no canto (sem tocar no 3D)
+        gpu.triangle(g, 2.0, 2.0, 20.0, 2.0, 2.0, 20.0, 65280);
+        gpu.frame_end(g);
+        forge cv = gpu.read_pixels(g);
+        echo("angulo" + ofs_stone_to_obsidian(i) + "_checksum=" + ofs_stone_to_obsidian(teste3d.hash_canvas(cv)));
+        echo("angulo" + ofs_stone_to_obsidian(i) + "_centro=" + ofs_stone_to_obsidian(canvas.get_pixel(cv, 64, 48)));
+        echo("angulo" + ofs_stone_to_obsidian(i) + "_2d=" + ofs_stone_to_obsidian(canvas.get_pixel(cv, 6, 6)));
+        i = i + 1;
+    }
+    gpu.close(g);
+}

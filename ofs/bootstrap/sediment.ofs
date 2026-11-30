@@ -78,8 +78,7 @@ namespace sediment {
     vein arena_error(id: stone, msg: obsidian, hint: obsidian) -> void {
         _errors++;
         forge n: Node = node_get(id);
-        echo("[ERRO DE ARENA " + ast_src_loc(n.line, n.col) + "]: " + msg);
-        if (!ofs_str_eq(hint, "")) { echo("  dica: " + hint); }
+        diag_at("ERRO DE ARENA", n.line, n.col, LEVEL_FAULT, msg, "", hint, false);
     }
 
     vein is_scalar(t: obsidian) -> bool {
@@ -97,6 +96,9 @@ namespace sediment {
         if (ofs_str_eq(nm, "ofs_str_lower") || ofs_str_eq(nm, "ofs_stone_to_obsidian") || ofs_str_eq(nm, "ofs_crystal_to_obsidian") || ofs_str_eq(nm, "ofs_alloc")) { return 2; }
         if (ofs_str_eq(nm, "ofs_array_new") || ofs_str_eq(nm, "matrix__create") || ofs_str_eq(nm, "reservoir__alloc") || ofs_str_eq(nm, "__ofs_variant_name")) { return 2; }
         if (ofs_str_eq(nm, "__ofs_bool_text") || ofs_str_eq(nm, "__ofs_vein_name") || ofs_str_eq(nm, "facet__concat") || ofs_str_eq(nm, "facet__substr")) { return 2; }
+        // A8 w2a: texto de strata (texto novo); payload devolve de dentro do 1o argumento
+        if (ofs_str_len(nm) > 11 && ofs_str_eq(ofs_str_substr(nm, 0, 11), "__ofs_text_")) { return 2; }
+        if (ofs_str_eq(nm, "__ofs_payload")) { return 3; }
         if (ofs_str_eq(nm, "facet__to_upper") || ofs_str_eq(nm, "facet__to_lower") || ofs_str_eq(nm, "facet__from_stone") || ofs_str_eq(nm, "facet__from_crystal")) { return 2; }
         if (ofs_str_eq(nm, "ofs_array_get") || ofs_str_eq(nm, "ofs_array_pop") || ofs_str_eq(nm, "matrix__get") || ofs_str_eq(nm, "matrix__pop")) { return 3; }
         if (ofs_str_eq(nm, "ofs_array_data") || ofs_str_eq(nm, "fault_step") || ofs_str_eq(nm, "ofs_realloc")) { return 3; }
@@ -615,8 +617,7 @@ namespace sediment {
                 if (_final && node_kind_of(ea) == NK_LAMBDA && node_extra_len(ea) > 0) {
                     _errors++;
                     forge en: Node = node_get(ea);
-                    echo("[ERRO DE GEODE " + ast_src_loc(en.line, en.col) + "]: geode que captura variaveis nao pode ir para o C ('" + nm + "' e extern)");
-                    echo("  dica: o C chama so o endereco da funcao; passe uma vein ou um geode sem captura");
+                    diag_at("ERRO DE GEODE", en.line, en.col, LEVEL_FAULT, "geode que captura variaveis nao pode ir para o C ('" + nm + "' e extern)", "", "o C chama so o endereco da funcao; passe uma vein ou um geode sem captura", false);
                 }
                 ei++;
             }
@@ -743,20 +744,8 @@ namespace sediment {
             return;
         }
         if (k == NK_MATCH) {
-            ev(node_child(id, 0));
-            forge mi = 0;
-            while (mi < node_extra_len(id)) {
-                forge c = node_get_extra(id, mi);
-                if (node_kind_of(c) == NK_CASE) {
-                    ev(node_child(c, 0));
-                    st(node_child(c, 1));
-                } else if (node_kind_of(c) == NK_DEFAULT) {
-                    st(node_child(c, 0));
-                } else {
-                    st(c);
-                }
-                mi++;
-            }
+            // A8 w2a: o match e o bloco ja lowered (c0); NK_CASE so guarda o aviso
+            st(node_child(id, 0));
             return;
         }
         if (k == NK_CASE) {
@@ -836,8 +825,7 @@ namespace sediment {
     vein leak_warn(site: stone, msg: obsidian, hint: obsidian) -> void {
         if (ast_line_is_runtime(node_line_of(site))) { return; }
         forge n: Node = node_get(site);
-        note("[AVISO DE VAZAMENTO " + ast_src_loc(n.line, n.col) + "]: " + msg);
-        note("  dica: " + hint);
+        diag_at("AVISO DE VAZAMENTO", n.line, n.col, LEVEL_WARN, msg, "", hint, true);
     }
 
     // candidatos: `forge p = alloc(...)`, `p = alloc(...)`; `alloc(...)` solto

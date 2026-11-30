@@ -17,7 +17,7 @@
 
 claim rift
 
-extern vein usleep(us: stone) -> stone
+extern vein usleep(us: u32) -> i32
 extern vein getenv(name: obsidian) -> obsidian
 
 forge passos: stone = 0;

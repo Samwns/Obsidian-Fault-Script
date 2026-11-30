@@ -1,0 +1,72 @@
+// Exemplo gpu3d (fase G5): cena com ~51 mil triangulos (1 esfera de 128x128 e
+// 9 esferas de 32x32), com camera orbitando. Imprime o tempo por quadro.
+//   Com DISPLAY/WAYLAND: janela (ate 300 quadros ou fechar). Sem tela: 120 quadros headless.
+//   Sem backend gles: avisa e sai com 0.
+//   OFS_GPU_HUD=1 mostra os numeros na tela (gpu.stats) tambem no modo janela.
+
+claim rift, abyss
+
+attach {gpu}
+attach {gpu3d}
+attach {vecmath}
+
+extern vein sin(x: crystal) -> crystal
+extern vein cos(x: crystal) -> crystal
+
+namespace cena_ex {
+    // Um quadro: a esfera grande no centro e 9 pequenas em grade 3x3 em volta
+    vein quadro(g: Gpu, grande: stone, pequena: stone, tex: stone, ang: crystal) -> void {
+        gpu3d.begin(g);
+        gpu3d.clear(g, 1059360);
+        forge r = 3.5;
+        gpu3d.camera(g, r * cos(ang), 3.0, r * sin(ang), 0.0, 0.0, 0.0, 0.8, 0.1, 100.0);
+        gpu3d.draw_mesh(g, grande, vecmath.mat4_scale(1.2, 1.2, 1.2), tex);
+        forge i = -1;
+        while (i <= 1) {
+            forge j = -1;
+            while (j <= 1) {
+                if (!(i == 0 && j == 0)) {
+                    forge m = vecmath.mat4_translate(i as crystal * 2.6, 0.0, j as crystal * 2.6);
+                    gpu3d.draw_mesh(g, pequena, vecmath.mat4_mul(m, vecmath.mat4_scale(0.6, 0.6, 0.6)), tex);
+                }
+                j = j + 1;
+            }
+            i = i + 1;
+        }
+        gpu3d.end(g);
+    }
+
+}
+
+core main() {
+    forge g = gpu.open("cena", 640, 480);
+    if (!gpu.ok(g) || gpu.backend(g) != "gles" && gpu.backend(g) != "vulkan") {
+        echo("gpu3d: precisa do backend gles (" + gpu.crack() + ")");
+        if (gpu.ok(g)) { gpu.close(g); }
+        return;
+    }
+    echo("backend=" + gpu.backend(g));
+    forge grande = gpu3d.mesh_sphere(128, 128);
+    forge pequena = gpu3d.mesh_sphere(32, 32);
+    forge tex = gpu3d.texture_checker(g, 64, 64, 16755200, 2123456, 8);
+    gpu3d.light(0.4, 0.8, 0.6, 0.25, 0.75);
+    forge triangulos = gpu3d.mesh_triangles(grande) + 9 * gpu3d.mesh_triangles(pequena);
+    echo("triangulos=" + ofs_stone_to_obsidian(triangulos));
+    forge limite = 300;
+    if (!gpu.is_window(g)) { limite = 120; }
+    forge quadros = 0;
+    forge ang: crystal = 0.0;
+    while (gpu.frame_begin(g)) {
+        cena_ex.quadro(g, grande, pequena, tex, ang);
+        gpu.frame_end(g);
+        ang = ang + 0.02;
+        quadros = quadros + 1;
+        if (quadros >= limite) { break; }
+    }
+    forge st = gpu.stats(g);
+    echo("quadros=" + ofs_stone_to_obsidian(st.frames));
+    echo("quadro_medio_ms=" + ofs_crystal_to_obsidian(st.avg_us as crystal / 1000.0));
+    echo("quadro_p99_ms=" + ofs_crystal_to_obsidian(st.p99_us as crystal / 1000.0));
+    echo("quadro_max_ms=" + ofs_crystal_to_obsidian(st.max_us as crystal / 1000.0));
+    gpu.close(g);
+}

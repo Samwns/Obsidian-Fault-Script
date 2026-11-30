@@ -1,0 +1,58 @@
+// Teste da fase G5 (3D): teste de profundidade. Um quadro grande e longe (verde,
+// z = +0.5) e um quadro pequeno e perto (vermelho, z = -0.5), com projecao identidade.
+// O centro tem que ser vermelho nas duas ordens de desenho; o canto so tem verde
+// (o quadro longe cobre a tela). Sem EGL/GLES imprime SKIP e sai com 0.
+
+claim rift, abyss
+
+attach {gpu}
+attach {gpu3d}
+attach {vecmath}
+
+core main() {
+    forge g = gpu.open_headless(64, 48);
+    if (!gpu.ok(g) || gpu.backend(g) != "gles" && gpu.backend(g) != "vulkan") {
+        echo("SKIP: " + gpu.crack());
+        return;
+    }
+    forge quad = gpu3d.mesh_plane(1);
+    gpu3d.light(0.0, 0.0, 1.0, 1.0, 0.0);
+    gpu3d.set_camera(vecmath.mat4_identity(), vecmath.mat4_identity());
+    forge longe = vecmath.mat4_mul(vecmath.mat4_translate(0.0, 0.0, 0.5), vecmath.mat4_scale(1.0, 1.0, 1.0));
+    forge perto = vecmath.mat4_mul(vecmath.mat4_translate(0.0, 0.0, -0.5), vecmath.mat4_scale(0.5, 0.5, 1.0));
+
+    // ordem A: perto primeiro, longe depois
+    gpu.frame_begin(g);
+    gpu3d.begin(g);
+    gpu3d.clear(g, 0);
+    gpu3d.draw_mesh_rgb(g, quad, perto, 0, 16711680);
+    gpu3d.draw_mesh_rgb(g, quad, longe, 0, 65280);
+    gpu3d.end(g);
+    gpu.frame_end(g);
+    forge a = gpu.read_pixels(g);
+    echo("ordem_a_centro=" + ofs_stone_to_obsidian(canvas.get_pixel(a, 32, 24)));
+    echo("ordem_a_canto=" + ofs_stone_to_obsidian(canvas.get_pixel(a, 2, 2)));
+
+    // ordem B: longe primeiro, perto depois
+    gpu.frame_begin(g);
+    gpu3d.begin(g);
+    gpu3d.clear(g, 0);
+    gpu3d.draw_mesh_rgb(g, quad, longe, 0, 65280);
+    gpu3d.draw_mesh_rgb(g, quad, perto, 0, 16711680);
+    gpu3d.end(g);
+    gpu.frame_end(g);
+    forge b = gpu.read_pixels(g);
+    echo("ordem_b_centro=" + ofs_stone_to_obsidian(canvas.get_pixel(b, 32, 24)));
+    echo("ordem_b_canto=" + ofs_stone_to_obsidian(canvas.get_pixel(b, 2, 2)));
+
+    // controle: so o quadro longe, centro verde
+    gpu.frame_begin(g);
+    gpu3d.begin(g);
+    gpu3d.clear(g, 0);
+    gpu3d.draw_mesh_rgb(g, quad, longe, 0, 65280);
+    gpu3d.end(g);
+    gpu.frame_end(g);
+    forge c = gpu.read_pixels(g);
+    echo("so_longe_centro=" + ofs_stone_to_obsidian(canvas.get_pixel(c, 32, 24)));
+    gpu.close(g);
+}

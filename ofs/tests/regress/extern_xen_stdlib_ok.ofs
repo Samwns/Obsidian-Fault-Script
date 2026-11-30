@@ -1,0 +1,18 @@
+//! claim rift
+// X2 (item 3): fs, process, net e sort anexados junto com os cabecalhos da libc
+// (stdio.h, string.h, stdlib.h, math.h): uma so assinatura por simbolo. O aviso de
+// extern vai para o log de compilacao; o regress roda com OFS_STRICT_FAULT=1, onde
+// um conflito vira erro e o teste falha.
+attach {fs}
+attach {process}
+attach {net}
+attach {sort}
+#attach {xenolith:stdio.h}
+#attach {xenolith:string.h}
+#attach {xenolith:stdlib.h}
+#attach {xenolith:math.h}
+
+core main() {
+    echo(strlen("abcd"));
+    echo(abs(0 - 7));
+}

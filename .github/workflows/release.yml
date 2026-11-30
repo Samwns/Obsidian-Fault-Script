@@ -103,7 +103,7 @@ jobs:
           LLVM_IR_FLAGS=()
           clang --version | grep -Eq 'version 14\.|clang-1400\.' && LLVM_IR_FLAGS=(-mllvm -opaque-pointers)
           cp ofs/dist/magma.ll selfhost/magma.ll
-          clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -c selfhost/magma.ll -o selfhost/magma.o
+          clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -O2 -c selfhost/magma.ll -o selfhost/magma.o
           clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -Wl,--allow-multiple-definition -no-pie -rdynamic -O2 selfhost/ofscc.ll selfhost/magma.o -lm -o selfhost/ofscc
           chmod +x selfhost/ofscc
           ./selfhost/ofscc --help
@@ -194,7 +194,7 @@ jobs:
           cp ofs/dist/magma.ll selfhost/magma.ll
           LLVM_IR_FLAGS=()
           clang --version | grep -Eq 'version 14\.|clang-1400\.' && LLVM_IR_FLAGS=(-mllvm -opaque-pointers)
-          clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -c selfhost/magma.ll -o selfhost/magma.o
+          clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -O2 -c selfhost/magma.ll -o selfhost/magma.o
           clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -Wl,-multiply_defined,suppress -Wl,-no_pie -rdynamic -O2 selfhost/ofscc.ll selfhost/magma.o -lm -o selfhost/ofscc
           chmod +x selfhost/ofscc
           ./selfhost/ofscc --help
@@ -272,6 +272,100 @@ jobs:
           name: release-macos-arm64-${{ needs.version.outputs.tag }}
           path: ${{ env.pkg }}
 
+  # ── macOS: teste headless do backend cocoa (x86_64 e arm64) ─────────
+  # Nao entra em publish.needs: um runner indisponivel nao pode travar a release.
+  # Confere as chamadas Objective-C tipadas (selftest) e abre/fecha uma janela
+  # AppKit com um quadro de canvas (ofs/tests/cocoa_macos_smoke.ofs).
+  test-macos-cocoa:
+    name: Teste cocoa (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-13
+            arch: x86_64
+            triple_own: x86_64-apple-macosx10.15
+            triple_other: arm64-apple-macosx11
+          - runner: macos-14
+            arch: arm64
+            triple_own: arm64-apple-macosx11
+            triple_other: x86_64-apple-macosx10.15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify toolchain
+        run: |
+          clang --version
+          uname -m
+
+      - name: Build current self-hosted compiler
+        run: |
+          mkdir -p selfhost
+          cp ofs/dist/ofscc.ll selfhost/ofscc.ll
+          cp ofs/dist/magma.ll selfhost/magma.ll
+          LLVM_IR_FLAGS=()
+          clang --version | grep -Eq 'version 14\.|clang-1400\.' && LLVM_IR_FLAGS=(-mllvm -opaque-pointers)
+          clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -O2 -c selfhost/magma.ll -o selfhost/magma.o
+          clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -Wl,-multiply_defined,suppress -Wl,-no_pie -rdynamic -O2 selfhost/ofscc.ll selfhost/magma.o -lm -o selfhost/ofscc
+          chmod +x selfhost/ofscc
+          ./selfhost/ofscc --help
+
+      - name: Compila e roda o smoke cocoa
+        env:
+          OFS_SEMI: off
+          OFS_STDLIB_PATH: ${{ github.workspace }}/ofs/stdlib
+          OFSCC_BIN: ${{ github.workspace }}/selfhost/ofscc
+          OFSCC: ${{ github.workspace }}/selfhost/ofscc
+          OFS_RUNTIME: ${{ github.workspace }}/selfhost/magma.o
+        run: |
+          set -eo pipefail
+          sed 's/__OFS_VERSION__/ci/g' src/packaging/linux/ofs > selfhost/ofs
+          cp src/packaging/linux/ir_hoist.awk selfhost/ir_hoist.awk
+          chmod +x selfhost/ofs
+          export OFS_BIN="$GITHUB_WORKSPACE/selfhost/ofs"
+          # OFS_WINDOW=cocoa: escolhe o backend mesmo se DISPLAY estiver definido (XQuartz)
+          OFS_WINDOW=cocoa selfhost/ofs build ofs/tests/cocoa_macos_smoke.ofs -o selfhost/cocoa-smoke
+          OFS_WINDOW=cocoa selfhost/cocoa-smoke
+
+      - name: Compila e roda o smoke ofswin (variante macOS) e o audio null
+        env:
+          OFS_SEMI: off
+          OFS_STDLIB_PATH: ${{ github.workspace }}/ofs/stdlib
+          OFSCC_BIN: ${{ github.workspace }}/selfhost/ofscc
+          OFSCC: ${{ github.workspace }}/selfhost/ofscc
+          OFS_RUNTIME: ${{ github.workspace }}/selfhost/magma.o
+        run: |
+          set -eo pipefail
+          export OFS_BIN="$GITHUB_WORKSPACE/selfhost/ofs"
+          # OFSCC_TARGET=apple escolhe ofswin_macos.ofs (sem x11win/wlwin) no attach {ofswin}
+          OFSCC_TARGET="${{ matrix.triple_own }}" OFS_WINDOW=cocoa selfhost/ofs build ofs/tests/ofswin_macos_smoke.ofs -o selfhost/ofswin-smoke
+          OFS_WINDOW=cocoa selfhost/ofswin-smoke | tee selfhost/ofswin-smoke.txt
+          grep -qx "ofswin smoke complete" selfhost/ofswin-smoke.txt
+          # audio null: a soma das amostras e fixa (a mesma de ofs/tests/audio/run.sh)
+          OFSCC_TARGET="${{ matrix.triple_own }}" selfhost/ofs build ofs/tests/audio/audio_mix.ofs -o selfhost/audio-mix
+          OFS_AUDIO=null selfhost/audio-mix | tee selfhost/audio-null.txt
+          grep -qx "backend null" selfhost/audio-null.txt
+          grep -qx "checksum 3691327744" selfhost/audio-null.txt
+
+      - name: Confere o IR e o objeto Mach-O nos dois processadores
+        env:
+          OFS_SEMI: off
+          OFS_STDLIB_PATH: ${{ github.workspace }}/ofs/stdlib
+          OFSCC: ${{ github.workspace }}/selfhost/ofscc
+        run: |
+          set -eo pipefail
+          for trip in "${{ matrix.triple_own }}" "${{ matrix.triple_other }}"; do
+            for prog in cocoa_macos_smoke.ofs ofswin_macos_smoke.ofs audio/audio_mix.ofs; do
+              nome="$(basename "$prog" .ofs)-$trip"
+              OFSCC_TARGET="$trip" OFS_STRICT_FAULT=1 OFSCC_MODE=ir \
+                OFSCC_INPUT="$GITHUB_WORKSPACE/ofs/tests/$prog" \
+                OFSCC_C_OUT="$RUNNER_TEMP/$nome.ll" selfhost/ofscc
+              clang --target="$trip" -Wno-override-module -c "$RUNNER_TEMP/$nome.ll" -o "$RUNNER_TEMP/$nome.o"
+              file "$RUNNER_TEMP/$nome.o" | grep -q 'Mach-O'
+            done
+          done
+
   # ── Windows ──────────────────────────────────────────────────────────
   build-windows:
     name: Build (windows-x64)
@@ -311,7 +405,7 @@ jobs:
             Write-Error "magma_windows.ll referencia @sprintf (ausente no UCRT). Use snprintf."
             exit 1
           }
-          & clang -Wno-override-module -c "ofs\dist\magma_windows.ll" -o "selfhost\magma.o"
+          & clang -Wno-override-module -O2 -c "ofs\dist\magma_windows.ll" -o "selfhost\magma.o"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $llvmIrFlags = @()
           $clangVersion = (& clang --version | Out-String)
@@ -368,6 +462,8 @@ jobs:
           Copy-Item "ofs\ofscc\*.ofs" "$Dist\ofscc\" -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path "$Dist\tools" -Force | Out-Null
           Copy-Item "ofs\tools\*.ofs" "$Dist\tools\" -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path "$Dist\tools\ofsdoc" -Force | Out-Null
+          Copy-Item "ofs\tools\ofsdoc\*" "$Dist\tools\ofsdoc\" -ErrorAction SilentlyContinue
           Copy-Item "docs/legal/LICENSE" "$Dist\LICENSE.txt" -ErrorAction SilentlyContinue
 
           $VersionOutput = & "$Dist\ofs.cmd" version | Out-String
@@ -428,7 +524,8 @@ jobs:
           chmod +x src/vscode-extension/bin/linux-x64/ofs
           cp src/packaging/linux/ir_hoist.awk src/vscode-extension/bin/linux-x64/ir_hoist.awk
           cp ofs/tools/*.ofs src/vscode-extension/bin/linux-x64/tools/
-          cp ofs/stdlib/*.ofs src/vscode-extension/bin/linux-x64/stdlib/
+          cp -r ofs/stdlib/. src/vscode-extension/bin/linux-x64/stdlib/
+          cp ofs/dist/ofscc ofs/dist/libofs_runtime.a src/vscode-extension/bin/linux-x64/
           cd src/vscode-extension
           rm -f *.vsix  
           npm ci

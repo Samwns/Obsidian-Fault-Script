@@ -1,0 +1,8 @@
+//! claim rift
+// declaracoes identicas repetidas do mesmo simbolo sao permitidas
+extern vein labs(n: stone) -> stone
+extern vein labs(n: stone) -> stone
+
+core main() {
+    echo(labs(0 - 7));
+}

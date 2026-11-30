@@ -1,0 +1,8 @@
+// `seismic` e `tremor` sao o mesmo bloco: o IR destes dois arquivos tem de ser igual
+core main() {
+    seismic {
+        quake "x";
+    } catch (e: obsidian) {
+        echo(e);
+    }
+}

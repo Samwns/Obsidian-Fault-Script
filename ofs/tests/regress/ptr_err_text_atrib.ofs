@@ -1,0 +1,11 @@
+//! claim rift
+// X2: ponteiro *T guardado em variavel obsidian (atribuicao implicita) e erro estrito
+extern vein ofs_alloc(size: stone) -> *stone
+
+core main() {
+    fracture {
+        forge b: *stone = ofs_alloc(8);
+        forge t: obsidian = b;
+        echo(ofs_str_len(t));
+    }
+}

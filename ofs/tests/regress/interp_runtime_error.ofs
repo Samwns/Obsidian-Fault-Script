@@ -1,10 +1,10 @@
 // Erro de execucao do interpretador (`&x` de Array, que so o nativo suporta)
 // termina com codigo != 0 e nao segue executando
 core main() {
-    echo("antes")
-    forge a: Array<stone> = [1, 2]
+    echo("antes");
+    forge a: Array<stone> = [1, 2];
     fracture {
-        forge p: *stone = &a
+        forge p: *Array<stone> = &a;
     }
-    echo("nao chega aqui")
+    echo("nao chega aqui");
 }

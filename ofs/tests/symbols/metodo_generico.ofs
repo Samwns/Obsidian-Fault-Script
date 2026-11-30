@@ -1,0 +1,27 @@
+// Item 13 das pendencias: `ofs symbols` com chamada de metodo (r.area(), com
+// def) e instancias de genericos (Caixa<stone>, maior<stone>) no indice.
+monolith Rect {
+    w: stone
+    h: stone
+}
+impl Rect {
+    vein area(self) -> stone {
+        return self.w * self.h;
+    }
+}
+monolith Caixa<T> {
+    valor: T
+}
+vein maior<T>(a: T, b: T) -> T {
+    if (a > b) { return a; }
+    return b;
+}
+core main() {
+    forge r: Rect;
+    r.w = 2;
+    r.h = 3;
+    echo(r.area());
+    forge c: Caixa<stone>;
+    c.valor = 3;
+    echo(maior<stone>(1, 2));
+}

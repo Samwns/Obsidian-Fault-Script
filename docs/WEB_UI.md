@@ -34,7 +34,7 @@ attach {webserver}
 
 core main() {
     forge corpo = "<h1>Servidor Nativo OFS</h1><p>Execução sem dependências externas de runtime.</p>"
-    webserver.serve_html_forever(8080, corpo)
+    serve_html_forever(8080, corpo)
 }
 ```
 

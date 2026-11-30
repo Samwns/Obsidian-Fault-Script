@@ -2,19 +2,19 @@
 stratum crust
 
 vein soma_quadrados(n: stone) -> stone {
-    forge total = 0
+    forge total = 0;
     bedrock {
-        forge xs: Array<stone> = []
-        forge i = 1
+        forge xs: Array<stone> = [];
+        forge i = 1;
         while (i <= n) {
-            ofs_array_push(xs, i * i)
-            i++
+            ofs_array_push(xs, i * i);
+            i++;
         }
-        forge k = 0
+        forge k = 0;
         while (k < ofs_array_len(xs)) {
-            total = total + xs[k]
-            k++
+            total = total + xs[k];
+            k++;
         }
     }
-    return total
+    return total;
 }

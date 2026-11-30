@@ -1,0 +1,9 @@
+// recv num conduit vazio sem nenhuma plume que envie: erro de deadlock (rc 1)
+attach {conduit}
+
+core main() {
+    forge c = conduit.new<stone>(2);
+    echo("antes");
+    forge v = c.recv();
+    echo("nao deveria " + v);
+}

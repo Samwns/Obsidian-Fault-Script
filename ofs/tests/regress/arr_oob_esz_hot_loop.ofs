@@ -1,0 +1,29 @@
+// Mesmo teste no caminho lento (elem_size 1): o laco le b[i] ate i = 6, com
+// len 6. Mensagem no stderr com indice e tamanho, rc 1, nos dois modos.
+attach {F:../../stdlib/runtime/matrix.ofs}
+
+core main() {
+    forge src: Array<stone> = [0, 0, 0, 0, 0, 0];
+    forge d: *stone = ofs_array_data(src);
+    forge b: *stone = matrix.create(4, 1);
+    forge i: stone = 0;
+    while (i < 6) {
+        fracture {
+            ofs_array_push(b, fault_step(d, i));
+        }
+        i += 1;
+    }
+    echo("antes");
+    i = 0;
+    forge s: stone = 0;
+    while (i < 10) {
+        ofs_array_set(b, i, i);
+        fracture {
+            forge p: *glyph = (ofs_array_data(b) as stone + i) as *glyph;
+            s = s + *p;
+        }
+        i += 1;
+    }
+    echo("nao chega aqui");
+    echo(s);
+}

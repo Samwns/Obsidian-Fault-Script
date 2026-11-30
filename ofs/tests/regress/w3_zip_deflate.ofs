@@ -1,0 +1,28 @@
+// Teste do deflate em zip.ofs (Onda 3)
+claim rift
+attach {zip}
+
+extern vein remove(path: obsidian) -> i32
+
+core main() {
+    forge pat = "";
+    forge k = 0;
+    while (k < 64) {
+        pat = pat + "obsidiana-basalto-granito-quartzo-";
+        k++;
+    }
+    forge zpath = "_w3_deflate_tmp.zip";
+    echo(zip.create(zpath));
+    echo(zip.add_text("big.txt", pat));
+    echo(zip.add_text("tiny.txt", "abc"));
+    echo(zip.finish());
+
+    echo(zip.open(zpath));
+    echo(zip.count());
+    echo(zip.method(0) == 8);
+    echo(zip.comp_size(0) < zip.size(0));
+    echo(ofs_str_eq(zip.read_text("big.txt"), pat));
+    echo(ofs_str_eq(zip.read_text("tiny.txt"), "abc"));
+    zip.close();
+    remove(zpath);
+}

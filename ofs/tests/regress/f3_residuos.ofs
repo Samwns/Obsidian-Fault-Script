@@ -1,0 +1,60 @@
+// F3 (residuos): o llvmgen le o tipo das anotacoes do typeck, nao reinfere.
+// Array<Array>: literal aninhado e elemento Array; pop de campo (Array<T> no
+// receptor) devolve o VALOR do elemento; usar um monolith antes de declara-lo;
+// alocadores do runtime com tipo (ofs_array_new/ofs_alloc/ofs_free).
+claim rift
+
+vein usa_depois(p: Depois) -> stone {
+    return p.valor * 2;
+}
+
+monolith Depois {
+    valor: stone
+}
+
+monolith Pilha {
+    itens: Array<stone>
+    nomes: Array<obsidian>
+}
+
+vein soma_linha(l: Array<stone>) -> stone {
+    forge s: stone = 0;
+    forge i = 0;
+    while (i < ofs_array_len(l)) {
+        s = s + l[i];
+        i++;
+    }
+    return s;
+}
+
+// vein sem `->` e procedimento: a chamada tem tipo void (call void)
+vein registra(x: stone) {
+    echo(x);
+}
+
+core main() {
+    forge m: Array<Array<stone>> = [[1, 2], [3, 4, 5]];
+    echo(soma_linha(m[1]));
+    echo(m[0][1]);
+    m[0][1] = 9;
+    echo(m[0][1]);
+    ofs_array_push(m, [7, 8]);
+    echo(ofs_array_len(m));
+    forge l: Array<stone> = m[2];
+    echo(l[1]);
+    forge p: Pilha;
+    p.itens = [10, 20, 30];
+    forge topo = ofs_array_pop(p.itens);
+    echo(topo);
+    echo(ofs_array_len(p.itens));
+    forge q: Depois;
+    q.valor = 21;
+    echo(usa_depois(q));
+    forge arr = ofs_array_new(4, 8);
+    ofs_array_push(arr, 5);
+    echo(ofs_array_len(arr));
+    forge bloco = ofs_alloc(16);
+    ofs_free(bloco);
+    echo(1);
+    registra(7);
+}

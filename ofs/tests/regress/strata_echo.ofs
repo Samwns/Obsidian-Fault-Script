@@ -1,0 +1,21 @@
+// A8 w2a: `echo` de variante com payload imprime Nome(valor) nos dois modos
+// (stone, crystal, bool e obsidian); sem payload, so o nome. Tambem na
+// concatenacao e dentro de um Array.
+strata Item {
+    Nada,
+    Num(stone),
+    Fra(crystal),
+    Flag(bool),
+    Nome(obsidian)
+}
+
+core main() {
+    echo(Nada);
+    echo(Num(10));
+    echo(Fra(0.5));
+    echo(Flag(false));
+    echo(Nome("bola"));
+    echo("item: " + Num(4) + " e " + Nada);
+    forge xs: Array<Item> = [Nome("a"), Num(1)];
+    cycle (k in xs) { echo(k); }
+}

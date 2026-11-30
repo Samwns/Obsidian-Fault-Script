@@ -1,0 +1,7 @@
+dlopen kernel32 true
+dlsym Sleep true
+dlsym inexistente true
+dlsym do exe true
+dlopen ausente true
+system 3
+system ok 0

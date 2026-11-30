@@ -138,8 +138,10 @@ namespace contracts {
 
     vein contract_error(line: stone, col: stone, msg: obsidian, hint: obsidian) -> void {
         _errors++;
-        echo("[ERRO DE CONTRATO " + ast_src_loc(line, col) + "]: " + msg);
-        if (!ofs_str_eq(hint, "")) { echo("  " + hint); }
+        // a dica de contrato sai com dois espacos (sem o prefixo "dica:"): vai como contexto
+        forge ctx_c = "";
+        if (!ofs_str_eq(hint, "")) { ctx_c = "  " + hint; }
+        diag_at("ERRO DE CONTRATO", line, col, LEVEL_FAULT, msg, ctx_c, "", false);
     }
 
     vein is_int_name(t: obsidian) -> bool {

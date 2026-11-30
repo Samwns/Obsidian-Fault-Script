@@ -1,0 +1,19 @@
+listen ::1 true
+connect ::1 true
+accept ::1 true
+send ::1 4
+recv ::1 4 0
+fecha ::1 0 0 0
+listen localhost true
+connect localhost true
+accept localhost true
+send localhost 4
+recv localhost 4 0
+fecha localhost 0 0 0
+bind v4 0 0
+listen v4 0
+connect v4 0
+accept v4 true
+fecha v4 0 0 0
+host ruim -1
+recusada -1

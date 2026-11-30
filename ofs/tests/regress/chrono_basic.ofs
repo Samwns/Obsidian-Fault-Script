@@ -1,0 +1,80 @@
+// chrono (stdlib): conversoes de data puras, format, parse_iso, duracoes e
+// relogios. Saida deterministica; so o relogio (now/mono) aparece como verdadeiro/falso.
+attach {chrono}
+
+core main() {
+    // utc: timestamps fixos (inclui ano bissexto, seculo sem bissexto e antes de 1970)
+    forge ts: Array<stone> = [0, 951782400, 1709164800, 4107542399, 1234567890, -1, -2208988800];
+    forge i = 0;
+    while (i < 7) {
+        forge t = ofs_array_get(ts, i);
+        echo(chrono.format(t, "%Y-%m-%dT%H:%M:%S %a %A %b %B %j %w %p %I %y %F %T %z %%"));
+        i++;
+    }
+
+    // campos de DateTime e a inversa make_utc
+    forge dt = chrono.utc(951782400);
+    echo(dt.year * 10000 + dt.month * 100 + dt.day);
+    echo(dt.wday);
+    echo(dt.yday);
+    echo(dt.offset);
+    echo(chrono.make_utc(2000, 2, 29, 0, 0, 0) == 951782400);
+    echo(chrono.make_utc(2024, 1, 32, 25, 0, 0) == chrono.make_utc(2024, 2, 2, 1, 0, 0));
+    echo(chrono.format(chrono.make_utc(1999, 12, 31, 23, 59, 59), "%F %T %j"));
+    echo(chrono.format(chrono.make_utc(2024, 12, 31, 0, 0, 0), "%j %a"));
+
+    // parse_iso (segundos) e parse_iso_ms (milissegundos), com fuso e fracao
+    echo(chrono.parse_iso("2024-03-01T12:00:00-03:00"));
+    echo(chrono.parse_iso("2024-03-01T12:00:00Z"));
+    echo(chrono.parse_iso("2024-03-01 12:00:00+05:30"));
+    echo(chrono.parse_iso("2000-02-29"));
+    echo(chrono.parse_iso("1969-12-31T23:59:59.500Z"));
+    echo(chrono.parse_iso_ms("1969-12-31T23:59:59.500Z"));
+    echo(chrono.parse_iso_ms("2024-03-01T12:00:00.25Z"));
+    echo(chrono.parse_iso("2023-02-29"));
+    echo(chrono.parse_iso("2024-13-01"));
+    echo(chrono.parse_iso("2024-01-01T25:00:00Z"));
+    echo(chrono.parse_iso("2024-01-01T10:00"));
+    echo(chrono.parse_iso("garbage") == chrono.BAD_TIME);
+    echo(chrono.parse_iso("2024-02-29T23:59:60Z") == chrono.BAD_TIME);
+
+    // duracoes (ms)
+    echo(chrono.ms(7));
+    echo(chrono.sec(2));
+    echo(chrono.min(3));
+    echo(chrono.hours(1));
+    echo(chrono.days(1));
+    echo(chrono.fmt_duration(0));
+    echo(chrono.fmt_duration(250));
+    echo(chrono.fmt_duration(3000));
+    echo(chrono.fmt_duration(125000));
+    echo(chrono.fmt_duration(3723004));
+    echo(chrono.fmt_duration(-90000));
+    echo(chrono.fmt_duration(86400000));
+
+    // relogios: so relacoes que valem em qualquer maquina
+    echo(chrono.now_ms() > 1700000000000);
+    echo(chrono.unix() > 1700000000);
+    forge drift = chrono.now_ms() / 1000 - chrono.unix();
+    echo(drift >= -2 && drift <= 2);
+    forge m0 = chrono.mono_ns();
+    forge antes = m0;
+    forge crescente = true;
+    forge k = 0;
+    while (k < 500) {
+        forge agora = chrono.mono_ns();
+        if (agora < antes) { crescente = false; }
+        antes = agora;
+        k++;
+    }
+    echo(crescente);
+    chrono.sleep_ms(20);
+    echo(chrono.mono_ns() - m0 >= 20000000);
+    echo(chrono.mono_ms() >= 20);
+
+    // local: o fuso depende da maquina, entao so checa a propria conta
+    forge lt = chrono.local(1234567890);
+    echo(lt.offset >= -50400 && lt.offset <= 50400);
+    echo(chrono.make_utc(lt.year, lt.month, lt.day, lt.hour, lt.min, lt.sec) - lt.offset == 1234567890);
+    echo(lt.wday >= 0 && lt.wday <= 6 && lt.yday >= 1 && lt.yday <= 366);
+}

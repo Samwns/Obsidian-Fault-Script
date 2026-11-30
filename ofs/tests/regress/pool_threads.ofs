@@ -1,0 +1,66 @@
+// Pool do heap com threads (reservoir.ofs, perf3): cada plume tem a sua lista
+// livre (thread_local). Quatro plumes fazem churn de arrays de tamanhos
+// variados (blocos do pool, crescimento e blocos grandes) e somam resultados
+// locais; a soma final nao pode depender do escalonamento. A cada volta
+// confere len e os valores, entao um bloco reusado com resto de outra thread
+// apareceria como diferenca.
+attach {conduit}
+
+core main() {
+    forge res = [0, 0, 0, 0]
+    forge t0 = plume(geode () -> void {
+        forge k: stone = 0; forge acc: stone = 0;
+        while (k < 20000) {
+            forge a: Array<stone> = []
+            forge n: stone = k % 40;
+            forge j: stone = 0;
+            while (j < n) { ofs_array_push(a, j + k); j++ }
+            if (ofs_array_len(a) != n) { acc = -1000000000; }
+            if (n > 0 && a[n - 1] != n - 1 + k) { acc = -2000000000; }
+            acc = (acc + n + k) % 1000000007;
+            k++
+        }
+        ofs_array_set(res, 0, acc)
+    })
+    forge t1 = plume(geode () -> void {
+        forge k: stone = 0; forge acc: stone = 0;
+        while (k < 20000) {
+            forge a: Array<stone> = []
+            forge n: stone = (k * 7) % 300;
+            forge j: stone = 0;
+            while (j < n) { ofs_array_push(a, j * 2); j++ }
+            if (ofs_array_len(a) != n) { acc = -1000000000; }
+            if (n > 0 && a[n - 1] != (n - 1) * 2) { acc = -2000000000; }
+            acc = (acc + n) % 1000000007;
+            k++
+        }
+        ofs_array_set(res, 1, acc)
+    })
+    forge t2 = plume(geode () -> void {
+        forge k: stone = 0; forge acc: stone = 0;
+        while (k < 20000) {
+            forge s: obsidian = "p" + "qrstuvwxyz";
+            acc = (acc + ofs_str_len(s) + k % 3) % 1000000007;
+            k++
+        }
+        ofs_array_set(res, 2, acc)
+    })
+    forge t3 = plume(geode () -> void {
+        forge k: stone = 0; forge acc: stone = 0;
+        while (k < 20000) {
+            forge a: Array<stone> = []
+            ofs_array_push(a, k)
+            acc = (acc + a[0] % 1000) % 1000000007;
+            k++
+        }
+        ofs_array_set(res, 3, acc)
+    })
+    t0.join()
+    t1.join()
+    t2.join()
+    t3.join()
+    echo("r0=" + ofs_array_get(res, 0))
+    echo("r1=" + ofs_array_get(res, 1))
+    echo("r2=" + ofs_array_get(res, 2))
+    echo("r3=" + ofs_array_get(res, 3))
+}

@@ -1,11 +1,11 @@
 // `*p as T` e `(*p) as T` (antes `*(p as T)`: IR invalido no llc)
 core main() {
-    forge v: stone = 0x1241
+    forge v: stone = 0x1241;
     fracture {
-        forge p: *stone = &v
-        forge q: *u8 = p as *u8
-        echo((*q as stone) & 0xFF)
-        echo(*p as crystal)
-        echo(*(p as *u8) as stone)
+        forge p: *stone = &v;
+        forge q: *u8 = p as *u8;
+        echo((*q as stone) & 0xFF);
+        echo(*p as crystal);
+        echo(*(p as *u8) as stone);
     }
 }

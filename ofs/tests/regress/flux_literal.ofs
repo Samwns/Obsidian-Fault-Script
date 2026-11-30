@@ -1,0 +1,10 @@
+// literal de ponto flutuante atribuido a flux (f32): o LLVM exige fptrunc
+// (`store float 0.1` era IR invalido). Valor e saida iguais nos dois modos.
+core main() {
+    forge f: flux = 0.1;
+    echo(f);
+    f = 0.5;
+    echo(f);
+    forge g: flux = 1.5 + 0.25;
+    echo(g);
+}

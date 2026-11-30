@@ -2,8 +2,8 @@
 // dois modos (antes o nativo saia com exit(1) mudo e o interpretador
 // devolvia null e seguia). Moon, COMPILER_ISSUES.md.
 core main() {
-    forge l: Array<stone> = [1, 2, 3]
-    echo(ofs_array_get(l, 1))
-    echo(l[7])
-    echo("nao chega aqui")
+    forge l: Array<stone> = [1, 2, 3];
+    echo(ofs_array_get(l, 1));
+    echo(l[7]);
+    echo("nao chega aqui");
 }

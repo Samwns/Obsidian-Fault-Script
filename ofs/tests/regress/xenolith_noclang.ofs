@@ -1,0 +1,13 @@
+// cabecalhos comuns sem clang: o leitor proprio (X4) le stdio, string, math e stdlib.
+// O run.sh roda este arquivo com OFS_XENOLITH_CLANG apontando para um clang inexistente.
+attach {xenolith:stdio.h}
+attach {xenolith:string.h}
+attach {xenolith:math.h}
+attach {xenolith:stdlib.h}
+core main() {
+    puts("sem clang");
+    echo(strlen("abcd"));
+    echo(sqrt(16.0));
+    echo(abs(-3));
+    echo(EOF);
+}

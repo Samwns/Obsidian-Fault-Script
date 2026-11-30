@@ -1,0 +1,18 @@
+// nomes tematicos nos tipos de conduit: ingot (stone) e rune (obsidian)
+attach {conduit}
+
+core main() {
+    forge c = conduit.new<rune>(2)
+    forge n = conduit.new<ingot>(4)
+    forge t = plume(geode () -> void {
+        c.send("basalto")
+        c.send("obsidiana")
+        c.close()
+        n.send(7)
+    })
+    forge a: rune = c.recv()
+    forge b: rune = c.recv()
+    t.join()
+    forge v: ingot = n.recv()
+    echo(a + " " + b + " " + v)
+}

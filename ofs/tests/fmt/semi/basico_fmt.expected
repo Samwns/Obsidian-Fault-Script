@@ -1,0 +1,25 @@
+// `ofs fmt --semi`: o `;` que falta no fim de cada instrucao (sem reformatar)
+vein soma(a: stone, b: stone) -> stone {
+    forge s = a + b;
+    return s;
+}
+
+vein laco(n: stone) -> void {
+    cycle (forge i = 0; i < n; i++) {
+        if (i == 2) { continue; }
+        if (i == 5) { break; }
+        echo(i);
+    }
+    forge f = geode (x: stone) -> stone { return x * 2; };
+    match (n) {
+        1 => echo("um");
+        _ => { echo("outro"); }
+    }
+    forge q: Array<Array<stone >>= [];
+    echo(f(3));
+    echo("`;` dentro da string { // nao conta");
+}
+
+vein manda(x: stone) -> void {
+    throw x;
+}

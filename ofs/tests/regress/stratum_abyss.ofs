@@ -5,10 +5,10 @@ stratum abyss
 extern vein labs(x: stone) -> stone
 
 core main() {
-    forge a: Array<stone> = [10, 20, 30]
-    forge x: stone = -9
-    forge p: *stone = &x
-    *p = labs(*p)
-    echo(x)
-    echo(a[2])
+    forge a: Array<stone> = [10, 20, 30];
+    forge x: stone = -9;
+    forge p: *stone = &x;
+    *p = labs(*p);
+    echo(x);
+    echo(a[2]);
 }

@@ -2,5 +2,5 @@
 claim lava
 
 core main() {
-    echo(1)
+    echo(1);
 }

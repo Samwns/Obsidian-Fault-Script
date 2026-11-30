@@ -1,0 +1,17 @@
+//! claim rift
+// X2 (revisao do X1): ponteiro *T devolvido como obsidian (texto) sem `as`.
+// No ofs run o endereco virava digitos; no nativo virava o texto cru. Agora e
+// erro no modo estrito (o mesmo esquema do ERRO DE PONTEIRO da F3).
+extern vein ofs_alloc(size: stone) -> *stone
+
+vein f() -> obsidian {
+    fracture {
+        forge b: *stone = ofs_alloc(8);
+        return b;
+    }
+    return "";
+}
+
+core main() {
+    echo(f());
+}

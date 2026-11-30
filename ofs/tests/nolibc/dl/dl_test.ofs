@@ -1,0 +1,89 @@
+// Carregador ELF do runtime sem libc (dl_elf.ofs): dlopen/dlsym/dlerror/dlclose de bibliotecas
+// de teste (ver run.sh). OFS_DL_TEST_LIBDIR = pasta com as .so. Saida comparada com dl.expected.
+claim rift
+
+extern vein getenv(name: obsidian) -> obsidian
+extern vein dlopen(path: obsidian, flags: i32) -> stone
+extern vein dlsym(handle: stone, name: obsidian) -> stone
+extern vein dlerror() -> obsidian
+extern vein dlclose(h: stone) -> i32
+
+vein fn0(f: stone) -> stone {
+    forge g: vein() -> stone = f as vein() -> stone;
+    return g();
+}
+
+vein fn2(f: stone, a: stone, b: stone) -> stone {
+    forge g: vein(stone, stone) -> stone = f as vein(stone, stone) -> stone;
+    return g(a, b);
+}
+
+vein fn3(f: stone, a: stone, b: stone, c: stone) -> stone {
+    forge g: vein(stone, stone, stone) -> stone = f as vein(stone, stone, stone) -> stone;
+    return g(a, b, c);
+}
+
+vein le32(addr: stone) -> stone {
+    fracture {
+        forge p: *i32 = addr as *i32;
+        return (*p) as stone;
+    }
+    return 0;
+}
+
+vein le64(addr: stone) -> stone {
+    fracture {
+        forge p: *stone = addr as *stone;
+        return *p;
+    }
+    return 0;
+}
+
+vein mostra_erro(tag: obsidian) -> void {
+    forge e = dlerror();
+    if (e == null) { echo(tag + ": sem erro"); } else { echo(tag + ": " + e); }
+}
+
+core main() {
+    forge dir = getenv("OFS_DL_TEST_LIBDIR");
+    forge hb = dlopen(dir + "/libbase.so", 2);
+    echo("base aberta: " + ofs_stone_to_obsidian(hb != 0));
+    echo("add(2,3) = " + ofs_stone_to_obsidian(fn2(dlsym(hb, "add"), 2, 3)));
+    echo("base_val = " + ofs_stone_to_obsidian(le32(dlsym(hb, "base_val"))));
+    echo("*ptr_to_base = " + ofs_stone_to_obsidian(le32(le64(dlsym(hb, "ptr_to_base")))));
+    echo("msg = " + (fn0(dlsym(hb, "get_msg")) as obsidian));
+    echo("init_flag = " + ofs_stone_to_obsidian(le32(dlsym(hb, "init_flag"))));
+    forge buf = ofs_alloc(16) as stone;
+    echo("copia = " + ofs_stone_to_obsidian(fn3(dlsym(hb, "copia"), buf, fn0(dlsym(hb, "get_msg")), 4)));
+    forge hu = dlopen(dir + "/libuser.so", 2);
+    echo("user aberta: " + ofs_stone_to_obsidian(hu != 0));
+    echo("twice(5) = " + ofs_stone_to_obsidian(fn2(dlsym(hu, "twice"), 5, 0)));
+    echo("peek() = " + ofs_stone_to_obsidian(fn0(dlsym(hu, "peek"))));
+    forge hs = dlopen(dir + "/sysv/libbase.so", 2);
+    echo("sysv add(4,4) = " + ofs_stone_to_obsidian(fn2(dlsym(hs, "add"), 4, 4)));
+    forge hr = dlopen(dir + "/libbase_relr.so", 2);
+    echo("relr add(1,1) = " + ofs_stone_to_obsidian(fn2(dlsym(hr, "add"), 1, 1)));
+    echo("relr *ptr_to_base = " + ofs_stone_to_obsidian(le32(le64(dlsym(hr, "ptr_to_base")))));
+    echo("relr relr_check = " + ofs_stone_to_obsidian(fn0(dlsym(hr, "relr_check"))));
+    forge ho = dlopen(dir + "/liboflib.so", 2);
+    echo("oflib soma(1,2) = " + ofs_stone_to_obsidian(fn2(dlsym(ho, "soma"), 1, 2)));
+    echo("oflib incrementa = " + ofs_stone_to_obsidian(fn0(dlsym(ho, "incrementa"))));
+    echo("oflib incrementa = " + ofs_stone_to_obsidian(fn0(dlsym(ho, "incrementa"))));
+    forge ht = dlopen(dir + "/libtls.so", 2);
+    echo("tls recusada: " + ofs_stone_to_obsidian(ht == 0));
+    mostra_erro("erro tls");
+    forge hn = dlopen(dir + "/libnormal.so", 2);
+    echo("normal recusada: " + ofs_stone_to_obsidian(hn == 0));
+    mostra_erro("erro normal");
+    forge hx = dlopen("nao_existe_xyz.so", 2);
+    echo("inexistente: " + ofs_stone_to_obsidian(hx == 0));
+    mostra_erro("erro inexistente");
+    echo("simbolo ausente: " + ofs_stone_to_obsidian(dlsym(hb, "nao_existe") == 0));
+    mostra_erro("erro simbolo");
+    echo("fecha user: " + ofs_stone_to_obsidian(dlclose(hu)));
+    echo("add com user fechada = " + ofs_stone_to_obsidian(fn2(dlsym(hb, "add"), 1, 1)));
+    echo("fecha base: " + ofs_stone_to_obsidian(dlclose(hb)));
+    forge hb2 = dlopen(dir + "/libbase.so", 2);
+    echo("reabre base: " + ofs_stone_to_obsidian(fn2(dlsym(hb2, "add"), 6, 6)));
+    echo("fim");
+}

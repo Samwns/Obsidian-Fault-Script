@@ -1,0 +1,14 @@
+// F3: argumento *u8 onde o parametro pede *stone (erro no modo estrito)
+vein ler(p: *stone) -> stone {
+    fracture {
+        return *p;
+    }
+}
+
+core main() {
+    fracture {
+        forge n: stone = 16;
+        forge a: *u8 = n as *u8;
+        echo(ler(a));
+    }
+}

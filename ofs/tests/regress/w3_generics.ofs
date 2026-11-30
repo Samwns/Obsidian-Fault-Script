@@ -1,0 +1,75 @@
+// Teste de genericos por monomorfizacao (Onda 3): monolith<T>, impl<T>, vein<T> e sinonimos tematicos
+
+monolith Caixa<T> {
+    val: T
+}
+
+impl Caixa<T> {
+    vein get(self) -> T {
+        return self.val;
+    }
+    vein set(self, v: T) -> void {
+        self.val = v;
+    }
+}
+
+monolith Par<A, B> {
+    primeiro: A
+    segundo: B
+}
+
+vein id<T>(x: T) -> T {
+    return x;
+}
+
+vein maior<T>(a: T, b: T) -> T {
+    if (a > b) { return a; }
+    return b;
+}
+
+vein trocar<A, B>(p: Par<A, B>) -> Par<B, A> {
+    forge out: Par<B, A>;
+    out.primeiro = p.segundo;
+    out.segundo = p.primeiro;
+    return out;
+}
+
+core main() {
+    // monolith generico + impl generico + sinonimos tematicos
+    forge ci: Caixa<ingot>;
+    ci.set(42);
+    echo(ci.get());
+
+    forge cr: Caixa<rune>;
+    cr.set("basalto");
+    echo(cr.get());
+
+    forge cm: Caixa<molten>;
+    cm.set(true);
+    echo(cm.get());
+
+    // aninhamento: Caixa<Caixa<stone>> e Array<Caixa<ingot>>
+    forge inner: Caixa<stone>;
+    inner.set(99);
+    forge outer: Caixa<Caixa<stone>>;
+    outer.set(inner);
+    echo(outer.get().get());
+
+    forge arr: Array<Caixa<ingot>> = [];
+    ofs_array_push(arr, ci);
+    echo(ofs_array_get(arr, 0).get());
+
+    // inferencia e especificacao explicita
+    echo(id<stone>(7));
+    echo(id("ok"));
+    echo(maior(10, 25));
+    echo(maior<crystal>(3.5, 2.5));
+
+    // multi-parametro e retorno generico
+    forge p: Par<ingot, rune>;
+    p.primeiro = 11;
+    p.segundo = "granito";
+    forge q = trocar(p);
+    echo(q.primeiro);
+    echo(q.segundo);
+}

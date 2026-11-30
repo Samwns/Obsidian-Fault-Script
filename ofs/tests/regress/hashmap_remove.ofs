@@ -1,0 +1,84 @@
+// hashmap.remove: remove, reinsere no mesmo slot de tumulo, churn repetido,
+// crescimento com tumulos e clear.
+attach {hashmap}
+
+core main() {
+    forge h = hashmap.new(4);
+    forge i = 0;
+    while (i < 1000) {
+        hashmap.set(h, i, i + 1);
+        i++;
+    }
+    echo(hashmap.count(h));
+
+    // remove as pares
+    i = 0;
+    while (i < 1000) {
+        if (i % 2 == 0) { hashmap.remove(h, i); }
+        i++;
+    }
+    echo(hashmap.count(h));
+    echo(hashmap.get(h, 4, -1));
+    echo(hashmap.has(h, 4));
+    echo(hashmap.get(h, 5, -1));
+    // remover de novo nao muda nada
+    hashmap.remove(h, 4);
+    echo(hashmap.count(h));
+
+    // reinsere as pares com outro valor (reusa os tumulos)
+    i = 0;
+    while (i < 1000) {
+        if (i % 2 == 0) { hashmap.set(h, i, 7 * i); }
+        i++;
+    }
+    echo(hashmap.count(h));
+    echo(hashmap.get(h, 4, -1));
+    echo(hashmap.get(h, 999, -1));
+
+    // churn: 30 rodadas de remove todas + insere todas
+    forge r = 0;
+    while (r < 30) {
+        i = 0;
+        while (i < 1000) {
+            hashmap.remove(h, i);
+            i++;
+        }
+        echo(hashmap.count(h));
+        i = 0;
+        while (i < 1000) {
+            hashmap.set(h, i, r);
+            i++;
+        }
+        r++;
+    }
+    echo(hashmap.get(h, 5, -1));
+    echo(hashmap.count(h));
+
+    // crescimento com tumulos: 10 mil, remove metade, insere outra faixa
+    forge g = hashmap.new(16);
+    i = 0;
+    while (i < 10000) {
+        hashmap.set(g, i, i);
+        i++;
+    }
+    i = 5000;
+    while (i < 10000) {
+        hashmap.remove(g, i);
+        i++;
+    }
+    i = 20000;
+    while (i < 25000) {
+        hashmap.set(g, i, 1);
+        i++;
+    }
+    echo(hashmap.count(g));
+    echo(hashmap.get(g, 4999, -1));
+    echo(hashmap.get(g, 5000, -1));
+    echo(hashmap.get(g, 24999, -1));
+
+    hashmap.clear(g);
+    echo(hashmap.count(g));
+    echo(hashmap.has(g, 1));
+    hashmap.set(g, 1, 99);
+    echo(hashmap.get(g, 1, -1));
+}

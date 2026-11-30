@@ -1,0 +1,195 @@
+// spirvc: compila os shaders GLSL de ofs/stdlib/shaders para SPIR-V com o
+// libshaderc do sistema (aberto com dlopen) e gera ofs/stdlib/gpu_vulkan_spv.ofs,
+// com as palavras do SPIR-V como arrays constantes. O backend Vulkan
+// (gpu_vulkan.ofs) so le esses arrays: nao precisa de compilador em tempo de execucao.
+//
+// Uso (na raiz do repositorio; o gerado e deterministico, nao edite a mao):
+//   OFS_SEMI=off OFS_STDLIB_PATH=$PWD/ofs/stdlib bash src/packaging/linux/ofs run ofs/tools/spirvc.ofs
+//
+// Variaveis de ambiente (opcionais):
+//   SPIRVC_DIR    pasta com os .vert/.frag   (padrao: ofs/stdlib/shaders)
+//   SPIRVC_OUT    arquivo gerado             (padrao: ofs/stdlib/gpu_vulkan_spv.ofs)
+//   SPIRVC_LIB    biblioteca do shaderc      (padrao: libshaderc_shared.so.1)
+//
+// Opcoes do compilador: GLSL 450 core (forcado, o #version do arquivo e ignorado),
+// auto-bind de uniforms (set 0, binding 0 na ordem de declaracao) e auto-map de
+// locations de in/out. Shaders em `#version 450` ja trazem seus layouts.
+
+claim rift, abyss
+
+attach {fs}
+
+extern vein getenv(name: obsidian) -> obsidian
+extern vein dlopen(path: obsidian, flags: i32) -> *stone
+extern vein dlsym(handle: *stone, name: obsidian) -> *stone
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein write(fd: i32, buf: *stone, n: stone) -> stone
+extern vein exit(code: stone) -> void
+
+namespace spirvc {
+    forge _lib: stone = 0;
+    forge _f_init: stone = 0;
+    forge _f_opt_init: stone = 0;
+    forge _f_auto_bind: stone = 0;
+    forge _f_auto_map: stone = 0;
+    forge _f_forced: stone = 0;
+    forge _f_compile: stone = 0;
+    forge _f_status: stone = 0;
+    forge _f_bytes: stone = 0;
+    forge _f_length: stone = 0;
+    forge _f_error: stone = 0;
+    forge _f_release: stone = 0;
+    forge _f_opt_release: stone = 0;
+    forge _f_comp_release: stone = 0;
+
+    abyss vein _sym(name: obsidian) -> stone {
+        return dlsym(_lib as *stone, name) as stone;
+    }
+
+    abyss vein _load() -> bool {
+        forge lib_nome = getenv("SPIRVC_LIB");
+        if (lib_nome == null || lib_nome == "") { lib_nome = "libshaderc_shared.so.1"; }
+        abyss { _lib = dlopen(lib_nome, 258); }
+        if (_lib == 0) { return false; }
+        _f_init = _sym("shaderc_compiler_initialize");
+        _f_opt_init = _sym("shaderc_compile_options_initialize");
+        _f_auto_bind = _sym("shaderc_compile_options_set_auto_bind_uniforms");
+        _f_auto_map = _sym("shaderc_compile_options_set_auto_map_locations");
+        _f_forced = _sym("shaderc_compile_options_set_forced_version_profile");
+        _f_compile = _sym("shaderc_compile_into_spv");
+        _f_status = _sym("shaderc_result_get_compilation_status");
+        _f_bytes = _sym("shaderc_result_get_bytes");
+        _f_length = _sym("shaderc_result_get_length");
+        _f_error = _sym("shaderc_result_get_error_message");
+        _f_release = _sym("shaderc_result_release");
+        _f_opt_release = _sym("shaderc_compile_options_release");
+        _f_comp_release = _sym("shaderc_compiler_release");
+        return _f_compile != 0 && _f_status != 0;
+    }
+
+    abyss vein compiler_new() -> stone {
+        forge f = _f_init as vein() -> stone;
+        return f();
+    }
+
+    abyss vein options_new() -> stone {
+        forge f = _f_opt_init as vein() -> stone;
+        forge o = f();
+        forge a = _f_auto_bind as vein(stone, stone) -> stone;
+        a(o, 1);
+        forge m = _f_auto_map as vein(stone, stone) -> stone;
+        m(o, 1);
+        forge v = _f_forced as vein(stone, stone, stone) -> stone;
+        v(o, 450, 1);
+        return o;
+    }
+
+    // Compila uma fonte. Devolve o resultado do shaderc (0 se nao houve resultado).
+    abyss vein compile(comp: stone, opts: stone, src: obsidian, kind: stone, nome: obsidian) -> stone {
+        forge f = _f_compile as vein(stone, obsidian, stone, stone, obsidian, obsidian, stone) -> stone;
+        return f(comp, src, ofs_str_len(src), kind, nome, "main", opts);
+    }
+
+    abyss vein status(res: stone) -> i32 {
+        forge f = _f_status as vein(stone) -> i32;
+        return f(res);
+    }
+
+    abyss vein bytes_of(res: stone) -> stone {
+        forge f = _f_bytes as vein(stone) -> stone;
+        return f(res);
+    }
+
+    abyss vein length_of(res: stone) -> stone {
+        forge f = _f_length as vein(stone) -> stone;
+        return f(res);
+    }
+
+    abyss vein error_of(res: stone) -> stone {
+        forge f = _f_error as vein(stone) -> stone;
+        return f(res);
+    }
+
+    abyss vein release(res: stone, opts: stone, comp: stone) -> void {
+        forge r = _f_release as vein(stone) -> stone;
+        r(res);
+        forge o = _f_opt_release as vein(stone) -> stone;
+        o(opts);
+        forge c = _f_comp_release as vein(stone) -> stone;
+        c(comp);
+    }
+
+    // Palavra de 32 bits i do bloco de bytes (little-endian, como o SPIR-V)
+    abyss vein word(addr: stone, i: stone) -> stone {
+        forge p: *u32 = (addr + i * 4) as *u32;
+        forge v: u32 = *p;
+        return v as stone;
+    }
+
+    // Texto OFS com os inteiros (12 por linha) do bloco SPIR-V
+    abyss vein words_text(addr: stone, n: stone) -> obsidian {
+        forge out = "";
+        forge i = 0;
+        while (i < n) {
+            if (i % 12 == 0) {
+                if (i > 0) { out = out + ",\n        "; } else { out = out + "\n        "; }
+            } else {
+                out = out + ", ";
+            }
+            out = out + ofs_stone_to_obsidian(word(addr, i));
+            i = i + 1;
+        }
+        return out + "\n    ";
+    }
+
+    // Le um arquivo, compila e devolve o bloco de declaracao OFS (ou "" com erro)
+    vein bloco(dir: obsidian, arquivo: obsidian, kind: stone, nome: obsidian) -> obsidian {
+        forge caminho = dir + "/" + arquivo;
+        forge fonte = fs.read(caminho);
+        if (fonte == null || fonte == "") {
+            write(2, "spirvc: nao li " + caminho + "\n", ofs_str_len("spirvc: nao li " + caminho + "\n"));
+            exit(1);
+        }
+        forge texto = "";
+        abyss {
+            forge comp = compiler_new();
+            forge opts = options_new();
+            forge res = compile(comp, opts, fonte, kind, arquivo);
+            if (status(res) != 0) {
+                forge msg = "spirvc: " + arquivo + ": " + error_of(res) as obsidian + "\n";
+                write(2, msg, ofs_str_len(msg));
+                exit(1);
+            }
+            forge n = length_of(res) / 4;
+            texto = "    // " + arquivo + " (GLSL 450) -> SPIR-V, " + ofs_stone_to_obsidian(n) + " palavras\n";
+            texto = texto + "    forge " + nome + ": Array<stone> = [" + words_text(bytes_of(res), n) + "];\n";
+            release(res, opts, comp);
+        }
+        return texto;
+    }
+}
+
+core main() {
+    if (!spirvc._load()) {
+        write(2, "spirvc: libshaderc nao abriu\n", 29);
+        exit(1);
+    }
+    forge dir = getenv("SPIRVC_DIR");
+    if (dir == null || dir == "") { dir = "ofs/stdlib/shaders"; }
+    forge out = getenv("SPIRVC_OUT");
+    if (out == null || out == "") { out = "ofs/stdlib/gpu_vulkan_spv.ofs"; }
+    forge corpo = "";
+    corpo = corpo + spirvc.bloco(dir, "sprite.vert", 0, "SPV_VS_SPRITE");
+    corpo = corpo + spirvc.bloco(dir, "sprite.frag", 1, "SPV_FS_SPRITE");
+    corpo = corpo + spirvc.bloco(dir, "mesh3d.vert", 0, "SPV_VS_MESH3D");
+    corpo = corpo + spirvc.bloco(dir, "mesh3d.frag", 1, "SPV_FS_MESH3D");
+    forge texto = "// OFS Standard Library - gpu_vulkan_spv: SPIR-V dos shaders do backend Vulkan.\n";
+    texto = texto + "// GERADO por ofs/tools/spirvc.ofs a partir de ofs/stdlib/shaders/*. Nao editar a mao.\n";
+    texto = texto + "// Regenerar: OFS_SEMI=off OFS_STDLIB_PATH=$PWD/ofs/stdlib bash src/packaging/linux/ofs run ofs/tools/spirvc.ofs\n\n";
+    texto = texto + "namespace gpu_vulkan_spv {\n" + corpo + "}\n";
+    if (!fs.write(out, texto)) {
+        write(2, "spirvc: nao escrevi a saida\n", 27);
+        exit(1);
+    }
+    echo("spirvc: " + out + " (" + ofs_stone_to_obsidian(ofs_str_len(texto)) + " bytes)");
+}

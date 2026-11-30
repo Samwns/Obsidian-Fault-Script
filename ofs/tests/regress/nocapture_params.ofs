@@ -1,0 +1,58 @@
+// Parametros ponteiro (Array, monolith) que nao escapam recebem nocapture
+// (OFSCC_NOALIAS=0 tira). Os que escapam continuam certos: guardado num
+// Array global, devolvido, e lido/escrito por indice nos nao escapantes.
+monolith Caixa {
+    n: stone
+    nome: obsidian
+}
+
+forge guardados: Array<Array<stone>> = [];
+
+vein soma(a: Array<stone>, i: stone, n: stone) -> stone {
+    if (i >= n) { return 0; }
+    return a[i] + soma(a, i + 1, n);
+}
+
+vein zera(a: Array<stone>, i: stone) -> void {
+    if (i >= ofs_array_len(a)) { return; }
+    a[i] = 0;
+    zera(a, i + 1);
+}
+
+vein guarda(a: Array<stone>) -> void {
+    ofs_array_push(guardados, a);
+}
+
+vein primeiro(a: Array<stone>) -> Array<stone> {
+    return a;
+}
+
+vein nome_de(c: Caixa) -> obsidian {
+    return c.nome;
+}
+
+vein dobra(c: Caixa) -> stone {
+    return c.n * 2;
+}
+
+core main() {
+    forge a: Array<stone> = [1, 2, 3, 4, 5];
+    echo(soma(a, 0, 5));
+    echo(soma(a, 2, 5));
+    forge b: Array<stone> = [7, 8];
+    guarda(b);
+    b[0] = 99;
+    forge g0: Array<stone> = guardados[0];
+    echo(g0[0]);
+    forge c: Array<stone> = primeiro(a);
+    c[1] = 20;
+    echo(a[1]);
+    zera(a, 0);
+    echo(soma(a, 0, 5));
+    echo(soma(c, 0, 5));
+    forge k: Caixa;
+    k.n = 21;
+    k.nome = "pedra";
+    echo(nome_de(k));
+    echo(dobra(k));
+}

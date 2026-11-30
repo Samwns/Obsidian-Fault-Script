@@ -3,19 +3,19 @@ attach {bedrock}
 
 vein campo(v: stone) -> stone {
     bedrock {
-        return fault_cut(v, 4, 8)
+        return fault_cut(v, 4, 8);
     }
 }
 
 core main() {
-    forge c = bedrock_cell_new(5)
-    echo(campo(43981))
+    forge c = bedrock_cell_new(5);
+    echo(campo(43981));
     bedrock {
-        forge p = fault_patch(0, 8, 8, 255)
-        echo(p)
-        echo(fault_swap(1))
+        forge p = fault_patch(0, 8, 8, 255);
+        echo(p);
+        echo(fault_swap(1));
     }
-    bedrock_cell_add(c, 10)
-    echo(bedrock_cell_read(c))
-    bedrock_cell_drop(c)
+    bedrock_cell_add(c, 10);
+    echo(bedrock_cell_read(c));
+    bedrock_cell_drop(c);
 }

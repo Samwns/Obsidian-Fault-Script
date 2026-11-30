@@ -1,0 +1,32 @@
+// Fixture do indice de simbolos (OFSCC_MODE=symbols / ofs symbols).
+// Cobre: forge global, monolith com campos, strata com variantes, vein,
+// parametros, locais, atribuicao, namespace, campo, cycle e chamada.
+forge limite: stone = 10;
+
+monolith Ponto {
+    x: stone
+    y: stone
+}
+
+strata Cor {
+    Vermelho
+    Verde
+}
+
+vein soma(a: stone, b: stone) -> stone {
+    forge total: stone = a + b;
+    total = total + limite;
+    return total;
+}
+
+namespace util {
+    vein dobro(v: stone) -> stone { return v * 2; }
+}
+
+core main() {
+    forge p: Ponto;
+    p.x = 1;
+    forge r = soma(p.x, util.dobro(3));
+    cycle (forge i: stone = 0; i < 3; i++) { echo(i); }
+    echo(r);
+}

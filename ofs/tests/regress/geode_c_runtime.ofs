@@ -7,14 +7,14 @@ extern vein ofs_alloc(size: stone) -> *stone
 extern vein qsort(base: *stone, n: stone, size: stone, cmp: vein(*stone, *stone) -> i32) -> void
 
 core main() {
-    forge sinal = 1
+    forge sinal = 1;
     forge cmp = geode (a: *stone, b: *stone) -> i32 {
-        forge r = 0
-        fracture { r = (*a - *b) * sinal }
-        return r as i32
-    }
-    forge v: *stone = ofs_alloc(16)
-    echo(2)
-    qsort(v, 2, 8, cmp)
-    echo("nao chega aqui")
+        forge r = 0;
+        fracture { r = (*a - *b) * sinal; }
+        return r as i32;
+    };
+    forge v: *stone = ofs_alloc(16);
+    echo(2);
+    qsort(v, 2, 8, cmp);
+    echo("nao chega aqui");
 }

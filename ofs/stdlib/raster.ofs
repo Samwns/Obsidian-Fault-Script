@@ -23,7 +23,7 @@ attach {F:canvas.ofs}
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
 extern vein ofs_sqrt(v: crystal) -> crystal
-extern vein memset(dst: *stone, val: stone, size: stone) -> *stone
+extern vein memset(dst: *stone, val: i32, size: stone) -> *stone
 
 namespace raster {
     // Escala de ponto fixo da acumulacao: 1.0 de cobertura = 65536.

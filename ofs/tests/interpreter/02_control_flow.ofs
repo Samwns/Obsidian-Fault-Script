@@ -1,32 +1,32 @@
 core main() {
-    forge x = 15
+    forge x = 15;
     if (x < 10) {
-        echo("x < 10")
+        echo("x < 10");
     } else if (x == 15) {
-        echo("x == 15")
+        echo("x == 15");
     } else {
-        echo("x > 15")
+        echo("x > 15");
     }
 
     // While loop with continue and break
-    forge i = 0
-    forge sum = 0
+    forge i = 0;
+    forge sum = 0;
     while (i < 10) {
-        i++
+        i++;
         if (i == 3) {
-            continue
+            continue;
         }
         if (i == 8) {
-            break
+            break;
         }
-        sum = sum + i
+        sum = sum + i;
     }
-    echo(sum)
+    echo(sum);
 
     // Cycle loop (C-style)
-    forge total = 0
+    forge total = 0;
     cycle (forge k = 1; k <= 5; k++) {
-        total = total + (k * 2)
+        total = total + (k * 2);
     }
-    echo(total)
+    echo(total);
 }

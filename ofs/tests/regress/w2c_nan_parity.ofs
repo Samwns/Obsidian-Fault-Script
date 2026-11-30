@@ -1,0 +1,7 @@
+// Onda 2c: 0.0 / 0.0 gera "nan" igual nos dois modos.
+core main() {
+    forge z: crystal = 0.0;
+    forge x: crystal = z / z;
+    echo(x);
+    echo(ofs_crystal_to_obsidian(x));
+}

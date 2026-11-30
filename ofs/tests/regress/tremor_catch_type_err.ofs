@@ -1,0 +1,8 @@
+// `catch (e: T)`: so `obsidian` (a mensagem do throw) e aceito; outro tipo e erro de compilacao
+core main() {
+    tremor {
+        throw "x"
+    } catch (e: stone) {
+        echo("nao chega aqui")
+    }
+}

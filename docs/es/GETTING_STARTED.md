@@ -25,7 +25,7 @@ Hay instaladores oficiales disponibles para varias distribuciones y sistemas ope
   sudo pacman -U ofs-arch-x64-installer-v*.pkg.tar.zst
   ```
 - **macOS (Apple Silicon / ARM64)**:
-  Ejecute el script instalador incluido en el release de GitHub.
+  Ejecute el script instalador incluido en el release de GitHub. Las ventanas del IDE (`oll`) y de la OAL usan la ventana nativa de macOS (backend `cocoa`, ver `STANDARD_LIBRARY.md`); la prueba de ese backend corre en el CI en arm64 y x86_64.
 - **Windows (x64)**:
   Ejecute el instalador `ofs-windows-x64-installer-v*.exe`.
 - **VS Code**:
@@ -44,6 +44,19 @@ bash ofs/bootstrap/scripts/bootstrap-minimal.sh
 El binario del compilador se generará en `ofs/dist/ofs` (o `ofs/dist/ofscc`).
 
 ---
+
+### Windows (`ofs.ps1`)
+
+El instalador pone `ofs.cmd`, `ofs.ps1`, `ofscc.exe` y `magma.o` en el PATH. Los subcomandos son los mismos que en Linux: `run`, `build`, `check`, `refract`, `fossil`, `test`, `twin`, `fmt`/`polish`, `doc`, `quarry`, `ui`, `clean` y `language`.
+
+- `ofs fmt --check` y `ofs fmt --semi [--fmt]`: formateo y `;`. El formateador se compila una vez y queda en `%LOCALAPPDATA%\ofs\tools`.
+- `ofs test [carpeta]` y `ofs twin arch.ofs`: comparan la salida con el `.expected` y lo interpretado con lo nativo.
+- `ofs language` guarda la elección en `%APPDATA%\ofs\lang`.
+- Variables: `OFS_LINK_LIBS` (bibliotecas extra del enlace, p. ej. `"-lssl -lcrypto"`), `OFS_RUNTIME` (runtime `magma.o`) y `OFS_SOURCE` (carpeta `ofs\` del repositorio, usada por `doc`, `fmt` y `quarry` fuera de la instalación).
+- Todo programa se enlaza con `-lws2_32`; con `random_windows` (usa `BCryptGenRandom`) se añade `-lbcrypt` solo.
+- Cambiar de plataforma solo cambia el `attach`: `attach {net}` (Linux) y `attach {net_windows}` (Windows) tienen el mismo namespace `net` y las mismas funciones.
+
+En Windows no funcionan: `ofs refract --remote` (usa adb y el agente de la app Android) y `.oll`/`.oal` de escritorio (usan X11). Use `ofs refract arch.ofs` (local) y `ofs ui` (OLL a PPM). `magma.cast` todavía no existe en Windows, y `ofs fossil replay --back/--dig` necesita `fork` (solo `--to` hacia adelante).
 
 ### Termux (Android)
 
@@ -70,7 +83,7 @@ El ejecutable `ofs` expone los siguientes subcomandos:
 |---|---|
 | `ofs <archivo.ofs>` | Ejecuta el programa directamente (equivale a `ofs run`). |
 | `ofs run <archivo.ofs> [--native]` | Ejecuta en el intérprete, que cristaliza solo las veins calientes a nativo (o, con `--native`, compila el programa entero en un temporal). Capítulo 12. |
-| `ofs build <archivo.ofs> -o <binário>` | Compila el archivo a un ejecutable binario nativo vía LLVM (`--release` quita las comprobaciones de contrato en ejecución). |
+| `ofs build <archivo.ofs> -o <binário>` | Compila el archivo a un ejecutable binario nativo vía LLVM (`--release` quita las comprobaciones de contrato en ejecución). En Linux enlaza sin libc cuando el programa no necesita bibliotecas del sistema (si no, con libc; `OFS_LIBC=on` fuerza la libc), y `ofs build --relatorio` muestra la vía usada. |
 | `ofs check <archivo.ofs>` | Valida la sintaxis y los tipos sin emitir código. |
 | `ofs refract <archivo.ofs>` | Ejecuta y cambia en vivo las veins que edites y guardes; `--remote` lo hace en una app Android. Capítulo 13. |
 | `ofs assay <archivo.ofs>` | Casos de borde de las veins con contrato (`bearing`/`settle`). Capítulo 14. |
@@ -127,11 +140,13 @@ OFS es de tipado estático. El compilador ofrece inferencia de tipos en las decl
 
 ### Tipos fundamentales
 
-- `stone`: Entero de 64 bits con signo.
+- `stone` (o `ingot`): Entero de 64 bits con signo.
 - `crystal`: Punto flotante de 64 bits (IEEE 754).
-- `obsidian`: Secuencia de caracteres UTF-8 (*string*).
-- `bool`: Booleano (`true` o `false`).
-- `void`: Ausencia de valor de retorno.
+- `obsidian` (o `rune`): Secuencia de caracteres UTF-8 (*string*).
+- `bool` (o `molten`): Booleano (`true` o `false`).
+- `void` (o `dull`): Ausencia de valor de retorno.
+
+Los nombres entre paréntesis son **nombres temáticos** del mismo tipo y valen en cualquier lugar donde se escribe un tipo; también existen `flux` (= `f32`) y `glyph` (= `u8`). Detalles en [Tipos primitivos](LANGUAGE_REFERENCE.md#tipos-primitivos).
 
 ### Enteros de ancho fijo
 
@@ -328,7 +343,23 @@ core main() {
 }
 ```
 
-> **Nota**: La estructura `tremor { ... } catch (...) { ... }` está modelada en la gramática (`NK_TREMOR`), con desenrollado estructurado de pila previsto para las próximas etapas del runtime y del intérprete.
+Para tratar el error en lugar de terminar, use `tremor` (o el sinónimo `seismic`, la zona sísmica donde se espera el `quake`) con `catch`. El `throw` (o `quake`) escrito dentro del bloque cae en el `catch`, con el mensaje en la variable:
+
+```ofs
+vein dividir_seguro(a: ingot, b: ingot) -> ingot {
+    fog r = 0;
+    seismic {
+        if (b == 0) { quake "division por cero"; }
+        r = a / b;
+    } catch (e: rune) {
+        echo("fallo: " + e);
+        r = -1;
+    }
+    return r;
+}
+```
+
+El `catch` atrapa el error lanzado en el propio texto del bloque. Un error que viene de otra vein llamada dentro de él todavía termina el programa. Detalles en [Capturar errores con `tremor` / `catch`](LANGUAGE_REFERENCE.md#capturar-errores-con-tremor--catch).
 
 ---
 
@@ -421,7 +452,7 @@ attach {webserver}
 
 core main() {
     forge html = "<h1>Servidor Nativo OFS</h1><p>Executando sem dependências externas.</p>"
-    webserver.serve_html_forever(8080, html)
+    serve_html_forever(8080, html)
 }
 ```
 

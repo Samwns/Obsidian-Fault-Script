@@ -1,0 +1,30 @@
+// palavras que o editor e o fmt conhecem: habit, impl, plume, Map, Conduit, Clasp, conduit,
+// assay, seismic, layout, match, quartz e os nomes tematicos
+attach {conduit}
+habit Forma {
+    vein area(self) -> stone;
+}
+impl Forma for Quadro {
+    vein area(self) -> stone { return 4; }
+}
+monolith Quadro {
+    l: stone
+}
+vein trabalho(n: stone) -> stone { return n * 2; }
+core main() {
+    forge t: plume = plume(geode () -> void { echo(1) });
+    forge m: Map<obsidian, stone> = Map<obsidian, stone>();
+    forge k: Clasp = Clasp();
+    forge x: ingot = -1;
+    match (x) {
+        200 => { echo("ok") }
+        _ => { echo("outro") }
+    }
+    seismic {
+        quake "falhou";
+    } catch (e: obsidian) {
+        echo(e);
+    }
+    assay (x) { echo(3); }
+    echo(trabalho(x) - -2);
+}

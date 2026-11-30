@@ -23,31 +23,50 @@
 
 claim rift, abyss
 
+// F3: dlsym com o identificador (inteiro) como ponteiro: o `as *stone` so vale dentro de fracture
+vein _geo_dl(h: stone, name: obsidian) -> *stone {
+    fracture { return _geo_dlsym(h as *stone, name); }
+}
+
 attach {F:android.ofs}
 
-rift vein _geo_socket(domain: stone, kind: stone, proto: stone) -> stone bind "socket" abi c
-rift vein _geo_bind(fd: stone, addr: *stone, len: stone) -> stone bind "bind" abi c
-rift vein _geo_listen(fd: stone, backlog: stone) -> stone bind "listen" abi c
+// libc, liblog e dl pelo xenolith: os wrappers `_geo_*` mantem a assinatura de antes (quem chama nao muda).
+// open fica como rift: e variadico (mode), o xenolith so gera os parametros fixos.
+attach {xenolith:unistd.h}
+attach {xenolith:sys/socket.h}
+attach {xenolith:string.h}
+attach {xenolith:dlfcn.h}
+attach {xenolith:time.h}
+attach {xenolith:android/looper.h}
+
+vein _geo_socket(domain: i32, kind: i32, proto: i32) -> i32 { return socket(domain, kind, proto); }
+// bind fica como rift: o ofs fmt trata `bind` como palavra-chave e quebra a chamada `bind(...)` em comando
+rift vein _geo_bind(fd: i32, addr: *stone, len: u32) -> i32 bind "bind" abi c
+vein _geo_listen(fd: i32, backlog: i32) -> i32 { return listen(fd, backlog); }
+// accept4 e dladdr: a leitura do host (glibc sem _GNU_SOURCE) nao as ve, e o check do host passava
+// antes com elas a mao. Ficam como rift (o xenolith do NDK geraria a mesma assinatura).
 rift vein _geo_accept4(fd: stone, addr: *stone, len: *stone, flags: stone) -> stone bind "accept4" abi c
-rift vein _geo_getsockopt(fd: stone, level: stone, name: stone, val: *stone, len: *stone) -> stone bind "getsockopt" abi c
-rift vein _geo_read(fd: stone, buf: stone, n: stone) -> stone bind "read" abi c
-rift vein _geo_write(fd: stone, buf: stone, n: stone) -> stone bind "write" abi c
-rift vein _geo_close(fd: stone) -> stone bind "close" abi c
-rift vein _geo_open(path: obsidian, flags: stone, mode: stone) -> stone bind "open" abi c
+vein _geo_getsockopt(fd: stone, level: stone, name: stone, val: *stone, len: *stone) -> stone { fracture { return getsockopt(fd as i32, level as i32, name as i32, val, len as *u32) as stone; } }
+vein _geo_read(fd: i32, buf: *stone, n: stone) -> stone { return read(fd, buf, n); }
+vein _geo_write(fd: i32, buf: *stone, n: stone) -> stone { return write(fd, buf, n); }
+vein _geo_close(fd: i32) -> i32 { return close(fd); }
+rift vein _geo_open(path: obsidian, flags: i32, mode: i32) -> i32 bind "open" abi c
+// mkdir fica como rift: o zip.ofs o declara com (obsidian, stone) e o xenolith daria (obsidian, u32); no
+// mesmo programa (regress extern_xen_todos_modulos) as duas assinaturas nao podem coexistir.
 rift vein _geo_mkdir(path: obsidian, mode: stone) -> stone bind "mkdir" abi c
-rift vein _geo_getpid() -> stone bind "getpid" abi c
-rift vein _geo_getuid() -> stone bind "getuid" abi c
-rift vein _geo_usleep(us: stone) -> stone bind "usleep" abi c
-rift vein _geo_clock_gettime(clock: stone, ts: *stone) -> stone bind "clock_gettime" abi c
-rift vein _geo_strdup(p: stone) -> obsidian bind "strdup" abi c
-rift vein _geo_strndup(p: stone, n: stone) -> obsidian bind "strndup" abi c
-rift vein _geo_dlopen(path: stone, flags: stone) -> stone bind "dlopen" abi c
-rift vein _geo_dlsym(h: stone, name: obsidian) -> stone bind "dlsym" abi c
-rift vein _geo_dlerror() -> stone bind "dlerror" abi c
+vein _geo_getpid() -> i32 { return getpid(); }
+vein _geo_getuid() -> u32 { return getuid(); }
+vein _geo_usleep(us: u32) -> i32 { return usleep(us); }
+vein _geo_clock_gettime(clock: i32, ts: *stone) -> i32 { return clock_gettime(clock, ts); }
+vein _geo_strdup(p: obsidian) -> obsidian { return strdup(p); }
+vein _geo_strndup(p: obsidian, n: stone) -> obsidian { return strndup(p, n); }
+vein _geo_dlopen(path: obsidian, flags: i32) -> *stone { return dlopen(path, flags); }
+vein _geo_dlsym(h: *stone, name: obsidian) -> *stone { return dlsym(h, name); }
+vein _geo_dlerror() -> obsidian { return dlerror(); }
 rift vein _geo_dladdr(addr: stone, info: *stone) -> stone bind "dladdr" abi c
-rift vein _geo_looper_for_thread() -> *stone bind "ALooper_forThread" abi c
-rift vein _geo_looper_add_fd(looper: *stone, fd: stone, ident: stone, events: stone, cb: stone, data: *stone) -> stone bind "ALooper_addFd" abi c
-rift vein _geo_looper_remove_fd(looper: *stone, fd: stone) -> stone bind "ALooper_removeFd" abi c
+vein _geo_looper_for_thread() -> *stone { return ALooper_forThread(); }
+vein _geo_looper_add_fd(looper: *stone, fd: stone, ident: stone, events: stone, cb: stone, data: *stone) -> stone { return ALooper_addFd(looper, fd as i32, ident as i32, events as i32, cb, data) as stone; }
+vein _geo_looper_remove_fd(looper: *stone, fd: stone) -> stone { return ALooper_removeFd(looper, fd as i32) as stone; }
 
 namespace geophone {
     forge VERSION: stone = 1;
@@ -96,7 +115,7 @@ namespace geophone {
     vein _text(p: *stone, i: stone, n: stone) -> obsidian {
         if (n <= 0) { return ""; }
         abyss {
-            return _geo_strndup((p as stone) + i, n);
+            return _geo_strndup(((p as stone) + i) as obsidian, n);
         }
     }
 
@@ -158,7 +177,7 @@ namespace geophone {
             forge info: *stone = ofs_alloc(32);
             if (android.s32(_geo_dladdr(fault_addr(_on_accept), info)) != 0) {
                 forge fname = android.peek(info, 0);
-                if (fname != 0) { _self = _geo_dlopen(fname, 2 | 4); }
+                if (fname != 0) { _self = _geo_dlopen(fname as obsidian, 2 | 4); }
             }
         }
         return _self;
@@ -166,18 +185,18 @@ namespace geophone {
 
     vein _c_text(addr: stone) -> obsidian {
         if (addr == 0) { return ""; }
-        return _geo_strdup(addr);
+        fracture { return _geo_strdup(addr as obsidian); }
     }
 
     // pacote do processo (/proc/self/cmdline, sem o ":processo")
     vein _process_name() -> obsidian {
-        forge fd = android.s32(_geo_open("/proc/self/cmdline", 0, 0));
+        forge fd = android.s32(_geo_open("/proc/self/cmdline", 0 as i32, 0 as i32));
         if (fd < 0) { return ""; }
         abyss {
-            forge n = android.s32(_geo_read(fd, _buf as stone, 255));
+            forge n = android.s32(_geo_read(fd, _buf, 255));
             _geo_close(fd);
             if (n <= 0) { return ""; }
-            forge s = _geo_strndup(_buf as stone, n);
+            forge s = _geo_strndup(_buf as obsidian, n);
             forge i = 0;
             while (i < ofs_str_len(s)) {
                 if (ofs_str_char_at(s, i) == 58) { return ofs_str_substr(s, 0, i); }
@@ -208,7 +227,7 @@ namespace geophone {
             _geo_mkdir("/data/data/" + _pkg + "/code_cache", 448);
             _dir = "/data/data/" + _pkg + "/code_cache/ofs-refract";
             _geo_mkdir(_dir, 448);
-            _manifest = _lines(_c_text(_geo_dlsym(_self_handle(), "__ofs_refract_manifest")));
+            _manifest = _lines(_c_text(_geo_dl(_self_handle(), "__ofs_refract_manifest")));
             // AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC
             forge fd = android.s32(_geo_socket(1, 1 | 2048 | 524288, 0));
             if (fd < 0) {
@@ -229,12 +248,12 @@ namespace geophone {
                 _set_byte(addr, 3 + i, ofs_str_char_at(port_name, i));
                 i++;
             }
-            if (android.s32(_geo_bind(fd, addr, 3 + nl)) != 0) {
+            if (android.s32(_geo_bind(fd as i32, addr, (3 + nl) as u32)) != 0) {
                 log("geophone: bind de localabstract:" + port_name + " falhou (outro processo do app ja escuta?)");
                 _geo_close(fd);
                 return false;
             }
-            _geo_listen(fd, 2);
+            _geo_listen(fd as i32, 2);
             _looper = _geo_looper_for_thread();
             if (_looper == null) {
                 log("geophone: a thread que carregou a lib nao tem looper; agente desligado");
@@ -256,7 +275,7 @@ namespace geophone {
             forge off = 0;
             forge tries = 0;
             while (off < n && tries < 5000) {
-                forge w = android.s32(_geo_write(_cfd, (text as stone) + off, n - off));
+                forge w = android.s32(_geo_write(_cfd, ((text as stone) + off) as *stone, n - off));
                 if (w > 0) {
                     off = off + w;
                 } else {
@@ -313,7 +332,7 @@ namespace geophone {
         forge cfd = android.s32(fd);
         if (cfd != _cfd) { return 0; }
         abyss {
-            forge n = android.s32(_geo_read(cfd, _buf as stone, BUF));
+            forge n = android.s32(_geo_read(cfd, _buf, BUF));
             if (n == 0) {
                 _drop();
                 return 0;
@@ -339,7 +358,7 @@ namespace geophone {
                 if (_need > 0) {
                     forge take = n - i;
                     if (take > _need) { take = _need; }
-                    forge w = android.s32(_geo_write(_out, (_buf as stone) + i, take));
+                    forge w = android.s32(_geo_write(_out, ((_buf as stone) + i) as *stone, take));
                     if (w != take) {
                         _send("ERR " + ofs_stone_to_obsidian(_pgen) + " falha ao gravar " + _ppath + "\n");
                         _drop();
@@ -396,7 +415,7 @@ namespace geophone {
             _pgen = g;
             _ppath = _dir + "/p" + ofs_stone_to_obsidian(android.s32(_geo_getpid())) + "-" + ofs_stone_to_obsidian(g) + ".so";
             // O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0700
-            _out = android.s32(_geo_open(_ppath, 1 | 64 | 512 | 524288, 448));
+            _out = android.s32(_geo_open(_ppath, (1 | 64 | 512 | 524288) as i32, 448 as i32));
             if (_out < 0) {
                 _send("ERR " + ofs_stone_to_obsidian(g) + " nao abriu " + _ppath + "\n");
                 _drop();
@@ -454,30 +473,30 @@ namespace geophone {
         forge gs = ofs_stone_to_obsidian(_pgen);
         abyss {
             forge t0 = _now_ms();
-            forge h = _geo_dlopen(_ppath as stone, 2);
-            if (h == 0) {
-                forge why = _c_text(_geo_dlerror());
+            forge h = _geo_dlopen(_ppath, 2);
+            if (h == null) {
+                forge why = _c_text(_geo_dlerror() as stone);
                 log("geophone: geracao " + gs + " recusada: dlopen: " + why);
                 _send("ERR " + gs + " dlopen: " + why + "\n");
                 return;
             }
             forge inst = _geo_dlsym(h, "__ofs_refract_install");
-            if (inst == 0) {
+            if (inst == null) {
                 _send("ERR " + gs + " o .so nao tem __ofs_refract_install\n");
                 return;
             }
-            forge names = _merge(_c_text(_geo_dlsym(h, "__ofs_refract_manifest")));
+            forge names = _merge(_c_text(_geo_dlsym(h, "__ofs_refract_manifest") as stone));
             // entre dois eventos da thread principal: a proxima chamada de
             // cada vein trocada ja le a celula nova
-            fault_call(inst);
+            fault_call(inst as stone);
             generation = _pgen;
             forge ms = _now_ms() - t0;
             log("geophone: geracao " + gs + " aplicada em " + ofs_stone_to_obsidian(ms) + " ms: " + names);
             _send("OK " + gs + " " + ofs_stone_to_obsidian(ms) + " " + names + "\n");
             // tela: OAL reconstroi (oal.refresh); senao, redesenha
-            forge refresh = _geo_dlsym(_self_handle(), "oal__refresh");
-            if (refresh != 0) {
-                fault_call(refresh);
+            forge refresh = _geo_dl(_self_handle(), "oal__refresh");
+            if (refresh != null) {
+                fault_call(refresh as stone);
             } else {
                 android.redraw_needed = true;
                 android.request_frame();

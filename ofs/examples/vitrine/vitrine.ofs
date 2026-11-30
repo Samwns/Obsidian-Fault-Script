@@ -46,14 +46,14 @@ strata Estado {
 }
 
 strata Outcome {
-    Solid,
-    Crack
+    Solid(stone),
+    Crack(obsidian)
 }
 
 extern vein strlen(s: obsidian) -> stone
-extern vein ofs_alloc(size: stone) -> *u8
+extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_array_data(arr: Array<stone>) -> *stone
-rift vein c_snprintf_d(buf: *u8, n: stone, fmt: obsidian, v: crystal) -> stone bind "snprintf" abi c
+rift vein c_snprintf_d(buf: *u8, n: stone, fmt: obsidian, v: crystal) -> i32 bind "snprintf" abi c
 rift vein c_qsort(base: *stone, count: stone, size: stone, cmp: stone) -> void bind "qsort" abi c
 
 // -- veins de apoio ---------------------------------------------------------
@@ -251,7 +251,7 @@ core main() {
     // Rift: libc
     fracture {
         echo(strlen("obsidian"));
-        forge buf: *u8 = ofs_alloc(64);
+        forge buf: *u8 = ofs_alloc(64) as *u8;
         echo(c_snprintf_d(buf, 64, "%.3f", 3.14159));
         echo(buf as obsidian);
     }

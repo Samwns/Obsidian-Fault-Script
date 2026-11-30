@@ -80,3 +80,6 @@ Thumbs.db
 !.vscode/extensions.json
 # Benchmarks: fontes de referência em C ficam só locais
 bench/c/
+
+# matriz de paridade: gerada por tests/parity/run.sh a cada suite (decisao de 29/11)
+tests/parity/MATRIZ.md

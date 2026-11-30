@@ -1,0 +1,17 @@
+// `/=` e `%=` inteiros por zero em array e campo de monolith: erro com
+// arquivo:linha e rc 1 nos dois modos
+monolith Box {
+    x: stone
+}
+core main() {
+    forge a: Array<stone> = [10, 20];
+    a[0] /= 2;
+    echo(a[0]);
+    forge b: Box;
+    b.x = 17;
+    b.x %= 5;
+    echo(b.x);
+    forge z = 0;
+    a[1] /= z;
+    echo("nao chega aqui");
+}

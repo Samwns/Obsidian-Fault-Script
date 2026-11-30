@@ -1,0 +1,14 @@
+// threads sem libc (roadmap secao 6, L3): plume e conduit sobre clone + futex, join e o
+// alocador com a trava de threads. A saida e a mesma do interpretador.
+attach {conduit}
+
+core main() {
+    forge c = conduit.new<stone>(64)
+    forge base: stone = 10
+    forge t0 = plume(geode () -> void { c.send(base + 1) })
+    forge t1 = plume(geode () -> void { c.send(base * 2) })
+    t0.join()
+    t1.join()
+    forge s: stone = c.recv() + c.recv()
+    echo("soma=" + s)
+}

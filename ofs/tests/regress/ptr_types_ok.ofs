@@ -1,0 +1,21 @@
+// F3: ponteiros tipados sem aviso: mesmo tipo, null, troca com `as` dentro de fracture
+vein dar(n: stone) -> *stone {
+    fracture {
+        return n as *stone;
+    }
+}
+
+core main() {
+    fracture {
+        forge n: stone = 16;
+        forge a: *u8 = n as *u8;
+        forge b: *u8 = a;
+        forge s: *stone = null;
+        forge t: *stone = dar(n);
+        forge c: *u8 = t as *u8;
+        forge d: *stone = c as *stone;
+        echo("ptr ok");
+        echo(s == null);
+        echo(d == t);
+    }
+}

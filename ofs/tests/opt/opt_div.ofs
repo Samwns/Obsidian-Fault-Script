@@ -1,0 +1,6 @@
+// divisao inteira por zero: erro com a localizacao, rc 1, tambem em -O2
+core main() {
+    forge z: stone = 0;
+    forge x: stone = 7;
+    echo(x / z);
+}

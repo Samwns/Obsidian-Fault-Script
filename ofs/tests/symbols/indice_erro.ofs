@@ -1,0 +1,14 @@
+// Mesmo indice, com um erro de sintaxe no meio: o indice tem que sair igual.
+forge limite: stone = 10;
+
+vein soma(a: stone, b: stone) -> stone {
+    forge total: stone = a + b;
+    forge ruim = ;
+    total = total + limite;
+    return total;
+}
+
+core main() {
+    forge r = soma(1, 2)
+    echo(r)
+}

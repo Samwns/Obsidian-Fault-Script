@@ -1,0 +1,14 @@
+// Inteiro guardado em lugar `obsidian` (declaracao, atribuicao e argumento):
+// o typeck converte para texto nos dois modos (antes o nativo passava o inteiro como ponteiro)
+vein show(t: obsidian) -> void {
+    echo(t);
+}
+
+core main() {
+    forge s: obsidian = 5;
+    echo(s);
+    show(7);
+    forge u: obsidian = "a";
+    u = 9;
+    echo(u);
+}

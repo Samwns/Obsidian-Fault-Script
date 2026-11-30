@@ -1,0 +1,12 @@
+// redeclarar builtin como extern: o builtin vale (tipo do elemento do Array
+// e texto do bool), nos dois modos
+extern vein ofs_array_get(a: Array<obsidian>, i: stone) -> obsidian
+extern vein ofs_stone_to_obsidian(x: bool) -> obsidian
+core main() {
+    forge a: Array<stone> = [1, 2, 3];
+    forge x = ofs_array_get(a, 1) + 10;
+    echo(x);
+    echo(ofs_stone_to_obsidian(true));
+    forge b = false;
+    echo("x" + ofs_stone_to_obsidian(b));
+}

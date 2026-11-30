@@ -1,0 +1,155 @@
+// xenolith_pe: le uma DLL/EXE do Windows (PE/COFF, x86-64) e lista os exports ou os numeros
+// das syscalls dos stubs Nt*/Zw* do ntdll (roadmap secao 6, L0). O leitor e a biblioteca
+// ofs/stdlib/xenolith_pe.ofs (OFS puro); aqui so ha a leitura do arquivo.
+//
+// Uso (variaveis de ambiente, como as outras ferramentas de ofs/tools):
+//   XPE_ARQ    caminho do PE (obrigatorio)
+//   XPE_MODO   exports (padrao) ou stubs
+// Saida:
+//   exports: uma linha por funcao "E <ordinal> <rva> <nome|-> <forwarder|->"
+//   stubs:   uma linha por nome Nt*/Zw* "S <nome> <numero|-1>" (-1 = sem stub reconhecido)
+//
+// Como roda: o arquivo vai para uma imagem de SizeOfImage bytes (cabecalhos e cada secao
+// no seu RVA), assim a biblioteca enxerga base + rva, igual a uma DLL carregada.
+//
+// Pelo compilador instalado (ofs/dist/ofscc), com o mesmo entrypoint do teste:
+//   OFSCC_MODE=run OFSCC_INPUT=ofs/tools/xenolith_pe.ofs XPE_ARQ=... ofs/dist/ofscc
+// Documentacao: docs/TOOLS.md.
+
+claim rift
+
+attach {F:../stdlib/xenolith_pe.ofs}
+
+extern vein fopen(path: obsidian, mode: obsidian) -> *stone
+extern vein fclose(file: *stone) -> i32
+extern vein fread(buffer: *stone, size: stone, count: stone, file: *stone) -> stone
+extern vein fseek(file: *stone, offset: stone, origin: i32) -> i32
+extern vein ftell(file: *stone) -> stone
+extern vein calloc(count: stone, size: stone) -> *stone
+extern vein memcpy(dst: *stone, src: *stone, n: stone) -> *stone
+extern vein getenv(name: obsidian) -> obsidian
+
+vein xp_env(nome: obsidian, padrao: obsidian) -> obsidian {
+    forge v = getenv(nome);
+    if (ofs_str_len(v) == 0) { return padrao; }
+    return v;
+}
+
+// Le o arquivo inteiro para um buffer (bytes crus). Devolve 0 se nao abre.
+vein xp_le(path: obsidian, tam: stone) -> stone {
+    forge f = fopen(path, "rb");
+    if (f == null) { return 0; }
+    fseek(f, 0, 2);
+    forge n = ftell(f);
+    fseek(f, 0, 0);
+    forge raw = calloc(n + 1, 1);
+    fread(raw, 1, n, f);
+    fclose(f);
+    fracture { return raw as stone; }
+    return 0;
+}
+
+// Monta a imagem: cabecalhos (SizeOfHeaders) e cada secao no seu RVA, como o loader do Windows.
+// Devolve a base da imagem (SizeOfImage bytes, zerados), ou 0 se nao e PE32+ valido.
+vein xp_imagem(raw: stone, tam_arq: stone) -> stone {
+    if (!xpe_valido(raw)) { return 0; }
+    forge opt = xpe_opt(raw);
+    if (opt == 0) { return 0; }
+    forge tam = xpe_tam_imagem(raw);
+    forge img = calloc(tam, 1);
+    fracture {
+        forge base = img as stone;
+        memcpy(img, raw as *stone, xpe_u32(opt + 60));
+        forge sec = xpe_secoes(raw);
+        forge i = 0;
+        while (i < xpe_num_secoes(raw)) {
+            forge s = sec + i * 40;
+            forge va = xpe_u32(s + 12);
+            forge bruto = xpe_u32(s + 16);
+            forge pos = xpe_u32(s + 20);
+            if (pos > 0 && pos < tam_arq) {
+                if (pos + bruto > tam_arq) { bruto = tam_arq - pos; }
+                if (va + bruto > tam) { bruto = tam - va; }
+                memcpy((base + va) as *stone, (raw + pos) as *stone, bruto);
+            }
+            i++;
+        }
+        return base;
+    }
+    return 0;
+}
+
+vein xp_lista_exports(b: stone) -> void {
+    forge n = xpe_num_funcoes(b);
+    forge nomes = xpe_num_nomes(b);
+    forge i = 0;
+    while (i < n) {
+        forge ordinal = xpe_exp_base(b) + i;
+        forge rva = xpe_func_rva(b, i);
+        forge nome = "-";
+        forge j = 0;
+        while (j < nomes) {
+            if (xpe_nome_indice(b, j) == i) { nome = xpe_nome(b, j); }
+            j++;
+        }
+        forge fwd = "-";
+        forge rva_txt = ofs_stone_to_obsidian(rva);
+        if (rva != 0 && xpe_e_forwarder(b, b + rva)) {
+            fwd = xpe_forwarder(b, b + rva);
+            rva_txt = "-";
+        }
+        if (rva != 0) {
+            echo("E " + ofs_stone_to_obsidian(ordinal) + " " + rva_txt + " " + nome + " " + fwd);
+        }
+        i++;
+    }
+}
+
+// Stubs Nt*/Zw*: percorre os nomes e confere o formato do stub de cada um.
+vein xp_lista_stubs(b: stone) -> void {
+    forge nomes = xpe_num_nomes(b);
+    forge i = 0;
+    while (i < nomes) {
+        forge nome = xpe_nome(b, i);
+        if (xpe_e_nt(nome)) {
+            forge addr = b + xpe_func_rva(b, xpe_nome_indice(b, i));
+            echo("S " + nome + " " + ofs_stone_to_obsidian(xpe_numero_stub(addr)));
+        }
+        i++;
+    }
+}
+
+core main() {
+    forge arq = xp_env("XPE_ARQ", "");
+    if (ofs_str_len(arq) == 0) {
+        echo("xenolith_pe: defina XPE_ARQ com o caminho do PE");
+        return;
+    }
+    forge modo = xp_env("XPE_MODO", "exports");
+    forge raw = xp_le(arq, 0);
+    if (raw == 0) {
+        echo("xenolith_pe: nao consegui abrir " + arq);
+        return;
+    }
+    forge tam_arq = 0;
+    fracture {
+        forge f = fopen(arq, "rb");
+        fseek(f, 0, 2);
+        tam_arq = ftell(f);
+        fclose(f);
+    }
+    forge b = xp_imagem(raw, tam_arq);
+    if (b == 0) {
+        echo("xenolith_pe: " + arq + " nao e PE32+ valido");
+        return;
+    }
+    if (xpe_exp_rva(b) == 0) {
+        echo("xenolith_pe: " + arq + " sem tabela de exports");
+        return;
+    }
+    if (modo == "stubs") {
+        xp_lista_stubs(b);
+    } else {
+        xp_lista_exports(b);
+    }
+}

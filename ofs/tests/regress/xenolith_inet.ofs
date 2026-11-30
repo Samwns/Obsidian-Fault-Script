@@ -1,0 +1,9 @@
+// xenolith: inet_addr (typedef in_addr_t = uint32_t do cabecalho), endereco
+// IPv4 em ordem de rede, igual nos dois modos
+attach {xenolith:arpa/inet.h}
+
+core main() {
+    echo(inet_addr("127.0.0.1"))
+    echo(inet_addr("10.1.2.3"))
+    echo(inet_addr("no.nao.ip") == 4294967295)
+}

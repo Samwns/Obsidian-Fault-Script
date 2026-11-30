@@ -1,0 +1,7 @@
+// layout(align N): alinhamento precisa ser potencia de 2 positiva
+monolith Al layout(align 3) {
+    a: u8
+}
+core main() {
+    echo(1)
+}

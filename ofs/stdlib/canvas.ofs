@@ -13,9 +13,9 @@ extern vein ofs_array_get(a: Array, index: stone) -> stone
 extern vein ofs_array_push(a: Array, value: stone) -> void
 extern vein ofs_array_pop(a: Array) -> stone
 extern vein fopen(path: obsidian, mode: obsidian) -> *stone
-extern vein fclose(f: *stone) -> stone
-extern vein fputs(s: obsidian, f: *stone) -> stone
-extern vein fputc(c: stone, f: *stone) -> stone
+extern vein fclose(f: *stone) -> i32
+extern vein fputs(s: obsidian, f: *stone) -> i32
+extern vein fputc(c: i32, f: *stone) -> i32
 extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
 
 rift vein ofs_window_present_pixels(buf: *stone) -> void bind "ofs_window_present_stone_rgba" abi c

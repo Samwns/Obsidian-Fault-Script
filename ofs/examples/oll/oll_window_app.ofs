@@ -25,7 +25,7 @@ extern vein XPending(disp: *stone) -> stone
 extern vein XNextEvent(disp: *stone, event: *stone) -> stone
 extern vein XDestroyWindow(disp: *stone, win: stone) -> stone
 extern vein XCloseDisplay(disp: *stone) -> stone
-extern vein usleep(usec: stone) -> stone
+extern vein usleep(usec: u32) -> i32
 
 vein render_oll_to_x11(disp: *stone, win: stone, gc: *stone) -> void {
     forge total = oll.node_count();

@@ -1,0 +1,149 @@
+// sieve (ofs/stdlib/sieve.ofs): regex em OFS puro (Thompson + Pike VM).
+// Cada linha da saida e um caso; o .expected foi conferido com o re do Python
+// onde a semantica coincide (leftmost-first, sem multilinha).
+attach {sieve}
+
+core main() {
+    // literais, ponto, classes
+    echo(sieve.test(sieve.compile("gato"), "um gato preto"));
+    echo(sieve.test(sieve.compile("c.o"), "cao"));
+    echo(sieve.test(sieve.compile("c.o"), "co"));
+    echo(sieve.test(sieve.compile("[a-c]x"), "dx"));
+    echo(sieve.test(sieve.compile("[a-c]x"), "bx"));
+    echo(sieve.test(sieve.compile("[^0-9]+"), "123a"));
+    echo(sieve.find(sieve.compile("[^0-9]+"), "123a"));
+    echo(sieve.test(sieve.compile("[]x]"), "]"));
+    echo(sieve.test(sieve.compile("[a-]"), "-"));
+
+    // escapes de classe e literais
+    echo(sieve.find(sieve.compile("\\d+"), "abc 2024 x"));
+    echo(sieve.find(sieve.compile("\\D+"), "12ab34"));
+    echo(sieve.find(sieve.compile("\\s+"), "ola  mundo"));
+    echo(sieve.find(sieve.compile("\\S+"), "   ola"));
+    echo(sieve.find(sieve.compile("\\W"), "abc-def"));
+    echo(sieve.find(sieve.compile("\\w+"), "!!abc_1!!"));
+    echo(sieve.test(sieve.compile("a\\.b"), "axb"));
+    echo(sieve.test(sieve.compile("a\\.b"), "a.b"));
+    echo(sieve.test(sieve.compile("[\\d.]+"), "v1.2"));
+    echo(sieve.find(sieve.compile("\\(\\)"), "f()"));
+    echo(sieve.test(sieve.compile("a\\tb"), "a\tb"));
+
+    // quantificadores
+    echo(sieve.find(sieve.compile("ab*c"), "xacx abbbc"));
+    echo(sieve.find(sieve.compile("ab+c"), "ac abc"));
+    echo(sieve.find(sieve.compile("colou?r"), "a color"));
+    echo(sieve.find(sieve.compile("a{3}"), "aa aaa aaaa"));
+    forge a3 = sieve.compile("a{3}");
+    echo(sieve.find(a3, "aa aaa aaaa"));
+    echo(sieve.match_end(a3));
+    echo(sieve.test(sieve.compile("a{3}"), "aa"));
+    forge x2 = sieve.compile("x{2,}");
+    echo(sieve.find(x2, "x xx xxxx"));
+    echo(sieve.match_end(x2));
+    forge d24 = sieve.compile("\\d{2,4}");
+    echo(sieve.find(d24, "1 12345"));
+    echo(sieve.match_end(d24));
+    echo(sieve.find(sieve.compile("a{,2}b"), "a{,2}b"));
+    forge lazy = sieve.compile("<.*?>");
+    echo(sieve.find(lazy, "<a><b>"));
+    echo(sieve.match_end(lazy));
+    forge g1 = sieve.compile("<(.+?)>");
+    echo(sieve.find(g1, "<a><b>"));
+    echo(sieve.group(g1, 1));
+    forge g2 = sieve.compile("<(.+)>");
+    echo(sieve.find(g2, "<a><b>"));
+    echo(sieve.group(g2, 1));
+
+    // ancoras
+    echo(sieve.test(sieve.compile("^abc"), "xabc"));
+    echo(sieve.test(sieve.compile("abc$"), "abcx"));
+    echo(sieve.test(sieve.compile("^$"), ""));
+    echo(sieve.test(sieve.compile("^a$"), "a"));
+
+    // alternacao e grupos
+    forge cd = sieve.compile("(cat|dog)s?");
+    echo(sieve.find(cd, "my dogs"));
+    echo(sieve.group(cd, 1));
+    forge abc = sieve.compile("(?:ab)+(c)");
+    echo(sieve.find(abc, "xababc"));
+    echo(sieve.group(abc, 1));
+    echo(sieve.find(sieve.compile("a|ab"), "ab"));
+    forge aab = sieve.compile("a|ab");
+    sieve.test(aab, "ab");
+    echo(sieve.match_end(aab));
+    forge ac = sieve.compile("(a|ab)(c|bcd)");
+    echo(sieve.find(ac, "abcd"));
+    echo(sieve.match_end(ac));
+    forge dd = sieve.compile("(\\d+)-(\\d+)");
+    echo(sieve.find(dd, "tel 12-34"));
+    echo(sieve.group(dd, 0));
+    echo(sieve.group(dd, 9));
+    forge bb = sieve.compile("(a)|(b)");
+    echo(sieve.find(bb, "xb"));
+    echo(sieve.group(bb, 2));
+    echo(sieve.group(bb, 1));
+    forge xy = sieve.compile("(x)?y");
+    echo(sieve.find(xy, "y"));
+    echo(sieve.group(xy, 1));
+    echo(sieve.find_from(sieve.compile("o"), "foo boo", 2));
+    echo(sieve.find_from(sieve.compile("o"), "foo", 9));
+
+    // substituicao
+    echo(sieve.replace(sieve.compile("(\\w+)@(\\w+)"), "joao@casa e ana@x", "$2:$1"));
+    echo(sieve.replace(sieve.compile("\\s+"), "a  b \t c", " "));
+    echo(sieve.replace(sieve.compile("o"), "foo", "[$$0]"));
+    echo(sieve.replace(sieve.compile("x*"), "abc", "-"));
+    echo(sieve.replace(sieve.compile("(\\d)"), "a1b22", "<$1>"));
+    echo(sieve.replace(sieve.compile("z"), "abc", "!"));
+
+    // split e find_all
+    forge p = sieve.split(sieve.compile(",\\s*"), "a, b,c,");
+    echo(ofs_array_len(p));
+    echo(ofs_array_get(p, 0) + "|" + ofs_array_get(p, 2) + "|" + ofs_array_get(p, 3));
+    forge q = sieve.split(sieve.compile("\\d"), "x1y22z");
+    echo(ofs_array_len(q));
+    echo(ofs_array_get(q, 2));
+    forge w = sieve.find_all(sieve.compile("[a-z]+"), "um dois3tres");
+    echo(ofs_array_len(w));
+    echo(ofs_array_get(w, 2));
+    forge e = sieve.find_all(sieve.compile("x*"), "ab");
+    echo(ofs_array_len(e));
+
+    // patologico: sem retrocesso, tempo linear
+    echo(sieve.test(sieve.compile("(a*)*b"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+    echo(sieve.test(sieve.compile("(a|aa)+$"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!"));
+    echo(sieve.test(sieve.compile("(x+x+)+y"), "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"));
+
+    // acentos (UTF-8): caractere inteiro para ponto, classe e literal
+    forge jota = sieve.compile("J.ã");
+    echo(sieve.find(jota, "João"));
+    echo(sieve.match_end(jota));
+    forge wc = sieve.compile("(\\w+)ç");
+    echo(sieve.find(wc, "ação"));
+    echo(sieve.group(wc, 1));
+    forge ww = sieve.compile("\\w+");
+    echo(sieve.find(ww, "pão"));
+    echo(sieve.group(ww, 0));
+    forge ea = sieve.compile("[éã]+");
+    echo(sieve.find(ea, "pão é bom"));
+    echo(sieve.group(ea, 0));
+    forge ee = sieve.compile("é{2}");
+    echo(sieve.test(ee, "é éé"));
+    echo(sieve.match_end(ee));
+    echo(sieve.find(sieve.compile("ç.o$"), "ação"));
+    echo(sieve.replace(sieve.compile("ã"), "pão", "a"));
+    echo(ofs_array_get(sieve.split(sieve.compile(" +"), "maçã   azul"), 0));
+
+    // erros de compilacao: -1 e o texto em crack()
+    echo(sieve.compile("(a"));
+    echo(sieve.crack());
+    echo(sieve.compile("a)"));
+    echo(sieve.crack());
+    echo(sieve.compile("*a"));
+    echo(sieve.compile("a{3,1}"));
+    echo(sieve.compile("\\b"));
+    echo(sieve.compile("[z-a]"));
+    echo(sieve.compile("ok") >= 0);
+    echo(sieve.crack());
+    echo(sieve.test(-1, "x"));
+}

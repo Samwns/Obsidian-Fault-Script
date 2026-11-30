@@ -10,6 +10,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 OFS="${OFS_BIN:-$ROOT/src/packaging/linux/ofs}"
 export NO_COLOR=1 OFS_PROGRESS=plain OFS_LANG=pt
+# os pacotes das partes antigas nao sao assinados: aceitos por esta opção (a politica padrao recusa)
+export OFS_QUARRY_ALLOW_UNSIGNED=1
 FAILED=0
 fail() { echo "FAIL: $*"; FAILED=$((FAILED + 1)); }
 ok() { echo "ok: $*"; }
@@ -129,5 +131,72 @@ q add basalto@1.0.0 >/dev/null 2>&1 && grep -q '^basalto = 1.0.0' ofs.claim && g
   && ok "add pacote@versao exata" || fail "add @versao"
 q add basalto@stable >/dev/null 2>&1 && grep -q '^basalto = \^2.0.0' ofs.claim && ok "add pacote@canal" || fail "add @canal"
 q add inexistente >/dev/null 2>&1 && fail "add de pacote inexistente devia falhar" || ok "add de pacote inexistente falha"
+
+# ---------------------------------------------------------------- assinatura (Onda 5)
+unset OFS_QUARRY_ALLOW_UNSIGNED   # daqui para frente vale a politica padrao
+# ssh-keygen -Y sign/verify (namespace ofs-quarry): .sig ao lado do .tar.gz.
+# Chaves temporarias em $T; allowed_signers por opcao (--allowed-signers).
+if command -v ssh-keygen >/dev/null 2>&1; then
+  K="$T/chave"; K2="$T/chave2"
+  ssh-keygen -q -t ed25519 -N "" -C ofs-teste -f "$K" >/dev/null 2>&1
+  ssh-keygen -q -t ed25519 -N "" -C ofs-outro -f "$K2" >/dev/null 2>&1
+  ALLOW="$T/allowed_signers"; echo "ofs-teste $(cut -d' ' -f1,2 "$K.pub")" > "$ALLOW"
+  mkpkg_signed() { # nome versao corpo: publica com --sign "$K"
+    local n="$1" v="$2" body="$3"
+    local d="$T/src/$n-$v"; mkdir -p "$d/libs"
+    { echo "name = $n"; echo "version = $v"; echo "description = pacote assinado $n"; echo "main = libs/$n.ofs"; echo "tags = teste"; echo; echo "[deps]"; } > "$d/ofs.claim"
+    printf '%s\n' "$body" > "$d/libs/$n.ofs"
+    ( cd "$d" && q publish --out "$T/reg/dist" --deposit "$REG" --sign "$K" ) > "$T/pubs.log" 2>&1 || { cat "$T/pubs.log"; fail "publish assinado $n"; }
+  }
+  mkpkg_signed calcario 1.0.0 'vein calcario_v() -> obsidian { return "calcario 1.0.0" }'
+  [ -f "$T/reg/dist/calcario-1.0.0.tar.gz.sig" ] && grep -q "assinado:" "$T/pubs.log" && ok "publish --sign gera .tar.gz.sig" || { cat "$T/pubs.log"; fail "publish --sign"; }
+  mkpkg argila 1.0.0 'vein argila_v() -> obsidian { return "argila 1.0.0" }'   # sem assinatura
+
+  mkdir -p "$T/app2" && cd "$T/app2"
+  out="$(q add calcario --allowed-signers "$ALLOW" 2>&1)"; rc=$?
+  [ $rc -eq 0 ] && echo "$out" | grep -q "assinatura conferida" && ok "add de pacote assinado por chave confiavel" || { echo "$out"; fail "add assinado"; }
+
+  out="$(q add argila --allowed-signers "$ALLOW" 2>&1)"; rc=$?
+  [ $rc -ne 0 ] && echo "$out" | grep -q "pacote sem assinatura" && ok "pacote sem assinatura recusado por padrao" || { echo "$out"; fail "sem assinatura nao recusado"; }
+  [ ! -d "$OFS_LIB_HOME/argila" ] && ok "pacote recusado nao foi instalado" || fail "argila instalada apesar de recusada"
+  out="$(q add argila --allowed-signers "$ALLOW" --allow-unsigned 2>&1)"; rc=$?
+  [ $rc -eq 0 ] && echo "$out" | grep -q "pacote sem assinatura aceito" && ok "--allow-unsigned aceita pacote sem assinatura (com aviso)" || { echo "$out"; fail "--allow-unsigned"; }
+
+  # assinado por outra chave (nao esta em allowed_signers)
+  mkdir -p "$T/src/intruso-1.0.0/libs" && printf 'vein intruso_v() -> obsidian { return "x" }\n' > "$T/src/intruso-1.0.0/libs/intruso.ofs"
+  printf 'name = intruso\nversion = 1.0.0\ndescription = x\nmain = libs/intruso.ofs\n\n[deps]\n' > "$T/src/intruso-1.0.0/ofs.claim"
+  ( cd "$T/src/intruso-1.0.0" && q publish --out "$T/reg/dist" --deposit "$REG" --sign "$K2" ) >/dev/null 2>&1
+  out="$(cd "$T/app2" && q add intruso --allowed-signers "$ALLOW" 2>&1)"; rc=$?
+  [ $rc -ne 0 ] && echo "$out" | grep -q "chave nao confiavel" && ok "assinatura de chave fora de allowed_signers recusada" || { echo "$out"; fail "chave nao confiavel"; }
+
+  # .sig de outra versao do pacote (o pacote mudou depois de assinado): recusa
+  mkpkg_signed calcario 1.1.0 'vein calcario_v() -> obsidian { return "calcario 1.1.0" }'
+  cp "$T/reg/dist/calcario-1.1.0.tar.gz.sig" "$T/sig.bak"
+  printf '// mudou\n' >> "$T/src/calcario-1.1.0/libs/calcario.ofs"
+  ( cd "$T/src/calcario-1.1.0" && q publish --out "$T/reg/dist" --deposit "$REG" ) >/dev/null 2>&1
+  cp "$T/sig.bak" "$T/reg/dist/calcario-1.1.0.tar.gz.sig"
+  out="$(cd "$T/app2" && q add calcario@1.1.0 --allowed-signers "$ALLOW" 2>&1)"; rc=$?
+  [ $rc -ne 0 ] && echo "$out" | grep -q "assinatura invalida" && ok "pacote alterado depois de assinado: assinatura invalida" || { echo "$out"; fail "assinatura invalida"; }
+  cd "$T/app"
+
+  # ./.ofs/libs do projeto: --project instala la, e o attach acha antes do global
+  mkpkg quartzo 1.0.0 'vein quartzo_v() -> obsidian { return "quartzo 1.0.0" }'   # sem assinatura, so no projeto
+  mkdir -p "$T/app3" && cd "$T/app3"
+  out="$(q add quartzo --project --allow-unsigned 2>&1)"; rc=$?
+  [ $rc -eq 0 ] && [ -f "$T/app3/.ofs/libs/quartzo.ofs" ] && [ -d "$T/app3/.ofs/libs/quartzo" ] && [ ! -e "$OFS_LIB_HOME/quartzo.ofs" ] \
+    && ok "add --project instala em ./.ofs/libs (nao no global)" || { echo "$out"; fail "--project"; }
+  cat > main.ofs <<'OFSM'
+attach {quartzo}
+core main() {
+    echo(quartzo_v())
+}
+OFSM
+  if [ -n "${OFSCC:-}" ]; then
+    [ "$(bash "$OFS" run main.ofs 2>/dev/null | tail -1)" = "quartzo 1.0.0" ] && ok "attach acha o modulo do ./.ofs/libs do projeto" || fail "attach do projeto (ofs run)"
+  fi
+  cd "$T/app"
+else
+  ok "assinatura: ssh-keygen ausente (testes de assinatura pulados)"
+fi
 
 [ "$FAILED" -eq 0 ] && echo "quarry: tudo ok" || { echo "quarry: $FAILED falha(s)"; exit 1; }

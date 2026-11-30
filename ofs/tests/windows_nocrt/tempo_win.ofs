@@ -1,0 +1,32 @@
+// Relogio local e mktime no Windows sem C runtime (L6, item 3): localtime_r, strftime e mktime sobre
+// GetTimeZoneInformation (regras de verao do ano). O fuso vem de TZ (run.sh: America/New_York).
+extern vein localtime_r(t: *stone, tm: *stone) -> *stone
+extern vein mktime(tm: *stone) -> stone
+extern vein strftime(buf: *stone, max: stone, fmt: obsidian, tm: *stone) -> stone
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_stone_to_obsidian(n: stone) -> obsidian
+
+vein mostra(t: stone) -> void {
+    forge tp: *stone = ofs_alloc(8);
+    fracture {
+        forge q: *stone = tp;
+        *q = t;
+    }
+    forge tm: *stone = ofs_alloc(64);
+    localtime_r(tp, tm);
+    forge buf: *stone = ofs_alloc(160);
+    strftime(buf, 160, "%Y-%m-%d %H:%M:%S %a %b %j %p %I %w", tm);
+    forge s: obsidian = "";
+    fracture { s = buf as obsidian; }
+    echo(ofs_stone_to_obsidian(t), " ", s);
+    echo("mktime ", mktime(tm) == t);
+}
+
+core main() {
+    mostra(0);
+    mostra(1772000000);
+    mostra(1783296000);
+    mostra(1767225600);
+    mostra(1793000000);
+    mostra(1804000000);
+}

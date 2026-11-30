@@ -1,0 +1,104 @@
+claim rift
+
+// libm do runtime nolibc contra a glibc (roadmap secao 6, L2): imprime nome, bits da entrada e bits do
+// resultado; o math_diff.c (C, com glibc) confere a distancia em ulps (tem de ser <= 1).
+rift vein pr(fmt: obsidian, name: obsidian, a: stone, b: stone, c: stone) -> stone bind "printf" abi c
+extern vein _nl_f_bits(x: crystal) -> stone
+extern vein exp(x: crystal) -> crystal
+extern vein log(x: crystal) -> crystal
+extern vein pow(x: crystal, y: crystal) -> crystal
+extern vein sin(x: crystal) -> crystal
+extern vein cos(x: crystal) -> crystal
+extern vein tan(x: crystal) -> crystal
+
+forge st: u64 = 12345678901234567 as u64
+forge tiny: crystal = 0.0
+
+vein uni() -> crystal {
+    st = st * 6364136223846793005 + 1442695040888963407
+    return ((st >> 11) as stone) as crystal * 1.1102230246251565e-16
+}
+
+core main() {
+    forge i: stone = 0
+    while (i < 20000) {
+        forge u: crystal = uni()
+        forge x: crystal = -20.0 + 40.0 * u
+        pr("%s %016lx 0 %016lx\n", "exp", _nl_f_bits(x), _nl_f_bits(exp(x)), 0)
+        i = i + 1
+    }
+    i = 0
+    while (i < 20000) {
+        forge u: crystal = uni()
+        forge x: crystal = -745.0 + 1455.0 * u
+        pr("%s %016lx 0 %016lx\n", "exp_wide", _nl_f_bits(x), _nl_f_bits(exp(x)), 0)
+        i = i + 1
+    }
+    i = 0
+    while (i < 20000) {
+        forge u: crystal = uni()
+        forge x: crystal = 1e-300 + 1e300 * u
+        pr("%s %016lx 0 %016lx\n", "log", _nl_f_bits(x), _nl_f_bits(log(x)), 0)
+        i = i + 1
+    }
+    i = 0
+    while (i < 20000) {
+        forge u: crystal = uni()
+        forge x: crystal = 0.001 + 100.0 * u
+        forge v: crystal = uni()
+        forge y: crystal = -30.0 + 60.0 * v
+        pr("%s %016lx %016lx %016lx\n", "pow", _nl_f_bits(x), _nl_f_bits(y), _nl_f_bits(pow(x, y)))
+        i = i + 1
+    }
+    i = 0
+    while (i < 20000) {
+        forge u: crystal = uni()
+        forge x: crystal = -10.0 + 20.0 * u
+        forge v: crystal = uni()
+        forge y: crystal = ((-8.0 + 16.0 * v) as stone) as crystal
+        pr("%s %016lx %016lx %016lx\n", "pow_int", _nl_f_bits(x), _nl_f_bits(y), _nl_f_bits(pow(x, y)))
+        i = i + 1
+    }
+    i = 0
+    while (i < 20000) {
+        forge u: crystal = uni()
+        forge x: crystal = -1000.0 + 2000.0 * u
+        pr("%s %016lx 0 %016lx\n", "sin", _nl_f_bits(x), _nl_f_bits(sin(x)), 0)
+        i = i + 1
+    }
+    i = 0
+    while (i < 20000) {
+        forge u: crystal = uni()
+        forge x: crystal = -1000.0 + 2000.0 * u
+        pr("%s %016lx 0 %016lx\n", "cos", _nl_f_bits(x), _nl_f_bits(cos(x)), 0)
+        i = i + 1
+    }
+    i = 0
+    while (i < 20000) {
+        forge u: crystal = uni()
+        forge x: crystal = -1000.0 + 2000.0 * u
+        pr("%s %016lx 0 %016lx\n", "tan", _nl_f_bits(x), _nl_f_bits(tan(x)), 0)
+        i = i + 1
+    }
+    i = 0
+    while (i < 20000) {
+        forge u: crystal = uni()
+        forge x: crystal = -100000.0 + 200000.0 * u
+        pr("%s %016lx 0 %016lx\n", "sin_big", _nl_f_bits(x), _nl_f_bits(sin(x)), 0)
+        i = i + 1
+    }
+    i = 0
+    while (i < 20000) {
+        forge u: crystal = uni()
+        forge x: crystal = -3.0 + 6.0 * u
+        pr("%s %016lx 0 %016lx\n", "cos_small", _nl_f_bits(x), _nl_f_bits(cos(x)), 0)
+        i = i + 1
+    }
+    i = 0
+    while (i < 20000) {
+        forge u: crystal = uni()
+        forge x: crystal = -3.0 + 6.0 * u
+        pr("%s %016lx 0 %016lx\n", "tan_small", _nl_f_bits(x), _nl_f_bits(tan(x)), 0)
+        i = i + 1
+    }
+}

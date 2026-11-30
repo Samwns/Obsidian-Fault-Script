@@ -4,7 +4,7 @@
 claim rift
 
 rift vein strlen(text: obsidian) -> stone abi c
-rift vein puts(text: obsidian) -> stone abi c
+rift vein puts(text: obsidian) -> i32 abi c
 
 vein rift_text_size(text: obsidian) -> stone {
     return strlen(text);

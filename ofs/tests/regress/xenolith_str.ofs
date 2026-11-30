@@ -1,0 +1,119 @@
+//! claim rift
+// xenolith nativo (X2): strlen/strcmp/strncmp/strchr/strdup em OFS. Cada texto
+// e montado num buffer com alinhamento variado; bytes > 127 entram nas comparacoes.
+attach {xenolith}
+
+vein addr(p: *stone, k: stone) -> *stone {
+    fracture {
+        return ((p as stone) + k) as *stone;
+    }
+    return null;
+}
+
+// libera texto que veio de xen_strdup (blocos da libc: xen_free os aceita)
+vein free_o(t: obsidian) -> void {
+    fracture {
+        xen_free(t as *stone);
+    }
+}
+
+vein txt(p: *stone) -> obsidian {
+    fracture {
+        return p as obsidian;
+    }
+    return null;
+}
+
+vein dist_o(t: obsidian, p: *stone) -> stone {
+    fracture {
+        return (t as stone) - (p as stone);
+    }
+    return 0;
+}
+
+vein put8(p: *stone, i: stone, v: stone) -> void {
+    fracture {
+        forge b: *u8 = ((p as stone) + i) as *u8;
+        *b = v as u8;
+    }
+}
+
+// monta em buf (a partir de off) o texto de n letras e termina com 0
+vein monta(buf: *stone, off: stone, n: stone) -> obsidian {
+    forge i: stone = 0;
+    while (i < n) {
+        put8(buf, off + i, 97 + (i * 7) % 26);
+        i++;
+    }
+    put8(buf, off + n, 0);
+    fracture {
+        return addr(buf, off) as obsidian;
+    }
+    return null;
+}
+
+// devolve o texto de n bytes com valores dados (sem 0 final, o chamador poe)
+core main() {
+    // 1. strlen: tamanhos 0..40 em alinhamentos 0..7, texto e NUL em todos os lugares
+    forge erros: stone = 0;
+    forge total: stone = 0;
+    forge n: stone = 0;
+    while (n <= 40) {
+        forge off: stone = 0;
+        while (off < 8) {
+            forge buf: *stone = xen_alloc(128);
+            forge s: obsidian = monta(buf, off, n);
+            total++;
+            if (xen_strlen(s) != n) { erros++; }
+            xen_free(buf);
+            off++;
+        }
+        n++;
+    }
+    echo("strlen testes " + ofs_stone_to_obsidian(total) + " erros " + ofs_stone_to_obsidian(erros));
+    echo("strlen vazio " + ofs_stone_to_obsidian(xen_strlen("")));
+    echo("strlen 17 " + ofs_stone_to_obsidian(xen_strlen("abcdefghijklmnopq")));
+
+    // 2. strcmp com bytes > 127: [200,0] > [100,0] e [0] < [1,0]
+    forge a: *stone = xen_alloc(16);
+    forge b: *stone = xen_alloc(16);
+    put8(a, 0, 200);
+    put8(a, 1, 0);
+    put8(b, 0, 100);
+    put8(b, 1, 0);
+    fracture {
+        echo("strcmp 200>100 " + ofs_stone_to_obsidian(xen_strcmp(a as obsidian, b as obsidian) > 0));
+        echo("strcmp 100<200 " + ofs_stone_to_obsidian(xen_strcmp(b as obsidian, a as obsidian) < 0));
+    }
+    echo("strcmp igual " + ofs_stone_to_obsidian(xen_strcmp("abc", "abc")));
+    echo("strcmp prefixo " + ofs_stone_to_obsidian(xen_strcmp("ab", "abc") < 0));
+    echo("strcmp fim " + ofs_stone_to_obsidian(xen_strcmp("abd", "abc") > 0));
+    echo("strcmp vazio " + ofs_stone_to_obsidian(xen_strcmp("", "a") < 0));
+    echo("strncmp 3 " + ofs_stone_to_obsidian(xen_strncmp("abcx", "abcy", 3)));
+    echo("strncmp 4 " + ofs_stone_to_obsidian(xen_strncmp("abcx", "abcy", 4) < 0));
+    echo("strncmp 0 " + ofs_stone_to_obsidian(xen_strncmp("abc", "xyz", 0)));
+
+    // 3. strchr: achou, nao achou, 0 devolve o fim (buffer unico: as posicoes saem do mesmo bloco)
+    forge sb: *stone = xen_alloc(16);
+    put8(sb, 0, 97);
+    put8(sb, 1, 98);
+    put8(sb, 2, 99);
+    put8(sb, 3, 97);
+    put8(sb, 4, 98);
+    put8(sb, 5, 99);
+    put8(sb, 6, 0);
+    forge sbs: obsidian = txt(sb);
+    echo("strchr pos " + ofs_stone_to_obsidian(dist_o(xen_strchr(sbs, 99), sb)));
+    echo("strchr nao " + ofs_stone_to_obsidian(xen_strchr(sbs, 122) == null));
+    echo("strchr fim " + ofs_stone_to_obsidian(dist_o(xen_strchr(sbs, 0), sb)));
+    xen_free(sb);
+
+    // 4. strdup: copia independente, liberada com ofs_free (bloco da libc)
+    forge d: obsidian = xen_strdup("ola mundo");
+    echo("strdup " + d + " " + ofs_stone_to_obsidian(xen_strcmp(d, "ola mundo")));
+    free_o(d);
+    forge e: obsidian = xen_strdup("");
+    echo("strdup vazio " + ofs_stone_to_obsidian(ofs_str_len(e)));
+    free_o(e);
+    echo("fim");
+}

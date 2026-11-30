@@ -1,221 +1,223 @@
+claim rift
+
 attach {F:web_language_common.ofs}
 attach {F:fileio.ofs}
 
 extern vein getenv(name: obsidian) -> obsidian
 
 vein oes_property_name(name: obsidian) -> obsidian {
-    if (ofs_str_eq(name, "bg")) { return "background" }
-    if (ofs_str_eq(name, "fill")) { return "background" }
-    if (ofs_str_eq(name, "radius")) { return "border-radius" }
-    if (ofs_str_eq(name, "curve")) { return "border-radius" }
-    if (ofs_str_eq(name, "columns")) { return "grid-template-columns" }
-    if (ofs_str_eq(name, "grid-cols")) { return "grid-template-columns" }
-    if (ofs_str_eq(name, "rows")) { return "grid-template-rows" }
-    if (ofs_str_eq(name, "grid-rows")) { return "grid-template-rows" }
-    if (ofs_str_eq(name, "size")) { return "font-size" }
-    if (ofs_str_eq(name, "type-size")) { return "font-size" }
-    if (ofs_str_eq(name, "weight")) { return "font-weight" }
-    if (ofs_str_eq(name, "align")) { return "align-items" }
-    if (ofs_str_eq(name, "justify")) { return "justify-content" }
-    if (ofs_str_eq(name, "space")) { return "gap" }
-    if (ofs_str_eq(name, "edge")) { return "border" }
-    if (ofs_str_eq(name, "ink")) { return "color" }
-    if (ofs_str_eq(name, "flow")) { return "display" }
-    return name
+    if (ofs_str_eq(name, "bg")) { return "background"; }
+    if (ofs_str_eq(name, "fill")) { return "background"; }
+    if (ofs_str_eq(name, "radius")) { return "border-radius"; }
+    if (ofs_str_eq(name, "curve")) { return "border-radius"; }
+    if (ofs_str_eq(name, "columns")) { return "grid-template-columns"; }
+    if (ofs_str_eq(name, "grid-cols")) { return "grid-template-columns"; }
+    if (ofs_str_eq(name, "rows")) { return "grid-template-rows"; }
+    if (ofs_str_eq(name, "grid-rows")) { return "grid-template-rows"; }
+    if (ofs_str_eq(name, "size")) { return "font-size"; }
+    if (ofs_str_eq(name, "type-size")) { return "font-size"; }
+    if (ofs_str_eq(name, "weight")) { return "font-weight"; }
+    if (ofs_str_eq(name, "align")) { return "align-items"; }
+    if (ofs_str_eq(name, "justify")) { return "justify-content"; }
+    if (ofs_str_eq(name, "space")) { return "gap"; }
+    if (ofs_str_eq(name, "edge")) { return "border"; }
+    if (ofs_str_eq(name, "ink")) { return "color"; }
+    if (ofs_str_eq(name, "flow")) { return "display"; }
+    return name;
 }
 
 vein oes_has_colon(value: obsidian) -> bool {
-    forge i = 0
-    forge value_len = ofs_str_len(value)
+    forge i = 0;
+    forge value_len = ofs_str_len(value);
     while (i < value_len) {
-        if (ofs_str_char_at(value, i) == 58) { return true }
-        i++
+        if (ofs_str_char_at(value, i) == 58) { return true; }
+        i++;
     }
-    return false
+    return false;
 }
 
 vein oes_has_equals(value: obsidian) -> bool {
-    forge i = 0
-    forge value_len = ofs_str_len(value)
+    forge i = 0;
+    forge value_len = ofs_str_len(value);
     while (i < value_len) {
-        if (ofs_str_char_at(value, i) == 61) { return true }
-        i++
+        if (ofs_str_char_at(value, i) == 61) { return true; }
+        i++;
     }
-    return false
+    return false;
 }
 
 vein oes_colon_before_space(value: obsidian) -> bool {
-    forge i = 0
-    forge value_len = ofs_str_len(value)
+    forge i = 0;
+    forge value_len = ofs_str_len(value);
     while (i < value_len) {
-        forge c = ofs_str_char_at(value, i)
-        if (c == 58) { return true }
-        if (c == 32 || c == 9 || c == 34) { return false }
-        i++
+        forge c = ofs_str_char_at(value, i);
+        if (c == 58) { return true; }
+        if (c == 32 || c == 9 || c == 34) { return false; }
+        i++;
     }
-    return false
+    return false;
 }
 
 vein oes_before_char(value: obsidian, marker: stone) -> obsidian {
-    forge i = 0
-    forge value_len = ofs_str_len(value)
+    forge i = 0;
+    forge value_len = ofs_str_len(value);
     while (i < value_len) {
         if (ofs_str_char_at(value, i) == marker) {
-            return wl_trim(ofs_str_substr(value, 0, i))
+            return wl_trim(ofs_str_substr(value, 0, i));
         }
-        i++
+        i++;
     }
-    return wl_trim(value)
+    return wl_trim(value);
 }
 
 vein oes_after_char(value: obsidian, marker: stone) -> obsidian {
-    forge i = 0
-    forge value_len = ofs_str_len(value)
+    forge i = 0;
+    forge value_len = ofs_str_len(value);
     while (i < value_len) {
         if (ofs_str_char_at(value, i) == marker) {
-            return wl_trim(ofs_str_substr(value, i + 1, value_len - i - 1))
+            return wl_trim(ofs_str_substr(value, i + 1, value_len - i - 1));
         }
-        i++
+        i++;
     }
-    return ""
+    return "";
 }
 
 vein oes_unquoted_value(clean: obsidian) -> obsidian {
-    forge quoted = wl_quoted_at(clean, 0)
-    if (!ofs_str_eq(quoted, "")) { return quoted }
-    if (oes_has_equals(clean)) { return oes_after_char(clean, 61) }
-    if (oes_colon_before_space(clean)) { return oes_after_char(clean, 58) }
-    return wl_after_first_word(clean)
+    forge quoted = wl_quoted_at(clean, 0);
+    if (!ofs_str_eq(quoted, "")) { return quoted; }
+    if (oes_has_equals(clean)) { return oes_after_char(clean, 61); }
+    if (oes_colon_before_space(clean)) { return oes_after_char(clean, 58); }
+    return wl_after_first_word(clean);
 }
 
 vein oes_gem_name(clean: obsidian) -> obsidian {
-    forge rest = wl_after_first_word(clean)
-    if (oes_has_colon(rest)) { return oes_before_char(rest, 58) }
-    return wl_first_word(rest)
+    forge rest = wl_after_first_word(clean);
+    if (oes_has_colon(rest)) { return oes_before_char(rest, 58); }
+    return wl_first_word(rest);
 }
 
 vein oes_value(value: obsidian) -> obsidian {
-    forge out = wl_unescape(value)
-    forge result = ""
-    forge i = 0
-    forge out_len = ofs_str_len(out)
+    forge out = wl_unescape(value);
+    forge result = "";
+    forge i = 0;
+    forge out_len = ofs_str_len(out);
     while (i < out_len) {
         if (ofs_str_char_at(out, i) == 36) {
-            forge start = i + 1
-            i++
+            forge start = i + 1;
+            i++;
             while (i < out_len) {
-                forge c = ofs_str_char_at(out, i)
-                if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 95)) { break }
-                i++
+                forge c = ofs_str_char_at(out, i);
+                if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 95)) { break; }
+                i++;
             }
-            result = result + "var(--" + ofs_str_substr(out, start, i - start) + ")"
+            result = result + "var(--" + ofs_str_substr(out, start, i - start) + ")";
         } else {
-            result = result + ofs_str_substr(out, i, 1)
-            i++
+            result = result + ofs_str_substr(out, i, 1);
+            i++;
         }
     }
-    return result
+    return result;
 }
 
 vein oes_compile(source: obsidian) -> obsidian {
-    forge lines = wl_lines(source)
-    forge blocks: Array<obsidian> = []
-    forge indents: Array<stone> = []
-    forge out = "/* Generated by OES */"
-    forge i = 0
-    forge line_count = ofs_array_len(lines)
+    forge lines = wl_lines(source);
+    forge blocks: Array<obsidian> = [];
+    forge indents: Array<stone> = [];
+    forge out = "/* Generated by OES */";
+    forge i = 0;
+    forge line_count = ofs_array_len(lines);
     while (i < line_count) {
-        forge raw: obsidian = ofs_array_get(lines, i)
-        forge clean = wl_trim(raw)
-        forge indent = wl_indent(raw)
+        forge raw: obsidian = ofs_array_get(lines, i);
+        forge clean = wl_trim(raw);
+        forge indent = wl_indent(raw);
         if (ofs_str_eq(clean, "") || wl_starts_with(clean, "//")) {
-            i++
-            continue
+            i++;
+            continue;
         }
         while (ofs_array_len(blocks) > 0) {
-            forge last = ofs_array_len(blocks) - 1
-            forge open_indent: stone = ofs_array_get(indents, last)
-            if (open_indent < indent) { break }
-            out = out + "}"
-            ofs_array_pop(blocks)
-            ofs_array_pop(indents)
+            forge last = ofs_array_len(blocks) - 1;
+            forge open_indent: stone = ofs_array_get(indents, last);
+            if (open_indent < indent) { break; }
+            out = out + "}";
+            ofs_array_pop(blocks);
+            ofs_array_pop(indents);
         }
-        forge command = wl_first_word(clean)
-        forge content = oes_unquoted_value(clean)
+        forge command = wl_first_word(clean);
+        forge content = oes_unquoted_value(clean);
         if (oes_colon_before_space(clean) && !ofs_str_eq(command, "gem") && !ofs_str_eq(command, "token") && !ofs_str_eq(command, "tone")) {
-            command = oes_before_char(clean, 58)
+            command = oes_before_char(clean, 58);
         }
         if (ofs_str_eq(command, "raw") || ofs_str_eq(command, "css")) {
-            out = out + wl_unescape(content)
+            out = out + wl_unescape(content);
         } else if (ofs_str_eq(command, "token") || ofs_str_eq(command, "gem") || ofs_str_eq(command, "tone")) {
-            forge name = oes_gem_name(clean)
-            out = out + ":root{--" + name + ":" + oes_value(content) + ";}"
+            forge name = oes_gem_name(clean);
+            out = out + ":root{--" + name + ":" + oes_value(content) + ";}";
         } else if (ofs_str_eq(command, "media") || ofs_str_eq(command, "veil")) {
-            out = out + "@media " + content + "{"
-            ofs_array_push(blocks, "media")
-            ofs_array_push(indents, indent)
+            out = out + "@media " + content + "{";
+            ofs_array_push(blocks, "media");
+            ofs_array_push(indents, indent);
         } else if (ofs_str_eq(command, "supports") || ofs_str_eq(command, "guard")) {
-            out = out + "@supports " + content + "{"
-            ofs_array_push(blocks, "supports")
-            ofs_array_push(indents, indent)
+            out = out + "@supports " + content + "{";
+            ofs_array_push(blocks, "supports");
+            ofs_array_push(indents, indent);
         } else if (ofs_str_eq(command, "layer") || ofs_str_eq(command, "strata")) {
-            out = out + "@layer " + content + "{"
-            ofs_array_push(blocks, "layer")
-            ofs_array_push(indents, indent)
+            out = out + "@layer " + content + "{";
+            ofs_array_push(blocks, "layer");
+            ofs_array_push(indents, indent);
         } else if (ofs_str_eq(command, "keyframes") || ofs_str_eq(command, "motion") || ofs_str_eq(command, "pulse")) {
-            out = out + "@keyframes " + content + "{"
-            ofs_array_push(blocks, "keyframes")
-            ofs_array_push(indents, indent)
+            out = out + "@keyframes " + content + "{";
+            ofs_array_push(blocks, "keyframes");
+            ofs_array_push(indents, indent);
         } else if (ofs_str_eq(command, "from") || ofs_str_eq(command, "to") || ofs_str_eq(command, "rise") || ofs_str_eq(command, "rest") || wl_starts_with(command, "at")) {
-            forge step = command
-            if (ofs_str_eq(command, "rise")) { step = "from" }
-            if (ofs_str_eq(command, "rest")) { step = "to" }
+            forge step = command;
+            if (ofs_str_eq(command, "rise")) { step = "from"; }
+            if (ofs_str_eq(command, "rest")) { step = "to"; }
             if (wl_starts_with(command, "at")) {
-                step = ofs_str_substr(command, 2, ofs_str_len(command) - 2) + "%"
+                step = ofs_str_substr(command, 2, ofs_str_len(command) - 2) + "%";
             }
-            out = out + step + "{"
-            ofs_array_push(blocks, "frame")
-            ofs_array_push(indents, indent)
+            out = out + step + "{";
+            ofs_array_push(blocks, "frame");
+            ofs_array_push(indents, indent);
         } else if (ofs_str_eq(command, "paint")) {
-            out = out + wl_after_first_word(clean) + "{"
-            ofs_array_push(blocks, "selector")
-            ofs_array_push(indents, indent)
+            out = out + wl_after_first_word(clean) + "{";
+            ofs_array_push(blocks, "selector");
+            ofs_array_push(indents, indent);
         } else if (!ofs_str_eq(content, "")) {
-            out = out + oes_property_name(command) + ":" + oes_value(content) + ";"
+            out = out + oes_property_name(command) + ":" + oes_value(content) + ";";
         } else {
-            out = out + command + "{"
-            ofs_array_push(blocks, "selector")
-            ofs_array_push(indents, indent)
+            out = out + command + "{";
+            ofs_array_push(blocks, "selector");
+            ofs_array_push(indents, indent);
         }
-        i++
+        i++;
     }
     while (ofs_array_len(blocks) > 0) {
-        out = out + "}"
-        ofs_array_pop(blocks)
-        ofs_array_pop(indents)
+        out = out + "}";
+        ofs_array_pop(blocks);
+        ofs_array_pop(indents);
     }
-    return out
+    return out;
 }
 
 vein css_to_oes(source: obsidian) -> obsidian {
-    forge escaped = wl_replace(wl_replace(source, "\\", "\\\\"), "\"", "\\\"")
-    return "// Imported CSS. Raw CSS stays available during migration.\nraw \"" + escaped + "\"\n"
+    forge escaped = wl_replace(wl_replace(source, "\\", "\\\\"), "\"", "\\\"");
+    return "// Imported CSS. Raw CSS stays available during migration.\nraw \"" + escaped + "\"\n";
 }
 
 core main() {
-    forge input = getenv("OESC_INPUT")
-    forge output = getenv("OESC_OUTPUT")
-    forge direction = getenv("OESC_DIRECTION")
+    forge input = getenv("OESC_INPUT");
+    forge output = getenv("OESC_OUTPUT");
+    forge direction = getenv("OESC_DIRECTION");
     if (ofs_str_len(input) == 0) {
-        echo("oesc: set OESC_INPUT and OESC_OUTPUT")
-        return
+        echo("oesc: set OESC_INPUT and OESC_OUTPUT");
+        return;
     }
-    forge source = read_file(input)
-    forge result = oes_compile(source)
+    forge source = read_file(input);
+    forge result = oes_compile(source);
     if (ofs_str_eq(direction, "from-css")) {
-        result = css_to_oes(source)
+        result = css_to_oes(source);
     }
-    if (ofs_str_len(output) == 0) { output = "site.css" }
-    write_file(output, result)
-    echo("OES: " + output)
+    if (ofs_str_len(output) == 0) { output = "site.css"; }
+    write_file(output, result);
+    echo("OES: " + output);
 }

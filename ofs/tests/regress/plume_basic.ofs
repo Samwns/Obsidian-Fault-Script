@@ -1,0 +1,15 @@
+// plume(geode): cada plume roda numa thread (nativo) ou no join (ofs run).
+// O resultado so e lido depois do join, por isso a saida e igual nos dois modos.
+core main() {
+    forge base: stone = 10
+    forge r: Array<stone> = [0, 0, 0]
+    forge t0 = plume(geode () -> void { ofs_array_set(r, 0, base + 1) })
+    forge t1 = plume(geode () -> void { ofs_array_set(r, 1, base * 2) })
+    forge t2 = plume(geode () -> void { ofs_array_set(r, 2, base + 3) })
+    t0.join()
+    t1.join()
+    t2.join()
+    echo("r0=" + ofs_array_get(r, 0))
+    echo("r1=" + ofs_array_get(r, 1))
+    echo("r2=" + ofs_array_get(r, 2))
+}

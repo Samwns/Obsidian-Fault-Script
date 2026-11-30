@@ -1,0 +1,16 @@
+// A8 w2a: `match` sobre strata que nao cobre todas as variantes e nao tem `_`
+// e AVISO de compilacao (nao erro): o programa compila e roda.
+strata Estado {
+    Ligado,
+    Desligado,
+    Quebrado
+}
+
+core main() {
+    forge e = Ligado;
+    match (e) {
+        Ligado => { echo("on"); }
+        Desligado => { echo("off"); }
+    }
+    echo("fim");
+}

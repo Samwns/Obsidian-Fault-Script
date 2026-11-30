@@ -1,0 +1,45 @@
+// Teste diferencial do --nolibc: cada linha e um double (bits em i64 decimal); a saida e o
+// "%.15g" do runtime sem libc (_ofs_nl_g15). O run.sh compara com o da glibc (fmt_gen.c).
+claim rift
+
+extern vein getchar() -> stone
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein _nl_bits_f(b: stone) -> crystal
+extern vein _ofs_nl_g15(buf: obsidian, v: crystal) -> stone
+extern vein _ofs_nl_strtoll(s: obsidian, endptr: *stone, base: stone) -> stone
+
+
+// o laco le bytes da entrada e guarda numa linha fixa: so dentro de fracture (modo estrito)
+fracture vein grava_byte(linha: obsidian, n: stone, c: stone) -> void {
+    forge pb: *u8 = (linha as stone + n) as *u8;
+    *pb = c as u8;
+}
+
+fracture vein fecha_linha(linha: obsidian, n: stone) -> void {
+    forge pz: *u8 = (linha as stone + n) as *u8;
+    *pz = 0 as u8;
+}
+
+fracture vein como_texto(p: *stone) -> obsidian {
+    return p as obsidian;
+}
+
+core main() {
+    forge linha: obsidian = como_texto(ofs_alloc(256));
+    forge saida: obsidian = como_texto(ofs_alloc(64));
+    forge c = getchar();
+    while (c != -1) {
+        forge n: stone = 0;
+        while (c != -1 && c != 10) {
+            grava_byte(linha, n, c);
+            n = n + 1;
+            c = getchar();
+        }
+        fecha_linha(linha, n);
+        forge bits = _ofs_nl_strtoll(linha, null, 10);
+        forge x = _nl_bits_f(bits);
+        _ofs_nl_g15(saida, x);
+        echo(saida);
+        if (c == 10) { c = getchar(); }
+    }
+}

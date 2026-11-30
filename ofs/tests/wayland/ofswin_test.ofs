@@ -1,0 +1,25 @@
+// Teste do seletor ofswin: abre pela escolha automatica (sem OFS_WINDOW) e
+// imprime o backend. Com WAYLAND_DISPLAY definido, o esperado e "wayland".
+attach {F:../../stdlib/ofswin.ofs}
+
+core main() {
+    if (!ofswin.open("OFS selector test", 160, 120)) {
+        echo("ofswin_test: nenhum backend abriu");
+        return;
+    }
+    echo("backend=" + ofswin.backend());
+    forge cv = canvas.create(160, 120);
+    forge n = 0;
+    while (n < 5 && ofswin.is_open()) {
+        forge ev = ofswin.poll();
+        while (ev != 0) {
+            ev = ofswin.poll();
+        }
+        canvas.clear(cv, 0x202020 + n);
+        ofswin.present(cv);
+        ofswin.sleep_ms(16);
+        n++;
+    }
+    ofswin.close();
+    echo("frames_run=" + n);
+}

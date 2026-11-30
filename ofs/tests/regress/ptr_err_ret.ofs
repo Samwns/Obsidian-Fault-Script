@@ -1,0 +1,14 @@
+// F3: retorno *u8 onde a vein declara *stone (erro no modo estrito)
+vein dar(n: stone) -> *stone {
+    fracture {
+        forge a: *u8 = n as *u8;
+        return a;
+    }
+}
+
+core main() {
+    fracture {
+        forge p: *stone = dar(16);
+    }
+    echo("nao chega aqui");
+}

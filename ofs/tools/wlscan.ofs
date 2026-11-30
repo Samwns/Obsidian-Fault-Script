@@ -1,0 +1,510 @@
+// wlscan: gera ofs/stdlib/wl_xdg_shell.ofs a partir dos XML do protocolo Wayland.
+// Escrito em OFS (sem libxml e sem wayland-scanner em tempo de execucao).
+//
+// Variaveis de ambiente:
+//   WLSCAN_XDG    XML do xdg-shell (padrao: caminho do Qt6 instalado)
+//   WLSCAN_DECO   XML do xdg-decoration-unstable-v1 (padrao: idem)
+//   WLSCAN_OUT    arquivo .ofs de saida (padrao: ofs/stdlib/wl_xdg_shell.ofs)
+//
+// O que gera: para cada <interface>, um bloco de memoria crua com as structs C
+//   wl_interface (40 bytes: name, version+method_count, methods, event_count, events)
+//   wl_message   (24 bytes: name, signature, types)
+// e a funcao build(lib), que preenche tudo no startup (lib = dlopen do
+// libwayland-client, usada para achar as interfaces do core: wl_surface etc).
+// A assinatura de cada mensagem segue o wayland-scanner: prefixo "N" quando
+// since > 1, '?' antes de argumento allow-null, e uma letra por tipo.
+//
+// Verificacao: compare com `wayland-scanner private-code` (ver o teste em
+// ofs/tests/wayland/run.sh e o cabecalho do arquivo gerado).
+
+claim rift
+
+extern vein getenv(name: obsidian) -> obsidian
+extern vein fopen(path: obsidian, mode: obsidian) -> *stone
+extern vein fclose(f: *stone) -> i32
+extern vein fread(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
+extern vein fwrite(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
+extern vein fseek(f: *stone, offset: stone, whence: i32) -> i32
+extern vein ftell(f: *stone) -> stone
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
+extern vein ofs_stone_to_obsidian(v: stone) -> obsidian
+extern vein ofs_array_push(a: Array, value: stone) -> void
+extern vein ofs_array_get(a: Array, index: stone) -> stone
+extern vein ofs_array_set(a: Array, index: stone, value: stone) -> void
+extern vein ofs_array_len(a: Array) -> stone
+
+namespace wlscan {
+    // Texto de entrada (bytes) e tamanho
+    forge _src: stone = 0;
+    forge _len: stone = 0;
+    // Texto de saida (o modulo gerado)
+    forge _out: obsidian = "";
+
+    // Tabelas coletadas do XML. Strings sao guardadas como stone (ponteiro).
+    forge I_NAME: Array<stone> = [];
+    forge I_VER: Array<stone> = [];
+    forge M_IF: Array<stone> = [];
+    forge M_EV: Array<stone> = [];
+    forge M_NAME: Array<stone> = [];
+    forge M_SINCE: Array<stone> = [];
+    forge M_ARG0: Array<stone> = [];
+    forge A_TYPE: Array<stone> = [];
+    forge A_IFACE: Array<stone> = [];
+    forge A_NULL: Array<stone> = [];
+    // Layout (bytes dentro do bloco de memoria)
+    forge MOFF: Array<stone> = [];
+    forge TOFF: Array<stone> = [];
+    forge IMO: Array<stone> = [];
+    forge IEO: Array<stone> = [];
+    forge INR: Array<stone> = [];
+    forge INE: Array<stone> = [];
+    forge _total: stone = 0;
+
+    // ── Leitura de bytes e busca ─────────────────────────────────────────
+    vein _byte(i: stone) -> stone {
+        fracture {
+            forge p: *u8 = (_src + i) as *u8;
+            forge v: stone = 0;
+            fracture {
+                v = (*p) as stone;
+            }
+            return v;
+        }
+    }
+
+    vein _is_sp(c: stone) -> bool {
+        return c == 32 || c == 10 || c == 9 || c == 13;
+    }
+
+    vein _match(i: stone, lit: obsidian) -> bool {
+        forge n = ofs_str_len(lit);
+        if (i < 0 || i + n > _len) { return false; }
+        forge k = 0;
+        while (k < n) {
+            if (_byte(i + k) != ofs_str_char_at(lit, k)) { return false; }
+            k++;
+        }
+        return true;
+    }
+
+    // posicao do caractere c a partir de 'from' (ou _len se nao achar)
+    vein _find_char(from: stone, c: stone) -> stone {
+        forge i = from;
+        while (i < _len) {
+            if (_byte(i) == c) { return i; }
+            i++;
+        }
+        return _len;
+    }
+
+    // posicao do texto lit a partir de 'from' (ou _len se nao achar)
+    vein _find_lit(from: stone, lit: obsidian) -> stone {
+        forge i = from;
+        while (i < _len) {
+            if (_match(i, lit)) { return i; }
+            i++;
+        }
+        return _len;
+    }
+
+    // copia bytes [start, start+len) para uma string nova (terminada em 0)
+    vein _sub(start: stone, len: stone) -> obsidian {
+        fracture {
+            forge buf: *u8 = ofs_alloc(len + 1) as *u8;
+            forge base = buf as stone;
+            forge k = 0;
+            while (k < len) {
+                forge q: *u8 = (base + k) as *u8;
+                fracture {
+                    *q = _byte(start + k) as u8;
+                }
+                k++;
+            }
+            forge z: *u8 = (base + len) as *u8;
+            fracture {
+                *z = 0 as u8;
+            }
+            return base as obsidian;
+        }
+    }
+
+    vein _atoi(s: obsidian) -> stone {
+        forge n = ofs_str_len(s);
+        forge v = 0;
+        forge k = 0;
+        while (k < n) {
+            forge c = ofs_str_char_at(s, k);
+            if (c >= 48 && c <= 57) { v = v * 10 + (c - 48); }
+            k++;
+        }
+        return v;
+    }
+
+    // valor do atributo key="..." dentro de [s, e) do tag; "" se nao existir
+    vein _attr(s: stone, e: stone, key: obsidian) -> obsidian {
+        forge kn = ofs_str_len(key);
+        forge p = s;
+        while (p + kn + 2 <= e) {
+            if (_match(p, key) && _byte(p + kn) == 61 && _byte(p + kn + 1) == 34) {
+                if (p == s || _is_sp(_byte(p - 1))) {
+                    forge v0 = p + kn + 2;
+                    forge v1 = _find_char(v0, 34);
+                    return _sub(v0, v1 - v0);
+                }
+            }
+            p++;
+        }
+        return "";
+    }
+
+    // ── Leitura do XML (so tags; comentarios, <?xml e DOCTYPE sao pulados) ──
+    vein _tag(nm: obsidian, s: stone, e: stone) -> void {
+        if (ofs_str_eq(nm, "interface")) {
+            ofs_array_push(I_NAME, _attr(s, e, "name") as stone);
+            ofs_array_push(I_VER, _atoi(_attr(s, e, "version")));
+        } else if (ofs_str_eq(nm, "request") || ofs_str_eq(nm, "event")) {
+            ofs_array_push(M_IF, ofs_array_len(I_NAME) - 1);
+            if (ofs_str_eq(nm, "event")) {
+                ofs_array_push(M_EV, 1);
+            } else {
+                ofs_array_push(M_EV, 0);
+            }
+            ofs_array_push(M_NAME, _attr(s, e, "name") as stone);
+            forge since = _attr(s, e, "since");
+            if (ofs_str_len(since) == 0) {
+                ofs_array_push(M_SINCE, 1);
+            } else {
+                ofs_array_push(M_SINCE, _atoi(since));
+            }
+            ofs_array_push(M_ARG0, ofs_array_len(A_TYPE));
+        } else if (ofs_str_eq(nm, "arg")) {
+            ofs_array_push(A_TYPE, _attr(s, e, "type") as stone);
+            ofs_array_push(A_IFACE, _attr(s, e, "interface") as stone);
+            if (ofs_str_eq(_attr(s, e, "allow-null"), "true")) {
+                ofs_array_push(A_NULL, 1);
+            } else {
+                ofs_array_push(A_NULL, 0);
+            }
+        }
+    }
+
+    vein _parse(txt: obsidian) -> void {
+        _src = txt as stone;
+        _len = ofs_str_len(txt);
+        forge i = 0;
+        while (i < _len) {
+            if (_byte(i) != 60) {
+                i++;
+            } else if (_match(i, "<!--")) {
+                i = _find_lit(i, "-->") + 3;
+            } else if (_byte(i + 1) == 63 || _byte(i + 1) == 33 || _byte(i + 1) == 47) {
+                i = _find_char(i, 62) + 1;
+            } else {
+                forge e = _find_char(i, 62);
+                forge j = i + 1;
+                while (j < e && !_is_sp(_byte(j)) && _byte(j) != 47) {
+                    j++;
+                }
+                _tag(_sub(i + 1, j - i - 1), j, e);
+                i = e + 1;
+            }
+        }
+    }
+
+    // ── Layout ───────────────────────────────────────────────────────────
+    vein _ni() -> stone { return ofs_array_len(I_NAME); }
+    vein _nm() -> stone { return ofs_array_len(M_IF); }
+    vein _na() -> stone { return ofs_array_len(A_TYPE); }
+
+    vein _nargs(k: stone) -> stone {
+        forge nxt = _na();
+        if (k + 1 < _nm()) { nxt = ofs_array_get(M_ARG0, k + 1); }
+        return nxt - ofs_array_get(M_ARG0, k);
+    }
+
+    // interface de nome n (indice) ou -1
+    vein _iface_index(n: obsidian) -> stone {
+        forge i = 0;
+        while (i < _ni()) {
+            if (ofs_str_eq(ofs_array_get(I_NAME, i) as obsidian, n)) { return i; }
+            i++;
+        }
+        return -1;
+    }
+
+    // offsets: interfaces [0, 40*ni), depois mensagens (24 bytes), depois tipos (8 bytes)
+    vein _layout() -> void {
+        forge ni = _ni();
+        forge nm = _nm();
+        forge k = 0;
+        while (k < nm) {
+            ofs_array_push(MOFF, 0);
+            ofs_array_push(TOFF, 0);
+            k++;
+        }
+        forge run = 40 * ni;
+        forge i = 0;
+        while (i < ni) {
+            ofs_array_push(IMO, run);
+            forge nr = 0;
+            k = 0;
+            while (k < nm) {
+                if (ofs_array_get(M_IF, k) == i && ofs_array_get(M_EV, k) == 0) {
+                    ofs_array_set(MOFF, k, run);
+                    run += 24;
+                    nr++;
+                }
+                k++;
+            }
+            ofs_array_push(INR, nr);
+            ofs_array_push(IEO, run);
+            forge ne = 0;
+            k = 0;
+            while (k < nm) {
+                if (ofs_array_get(M_IF, k) == i && ofs_array_get(M_EV, k) == 1) {
+                    ofs_array_set(MOFF, k, run);
+                    run += 24;
+                    ne++;
+                }
+                k++;
+            }
+            ofs_array_push(INE, ne);
+            i++;
+        }
+        k = 0;
+        while (k < nm) {
+            forge na = _nargs(k);
+            if (na > 0) {
+                ofs_array_set(TOFF, k, run);
+                run += 8 * na;
+            }
+            k++;
+        }
+        _total = run;
+    }
+
+    // ── Emissao do modulo ────────────────────────────────────────────────
+    vein _o(s: obsidian) -> void {
+        _out = _out + s;
+    }
+
+    vein _n(v: stone) -> void {
+        _out = _out + ofs_stone_to_obsidian(v);
+    }
+
+    // assinatura do wl_message (como o wayland-scanner)
+    vein _sig(k: stone) -> obsidian {
+        forge since = ofs_array_get(M_SINCE, k);
+        forge s: obsidian = "";
+        if (since > 1) { s = ofs_stone_to_obsidian(since); }
+        forge a0 = ofs_array_get(M_ARG0, k);
+        forge na = _nargs(k);
+        forge j = 0;
+        while (j < na) {
+            forge t = ofs_array_get(A_TYPE, a0 + j) as obsidian;
+            if (ofs_array_get(A_NULL, a0 + j) == 1) { s = s + "?"; }
+            if (ofs_str_eq(t, "int")) { s = s + "i"; }
+            else if (ofs_str_eq(t, "uint")) { s = s + "u"; }
+            else if (ofs_str_eq(t, "fixed")) { s = s + "f"; }
+            else if (ofs_str_eq(t, "string")) { s = s + "s"; }
+            else if (ofs_str_eq(t, "object")) { s = s + "o"; }
+            else if (ofs_str_eq(t, "new_id")) { s = s + "n"; }
+            else if (ofs_str_eq(t, "array")) { s = s + "a"; }
+            else if (ofs_str_eq(t, "fd")) { s = s + "h"; }
+            j++;
+        }
+        return s;
+    }
+
+    // linha que escreve uma palavra de 64 bits no endereco b + off
+    vein _wr(off: stone, v: obsidian) -> void {
+        _o("        _w(b + " + ofs_stone_to_obsidian(off) + ", " + v + ");\n");
+    }
+
+    // escreve um ponteiro de interface do core (lib) ou local
+    vein _wr_iface_ref(off: stone, name: obsidian) -> void {
+        forge idx = _iface_index(name);
+        if (idx >= 0) {
+            _wr(off, "b + " + ofs_stone_to_obsidian(40 * idx));
+        } else {
+            _o("        x = dlsym(lib, \"" + name + "_interface\");\n");
+            _o("        if (x == 0) { return false; }\n");
+            _wr(off, "x");
+        }
+    }
+
+    vein _emit_header(xdg: obsidian, deco: obsidian) -> void {
+        _o("// Gerado por ofs/tools/wlscan.ofs. NAO EDITE A MAO: rode o wlscan de novo.\n");
+        _o("// Fontes: " + xdg + " e " + deco + "\n");
+        _o("// Tabelas wl_interface / wl_message em memoria crua (layout C de 64 bits).\n");
+        _o("// Uso: wl_xdg_shell.build(lib) com lib = dlopen(\"libwayland-client.so.0\"), uma vez.\n\n");
+        _o("claim rift, abyss\n\n");
+        _o("extern vein ofs_alloc(size: stone) -> *stone\n");
+        _o("extern vein ofs_str_len(s: obsidian) -> stone\n");
+        _o("extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone\n");
+        _o("// dlsym vem do xenolith (dlfcn.h); os wl_* sao lidos por dlsym em build()\n");
+        _o("attach {xenolith:dlfcn.h}\n\n");
+        _o("namespace wl_xdg_shell {\n");
+        _o("    forge _ready: bool = false;\n");
+        forge i = 0;
+        while (i < _ni()) {
+            _o("    forge _if_" + ofs_array_get(I_NAME, i) as obsidian + ": stone = 0;\n");
+            i++;
+        }
+        _o("\n");
+        _o("    vein _w(addr: stone, v: stone) -> void {\n");
+        _o("        fracture {\n");
+        _o("            forge p: *stone = addr as *stone;\n");
+        _o("            fracture {\n");
+        _o("                *p = v;\n");
+        _o("            }\n");
+        _o("        }\n");
+        _o("    }\n\n");
+        _o("    // copia a string C (terminada em 0) para memoria nova\n");
+        _o("    vein _cstr(s: obsidian) -> stone {\n");
+        _o("        forge n = ofs_str_len(s);\n");
+        _o("        fracture {\n");
+        _o("            forge buf: *u8 = ofs_alloc(n + 1) as *u8;\n");
+        _o("            forge base = buf as stone;\n");
+        _o("            forge k = 0;\n");
+        _o("            while (k < n) {\n");
+        _o("                forge q: *u8 = (base + k) as *u8;\n");
+        _o("                fracture {\n");
+        _o("                    *q = ofs_str_char_at(s, k) as u8;\n");
+        _o("                }\n");
+        _o("                k++;\n");
+        _o("            }\n");
+        _o("            forge z: *u8 = (base + n) as *u8;\n");
+        _o("            fracture {\n");
+        _o("                *z = 0 as u8;\n");
+        _o("            }\n");
+        _o("            return base;\n");
+        _o("        }\n");
+        _o("    }\n\n");
+    }
+
+    vein _emit_build() -> void {
+        forge ni = _ni();
+        forge nm = _nm();
+        _o("    // Monta as tabelas. lib: dlopen do libwayland-client (interfaces do core).\n");
+        _o("    abyss vein build(lib: stone) -> bool {\n");
+        _o("        if (_ready) { return true; }\n");
+        _o("        forge mem: *stone = ofs_alloc(" + ofs_stone_to_obsidian(_total) + ");\n");
+        _o("        forge b: stone = mem as stone;\n");
+        _o("        forge x: stone = 0;\n");
+        forge i = 0;
+        while (i < ni) {
+            _o("        _if_" + ofs_array_get(I_NAME, i) as obsidian + " = b + " + ofs_stone_to_obsidian(40 * i) + ";\n");
+            i++;
+        }
+        i = 0;
+        while (i < ni) {
+            forge off = 40 * i;
+            forge nr = ofs_array_get(INR, i);
+            forge ne = ofs_array_get(INE, i);
+            _o("\n        // interface " + ofs_array_get(I_NAME, i) as obsidian + "\n");
+            _wr(off, "_cstr(\"" + ofs_array_get(I_NAME, i) as obsidian + "\")");
+            _wr(off + 8, ofs_stone_to_obsidian(ofs_array_get(I_VER, i)) + " + " + ofs_stone_to_obsidian(nr) + " * 4294967296");
+            if (nr > 0) { _wr(off + 16, "b + " + ofs_stone_to_obsidian(ofs_array_get(IMO, i))); } else { _wr(off + 16, "0"); }
+            _wr(off + 24, ofs_stone_to_obsidian(ne));
+            if (ne > 0) { _wr(off + 32, "b + " + ofs_stone_to_obsidian(ofs_array_get(IEO, i))); } else { _wr(off + 32, "0"); }
+            // mensagens: requests, depois events
+            forge k = 0;
+            while (k < nm) {
+                if (ofs_array_get(M_IF, k) == i) {
+                    forge moff = ofs_array_get(MOFF, k);
+                    forge a0 = ofs_array_get(M_ARG0, k);
+                    forge na = _nargs(k);
+                    _wr(moff, "_cstr(\"" + ofs_array_get(M_NAME, k) as obsidian + "\")");
+                    _wr(moff + 8, "_cstr(\"" + _sig(k) + "\")");
+                    if (na > 0) { _wr(moff + 16, "b + " + ofs_stone_to_obsidian(ofs_array_get(TOFF, k))); } else { _wr(moff + 16, "0"); }
+                    forge j = 0;
+                    while (j < na) {
+                        forge t = ofs_array_get(A_TYPE, a0 + j) as obsidian;
+                        forge toff = ofs_array_get(TOFF, k) + 8 * j;
+                        forge tgt = ofs_array_get(A_IFACE, a0 + j) as obsidian;
+                        if (ofs_str_len(tgt) > 0 && (ofs_str_eq(t, "object") || ofs_str_eq(t, "new_id"))) {
+                            _wr_iface_ref(toff, tgt);
+                        } else {
+                            _wr(toff, "0");
+                        }
+                        j++;
+                    }
+                }
+                k++;
+            }
+            i++;
+        }
+        _o("\n        _ready = true;\n");
+        _o("        return true;\n");
+        _o("    }\n\n");
+        // getters
+        i = 0;
+        while (i < ni) {
+            _o("    vein interface_" + ofs_array_get(I_NAME, i) as obsidian + "() -> stone {\n");
+            _o("        return _if_" + ofs_array_get(I_NAME, i) as obsidian + ";\n");
+            _o("    }\n\n");
+            i++;
+        }
+        _o("}\n");
+    }
+
+    vein _write(path: obsidian) -> bool {
+        forge f = fopen(path, "wb");
+        if (f == null) { return false; }
+        forge len = ofs_str_len(_out);
+        fwrite(_out, 1, len, f);
+        fclose(f);
+        return true;
+    }
+
+    vein _read(path: obsidian) -> obsidian {
+        forge f = fopen(path, "rb");
+        if (f == null) { return ""; }
+        fseek(f, 0, 2);
+        forge sz = ftell(f);
+        fseek(f, 0, 0);
+        fracture {
+            forge raw: *u8 = ofs_alloc(sz + 1) as *u8;
+            forge base = raw as stone;
+            fread(base as obsidian, 1, sz, f);
+            fclose(f);
+            // termina em 0 (ofs_alloc nao zera)
+            forge z: *u8 = (base + sz) as *u8;
+            *z = 0 as u8;
+            return base as obsidian;
+        }
+    }
+}
+
+core main() {
+    forge xdg_path = getenv("WLSCAN_XDG");
+    if (xdg_path == null) { xdg_path = "/usr/share/qt6/wayland/protocols/xdg-shell/xdg-shell.xml"; }
+    forge deco_path = getenv("WLSCAN_DECO");
+    if (deco_path == null) { deco_path = "/usr/share/qt6/wayland/protocols/xdg-decoration/xdg-decoration-unstable-v1.xml"; }
+    forge out_path = getenv("WLSCAN_OUT");
+    if (out_path == null) { out_path = "ofs/stdlib/wl_xdg_shell.ofs"; }
+
+    forge txt = wlscan._read(xdg_path);
+    if (ofs_str_len(txt) == 0) {
+        echo("[wlscan] nao consegui ler " + xdg_path);
+        return;
+    }
+    wlscan._parse(txt);
+    forge txt2 = wlscan._read(deco_path);
+    if (ofs_str_len(txt2) > 0) {
+        wlscan._parse(txt2);
+    }
+    wlscan._layout();
+    wlscan._emit_header(xdg_path, deco_path);
+    wlscan._emit_build();
+    if (!wlscan._write(out_path)) {
+        echo("[wlscan] nao consegui gravar " + out_path);
+        return;
+    }
+    echo("[wlscan] interfaces: " + ofs_stone_to_obsidian(wlscan._ni()) + ", mensagens: " + ofs_stone_to_obsidian(wlscan._nm()) + ", argumentos: " + ofs_stone_to_obsidian(wlscan._na()));
+    echo("[wlscan] gerado: " + out_path);
+}

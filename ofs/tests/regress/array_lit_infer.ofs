@@ -2,20 +2,20 @@
 // ofs_array_get concatenado em texto virava numero/endereco)
 namespace m {
     vein varre(src: obsidian) -> stone {
-        forge names = ["ps1", "ps0"]
-        forge i = 0
+        forge names = ["ps1", "ps0"];
+        forge i = 0;
         while (i < 2) {
-            echo(src + "/" + ofs_array_get(names, i))
-            echo(src + "/" + names[i])
-            i++
+            echo(src + "/" + ofs_array_get(names, i));
+            echo(src + "/" + names[i]);
+            i++;
         }
-        return ofs_array_len(names)
+        return ofs_array_len(names);
     }
 }
 core main() {
-    echo(m.varre("/x"))
-    forge nums = [10, 20, 30]
-    echo(ofs_array_get(nums, 2) + 1)
-    forge fs = [1.5, 2.5]
-    echo(ofs_array_get(fs, 1) * 2.0)
+    echo(m.varre("/x"));
+    forge nums = [10, 20, 30];
+    echo(ofs_array_get(nums, 2) + 1);
+    forge fs = [1.5, 2.5];
+    echo(ofs_array_get(fs, 1) * 2.0);
 }

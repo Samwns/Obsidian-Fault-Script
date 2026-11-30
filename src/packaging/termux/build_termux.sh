@@ -38,7 +38,7 @@ if [ -z "$HOST" ]; then
   # com -opaque-pointers; do 15 em diante e o padrao.
   HC_FLAGS=()
   "$hc" --version 2>/dev/null | grep -Eq 'version 14\.|clang-1400\.' && HC_FLAGS=(-mllvm -opaque-pointers)
-  "$hc" "${HC_FLAGS[@]}" -Wno-override-module -c "$REPO/ofs/dist/magma.ll" -o "$W/magma-host.o"
+  "$hc" "${HC_FLAGS[@]}" -Wno-override-module -O2 -c "$REPO/ofs/dist/magma.ll" -o "$W/magma-host.o"
   "$hc" "${HC_FLAGS[@]}" -Wno-override-module -Wl,--allow-multiple-definition -no-pie -O2 "$REPO/ofs/dist/ofscc.ll" "$W/magma-host.o" -lm -o "$W/ofscc0"
   OFS_RUNTIME="$W/magma-host.o" OFSCC_INPUT="$REPO/ofs/ofscc/ofscc.ofs" OFSCC_MODE=ir OFSCC_C_OUT="$W/ofscc1.ll" "$W/ofscc0" >"$W/s1.log" 2>&1 \
     || { tail -20 "$W/s1.log" >&2; die "falha ao compilar o ofscc do fonte"; }

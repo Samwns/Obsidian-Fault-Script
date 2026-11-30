@@ -1,0 +1,19 @@
+// Item 1 do F3: inteiro (literal, negativo ou expressao: sempre i64 no
+// llvmgen) passado a parametro de extern estreito (u16, i32) sai coagido ao
+// tipo declarado (trunc), no nativo e no ofs run. Antes, o IR chamava a extern
+// com i64 contra `declare ... (i16)`: a ABI do argumento ficava errada.
+claim rift
+
+rift vein htons(a: u16) -> u16 bind "htons" abi c
+rift vein abs(a: i32) -> i32 bind "abs" abi c
+
+vein main() -> void {
+    echo(htons(4660));
+    forge x: stone = 4660;
+    echo(htons(x));
+    echo(htons(70000));
+    echo(abs(-7));
+    forge k: stone = -9;
+    echo(abs(k));
+    echo(abs(3 + 4));
+}

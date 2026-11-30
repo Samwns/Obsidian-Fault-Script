@@ -1,0 +1,29 @@
+// Exemplo gpu (fase G1): um triangulo colorido.
+//   Com DISPLAY: abre uma janela (fecha pelo X). Sem tela: roda 1 quadro headless
+//   e imprime a cor de um pixel do triangulo (checksum de teste).
+//   OFS_GPU=cpu forca o desenho por CPU (canvas).
+
+attach {gpu}
+
+core main() {
+    forge g = gpu.open("triangulo", 640, 480);
+    if (!gpu.ok(g)) {
+        echo("gpu: sem backend: " + gpu.crack());
+        return;
+    }
+    echo("backend=" + gpu.backend(g));
+    forge quadros = 0;
+    while (gpu.frame_begin(g)) {
+        gpu.clear(g, 1059360);
+        gpu.triangle(g, 320.0, 60.0, 560.0, 420.0, 80.0, 420.0, 16711680);
+        gpu.frame_end(g);
+        quadros = quadros + 1;
+        if (!gpu.is_window(g)) {
+            if (quadros == 1) {
+                echo("pixel=" + ofs_stone_to_obsidian(canvas.get_pixel(gpu.read_pixels(g), 320, 300)));
+            }
+            break;
+        }
+    }
+    gpu.close(g);
+}

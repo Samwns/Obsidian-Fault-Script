@@ -1,0 +1,78 @@
+// Nomes tematicos dos tipos (os antigos continuam valendo): ingot = stone,
+// flux = f32, molten = bool, glyph = u8, rune = obsidian, dull = void.
+// Misturados com os antigos em declaracao, parametro, retorno, campo, `as`,
+// Array<T>, tipo de funcao, extern e mineral; mesma saida nos dois modos.
+claim rift
+
+extern vein labs(v: ingot) -> ingot;
+
+mineral Positivo = ingot grain value > 0;
+
+monolith Heroi {
+    nome: rune
+    vida: ingot
+    escala: flux
+    altura: crystal
+    vivo: molten
+    inicial: glyph
+}
+
+vein dobro(x: ingot) -> stone {
+    return x * 2;
+}
+
+vein saudar(n: rune) -> obsidian {
+    return "oi " + n;
+}
+
+vein ativo(h: Heroi) -> molten {
+    return h.vivo;
+}
+
+vein nada() -> dull {
+    echo("dull");
+}
+
+vein aplicar(f: vein(ingot) -> ingot, v: stone) -> ingot {
+    return f(v);
+}
+
+core main() {
+    fog vida: ingot = 100;
+    fog escala: flux = 0.5 as flux;
+    fog altura: crystal = 1.75;
+    fog vivo: molten = true;
+    fog letra: glyph = 65 as glyph;
+    fog nome: rune = "Samuel";
+    echo(vida);
+    echo(escala as crystal);
+    echo(altura);
+    echo(vivo);
+    echo(letra as ingot);
+    echo(nome);
+    echo(dobro(21));
+    echo(saudar(nome));
+    nada();
+    fog h: Heroi;
+    h.nome = "Ana";
+    h.vida = 7;
+    h.escala = 2.0 as flux;
+    h.altura = 1.6;
+    h.vivo = false;
+    h.inicial = 97 as glyph;
+    echo(h.nome);
+    echo(h.vida + 1);
+    echo(h.escala as crystal);
+    echo(ativo(h));
+    echo(h.inicial as stone);
+    fog lista: Array<rune> = ["a", "b"];
+    echo(ofs_array_len(lista));
+    echo(lista[1]);
+    fog numeros: Array<ingot> = [3, 4];
+    echo(numeros[0] + numeros[1]);
+    echo(aplicar(dobro, 5));
+    echo(labs(0 - 9));
+    fog p: Positivo = 5;
+    echo(p);
+    echo(3.9 as ingot);
+}

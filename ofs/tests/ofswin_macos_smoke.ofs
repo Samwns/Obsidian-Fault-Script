@@ -1,0 +1,35 @@
+// Smoke da variante macOS do ofswin (job test-macos-cocoa do CI, headless).
+// `attach {ofswin}` escolhe ofswin_macos.ofs quando OFSCC_TARGET e apple (o job
+// define o triple): so o backend cocoa, sem x11win/wlwin.
+attach {ofswin}
+attach {F:../stdlib/canvas.ofs}
+
+core main() {
+    if (!ofswin.open("OFS ofswin smoke", 64, 48)) {
+        echo("FAIL open: ofswin nao abriu a janela");
+        exit(1);
+    }
+    if (ofswin.backend() != "cocoa") {
+        echo("FAIL backend: " + ofswin.backend());
+        exit(1);
+    }
+    echo("OK open backend=cocoa");
+    forge cv = canvas.create(64, 48);
+    canvas.clear(cv, 4294901760);
+    ofswin.present(cv);
+    forge n = 0;
+    while (n < 20) {
+        forge ev = ofswin.poll();
+        while (ev != 0) { ev = ofswin.poll(); }
+        ofswin.present(cv);
+        ofswin.sleep_ms(5);
+        n = n + 1;
+    }
+    ofswin.close();
+    if (ofswin.is_open()) {
+        echo("FAIL close: a janela continua aberta");
+        exit(1);
+    }
+    echo("OK close");
+    echo("ofswin smoke complete");
+}

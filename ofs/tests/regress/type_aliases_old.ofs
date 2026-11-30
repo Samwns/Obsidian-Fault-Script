@@ -1,0 +1,79 @@
+// (versao so com os nomes antigos de type_aliases.ofs: o IR tem de ser igual)
+// Nomes tematicos dos tipos (os antigos continuam valendo): stone = stone,
+// flux = f32, bool = bool, u8 = u8, obsidian = obsidian, void = void.
+// Misturados com os antigos em declaracao, parametro, retorno, campo, `as`,
+// Array<T>, tipo de funcao, extern e mineral; mesma saida nos dois modos.
+claim rift
+
+extern vein labs(v: stone) -> stone;
+
+mineral Positivo = stone grain value > 0;
+
+monolith Heroi {
+    nome: obsidian
+    vida: stone
+    escala: f32
+    altura: crystal
+    vivo: bool
+    inicial: u8
+}
+
+vein dobro(x: stone) -> stone {
+    return x * 2;
+}
+
+vein saudar(n: obsidian) -> obsidian {
+    return "oi " + n;
+}
+
+vein ativo(h: Heroi) -> bool {
+    return h.vivo;
+}
+
+vein nada() -> void {
+    echo("dull");
+}
+
+vein aplicar(f: vein(stone) -> stone, v: stone) -> stone {
+    return f(v);
+}
+
+core main() {
+    fog vida: stone = 100;
+    fog escala: f32 = 0.5 as f32;
+    fog altura: crystal = 1.75;
+    fog vivo: bool = true;
+    fog letra: u8 = 65 as u8;
+    fog nome: obsidian = "Samuel";
+    echo(vida);
+    echo(escala as crystal);
+    echo(altura);
+    echo(vivo);
+    echo(letra as stone);
+    echo(nome);
+    echo(dobro(21));
+    echo(saudar(nome));
+    nada();
+    fog h: Heroi;
+    h.nome = "Ana";
+    h.vida = 7;
+    h.escala = 2.0 as f32;
+    h.altura = 1.6;
+    h.vivo = false;
+    h.inicial = 97 as u8;
+    echo(h.nome);
+    echo(h.vida + 1);
+    echo(h.escala as crystal);
+    echo(ativo(h));
+    echo(h.inicial as stone);
+    fog lista: Array<obsidian> = ["a", "b"];
+    echo(ofs_array_len(lista));
+    echo(lista[1]);
+    fog numeros: Array<stone> = [3, 4];
+    echo(numeros[0] + numeros[1]);
+    echo(aplicar(dobro, 5));
+    echo(labs(0 - 9));
+    fog p: Positivo = 5;
+    echo(p);
+    echo(3.9 as stone);
+}

@@ -1,0 +1,8 @@
+//! claim rift
+// o mesmo simbolo C (labs) com assinaturas diferentes: erro apontando as duas
+extern vein labs(n: stone) -> stone
+extern vein labs(n: i32) -> stone
+
+core main() {
+    echo(labs(0 - 7));
+}

@@ -1,0 +1,121 @@
+// Faixa nao negativa (OFSCC_RANGE): `%` e `/` por divisor >= 1 so viram
+// urem/udiv quando o dividendo e provadamente >= 0. Cada caso de borda abaixo
+// tem que dar o mesmo resultado que o interpretador (srem/sdiv com sinal).
+
+vein resto_param(p: stone) -> stone {
+    return p % 5
+}
+
+core main() {
+    // 1. contador `while (i < K)` com acumulador `s = (s + i*i) % C`: urem
+    forge s: stone = 0
+    forge i: stone = 0
+    while (i < 3000) {
+        s = (s + i * i) % 1000000007
+        i += 1
+    }
+    echo(s)
+
+    // 2. contador que comeca negativo: srem (i % 3 vale -2 em i = -5)
+    forge j: stone = -5
+    while (j < 3) {
+        echo(j % 3)
+        echo(j / 2)
+        j += 1
+    }
+
+    // 3. decremento: nunca e contador, o `%` sobre ele e srem
+    forge d: stone = 10
+    while (d > -10) {
+        echo(d % 7)
+        d -= 4
+    }
+
+    // 4. produto que estoura (4e9 * 4e9 > 2^63): a conta nao tem limite provado
+    forge x: stone = 4000000000
+    echo((x * x) % 7)
+    echo((x * x) / 7)
+
+    // 5. acumulador que recebe valor negativo: srem
+    forge a: stone = 7
+    a = 0 - 3
+    echo(a % 4)
+    forge b: stone = 0
+    b = (b + 5) % 9
+    b = (b + 5) % 9
+    echo(b % 4)
+
+    // 6. contador alterado no corpo (dois escritos por volta): srem
+    forge k: stone = 0
+    while (k < 10) {
+        k = k + 3
+        k += 1
+        echo(k % 4)
+    }
+
+    // 7. nome sombreado (declarado duas vezes): srem no `%` da variavel interna
+    forge t: stone = 5
+    if (t > 0) {
+        forge t: stone = -7
+        echo(t % 3)
+    }
+    echo(t % 3)
+
+    // 8. INT_MIN / -1 e INT_MIN % -1 (guarda de -1 continua valendo)
+    forge m: stone = 0 - 9223372036854775807 - 1
+    echo(m / -1)
+    echo(m % -1)
+
+    // 9. parametro: nunca e nao negativo provado
+    echo(resto_param(0 - 7))
+    echo(resto_param(12))
+
+    // 10. `%=` e `/=` em variavel limitada (urem/udiv) e em variavel negativa
+    forge q: stone = 1000
+    q %= 7
+    q /= 2
+    echo(q)
+    forge r: stone = 0 - 1000
+    r %= 7
+    r /= 3
+    echo(r)
+
+    // 11. `for` com passo `q++` (contador de cycle): urem; const como divisor
+    const dv = 11
+    forge acc: stone = 0
+    cycle (forge p: stone = 0; p < 50; p++) {
+        acc = (acc + p * 3) % dv
+    }
+    echo(acc)
+
+    // 12. contador com `break` antes do limite e `continue` (o passo nao roda)
+    forge c: stone = 0
+    forge seen: stone = 0
+    while (c < 100) {
+        c += 1
+        if (c % 2 == 0) { continue }
+        seen = seen + c % 10
+        if (c > 20) { break }
+    }
+    echo(seen)
+    echo(c)
+
+    // 13. contador `v` (topo do corpo) dentro de um laco; `u` so cresce dentro do
+    // laco interno, nao e contador do externo: srem nos dois
+    forge u: stone = 0
+    forge v: stone = 0
+    while (u < 3) {
+        v = 0
+        while (v < 2) {
+            u += 1
+            v += 1
+        }
+        echo(u % 2)
+    }
+
+    // 14. escrita no corpo de um `cycle`: o passo nao basta, z fica de fora
+    cycle (forge z: stone = 0; z < 4; z++) {
+        z = z + 1
+        echo(z % 3)
+    }
+}

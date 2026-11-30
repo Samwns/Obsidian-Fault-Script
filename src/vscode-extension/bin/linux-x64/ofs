@@ -3,21 +3,78 @@ set -euo pipefail
 
 OFS_VERSION="__OFS_VERSION__"
 case "$OFS_VERSION" in
-  __*__) OFS_VERSION="1.0.169" ;;
+  __*__) OFS_VERSION="3.0.0" ;;
 esac
 OFS_REPO="Samwns/Obsidian-Fault-Script"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-OFSCC="${OFSCC:-$ROOT/ofscc}"
-RUNTIME="${OFS_RUNTIME:-}"
-if [ -z "$RUNTIME" ]; then
-  for runtime_candidate in "$ROOT/magma.o" "$ROOT/libofs_runtime.a" "$HOME/.local/lib/ofs/magma.o" "$HOME/.local/lib/ofs/libofs_runtime.a" \
-    "/usr/local/lib/ofs/magma.o" "/usr/local/lib/ofs/libofs_runtime.a" "/usr/lib/ofs/magma.o" "/usr/lib/ofs/libofs_runtime.a"; do
-    if [ -f "$runtime_candidate" ]; then
-      RUNTIME="$runtime_candidate"
-      break
-    fi
-  done
+
+# Termux (Android, aarch64): instalacao em $PREFIX/lib/ofs, alvo nativo aarch64-android.
+IS_TERMUX=false
+TERMUX_LIB=""
+if [ -n "${TERMUX_VERSION:-}" ] || case "${PREFIX:-}" in /data/data/com.termux*) true ;; *) false ;; esac; then
+  IS_TERMUX=true
+  TERMUX_LIB="${PREFIX:-/data/data/com.termux/files/usr}/lib/ofs"
+  export OFSCC_TARGET="${OFSCC_TARGET:-aarch64-unknown-linux-android}"
 fi
+
+# Resolucao de compilador, runtime e stdlib: sempre do MESMO conjunto.
+# Prioridade: (1) variaveis explicitas OFSCC / OFS_RUNTIME / OFS_STDLIB(_PATH);
+# (2) checkout do repositorio (ofs/dist/ofscc + ofs/dist/magma.o + ofs/stdlib);
+# (3) instalacao ao lado do wrapper (pacote) e Termux $PREFIX/lib/ofs;
+# (4) ~/.local/lib/ofs, /usr/local, /usr/lib/ofs (cada um como conjunto unico).
+# Uma variavel explicita vale so para o seu item; os demais vem do primeiro conjunto completo.
+OFS_SRC_FROM=""
+_set_runtime_in() { # dir -> imprime o runtime desse dir
+  local d="$1" r
+  # pacote macOS: ofscc em <prefix>/bin e runtime em <prefix>/lib/ofs
+  for r in "$d/magma.o" "$d/libofs_runtime.a" "$d/../lib/ofs/magma.o"; do [ -f "$r" ] && { printf '%s' "$r"; return 0; }; done
+  return 1
+}
+_set_stdlib_in() { # dir -> imprime a stdlib desse dir
+  local d="$1" s
+  # .deb/.rpm/macOS: <prefix>/lib/ofs + <prefix>/share/ofs/stdlib
+  for s in "$d/stdlib" "$d/../ofs/stdlib" "$d/../share/ofs/stdlib" "$d/../../share/ofs/stdlib"; do
+    [ -d "$s" ] && { (cd "$s" && pwd); return 0; }
+  done
+  return 1
+}
+_pick_set() {
+  local d rt sl
+  RES_CC=""; RES_RT=""; RES_SL=""; RES_FROM=""
+  local repo_root="$ROOT/../../../ofs"
+  if [ -x "$repo_root/dist/ofscc" ] && [ -f "$repo_root/dist/magma.o" ] && [ -d "$repo_root/stdlib" ]; then
+    RES_CC="$(cd "$repo_root/dist" && pwd)/ofscc"; RES_RT="$(cd "$repo_root/dist" && pwd)/magma.o"
+    RES_SL="$(cd "$repo_root/stdlib" && pwd)"; RES_FROM="repositorio"; return 0
+  fi
+  # pacote: wrapper em <prefix>/bin/ofs e o resto em <prefix>/lib/ofs (.deb, .rpm, macOS)
+  local dirs=("$ROOT" "$ROOT/../lib/ofs")
+  [ "$IS_TERMUX" = true ] && dirs+=("$TERMUX_LIB")
+  dirs+=("$HOME/.local/lib/ofs" "/usr/local/lib/ofs" "/usr/lib/ofs")
+  for d in ${dirs[@]+"${dirs[@]}"}; do
+    [ -x "$d/ofscc" ] || continue
+    rt="$(_set_runtime_in "$d")" || continue
+    sl="$(_set_stdlib_in "$d")" || sl=""
+    RES_CC="$d/ofscc"; RES_RT="$rt"; RES_SL="$sl"; RES_FROM="$d"; return 0
+  done
+  return 1
+}
+_pick_set || true
+
+OFS_CC_SRC="padrao"; OFS_RT_SRC="padrao"; OFS_SL_SRC="padrao"
+if [ -n "${OFSCC:-}" ]; then OFS_CC_SRC="OFSCC"; else OFSCC="${RES_CC:-$ROOT/ofscc}"; fi
+RUNTIME="${OFS_RUNTIME:-}"
+if [ -n "$RUNTIME" ]; then OFS_RT_SRC="OFS_RUNTIME"; else RUNTIME="${RES_RT:-}"; fi
+if [ -z "${OFS_STDLIB_PATH:-}" ] && [ -n "${OFS_STDLIB:-}" ]; then OFS_STDLIB_PATH="$OFS_STDLIB"; fi
+if [ -n "${OFS_STDLIB_PATH:-}" ]; then OFS_SL_SRC="OFS_STDLIB"; else OFS_STDLIB_PATH="${RES_SL:-}"; fi
+[ "$OFS_CC_SRC" = padrao ] && OFS_CC_SRC="${RES_FROM:-padrao}"
+[ "$OFS_RT_SRC" = padrao ] && OFS_RT_SRC="${RES_FROM:-padrao}"
+[ "$OFS_SL_SRC" = padrao ] && OFS_SL_SRC="${RES_FROM:-padrao}"
+export OFS_STDLIB_PATH OFS_STDLIB="$OFS_STDLIB_PATH"
+# arquitetura do host (struct por valor na ABI C, sem alvo: aarch64 do Termux)
+export OFS_HOST_ARCH="${OFS_HOST_ARCH:-$(uname -m 2>/dev/null || echo unknown)}"
+# sistema do host (variante de plataforma sem OFSCC_TARGET: Darwin pega _macos)
+export OFS_HOST_OS="${OFS_HOST_OS:-$(uname -s 2>/dev/null || echo unknown)}"
+
 
 # Keep bootstrap resource use bounded while allowing callers to tighten the
 # limits. OFSCC_MAX_MEM is bytes (4 GiB by default); CPU time is seconds.
@@ -28,6 +85,10 @@ case "$OFSCC_MAX_MEM" in
 esac
 case "$OFSCC_MAX_CPU_SECONDS" in
   ''|*[!0-9]*) echo "ofs: OFSCC_MAX_CPU_SECONDS must be a whole number of seconds" >&2; exit 2 ;;
+esac
+case "${OFS_OPT:-2}" in
+  0|1|2|3|s) ;;
+  *) echo "ofs: OFS_OPT deve ser 0, 1, 2, 3 ou s (0 = sem otimizar o IR; padrao 2)" >&2; exit 2 ;;
 esac
 # ulimit -v (RLIMIT_AS) não é suportado no builtin de alguns shells não-Linux
 # (macOS, *BSD). Tenta e silenciosamente pula caso retorne "Invalid argument".
@@ -40,31 +101,6 @@ fi
 ulimit -Sc 0 2>/dev/null || true
 export OFS_RUNTIME="$RUNTIME"
 
-if [ -z "${OFS_STDLIB_PATH:-}" ] && [ -n "${OFS_STDLIB:-}" ]; then
-  export OFS_STDLIB_PATH="$OFS_STDLIB"
-fi
-if [ -z "${OFS_STDLIB:-}" ] && [ -n "${OFS_STDLIB_PATH:-}" ]; then
-  export OFS_STDLIB="$OFS_STDLIB_PATH"
-fi
-
-if [ -z "${OFS_STDLIB_PATH:-}" ]; then
-  if [ -d "$ROOT/stdlib" ]; then
-    export OFS_STDLIB_PATH="$ROOT/stdlib"
-  elif [ -d "$ROOT/../ofs/stdlib" ]; then
-    export OFS_STDLIB_PATH="$ROOT/../ofs/stdlib"
-  elif [ -d "$HOME/.local/lib/ofs/stdlib" ]; then
-    export OFS_STDLIB_PATH="$HOME/.local/lib/ofs/stdlib"
-  elif [ -d "$HOME/.local/share/ofs/stdlib" ]; then
-    export OFS_STDLIB_PATH="$HOME/.local/share/ofs/stdlib"
-  elif [ -d "/usr/local/share/ofs/stdlib" ]; then
-    export OFS_STDLIB_PATH="/usr/local/share/ofs/stdlib"
-  elif [ -d "/usr/lib/ofs/stdlib" ]; then
-    export OFS_STDLIB_PATH="/usr/lib/ofs/stdlib"
-  elif [ -d "/usr/share/ofs/stdlib" ]; then
-    export OFS_STDLIB_PATH="/usr/share/ofs/stdlib"
-  fi
-  export OFS_STDLIB="${OFS_STDLIB_PATH:-}"
-fi
 
 env_llvm_ir_flags="${OFS_LLVM_IR_FLAGS:-${LLVM_IR_FLAGS:-}}"
 detect_llvm_ir_flags() {
@@ -89,6 +125,14 @@ detected_llvm_ir_flags="$(detect_llvm_ir_flags)"
 if [ -n "$detected_llvm_ir_flags" ]; then
   read -r -a OFS_LLVM_IR_FLAGS <<< "$detected_llvm_ir_flags"
 fi
+# Alinhamento das funcoes do programa (OFS_ALIGN=2^n bytes como expoente, padrao 6 = 64
+# bytes; 0 desliga). Sem isso o tempo de funcoes quentes (ex.: fib) varia ~18% conforme
+# o tamanho do runtime desloca o .text (medido na secao 6, lote 2).
+case "${OFS_ALIGN:-6}" in
+  0) ;;
+  [1-9]|1[0-2]) OFS_LLVM_IR_FLAGS+=(-mllvm "-align-all-functions=${OFS_ALIGN:-6}") ;;
+  *) echo "ofs: OFS_ALIGN deve ser 0 a 12 (expoente de 2; padrao 6)" >&2; exit 2 ;;
+esac
 
 detect_crt_paths() {
   CRT_DIR=""
@@ -107,11 +151,443 @@ detect_crt_paths() {
   done
 }
 
+# A barreira de laco do ofscc (asm vazio por laco, ver llvmgen emit_loop_laa_guard) so
+# existe por causa de um bug do LLVM 14; com OFS_OPT>0 e clang >= 15 ela sai (custa
+# vetorizacao e LICM). OFSCC_LAA_GUARD explicito do usuario vence.
+ofs_laa_guard_setup() {
+  [ -n "${OFSCC_LAA_GUARD:-}" ] && return 0
+  [ "$(ofs_opt_level)" = 0 ] && return 0
+  local major
+  major="$(clang --version 2>/dev/null | sed -n 's/.*version \([0-9][0-9]*\).*/\1/p' | head -1)"
+  case "$major" in ''|*[!0-9]*) return 0 ;; esac
+  [ "$major" -ge 15 ] && export OFSCC_LAA_GUARD=0
+  return 0
+}
+
+# Passada no IR antes do clang (ver ir_hoist.awk): alloca dos loops para a
+# entrada da funcao, sem stacksave/stackrestore por volta. Android: sempre
+# (OFS_IR_HOIST=0 desliga). Desktop: so com OFS_IR_HOIST=1 (clang do host
+# pode ser LLVM 14, que precisa da barreira dos loops: ela e mantida).
+# Procura o .awk ao lado do wrapper, do ofscc e nos lugares dos pacotes
+# (.deb/.rpm/tar: <prefix>/lib/ofs). O ofscc atual ja emite o IR assim
+# (fileio.cg_emit; barreira so fora do Android, OFSCC_LAA_GUARD=0/1): a
+# passada so muda IR de um ofscc antigo, e sem o .awk ela e pulada.
+ir_hoist_awk() {
+  local d
+  for d in "$ROOT" "$ROOT/../lib/ofs" "$(dirname "${OFSCC:-$ROOT/ofscc}")" "$ROOT/../share/ofs" "${TERMUX_LIB:-}"; do
+    [ -n "$d" ] && [ -f "$d/ir_hoist.awk" ] && { printf '%s' "$d/ir_hoist.awk"; return 0; }
+  done
+  return 1
+}
+ir_hoist() {
+  local ll="$1" awkf
+  awkf="$(ir_hoist_awk)" || return 0
+  awk -f "$awkf" "$ll" > "$ll.hoist" && mv "$ll.hoist" "$ll"
+}
+
+# Otimizacao do IR (OFS_OPT=0|1|2|3|s, padrao 2; `ofs build --debug` = OFS_OPT=0).
+# Com 0 o caminho e o de antes (llc, sem passada de IR). Com nivel > 0: clang -O<n>
+# (ou opt -passes=default<On> + llc, se nao houver clang). Vale para o IR do programa
+# e para o runtime Windows (que e sempre -O2).
+ofs_opt_level() {
+  case "${OFS_OPT:-2}" in 0|1|2|3|s) printf '%s' "${OFS_OPT:-2}" ;; *) printf '2' ;; esac
+}
+# IR -> objeto: ir_to_obj_O <nivel> <in.ll> <out.o> [triple]
+ir_to_obj_O() {
+  local lvl="$1" in_ll="$2" out_obj="$3" triple="${4:-}"
+  if [ "$lvl" = 0 ]; then
+    if [ -n "$triple" ]; then llc -filetype=obj -mtriple="$triple" "$in_ll" -o "$out_obj"
+    else llc -filetype=obj "$in_ll" -o "$out_obj"; fi
+    return
+  fi
+  if command -v clang >/dev/null 2>&1; then
+    local cc=(clang -Wno-override-module -c "-O$lvl")
+    if [ "${#OFS_LLVM_IR_FLAGS[@]}" -gt 0 ]; then cc+=("${OFS_LLVM_IR_FLAGS[@]}"); fi
+    if [ -n "$triple" ]; then cc+=("--target=$triple"); fi
+    "${cc[@]}" "$in_ll" -o "$out_obj"
+    return
+  fi
+  local passes="default<O$lvl>" tmp_bc="$out_obj.opt.bc"
+  [ "$lvl" = s ] && passes="default<Os>"
+  opt -passes="$passes" "$in_ll" -o "$tmp_bc" || { rm -f "$tmp_bc"; return 1; }
+  if [ -n "$triple" ]; then llc -filetype=obj -mtriple="$triple" "$tmp_bc" -o "$out_obj"
+  else llc -filetype=obj "$tmp_bc" -o "$out_obj"; fi
+  local rc=$?
+  rm -f "$tmp_bc"
+  return $rc
+}
+ir_to_obj() { ir_to_obj_O "$(ofs_opt_level)" "$@"; }
+# flag de otimizacao para o clang que liga direto (vazio com --debug)
+ofs_opt_flag() {
+  local lvl; lvl="$(ofs_opt_level)"
+  [ "$lvl" = 0 ] || printf '%s' "-O$lvl"
+}
+
+# Runtime Windows (magma_win.o, gerado de ofs/dist/magma_windows.ll): OFS_RUNTIME_WIN,
+# ou ao lado do ofscc em uso (repo ou pacote), ou em ~/.local/lib/ofs e /usr/local/lib/ofs.
+win_runtime_obj() {
+  local c
+  for c in "${OFS_RUNTIME_WIN:-}" "$ROOT/magma_win.o" "$(dirname "${OFSCC:-$ROOT/ofscc}")/magma_win.o" \
+    "$ROOT/../../../ofs/dist/magma_win.o" "$HOME/.local/lib/ofs/magma_win.o" "/usr/local/lib/ofs/magma_win.o"; do
+    [ -n "$c" ] && [ -f "$c" ] && { printf '%s' "$c"; return 0; }
+  done
+  # magma_win.o e ignorado pelo git (*.o): num clone novo, compila o magma_windows.ll
+  # versionado (ao lado do ofscc ou do wrapper) uma vez, em ~/.cache/ofs.
+  local ll="" cache obj
+  for c in "$(dirname "${OFSCC:-$ROOT/ofscc}")/magma_windows.ll" "$ROOT/magma_windows.ll"; do
+    [ -f "$c" ] && { ll="$c"; break; }
+  done
+  [ -n "$ll" ] && command -v llc >/dev/null 2>&1 || return 1
+  cache="${XDG_CACHE_HOME:-$HOME/.cache}/ofs"
+  obj="$cache/magma_win_O2.o"
+  if [ ! -f "$obj" ] || [ "$ll" -nt "$obj" ]; then
+    mkdir -p "$cache" && ir_to_obj_O 2 "$ll" "$obj" x86_64-pc-windows-gnu >&2 || return 1
+  fi
+  printf '%s' "$obj"
+}
+
+# Liga um .ll de Windows (x86-64 COFF) com o runtime magma_win.o. Libs: -lws2_32
+# (sempre), -lbcrypt (se o IR usa BCryptGenRandom, ex.: random_windows) e
+# OFS_LINK_LIBS. Sem nenhum linker Windows e um erro (nao fica o binario faltando em silencio).
+win_link() {
+  local in_ll="$1" obj="$2" out_bin="$3"
+  local rt linker_win="/usr/lib64/rocm/llvm/bin/ld.lld" win_lib_dir="/opt/wine-staging/lib64/wine/x86_64-windows"
+  # plume usa pthread: no mingw o winpthreads entra ESTATICO (sem libwinpthread-1.dll
+  # ao lado do .exe); no ld.lld e no lld-link a biblioteca e -lpthread / pthread.lib.
+  local win_libs=(-lws2_32)
+  local pth_libs=(-lpthread)
+  rt="$(win_runtime_obj)" || { echo "ofs: erro: runtime Windows magma_win.o nao encontrado (defina OFS_RUNTIME_WIN)" >&2; return 1; }
+  if grep -q 'BCryptGenRandom' "$in_ll" 2>/dev/null; then win_libs+=(-lbcrypt); fi
+  if grep -q '@magma__cast(' "$in_ll" 2>/dev/null; then
+    echo "ofs: aviso: magma.cast nao existe no Windows (so Linux e macOS); o runtime devolve erro" >&2
+  fi
+  ir_to_obj "$in_ll" "$obj" x86_64-pc-windows-gnu || { rm -f "$obj"; return 1; }
+  local rc=0
+  if command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
+    x86_64-w64-mingw32-gcc -o "$out_bin" "$obj" "$rt" -Wl,--allow-multiple-definition \
+      "${win_libs[@]}" -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic ${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"} || rc=$?
+  elif [ -x "$linker_win" ] && [ -d "$win_lib_dir" ]; then
+    local win_cmd=("$linker_win" -m i386pep --allow-multiple-definition "$obj" "$rt" -L"$win_lib_dir" \
+      "${win_libs[@]}" "${pth_libs[@]}" -lmsvcrt -luser32 -lgdi32 -lkernel32 -lcomctl32 ${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"} -e main -o "$out_bin")
+    "${win_cmd[@]}" || rc=$?
+  elif [ -x /usr/lib64/rocm/llvm/bin/lld-link ]; then
+    local lib win_cmd=(/usr/lib64/rocm/llvm/bin/lld-link /entry:main /subsystem:windows "$obj" "$rt")
+    for lib in "${win_libs[@]}"; do win_cmd+=("${lib#-l}.lib"); done
+    # magma_win.o sempre traz plume (pthread_create): pthread.lib entra sempre. Nao resolvido:
+    # no MSVC nao existe pthread.lib; falta um pthread.lib (ou o libwinpthread.a) do mingw.
+    win_cmd+=(pthread.lib)
+    win_cmd+=(${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"} /out:"$out_bin")
+    "${win_cmd[@]}" || rc=$?
+  else
+    rc=1
+    echo "ofs: erro: nenhum linker Windows encontrado (x86_64-w64-mingw32-gcc, ld.lld ou lld-link)" >&2
+  fi
+  rm -f "$obj"
+  return $rc
+}
+
+# Ligacao sem libc (roadmap secao 6, --nolibc / OFS_LIBC=off): o programa vira IR -> objeto,
+# liga com magma_nolibc.o estatico e -nostdlib (sem crt1.o, -lc, -lm, -pthread). Simbolo que o
+# runtime nolibc nao tem: erro claro antes do linker (threads = L3; rede por nome, dlopen,
+# process, fs, chrono, random = L5; o resto e simbolo da libc).
+# Ligacao sem libc (roadmap secao 6, L7). Pecas: nolibc_plan (arquitetura, runtime, ld.lld do
+# alvo cruzado), nolibc_falta (simbolos do objeto que o magma_nolibc nao define), nolibc_link.
+# native_link_nolibc e o --nolibc (erro claro se nao der); nolibc_auto e a escolha do `ofs build`
+# (OFS_LINK_AUTO=1, OFS_LIBC sem valor): liga sem libc quando tudo resolve, senao segue com libc.
+NL_WHY="" NL_RT="" NL_CT="" NL_LLD="" NL_FALTA=""
+nolibc_plan() { # NL_WHY = motivo quando retorna 1
+  local host want rt_name lld="" c rt=""
+  NL_WHY=""; NL_RT=""; NL_CT=""; NL_LLD=""
+  # arquitetura do alvo: OFSCC_TARGET (aarch64*, x86_64*) ou a do host
+  host="$(uname -m)"; [ "$host" = arm64 ] && host=aarch64
+  case "${OFSCC_TARGET:-}" in
+    aarch64*|arm64*) want=aarch64 ;;
+    x86_64*|amd64*) want=x86_64 ;;
+    "") want="$host" ;;
+    *) NL_WHY="alvo OFSCC_TARGET=${OFSCC_TARGET} sem runtime sem libc (so x86_64 e aarch64)"; return 1 ;;
+  esac
+  case "$want" in
+    x86_64) rt_name=magma_nolibc.o ;;
+    aarch64) rt_name=magma_nolibc_aarch64.o ;;
+    *) NL_WHY="arquitetura $want sem runtime sem libc"; return 1 ;;
+  esac
+  for c in "${OFS_RUNTIME_NOLIBC:-}" "$ROOT/$rt_name" "$ROOT/../ofs/dist/$rt_name" \
+    "$(dirname "${OFSCC:-$ROOT/ofscc}")/$rt_name" "$HOME/.local/lib/ofs/$rt_name" \
+    "/usr/local/lib/ofs/$rt_name" "/usr/lib/ofs/$rt_name" "${TERMUX_LIB:-}/$rt_name"; do
+    if [ -n "$c" ] && [ -f "$c" ]; then rt="$c"; break; fi
+  done
+  [ -n "$rt" ] || { NL_WHY="runtime sem libc ($rt_name) nao encontrado (defina OFS_RUNTIME_NOLIBC)"; return 1; }
+  # alvo diferente do host (aarch64 num x86-64, com qemu para rodar): liga com lld do LLVM
+  if [ "$want" != "$host" ]; then
+    for c in "${OFS_LLD:-}" "$(command -v ld.lld 2>/dev/null)" /usr/lib64/rocm/llvm/bin/ld.lld /usr/bin/ld.lld /usr/lib/llvm*/bin/ld.lld; do
+      if [ -n "$c" ] && [ -x "$c" ]; then lld="$c"; break; fi
+    done
+    [ -n "$lld" ] || { NL_WHY="$want num $host precisa do ld.lld (defina OFS_LLD)"; return 1; }
+    NL_CT=aarch64-linux-gnu; NL_LLD="$lld"
+  fi
+  NL_RT="$rt"
+}
+nolibc_falta() { # nolibc_falta <obj>: NL_FALTA = indefinidos do objeto que o runtime nao define
+  NL_FALTA="$(comm -23 <(nm -u "$1" 2>/dev/null | awk '{print $NF}' | sort -u) \
+    <(nm --defined-only "$NL_RT" 2>/dev/null | awk '{print $NF}' | sort -u))"
+}
+nolibc_link() { # nolibc_link <obj> <out>: estatico, -nostdlib, com o runtime sem libc
+  local cross=()
+  if [ -n "$NL_CT" ]; then cross=(--target="$NL_CT" -fuse-ld="$NL_LLD"); fi
+  # como o link padrao: um programa pode trazer modulos do runtime (matrix, TLS): primeiro vence
+  # --gc-sections: o runtime nolibc sai com -ffunction-sections/-fdata-sections; so fica o que
+  # o programa usa (hello 104 KB -> ~20 KB)
+  clang "${cross[@]}" -static -nostdlib -Wl,--allow-multiple-definition -Wl,--gc-sections -o "$2" "$1" "$NL_RT"
+}
+nolibc_motivo() { # NL_FALTA -> NL_WHY: o que puxa a libc, agrupado (biblioteca do sistema, runtime, libc)
+  local s lib pares=""
+  while IFS= read -r s; do
+    [ -n "$s" ] || continue
+    case "$s" in
+      dlopen|dlsym|dlerror|dladdr|dlclose|dlinfo|dl_iterate_phdr) lib=libdl ;;
+      Xft*) lib=libXft ;;
+      X[A-Z]*) lib=libX11 ;;
+      gl[A-Z]*|GL[A-Z_]*) lib=libGL ;;
+      egl[A-Z]*|EGL[A-Z_]*) lib=libEGL ;;
+      vk[A-Z]*|Vk[A-Z]*) lib=libvulkan ;;
+      snd_*) lib=libasound ;;
+      pa_*) lib=libpulse ;;
+      sqlite3_*) lib=libsqlite3 ;;
+      wl_*|wayland*) lib=libwayland ;;
+      ofs_*|xen_*|_ofs*|__ofs*|fault_*|plume_*|conduit_*|clasp_*|__nl_*) lib="runtime OFS (sem versao sem libc)" ;;
+      *) lib=libc ;;
+    esac
+    pares="$pares$(printf '%s\t%s' "$lib" "$s")"$'\n'
+  done <<< "$NL_FALTA"
+  NL_WHY="usa $(printf '%s' "$pares" | awk -F'\t' '
+    NF == 2 { if (!($1 in n)) ord[++k] = $1; n[$1]++; if (n[$1] <= 2) l[$1] = l[$1] (n[$1] > 1 ? ", " : "") $2 }
+    END {
+      for (i = 1; i <= k; i++) { g = ord[i]; out = out (i > 1 ? "; " : "") g " (" l[g] (n[g] > 2 ? " +" (n[g] - 2) : "") ")" }
+      print out
+    }')"
+}
+# dlsym_so_environ <in.ll>: 0 se todo dlsym do IR procura a constante "environ" (o process);
+# qualquer outro nome, handle calculado ou dlsym sem chamada direta = 1 (pede a libc)
+dlsym_so_environ() {
+  awk '
+    /^@[^ ]+ = .*c"/ { nm = $1; sub(/^@/, "", nm); if ($0 ~ /c"environ\\00"/) env[nm] = 1 }
+    /call[^@]*@dlsym\(/ {
+      calls++
+      if (match($0, /ptr @[^ ,)]+\)/)) { n = substr($0, RSTART + 5, RLENGTH - 6); if (!(n in env)) bad = 1 }
+      else bad = 1
+    }
+    END { exit (calls > 0 && !bad) ? 0 : 1 }' "$1"
+}
+# nolibc_auto <in.ll> <out>: 0 = ligou sem libc; 1 = segue com libc (NL_WHY = motivo); 2 = erro do link
+nolibc_auto() {
+  local in_ll="$1" out_bin="$2" obj dl rc calls
+  obj="${in_ll%.*}.o"
+  NL_WHY=""; NL_FALTA=""
+  if [ -n "${OFS_LINK_LIBS:-}" ]; then NL_WHY="usa bibliotecas do usuario (OFS_LINK_LIBS)"; return 1; fi
+  if grep -q '@magma__cast(' "$in_ll" 2>/dev/null; then NL_WHY="usa magma.cast (mod carregado em execucao)"; return 1; fi
+  nolibc_plan || return 1
+  # o objeto fica com o nome que a via com libc usaria (ela o reaproveita se for preciso)
+  ir_to_obj_O "$(ofs_opt_level)" "$in_ll" "$obj" "$NL_CT" || { rm -f "$obj"; NL_WHY="usa libc (o objeto nao gerou)"; return 1; }
+  nolibc_falta "$obj"
+  # Termux (Android): o DNS do runtime sem libc le /etc/resolv.conf (Android nao tem) e o fuso le
+  # /etc/localtime ou /usr/share/zoneinfo (Android nao tem; sem eles o localtime cai em UTC em silencio).
+  # Medido no moto g(8): localtime_r sai hora UTC e getaddrinfo de nome externo falha (EAI_AGAIN).
+  # Esses simbolos ficam com a libc (bionic) no Termux; localhost e literais continuariam certos.
+  if [ "${IS_TERMUX:-false}" = true ]; then
+    local tzdns
+    tzdns="$(nm -u "$obj" 2>/dev/null | awk '{print $NF}' | grep -E '^(getaddrinfo|freeaddrinfo|getnameinfo|gethostbyname2?|gethostbyaddr|localtime|localtime_r|mktime|timegm|strftime|tzset)$' | sort -u || true)"
+    if [ -n "$tzdns" ]; then NL_FALTA="$tzdns${NL_FALTA:+$'\n'$NL_FALTA}"; fi
+  fi
+  # dlopen com caminho (biblioteca do sistema) e dladdr pedem o carregador ELF: a via com libc.
+  # dlopen(NULL) (o programa principal) e dlsym(NULL, "environ") (o process) funcionam sem libc.
+  dl="$(nm -u "$obj" 2>/dev/null | awk '{print $NF}' | grep -E '^(dlopen|dlsym|dladdr|dlclose|dlinfo|dl_iterate_phdr)$' | sort -u || true)"
+  if printf '%s\n' "$dl" | grep -qx dlopen; then
+    calls="$(grep -E 'call[^@]*@dlopen\(' "$in_ll" || true)"
+    # so sai da lista se TODAS as chamadas diretas usam NULL (sem chamada direta: fica com a libc)
+    if [ -n "$calls" ] && ! printf '%s\n' "$calls" | grep -qv '@dlopen(ptr null,'; then
+      dl="$(printf '%s\n' "$dl" | grep -vx dlopen || true)"
+    fi
+  fi
+  # dlsym(h, "environ") (o process) fica sem libc; dlsym com outro nome (funcao C) pede a libc
+  if printf '%s\n' "$dl" | grep -qx dlsym && dlsym_so_environ "$in_ll"; then
+    dl="$(printf '%s\n' "$dl" | grep -vx dlsym || true)"
+  fi
+  if [ -n "$dl" ]; then NL_FALTA="$dl${NL_FALTA:+$'\n'$NL_FALTA}"; fi
+  if [ -n "$NL_FALTA" ]; then
+    nolibc_motivo; rm -f "$obj"; return 1
+  fi
+  if [ "${NL_DRY:-0}" = 1 ]; then rm -f "$obj"; return 0; fi  # so a decisao (relatorio), sem ligar
+  rc=0
+  nolibc_link "$obj" "$out_bin" || rc=$?
+  rm -f "$obj"
+  [ "$rc" -eq 0 ] || return 2
+  return 0
+}
+native_link_nolibc() {
+  local in_ll="$1" out_bin="$2" target_os="${3:-linux}"
+  case "$target_os" in linux) ;; *) echo "ofs: erro: --nolibc so vale para Linux (x86-64 e aarch64) por enquanto" >&2; return 1 ;; esac
+  nolibc_plan || { echo "ofs: erro: --nolibc: $NL_WHY" >&2; return 1; }
+  local obj="${in_ll%.*}.nolibc.o"
+  ir_to_obj_O "$(ofs_opt_level)" "$in_ll" "$obj" "$NL_CT" || { rm -f "$obj"; return 1; }
+  nolibc_falta "$obj"
+  if [ -n "$NL_FALTA" ]; then
+    local motivo="simbolo da libc"
+    if printf '%s\n' "$NL_FALTA" | grep -Eq '^(pthread_|__ofs_plume_|xen_thread_|xen_mutex_|clone$|futex$)'; then
+      motivo="threads (plume/conduit/clasp): L3"
+    elif printf '%s\n' "$NL_FALTA" | grep -Eq '^(getaddrinfo|freeaddrinfo|dlopen|dlsym|dlerror|dladdr|posix_spawn|waitpid|fork|execve|getrandom|localtime_r|mkdir|remove|getpid|getuid|socket|connect|bind|listen|accept|send|recv|setsockopt|getsockopt|getsockname|inet_addr|htons)'; then
+      motivo="rede por nome, dlopen, process, fs, chrono, random: L5"
+    fi
+    echo "ofs: erro: --nolibc: nao disponivel sem libc ainda (L3/L5): $motivo" >&2
+    printf '%s\n' "$NL_FALTA" | head -60 | sed 's/^/  simbolo: /' >&2
+    rm -f "$obj"
+    return 1
+  fi
+  local rc=0
+  nolibc_link "$obj" "$out_bin" || rc=$?
+  rm -f "$obj"
+  return $rc
+}
+
+# Windows sem C runtime (roadmap secao 6, L6; `ofs build --nolibc` com alvo Windows): o programa
+# vira objeto COFF e liga com magma_windows_nocrt.o (so kernel32; fonte em
+# ofs/stdlib/runtime/magma_windows_nocrt.ofs), tls_win64.o (diretorio TLS: sem CRT o loader precisa
+# dele para as variaveis thread_local) e a entrada mainCRTStartup, com -nostdlib. O .exe nao importa
+# msvcrt nem ucrt. OFS_RUNTIME_WIN_NOCRT aponta o objeto pronto; sem ele, o runtime e compilado uma
+# vez em ~/.cache/ofs (e refeito quando o fonte muda).
+NOCRT_RT="" ; NOCRT_TLS=""
+nocrt_win_runtime() {
+  local rtdir="${OFS_STDLIB_PATH:-}/runtime" src nt
+  src="$rtdir/magma_windows_nocrt.ofs"; nt="$rtdir/nocrt_win"
+  local cache="${XDG_CACHE_HOME:-$HOME/.cache}/ofs" rt tls ll
+  if [ -n "${OFS_RUNTIME_WIN_NOCRT:-}" ]; then
+    NOCRT_RT="$OFS_RUNTIME_WIN_NOCRT"
+    NOCRT_TLS="$(dirname "$OFS_RUNTIME_WIN_NOCRT")/tls_win64.o"
+    NOCRT_API="${OFS_STDLIB_PATH:-}/runtime/nocrt_win/api_sistema.txt"
+    [ -f "$NOCRT_RT" ] && [ -f "$NOCRT_TLS" ] && return 0
+    return 1
+  fi
+  rt="$cache/magma_win_nocrt_O2.o"; tls="$cache/tls_win64.o"; ll="$cache/magma_windows_nocrt.ll"
+  if [ ! -f "$rt" ] || [ -n "$(find "$rtdir" -newer "$rt" \( -name '*.ofs' -o -name '*.s' \) -print -quit 2>/dev/null)" ]; then
+    mkdir -p "$cache" || return 1
+    env -u OFS_STRICT_FAULT OFSCC_TARGET=x86_64-pc-windows-gnu OFSCC_MODE=ir OFSCC_INPUT="$src" OFSCC_C_OUT="$ll" \
+      "${OFSCC:-$ROOT/ofscc}" >&2 || return 1
+    ir_to_obj_O 2 "$ll" "$rt" x86_64-pc-windows-gnu >&2 || { rm -f "$rt"; return 1; }
+  fi
+  if [ ! -f "$tls" ] || [ "$nt/tls_win64.s" -nt "$tls" ]; then
+    clang --target=x86_64-pc-windows-gnu -c "$nt/tls_win64.s" -o "$tls" >&2 || { rm -f "$tls"; return 1; }
+  fi
+  NOCRT_RT="$rt"; NOCRT_TLS="$tls"; NOCRT_API="$nt/api_sistema.txt"
+  [ -f "$NOCRT_API" ] || return 1
+  return 0
+}
+
+# Linker do Windows sem C runtime: o mingw gcc (padrao) ou, sem mingw (ou com OFS_WIN_LINKER=lld),
+# lld-link (ou ld.lld -m i386pep). Nenhum dos dois traz msvcrt/ucrt: o link e /nodefaultlib (lld-link)
+# ou -nostdlib (mingw), e as DLLs entram so pelas import libs de api_sistema.txt.
+NOCRT_LINKER="" ; NOCRT_API=""
+nocrt_win_linker() {
+  if [ "${OFS_WIN_LINKER:-}" != lld ] && command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
+    NOCRT_LINKER=mingw; return 0
+  fi
+  local c
+  if [ "${OFS_WIN_LINKER:-}" != ld.lld ]; then
+    for c in "${OFS_LLD_LINK:-}" "$(command -v lld-link 2>/dev/null)" /usr/lib64/rocm/llvm/bin/lld-link /usr/bin/lld-link /usr/lib/llvm*/bin/lld-link; do
+      if [ -n "$c" ] && [ -x "$c" ]; then NOCRT_LINKER=lld-link; NOCRT_LLD="$c"; return 0; fi
+    done
+  fi
+  for c in "${OFS_LLD:-}" "$(command -v ld.lld 2>/dev/null)" /usr/lib64/rocm/llvm/bin/ld.lld /usr/bin/ld.lld /usr/lib/llvm*/bin/ld.lld; do
+    if [ -n "$c" ] && [ -x "$c" ]; then NOCRT_LINKER=ld.lld; NOCRT_LLD="$c"; return 0; fi
+  done
+  return 1
+}
+
+# Import libs do lld a partir de api_sistema.txt (uma por DLL, llvm-dlltool): so os nomes da lista.
+# Imprime as libs geradas em $1 (diretorio) e devolve 1 se nao houver llvm-dlltool.
+nocrt_win_implibs() {
+  local dir="$1" dtool dll lib
+  dtool="$(command -v llvm-dlltool 2>/dev/null)"
+  [ -x "$dtool" ] || dtool=/usr/lib64/rocm/llvm/bin/llvm-dlltool
+  [ -x "$dtool" ] || { echo "ofs: erro: --nolibc (Windows, lld): falta llvm-dlltool para as import libs" >&2; return 1; }
+  for dll in $(awk '!/^#/ && NF>=2 {print $1}' "$NOCRT_API" | sort -u); do
+    lib="$dir/$(printf '%s' "${dll%.dll}" | tr 'A-Z' 'a-z').lib"
+    { echo "LIBRARY $dll"; echo EXPORTS; awk -v d="$dll" '!/^#/ && $1==d {print "  " $2}' "$NOCRT_API"; } > "$dir/$dll.def"
+    "$dtool" -m i386:x86-64 -d "$dir/$dll.def" -l "$lib" >&2 || return 1
+    printf '%s\n' "$lib"
+  done
+}
+
+native_link_nolibc_win() {
+  local in_ll="$1" out_bin="$2" obj="${1%.*}.nocrt.o" falta
+  nocrt_win_linker || {
+    echo "ofs: erro: --nolibc para Windows precisa do x86_64-w64-mingw32-gcc, do lld-link ou do ld.lld (OFS_LLD_LINK, OFS_LLD)" >&2; return 1; }
+  nocrt_win_runtime || { echo "ofs: erro: runtime Windows sem C runtime nao encontrado ou nao compilou (OFS_RUNTIME_WIN_NOCRT)" >&2; return 1; }
+  ir_to_obj "$in_ll" "$obj" x86_64-pc-windows-gnu || { rm -f "$obj"; return 1; }
+  # simbolo que nem o runtime sem C runtime nem as DLLs do sistema (api_sistema.txt) dao: erro claro
+  # antes do linker (libc, msvcrt, ucrt, threads/rede/fs ainda sem o caminho Windows)
+  falta="$(comm -23 <(nm -u "$obj" 2>/dev/null | awk '{print $NF}' | sort -u) \
+    <( { nm --defined-only "$NOCRT_RT" 2>/dev/null; nm --defined-only "$NOCRT_TLS" 2>/dev/null; } | awk '{print $NF}' | sort -u) \
+    | grep -Ev '^(__imp_|__main$|mainCRTStartup$|_tls_|main$)' \
+    | awk 'NR==FNR { if ($0 !~ /^#/ && NF >= 2) s[$2] = 1; next } !($0 in s)' "$NOCRT_API" - )" || true
+  local rc=0
+  if [ -n "$falta" ]; then
+    local f
+    for f in $(printf '%s\n' "$falta"); do
+      echo "ofs: erro: --nolibc (Windows): simbolo fora do runtime e das DLLs do sistema: $f" >&2
+    done
+    rm -f "$obj"
+    return 1
+  fi
+  case "$NOCRT_LINKER" in
+    mingw)
+      # --undefined=_tls_used: o --gc-sections tira o diretorio TLS (ninguem o referencia) e o loader quebra
+      x86_64-w64-mingw32-gcc -nostdlib -e mainCRTStartup -Wl,--gc-sections -Wl,--undefined=_tls_used -Wl,--allow-multiple-definition -o "$out_bin" "$NOCRT_TLS" "$obj" "$NOCRT_RT" -lkernel32 -lws2_32 -lbcrypt || rc=$? ;;
+    lld-link)
+      local libdir; libdir="$(mktemp -d "${TMPDIR:-/tmp}/ofs-implib-XXXXXX")" || return 1
+      local libs=() l
+      while IFS= read -r l; do libs+=("$l"); done < <(nocrt_win_implibs "$libdir") || { rm -rf "$libdir"; rm -f "$obj"; return 1; }
+      "$NOCRT_LLD" /entry:mainCRTStartup /subsystem:console /nodefaultlib /include:_tls_used \
+        /force:multiple /out:"$out_bin" "$NOCRT_TLS" "$obj" "$NOCRT_RT" "${libs[@]}" || rc=$?
+      rm -rf "$libdir" ;;
+    ld.lld)
+      local libdir; libdir="$(mktemp -d "${TMPDIR:-/tmp}/ofs-implib-XXXXXX")" || return 1
+      local libs=() l
+      while IFS= read -r l; do libs+=("$l"); done < <(nocrt_win_implibs "$libdir") || { rm -rf "$libdir"; rm -f "$obj"; return 1; }
+      "$NOCRT_LLD" -m i386pep -e mainCRTStartup --subsystem console --gc-sections -u _tls_used \
+        --allow-multiple-definition -o "$out_bin" "$NOCRT_TLS" "$obj" "$NOCRT_RT" "${libs[@]}" || rc=$?
+      rm -rf "$libdir" ;;
+  esac
+  rm -f "$obj"
+  return $rc
+}
+
+# LTO do programa com o runtime (OFS_LTO=1, so Linux). O IR do programa e o magma.ll
+# (ao lado do magma.o) viram um so modulo: -flto -O<n> -no-pie, e o alinhamento das
+# funcoes passa pelo plugin do LLVMgold (o -mllvm nao chega ao codegen do LTO). Medido em
+# bench/ (saida igual): alloc 9 -> 6 ms; fib, loop, sort e strings iguais dentro do ruido.
+# Falha (sem magma.ll, clang < 15, --debug) = 1: cai no link normal.
+lto_link() { # lto_link <in.ll> <out_bin> <magma.o> [bibliotecas...]
+  local in_ll="$1" out_bin="$2" rt_o="$3" lvl major align
+  shift 3
+  lvl="$(ofs_opt_level)"
+  [ "$lvl" = 0 ] && return 1
+  [ -n "$rt_o" ] && [ -f "${rt_o%.o}.ll" ] || return 1
+  command -v clang >/dev/null 2>&1 || return 1
+  major="$(clang --version 2>/dev/null | sed -n 's/.*version \([0-9][0-9]*\).*/\1/p' | head -1)"
+  case "$major" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$major" -ge 15 ] || return 1
+  align="${OFS_ALIGN:-6}"
+  local cmd=(clang -Wno-override-module "-O$lvl" -flto -no-pie)
+  [ "$align" = 0 ] || cmd+=("-Wl,-plugin-opt=-align-all-functions=$align")
+  cmd+=("$in_ll" "${rt_o%.o}.ll" -Wl,--as-needed "$@" -o "$out_bin")
+  "${cmd[@]}"
+}
+
 native_link() {
   local in_ll="$1"
   local out_bin="$2"
   local target_os="${3:-linux}"
   local obj="${in_ll%.*}.o"
+  if [ "${OFS_IR_HOIST:-}" = 1 ]; then OFS_IR_KEEP_LAA_GUARD=1 ir_hoist "$in_ll"; fi
 
   local runtime_file=""
   if [ -n "${OFS_RUNTIME:-}" ] && [ -f "${OFS_RUNTIME}" ]; then
@@ -137,13 +613,11 @@ native_link() {
     magma_objs+=("$runtime_file")
   fi
 
-  extra_libs=(-lm)
-  # Bibliotecas extras do sistema para o link (ex.: OFS_LINK_LIBS="-lssl -lcrypto")
-  if [ -n "${OFS_LINK_LIBS:-}" ]; then
-    read -r -a _ofs_user_libs <<< "$OFS_LINK_LIBS"
-    extra_libs+=("${_ofs_user_libs[@]}")
-  fi
-  if [ "$(uname -s)" != "Darwin" ]; then
+  # onda 4: plume usa pthread_create (-pthread em todo link nativo)
+  extra_libs=(-lm -lpthread)
+  if [ "$IS_TERMUX" = true ]; then
+    : # bionic ja inclui pthread/dl; sem X11
+  elif [ "$(uname -s)" != "Darwin" ]; then
     if pkg-config --exists x11 2>/dev/null; then
       extra_libs+=(-lX11)
     elif [ -f /usr/lib64/libX11.so ] || [ -f /usr/lib/x86_64-linux-gnu/libX11.so ]; then
@@ -154,57 +628,111 @@ native_link() {
     elif [ -f /usr/lib64/libXft.so ] || [ -f /usr/lib/x86_64-linux-gnu/libXft.so ]; then
       extra_libs+=(-lXft)
     fi
+    # MIT-SHM (x11win.present); o x11win abre a libXext por dlopen, o link e so por conveniencia
+    if pkg-config --exists xext 2>/dev/null; then
+      extra_libs+=(-lXext)
+    elif [ -f /usr/lib64/libXext.so ] || [ -f /usr/lib/x86_64-linux-gnu/libXext.so ]; then
+      extra_libs+=(-lXext)
+    fi
   fi
 
+  # OFS_LINK_LIBS: bibliotecas extras do usuario (ex.: OFS_LINK_LIBS="-lssl -lcrypto")
+  _ofs_user_libs=()
+  read -r -a _ofs_user_libs <<< "${OFS_LINK_LIBS:-}"
   if [ "$target_os" = "windows" ] || [ "$target_os" = "win64" ]; then
-    llc -filetype=obj -mtriple=x86_64-pc-windows-gnu "$in_ll" -o "$obj"
-    local win_lib_dir="/opt/wine-staging/lib64/wine/x86_64-windows"
-    local linker_win="/usr/lib64/rocm/llvm/bin/ld.lld"
-    local win_shims=()
-    if [ -f "$ROOT/win_shim.o" ]; then
-      win_shims+=("$ROOT/win_shim.o")
-    elif [ -f "$HOME/.local/lib/ofs/win_shim.o" ]; then
-      win_shims+=("$HOME/.local/lib/ofs/win_shim.o")
+    if [ "${OFS_LIBC:-}" = off ]; then
+      native_link_nolibc_win "$in_ll" "$out_bin"
+      return $?
     fi
-    if [ -d "$win_lib_dir" ] && [ -x "$linker_win" ]; then
-      local win_cmd=("$linker_win" -m i386pep --allow-multiple-definition "$obj")
-      if [ "${#win_shims[@]}" -gt 0 ]; then
-        win_cmd+=("${win_shims[@]}")
-      fi
-      win_cmd+=(-L"$win_lib_dir" -lmsvcrt -luser32 -lgdi32 -lkernel32 -lcomctl32 -e main -o "$out_bin")
-      "${win_cmd[@]}"
-    elif [ -x /usr/lib64/rocm/llvm/bin/lld-link ]; then
-      local win_cmd=(/usr/lib64/rocm/llvm/bin/lld-link /entry:main /subsystem:windows "$obj")
-      if [ "${#win_shims[@]}" -gt 0 ]; then
-        win_cmd+=("${win_shims[@]}")
-      fi
-      win_cmd+=(/out:"$out_bin")
-      "${win_cmd[@]}"
+    local win_obj="${in_ll%.*}.o"
+    win_link "$in_ll" "$win_obj" "$out_bin"
+    return $?
+  fi
+
+  # via (relatorio e OFS_PROGRESS): "sem libc ..." ou "com libc: ..."; so o ofs build (OFS_LINK_AUTO=1) decide sozinho
+  OFS_VIA=""
+  if [ "${OFS_LIBC:-}" = off ]; then
+    native_link_nolibc "$in_ll" "$out_bin" "$target_os" || return $?
+    OFS_VIA="100% OFS (sem libc, --nolibc)"
+    return 0
+  fi
+  # padrao (L7, 30/11): OFS_LIBC=auto: liga sem libc quando o programa so precisa do que o runtime sem
+  # libc tem (ganha ou empata nos 5 do bench: ver docs/PERFORMANCE.md); senao, com libc. on forca libc.
+  if [ "${OFS_LINK_AUTO:-0}" = 1 ] && [ "$target_os" = linux ] \
+    && [ "$(uname -s)" != Darwin ]; then
+    local arc=0
+    if [ "${OFS_LIBC:-auto}" = auto ]; then
+      nolibc_auto "$in_ll" "$out_bin" || arc=$?
+      case "$arc" in
+        0) OFS_VIA="100% OFS (sem libc)"; return 0 ;;
+        2) return 1 ;;
+      esac
+      OFS_VIA="com libc: $NL_WHY"
+    elif [ -z "${OFS_LIBC:-}" ] && [ "${OFS_LINK_REPORT:-0}" = 1 ]; then
+      # padrao com relatorio: so confere (sem ligar) se a via sem libc daria
+      NL_DRY=1 nolibc_auto "$in_ll" "$out_bin" || arc=$?
+      if [ "$arc" -eq 0 ]; then OFS_VIA="com libc (padrao; sem libc daria 100% OFS: OFS_LIBC=auto)"
+      else OFS_VIA="com libc: $NL_WHY"; fi
+    elif [ -z "${OFS_LIBC:-}" ]; then
+      OFS_VIA="com libc (padrao)"
+    else
+      OFS_VIA="com libc (OFS_LIBC=on)"
     fi
-    rm -f "$obj"
+  elif [ "$target_os" = linux ]; then
+    OFS_VIA="com libc (via padrao)"
+  fi
+
+  # Ideia 5 (magma.cast): o mod carregado em execucao (.so) usa o runtime do
+  # proprio programa (mesmo heap, stdout e strings), entao o binario que chama
+  # magma.cast exporta os simbolos dele (como o ofscc, ligado com -rdynamic).
+  local magma_export=()
+  local magma_cflag=()
+  if grep -q '@magma__cast(' "$in_ll" 2>/dev/null; then
+    magma_export=(--export-dynamic)
+    magma_cflag=(-rdynamic)
+  fi
+
+  if [ "$IS_TERMUX" = true ]; then
+    local tclang="${PREFIX:-}/bin/clang"
+    [ -x "$tclang" ] || tclang="$(command -v clang || true)"
+    [ -n "$tclang" ] || { echo "ofs: clang nao encontrado (pkg install clang)" >&2; return 1; }
+    local tcmd=("$tclang" -Wno-override-module)
+    [ "${#OFS_LLVM_IR_FLAGS[@]}" -gt 0 ] && tcmd+=(${OFS_LLVM_IR_FLAGS[@]+"${OFS_LLVM_IR_FLAGS[@]}"})
+    [ -n "$(ofs_opt_flag)" ] && tcmd+=("$(ofs_opt_flag)")
+    tcmd+=(-Wl,--allow-multiple-definition ${magma_cflag[@]+"${magma_cflag[@]}"} "$in_ll")
+    [ "${#magma_objs[@]}" -gt 0 ] && tcmd+=(${magma_objs[@]+"${magma_objs[@]}"})
+    tcmd+=(-lm -pthread ${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"} -o "$out_bin")
+    ${tcmd[@]+"${tcmd[@]}"}
+    return 0
+  fi
+
+  # OFS_LTO=1: o programa com o runtime em um modulo so (ver lto_link). Com magma.cast
+  # (magma_cflag: o binario exporta o runtime para o mod) fica no link normal.
+  if [ "${OFS_LTO:-0}" = 1 ] && [ "${#magma_cflag[@]}" -eq 0 ] \
+    && lto_link "$in_ll" "$out_bin" "$runtime_file" "${extra_libs[@]}"; then
     return 0
   fi
 
   detect_crt_paths
   if command -v llc >/dev/null 2>&1 && [ -n "$CRT_DIR" ] && [ -n "$DYN_LINKER" ]; then
-    llc -filetype=obj "$in_ll" -o "$obj"
+    ir_to_obj "$in_ll" "$obj"
     local linker_bin="ld"
     local ld_cmd=()
     if [ -x /usr/lib64/rocm/llvm/bin/ld.lld ]; then
       linker_bin="/usr/lib64/rocm/llvm/bin/ld.lld"
-      ld_cmd=("$linker_bin" --allow-multiple-definition -L/usr/lib64 -dynamic-linker "$DYN_LINKER" "$CRT_DIR/crt1.o" "$CRT_DIR/crti.o" "$obj")
+      ld_cmd=("$linker_bin" --allow-multiple-definition ${magma_export[@]+"${magma_export[@]}"} -L/usr/lib64 -dynamic-linker "$DYN_LINKER" "$CRT_DIR/crt1.o" "$CRT_DIR/crti.o" "$obj")
     else
-      ld_cmd=("$linker_bin" --allow-multiple-definition -dynamic-linker "$DYN_LINKER" "$CRT_DIR/crt1.o" "$CRT_DIR/crti.o" "$obj")
+      ld_cmd=("$linker_bin" --allow-multiple-definition ${magma_export[@]+"${magma_export[@]}"} -dynamic-linker "$DYN_LINKER" "$CRT_DIR/crt1.o" "$CRT_DIR/crti.o" "$obj")
     fi
     if [ "${#magma_objs[@]}" -gt 0 ]; then
-      ld_cmd+=("${magma_objs[@]}")
+      ld_cmd+=(${magma_objs[@]+"${magma_objs[@]}"})
     fi
-    ld_cmd+=(-lc)
+    ld_cmd+=(-lc --as-needed)
     if [ "${#extra_libs[@]}" -gt 0 ]; then
-      ld_cmd+=("${extra_libs[@]}")
+      ld_cmd+=(${extra_libs[@]+"${extra_libs[@]}"})
     fi
     ld_cmd+=("$CRT_DIR/crtn.o" -o "$out_bin")
-    "${ld_cmd[@]}"
+    ${ld_cmd[@]+"${ld_cmd[@]}"}
     rm -f "$obj"
     return 0
   fi
@@ -212,20 +740,28 @@ native_link() {
   if command -v clang >/dev/null 2>&1; then
     local clang_cmd=(clang -Wno-override-module)
     if [ "${#OFS_LLVM_IR_FLAGS[@]}" -gt 0 ]; then
-      clang_cmd+=("${OFS_LLVM_IR_FLAGS[@]}")
+      clang_cmd+=(${OFS_LLVM_IR_FLAGS[@]+"${OFS_LLVM_IR_FLAGS[@]}"})
     fi
+    [ -n "$(ofs_opt_flag)" ] && clang_cmd+=("$(ofs_opt_flag)")
     if [ "$(uname -s)" != "Darwin" ]; then
       clang_cmd+=(-Wl,--allow-multiple-definition)
+    else
+      # macOS: o ofswin liga x11win/wlwin (externs X11/Wayland que nao existem aqui).
+      # Sem uso no caminho cocoa, a ligacao fica tardia (dynamic_lookup); o AppKit e
+      # o objc entram por dlopen/dlsym (cocoa_macos.ofs), sem -framework.
+      clang_cmd+=(-Wl,-undefined,dynamic_lookup)
     fi
-    clang_cmd+=("$in_ll")
+    clang_cmd+=(${magma_cflag[@]+"${magma_cflag[@]}"} "$in_ll")
     if [ "${#magma_objs[@]}" -gt 0 ]; then
-      clang_cmd+=("${magma_objs[@]}")
+      clang_cmd+=(${magma_objs[@]+"${magma_objs[@]}"})
     fi
+    # so as libs que resolvem simbolos entram no DT_NEEDED (startup mais rapido)
+    clang_cmd+=(-Wl,--as-needed)
     if [ "${#extra_libs[@]}" -gt 0 ]; then
-      clang_cmd+=("${extra_libs[@]}")
+      clang_cmd+=(${extra_libs[@]+"${extra_libs[@]}"})
     fi
     clang_cmd+=(-o "$out_bin")
-    "${clang_cmd[@]}"
+    ${clang_cmd[@]+"${clang_cmd[@]}"}
     return 0
   fi
 
@@ -236,29 +772,28 @@ native_link() {
 native_asm() {
   local in_ll="$1"
   local out_s="$2"
-  if command -v llc >/dev/null 2>&1; then
+  if [ "$(ofs_opt_level)" != 0 ] && command -v clang >/dev/null 2>&1; then
+    local clang_asm=(clang -S -Wno-override-module "$(ofs_opt_flag)")
+    if [ "${#OFS_LLVM_IR_FLAGS[@]}" -gt 0 ]; then
+      clang_asm+=(${OFS_LLVM_IR_FLAGS[@]+"${OFS_LLVM_IR_FLAGS[@]}"})
+    fi
+    clang_asm+=("$in_ll" -o "$out_s")
+    ${clang_asm[@]+"${clang_asm[@]}"}
+  elif command -v llc >/dev/null 2>&1; then
     llc "$in_ll" -o "$out_s"
   else
     local clang_asm=(clang -S -Wno-override-module)
     if [ "${#OFS_LLVM_IR_FLAGS[@]}" -gt 0 ]; then
-      clang_asm+=("${OFS_LLVM_IR_FLAGS[@]}")
+      clang_asm+=(${OFS_LLVM_IR_FLAGS[@]+"${OFS_LLVM_IR_FLAGS[@]}"})
     fi
     clang_asm+=("$in_ll" -o "$out_s")
-    "${clang_asm[@]}"
+    ${clang_asm[@]+"${clang_asm[@]}"}
   fi
 }
 
-if [ ! -x "$OFSCC" ] && [ -x "$HOME/.local/lib/ofs/ofscc" ]; then
-  OFSCC="$HOME/.local/lib/ofs/ofscc"
-fi
-if [ ! -x "$OFSCC" ] && command -v ofscc >/dev/null 2>&1; then
+ofs_laa_guard_setup
+if [ ! -x "$OFSCC" ] && [ "$OFS_CC_SRC" != OFSCC ] && command -v ofscc >/dev/null 2>&1; then
   OFSCC="$(command -v ofscc)"
-fi
-if [ ! -x "$OFSCC" ] && [ -x /usr/local/bin/ofscc ]; then
-  OFSCC="/usr/local/bin/ofscc"
-fi
-if [ ! -x "$OFSCC" ] && [ -x /usr/lib/ofs/ofscc ]; then
-  OFSCC="/usr/lib/ofs/ofscc"
 fi
 
 banner() {
@@ -283,7 +818,22 @@ show_version() {
   banner
   printf 'ofs %s - Obsidian Fault Script\n' "$OFS_VERSION"
   printf 'status: stable\n'
+  printf 'compilador: %s (%s)\n' "$OFSCC" "$OFS_CC_SRC"
+  printf 'runtime:    %s (%s)\n' "${OFS_RUNTIME:-?}" "$OFS_RT_SRC"
+  printf 'stdlib:     %s (%s)\n' "${OFS_STDLIB_PATH:-?}" "$OFS_SL_SRC"
 }
+
+# Chave do cache de ferramentas: caminho+mtime do compilador (arg 2, padrao
+# $OFSCC) e do runtime. Ferramenta cacheada com outra toolchain e recompilada.
+toolchain_key() {
+  local f out=""
+  for f in "${1:-$OFSCC}" "${OFS_RUNTIME:-}"; do
+    out="$out$f:$(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f" 2>/dev/null || echo 0);"
+  done
+  printf '%s' "$out"
+}
+tool_stale() { [ "$(cat "$1.key" 2>/dev/null)" != "$(toolchain_key "${2:-}")" ]; }
+tool_stamp() { toolchain_key "${2:-}" > "$1.key"; }
 
 # Cores do help: ativadas por padrao; NO_COLOR (qualquer valor) ou TERM=dumb
 # desligam. Espelha reporter_detect_color() do ofscc.ofs.
@@ -309,14 +859,28 @@ ${c_head}Uso:${c_off} ofs <arquivo.ofs>   (equivale a 'ofs run')
 
 ${c_head}Subcomandos:${c_off}
   ${c_cmd}run <arq.ofs>${c_off}       Executa interpretado (--native compila temporario)
-  ${c_cmd}build <arq.ofs>${c_off}     Compila para executavel nativo (-o saida)
+  ${c_cmd}refract <arq.ofs>${c_off}   Executa e aplica cada edicao salva sem reiniciar (--quiet)
+  ${c_cmd}refract --remote <app.oal>${c_off} Edicao ao vivo do app no celular (adb; --serial)
+  ${c_cmd}fossil <arq.ofs>${c_off}    Executa e grava as entradas externas num .fossil (-o arq.fossil)
+  ${c_cmd}metamorfose relatorio${c_off} Resume a via direta do xen_sys (OFS_METAMORFOSE_RELATORIO, -o arq)
+  ${c_cmd}fossil replay <f.fossil>${c_off} Reproduz a gravacao (--to <passo|L<linha>|vein>[,...], --back N, --dig)
+  ${c_cmd}lsp${c_off}                 Servidor de linguagem (LSP por stdio) para editores; exige node
+  ${c_cmd}build <arq.ofs>${c_off}     Compila para executavel nativo (-o saida, --release sem checar contratos, --debug sem otimizar o IR; OFS_OPT=0|1|2|3|s; --nolibc sem libc, --libc com libc, --relatorio mostra a via; OFS_LIBC=auto|on|off: padrao auto, sem libc quando da)
+  ${c_cmd}assay <arq.ofs>${c_off}     Testa os contratos nos limites (bearing/settle/grain)
   ${c_cmd}check <arq.ofs>${c_off}     Somente verificacao de tipos
-  ${c_cmd}test <arq.ofs>${c_off}      Executa os testes (assay) do arquivo
+  ${c_cmd}test [pasta]${c_off}      Roda *.ofs com .expected numa pasta (--run, --twin)
   ${c_cmd}twin <arq.ofs>${c_off}      Roda interpretado + nativo e compara saidas
-  ${c_cmd}polish <arq.ofs>${c_off}    Verifica estilo e padroes do codigo
+  ${c_cmd}polish <arq.ofs>${c_off}    Sinonimo de fmt (formata/verifica estilo)
   ${c_cmd}language [en|pt|es]${c_off} Mostra/altera o idioma da CLI
   ${c_cmd}ir|asm|tokens|ast${c_off}   Artefatos de depuracao do compilador
+  ${c_cmd}symbols <arq.ofs>${c_off}   Indice JSON de definicoes e referencias (para editores)
+  ${c_cmd}translate <arq.c> [-o saida.ofs]${c_off}  Traduz C para OFS (AST do clang; ver docs/TOOLS.md)
   ${c_cmd}ui <arq.oll>${c_off}        Renderiza layout OLL nativo (-o saida.ppm)
+  ${c_cmd}doc [pasta|arq.ofs]${c_off} Documentacao gerada do codigo (-o saida, --check, --docs pasta)
+  ${c_cmd}fmt [alvos]${c_off}         Formata .ofs no lugar (--check, --diff, --stdin)
+  ${c_cmd}quarry <subcmd>${c_off}     Pacotes: add, remove, list, search, update, install, publish
+  ${c_cmd}build --target android${c_off} APK Android de um .ofs ou .oal (--install, --serial, --manifest, --refract)
+  ${c_cmd}run <app.oal>${c_off}       Abre o app OAL numa janela de celular (X11)
   ${c_cmd}clean${c_off}               Limpa artefatos temporarios de build
   ${c_cmd}version${c_off}             Mostra a versao
   ${c_cmd}update${c_off}              Atualiza para a ultima release
@@ -333,14 +897,28 @@ ${c_head}Uso:${c_off} ofs <archivo.ofs>   (equivale a 'ofs run')
 
 ${c_head}Subcomandos:${c_off}
   ${c_cmd}run <arq.ofs>${c_off}       Ejecuta interpretado (--native compila temporal)
-  ${c_cmd}build <arq.ofs>${c_off}     Compila a ejecutable nativo (-o salida)
+  ${c_cmd}refract <arq.ofs>${c_off}   Ejecuta y aplica cada edicion guardada sin reiniciar (--quiet)
+  ${c_cmd}refract --remote <app.oal>${c_off} Edicion en vivo de la app en el celular (adb; --serial)
+  ${c_cmd}fossil <arq.ofs>${c_off}    Ejecuta y graba las entradas externas en un .fossil (-o arq.fossil)
+  ${c_cmd}metamorfose relatorio${c_off} Resume la via directa de xen_sys (OFS_METAMORFOSE_RELATORIO, -o arq)
+  ${c_cmd}fossil replay <f.fossil>${c_off} Reproduce la grabacion (--to <paso|L<linea>|vein>[,...], --back N, --dig)
+  ${c_cmd}lsp${c_off}                 Servidor de lenguaje (LSP por stdio) para editores; requiere node
+  ${c_cmd}build <arq.ofs>${c_off}     Compila a ejecutable nativo (-o salida, --release sin chequear contratos, --debug sin optimizar el IR; OFS_OPT=0|1|2|3|s; --nolibc sin libc, --libc con libc, --relatorio muestra la via; OFS_LIBC=auto|on|off: por defecto auto, sin libc cuando se puede)
+  ${c_cmd}assay <arq.ofs>${c_off}     Prueba los contratos en los limites (bearing/settle/grain)
   ${c_cmd}check <arq.ofs>${c_off}     Solo verificacion de tipos
-  ${c_cmd}test <arq.ofs>${c_off}      Ejecuta las pruebas (assay) del archivo
+  ${c_cmd}test [pasta]${c_off}      Ejecuta *.ofs con .expected en una carpeta (--run, --twin)
   ${c_cmd}twin <arq.ofs>${c_off}      Ejecuta interpretado + nativo y compara salidas
-  ${c_cmd}polish <arq.ofs>${c_off}    Verifica estilo y patrones del codigo
+  ${c_cmd}polish <arq.ofs>${c_off}    Sinonimo de fmt (formatea/verifica estilo)
   ${c_cmd}language [en|pt|es]${c_off} Muestra/cambia el idioma de la CLI
   ${c_cmd}ir|asm|tokens|ast${c_off}   Artefactos de depuracion del compilador
+  ${c_cmd}symbols <arq.ofs>${c_off}   Indice JSON de definiciones y referencias (para editores)
+  ${c_cmd}translate <arq.c> [-o salida.ofs]${c_off}  Traduce C a OFS (AST de clang; ver docs/TOOLS.md)
   ${c_cmd}ui <arq.oll>${c_off}        Renderiza layout OLL nativo (-o salida.ppm)
+  ${c_cmd}doc [carpeta|arq.ofs]${c_off} Documentacion generada del codigo (-o salida, --check, --docs carpeta)
+  ${c_cmd}fmt [destinos]${c_off}      Formatea .ofs en el sitio (--check, --diff, --stdin)
+  ${c_cmd}quarry <subcmd>${c_off}     Paquetes: add, remove, list, search, update, install, publish
+  ${c_cmd}build --target android${c_off} APK Android de un .ofs o .oal (--install, --serial, --manifest, --refract)
+  ${c_cmd}run <app.oal>${c_off}       Abre la app OAL en una ventana de movil (X11)
   ${c_cmd}clean${c_off}               Limpia artefactos temporales de build
   ${c_cmd}version${c_off}             Muestra la version
   ${c_cmd}update${c_off}              Actualiza a la ultima release
@@ -357,14 +935,28 @@ ${c_head}Usage:${c_off} ofs <file.ofs>   (same as 'ofs run')
 
 ${c_head}Subcommands:${c_off}
   ${c_cmd}run <file.ofs>${c_off}      Run interpreted (--native builds a temp binary)
-  ${c_cmd}build <file.ofs>${c_off}    Compile to a native executable (-o output)
+  ${c_cmd}refract <file.ofs>${c_off}  Run and apply every saved edit without restarting (--quiet)
+  ${c_cmd}refract --remote <app.oal>${c_off} Live-edit the app on the phone (adb; --serial)
+  ${c_cmd}fossil <file.ofs>${c_off}   Run and record the external inputs into a .fossil (-o file.fossil)
+  ${c_cmd}metamorfose relatorio${c_off} Summarize the xen_sys direct path (OFS_METAMORFOSE_RELATORIO, -o file)
+  ${c_cmd}fossil replay <f.fossil>${c_off} Replay the recording (--to <step|L<line>|vein>[,...], --back N, --dig)
+  ${c_cmd}build <file.ofs>${c_off}    Compile to a native executable (-o output, --release skips contract checks, --debug skips IR optimization; OFS_OPT=0|1|2|3|s; --nolibc without libc, --libc with libc, --relatorio shows the link path; OFS_LIBC=auto|on|off: default auto, without libc when possible)
+  ${c_cmd}assay <file.ofs>${c_off}    Test contracts at their boundaries (bearing/settle/grain)
   ${c_cmd}check <file.ofs>${c_off}    Type-check only (no output)
-  ${c_cmd}test <file.ofs>${c_off}     Run file tests (assay)
+  ${c_cmd}test [folder]${c_off}     Run *.ofs with .expected in a folder (--run, --twin)
   ${c_cmd}twin <file.ofs>${c_off}     Run interpreted + native and diff outputs
-  ${c_cmd}polish <file.ofs>${c_off}   Style and pattern checks
+  ${c_cmd}polish <file.ofs>${c_off}   Alias of fmt (format/check style)
+  ${c_cmd}lsp${c_off}                 Language server (LSP over stdio) for editors; needs node
   ${c_cmd}language [en|pt|es]${c_off} Show/change the CLI language
   ${c_cmd}ir|asm|tokens|ast${c_off}   Compiler debug artifacts
+  ${c_cmd}symbols <file.ofs>${c_off}  JSON index of definitions and references (for editors)
+  ${c_cmd}translate <file.c> [-o out.ofs]${c_off}  Translate C to OFS (clang AST; see docs/TOOLS.md)
   ${c_cmd}ui <file.oll>${c_off}       Render native OLL layout (-o output.ppm)
+  ${c_cmd}doc [dir|file.ofs]${c_off}  Docs generated from source code (-o out, --check, --docs dir)
+  ${c_cmd}fmt [targets]${c_off}       Format .ofs in place (--check, --diff, --stdin)
+  ${c_cmd}quarry <subcmd>${c_off}     Packages: add, remove, list, search, update, install, publish
+  ${c_cmd}build --target android${c_off} Android APK from a .ofs or .oal (--install, --serial, --manifest, --refract)
+  ${c_cmd}run <app.oal>${c_off}       Open an OAL app in a phone-sized X11 window
   ${c_cmd}clean${c_off}               Clean temporary build artifacts
   ${c_cmd}version${c_off}             Print compiler version
   ${c_cmd}update${c_off}              Update to the latest release
@@ -405,6 +997,30 @@ cmd_language() {
   mkdir -p "$cfg_dir"
   printf '%s\n' "$want" > "$cfg_file"
   echo "ofs language: $want"
+}
+
+# ofs lsp: servidor de linguagem (LSP) por stdio, para editores. O servidor e um
+# script Node sem dependencias (lsp/server.js): ao lado deste launcher, em lib/ofs
+# (pacote) ou no repositorio (src/vscode-extension/src/lsp/server.js).
+cmd_lsp() {
+  local srv="" c
+  if ! command -v node >/dev/null 2>&1; then
+    echo "ofs lsp: node não encontrado (o servidor LSP roda em Node.js 18 ou mais novo)" >&2
+    return 1
+  fi
+  for c in "${OFS_LSP_SERVER:-}" "$ROOT/lsp/server.js" "$ROOT/../lib/ofs/lsp/server.js" \
+    "$ROOT/../../vscode-extension/src/lsp/server.js" "$ROOT/../../src/lsp/server.js"; do
+    [ -n "$c" ] && [ -f "$c" ] && { srv="$c"; break; }
+  done
+  if [ -z "$srv" ]; then
+    echo "ofs lsp: servidor LSP (lsp/server.js) não encontrado" >&2
+    return 1
+  fi
+  # o launcher limita o CPU a 60 s (para o compilador); o servidor e de longa duracao
+  ulimit -St unlimited 2>/dev/null || ulimit -St "$(ulimit -Ht)" 2>/dev/null || true
+  # o servidor analisa pelo mesmo launcher (o mesmo compilador e stdlib)
+  export OFS_LSP_COMPILER="${OFS_LSP_COMPILER:-$ROOT/$(basename "${BASH_SOURCE[0]}")}"
+  exec node "$srv" "$@"
 }
 
 latest_tag() {
@@ -508,6 +1124,733 @@ run_update() {
   echo "Update completed to $latest"
 }
 
+# ---------------------------------------------------------------------------
+# Alvo Android (aarch64, API 26+): `ofs build --target android app.ofs|app.oal`
+# gera um APK sem Gradle/Java: NativeActivity + lib<nome>.so feita so de OFS
+# (stdlib android.ofs exporta ANativeActivity_onCreate; nenhum .c).
+#   --manifest <AndroidManifest.xml>  manifesto (padrao: o do .oal, o que esta
+#                                     ao lado do fonte, ou um gerado)
+#   --install                         adb install -r + abre a activity
+#   --serial <id>                     adb -s <id> (ou ANDROID_SERIAL)
+#   --refract                         Fault Refract L3: celula de despacho por
+#                                     vein + agente geophone (so para depurar;
+#                                     sem a opcao o IR e o mesmo de sempre)
+# Env: ANDROID_SDK/ANDROID_HOME/ANDROID_SDK_ROOT, OFS_SOURCE (pasta ofs/ do
+#      repo, para compilar ofscc/oalc do fonte), OFS_ANDROID_KEYSTORE.
+# ---------------------------------------------------------------------------
+android_die() { echo "ofs android: $*" >&2; exit 1; }
+android_step() { echo "==> $*" >&2; }
+
+android_src_dir() {
+  local c
+  for c in "${OFS_SOURCE:-}" "$ROOT/../../../ofs" "$ROOT/../ofs" "$ROOT/.." "$HOME/.local/lib/ofs/src"; do
+    if [ -n "$c" ] && [ -f "$c/ofscc/ofscc.ofs" ]; then
+      (cd "$c" && pwd)
+      return 0
+    fi
+  done
+  return 1
+}
+
+# ofscc com suporte a OFSCC_TARGET (o instalado pode ser anterior a isso).
+android_ofscc() {
+  local probe="$ANDROID_CACHE/probe.ofs"
+  printf 'core main() { echo("x") }\n' > "$probe"
+  if OFSCC_TARGET=android OFSCC_INPUT="$probe" OFSCC_MODE=ir OFSCC_C_OUT="$ANDROID_CACHE/probe.ll" "$OFSCC" >/dev/null 2>&1 \
+     && grep -q 'aarch64' "$ANDROID_CACHE/probe.ll" 2>/dev/null; then
+    A_OFSCC="$OFSCC"
+    return
+  fi
+  local src
+  src="$(android_src_dir)" || android_die "o ofscc instalado nao tem OFSCC_TARGET e o fonte do OFS nao foi achado (defina OFS_SOURCE=<repo>/ofs)"
+  A_OFSCC="$ANDROID_CACHE/ofscc"
+  if [ -x "$A_OFSCC" ] && [ -z "$(find "$src/ofscc" -name '*.ofs' -newer "$A_OFSCC" -print -quit)" ]; then
+    return
+  fi
+  android_step "compilando ofscc do fonte ($src/ofscc)"
+  local ll="$ANDROID_CACHE/ofscc.ll"
+  ( ulimit -St 300 2>/dev/null || true
+    OFSCC_INPUT="$src/ofscc/ofscc.ofs" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC" >"$ANDROID_CACHE/ofscc.log" 2>&1 ) \
+    || { tail -20 "$ANDROID_CACHE/ofscc.log" >&2; android_die "falha ao compilar o ofscc"; }
+  native_link "$ll" "$A_OFSCC" linux
+  chmod +x "$A_OFSCC"
+  rm -f "$ll"
+}
+
+# Compila uma ferramenta .ofs do repo (ex.: tools/oalc.ofs) para o host.
+android_tool() {
+  local name="$1" src
+  src="$(android_src_dir)" || android_die "fonte do OFS nao encontrado para $name (defina OFS_SOURCE)"
+  local tool_src="$src/tools/$name.ofs"
+  [ -f "$tool_src" ] || android_die "$tool_src nao existe"
+  local bin="$ANDROID_CACHE/$name"
+  if [ ! -x "$bin" ] || tool_stale "$bin" "$A_OFSCC" || [ -n "$(find "$src/tools" "$OFS_STDLIB_PATH" -name '*.ofs' -newer "$bin" -print -quit)" ]; then
+    android_step "compilando $name"
+    local ll="$ANDROID_CACHE/$name.ll"
+    OFSCC_INPUT="$tool_src" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$A_OFSCC" >"$ANDROID_CACHE/$name.log" 2>&1 \
+      || { tail -20 "$ANDROID_CACHE/$name.log" >&2; android_die "falha ao compilar $name"; }
+    native_link "$ll" "$bin" linux
+    chmod +x "$bin"
+    tool_stamp "$bin" "$A_OFSCC"
+    rm -f "$ll"
+  fi
+  printf '%s\n' "$bin"
+}
+
+android_ir() {
+  # $3.. = variaveis extras (ex.: OFSCC_REFRACT=cells no app do --refract)
+  local in="$1" out="$2"; shift 2
+  env "$@" OFSCC_TARGET=android OFSCC_INPUT="$in" OFSCC_MODE=ir OFSCC_C_OUT="$out" "$A_OFSCC" >"$out.log" 2>&1 \
+    || { cat "$out.log" >&2; android_die "ofscc falhou em $in"; }
+  [ -s "$out" ] || { cat "$out.log" >&2; android_die "ofscc nao gerou $out"; }
+  if [ "${OFS_IR_HOIST:-1}" != 0 ]; then ir_hoist "$out"; fi
+}
+
+android_build() {
+  local input="$1" output="$2"
+  local SDK="${ANDROID_SDK:-${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}}"
+  [ -d "$SDK" ] || android_die "Android SDK nao encontrado (defina ANDROID_SDK); precisa de ndk/, build-tools/ e platforms/"
+  local NDK BT PLAT
+  NDK="$(ls -d "$SDK"/ndk/* 2>/dev/null | sort -V | tail -1)"
+  BT="$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)"
+  PLAT="$(ls -d "$SDK"/platforms/android-* 2>/dev/null | sort -V | tail -1)"
+  [ -n "$NDK" ] && [ -d "$NDK" ] || android_die "NDK nao encontrado em $SDK/ndk"
+  [ -x "$BT/aapt2" ] || android_die "build-tools (aapt2/zipalign/apksigner) nao encontrado em $SDK/build-tools"
+  [ -f "$PLAT/android.jar" ] || android_die "android.jar nao encontrado em $SDK/platforms"
+  local TRIPLE="aarch64-linux-android26"
+  local CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+  [ -x "$CC" ] || android_die "clang do NDK nao encontrado: $CC"
+
+  ANDROID_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/ofs/android"
+  mkdir -p "$ANDROID_CACHE"
+  android_ofscc
+
+  local abs_input
+  abs_input="$(cd "$(dirname "$input")" && pwd)/$(basename "$input")"
+  local in_dir; in_dir="$(dirname "$abs_input")"
+  local base="${abs_input##*/}"; local app="${base%.*}"
+  local OUT="${OFS_ANDROID_BUILD:-$in_dir/build/android/$app}"
+  rm -rf "$OUT/obj" "$OUT/apk"
+  mkdir -p "$OUT/obj" "$OUT/apk/lib/arm64-v8a"
+  local entry="$abs_input"
+  local manifest="$android_manifest"
+
+  case "$abs_input" in
+    *.oal)
+      local oalc; oalc="$(android_tool oalc)"
+      android_step "oalc: $base -> AndroidManifest.xml + ${app}_oal.ofs"
+      OALC_INPUT="$abs_input" OALC_OUT_DIR="$OUT" OALC_TARGET=android "$oalc" \
+        || android_die "oalc falhou em $abs_input"
+      entry="$OUT/${app}_oal.ofs"
+      [ -n "$manifest" ] || manifest="$OUT/AndroidManifest.xml"
+      # icone (app icon "x.png") -> res/mipmap/ic_launcher.png; assets "dir" -> assets/
+      rm -rf "$OUT/res" "$OUT/assets"
+      if [ -f "$OUT/oal_icon.txt" ]; then
+        mkdir -p "$OUT/res/mipmap"
+        cp "$(cat "$OUT/oal_icon.txt")" "$OUT/res/mipmap/ic_launcher.png" || android_die "icone nao encontrado"
+      fi
+      if [ -f "$OUT/oal_assets.txt" ]; then
+        mkdir -p "$OUT/assets"
+        cp -r "$(cat "$OUT/oal_assets.txt")"/. "$OUT/assets/" || android_die "pasta de assets nao encontrada"
+      fi
+      ;;
+  esac
+  if [ -z "$manifest" ]; then
+    if [ -f "$in_dir/AndroidManifest.xml" ]; then
+      manifest="$in_dir/AndroidManifest.xml"
+    elif [ -f "$in_dir/android/AndroidManifest.xml" ]; then
+      manifest="$in_dir/android/AndroidManifest.xml"
+    else
+      manifest="$OUT/AndroidManifest.xml"
+      local pkgname; pkgname="$(printf '%s' "$app" | tr -c 'a-zA-Z0-9\n' '_' | tr 'A-Z' 'a-z')"
+      cat > "$manifest" <<MAN
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.ofs.$pkgname" android:versionCode="1" android:versionName="0.1.0">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+    <application android:label="$app" android:hasCode="false" android:extractNativeLibs="true"
+        android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+        <activity android:name="android.app.NativeActivity" android:label="$app" android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode">
+            <meta-data android:name="android.app.lib_name" android:value="$pkgname" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+MAN
+    fi
+  fi
+  [ -f "$manifest" ] || android_die "manifesto nao encontrado: $manifest"
+  local libname pkg
+  libname="$(sed -n 's/.*android.app.lib_name"[^>]*android:value="\([^"]*\)".*/\1/p' "$manifest" | head -1)"
+  [ -n "$libname" ] || libname="main"
+  pkg="$(sed -n 's/.*package="\([^"]*\)".*/\1/p' "$manifest" | head -1)"
+  [ -n "$output" ] || output="$OUT/$app-debug.apk"
+  case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
+
+  android_step "IR aarch64: runtime magma"
+  local magma_src="$OFS_STDLIB_PATH/runtime/magma.ofs"
+  [ -f "$magma_src" ] || android_die "runtime nao encontrado: $magma_src"
+  local magma_o="$ANDROID_CACHE/magma-aarch64.o"
+  if [ ! -f "$magma_o" ] || [ "$magma_src" -nt "$magma_o" ] || [ "$A_OFSCC" -nt "$magma_o" ]; then
+    android_ir "$magma_src" "$ANDROID_CACHE/magma.ll"
+    "$CC" --target="$TRIPLE" -O2 -fPIC -Wno-override-module -c "$ANDROID_CACHE/magma.ll" -o "$magma_o"
+  fi
+  local rf_env=() rf_link=()
+  if [ "$android_refract" = true ]; then
+    # Fault Refract L3: celulas por vein + manifesto + agente (geophone);
+    # o soname deixa o remendo (.so) ligar contra esta lib pelo nome
+    rf_env=(OFSCC_REFRACT=cells OFSCC_REFRACT_WATCH="$OUT/obj/refract_watch.txt")
+    rf_link=(-Wl,-soname,"lib$libname.so")
+    android_step "IR aarch64: $(basename "$entry") (refract: celulas + agente geophone)"
+  else
+    android_step "IR aarch64: $(basename "$entry")"
+  fi
+  android_ir "$entry" "$OUT/obj/app.ll" ${rf_env[@]+"${rf_env[@]}"}
+
+  android_step "clang do NDK ($TRIPLE) -> lib$libname.so"
+  "$CC" --target="$TRIPLE" -O2 -fPIC -Wno-override-module -c "$OUT/obj/app.ll" -o "$OUT/obj/app.o"
+  # -init: o loader roda __ofs_init_globals (numa .so nao ha main()).
+  # app.o antes do magma.o: com --allow-multiple-definition vale o do app.
+  # 16 KB de pagina (Android 15+; inofensivo antes).
+  "$CC" --target="$TRIPLE" -shared -o "$OUT/apk/lib/arm64-v8a/lib$libname.so" \
+    "$OUT/obj/app.o" "$magma_o" \
+    -Wl,--allow-multiple-definition -Wl,-init,__ofs_init_globals \
+    -u ANativeActivity_onCreate -Wl,-z,max-page-size=16384 ${rf_link[@]+"${rf_link[@]}"} \
+    -landroid -llog -laaudio -lm
+  # para o `ofs refract --remote` (mesmo shell)
+  RF3_OUT="$OUT"; RF3_LIB="$libname"; RF3_PKG="$pkg"; RF3_CC="$CC"; RF3_TRIPLE="$TRIPLE"
+  RF3_ENTRY="$entry"; RF3_SDK="$SDK"; RF3_INPUT="$abs_input"
+
+  android_step "APK: aapt2 + zip + zipalign + apksigner"
+  local res_args=()
+  if [ -d "$OUT/res" ]; then
+    "$BT/aapt2" compile --dir "$OUT/res" -o "$OUT/res.zip"
+    res_args=("$OUT/res.zip")
+  fi
+  rm -f "$OUT/unsigned.apk" "$OUT/aligned.apk"
+  "$BT/aapt2" link -o "$OUT/unsigned.apk" --manifest "$manifest" -I "$PLAT/android.jar" ${res_args[@]+"${res_args[@]}"}
+  if [ -d "$OUT/assets" ]; then
+    (cd "$OUT" && zip -q -r "$OUT/unsigned.apk" assets)
+  fi
+  (cd "$OUT/apk" && zip -q -0 -r "$OUT/unsigned.apk" lib)
+  "$BT/zipalign" -f -P 16 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
+  local KS="${OFS_ANDROID_KEYSTORE:-$HOME/.android/debug.keystore}"
+  if [ ! -f "$KS" ]; then
+    KS="$ANDROID_CACHE/debug.keystore"
+    if [ ! -f "$KS" ]; then
+      android_step "gerando keystore de debug ($KS)"
+      mkdir -p "$(dirname "$KS")"
+      keytool -genkeypair -keystore "$KS" -storepass android -keypass android \
+        -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+        -dname "CN=Android Debug,O=Android,C=US" >"$ANDROID_CACHE/keytool.log" 2>&1 \
+        || { cat "$ANDROID_CACHE/keytool.log" >&2; android_die "keytool falhou ao gerar $KS (precisa de um JDK no PATH)"; }
+    fi
+  fi
+  mkdir -p "$(dirname "$output")"
+  "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
+    --ks-key-alias androiddebugkey --out "$output" "$OUT/aligned.apk"
+  rm -f "$OUT/unsigned.apk" "$OUT/aligned.apk" "$output.idsig"
+  echo "APK: $output"
+
+  if [ "$android_install" = true ]; then
+    local ADB="$SDK/platform-tools/adb"
+    [ -x "$ADB" ] || ADB="$(command -v adb || true)"
+    [ -n "$ADB" ] || android_die "adb nao encontrado"
+    local ADBS=("$ADB")
+    local serial="${android_serial:-${ANDROID_SERIAL:-}}"
+    [ -n "$serial" ] && ADBS+=(-s "$serial")
+    android_step "instalando e abrindo $pkg"
+    ${ADBS[@]+"${ADBS[@]}"} install -r "$output"
+    ${ADBS[@]+"${ADBS[@]}"} shell am start -n "$pkg/android.app.NativeActivity"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# Fault Refract L3: `ofs refract --remote app.oal|app.ofs` (Android)
+# Faz o build com --refract, instala e abre o app, conecta no agente
+# (geophone, socket abstrato ofs-refract.<pacote> via `adb forward`) e
+# observa os arquivos. A cada gravacao: oalc (se .oal), ofscc no modo
+# remendo (diff por vein contra o manifesto que o app mandou + regras), clang
+# do NDK (-shared -fPIC, ligado contra a lib do app), envio e a resposta do
+# app. Env: OFS_REFRACT_PORT (7341), OFS_REFRACT_PERIOD (ms, 300),
+# OFS_REFRACT_ONCE=1 (sai depois do primeiro remendo aceito ou recusado),
+# OFS_REFRACT_DRAFT=0 (ignora a lava, o rascunho nao salvo do editor).
+# ---------------------------------------------------------------------------
+rf3_say() { echo "refract: $*" >&2; }
+
+# conecta e le a saudacao "OFS-REFRACT 1 <pacote> <pid> <geracao>"
+rf3_connect() {
+  local port="$1" tries=0 line
+  while [ "$tries" -lt 40 ]; do
+    exec 3>&-
+    if { exec 3<>"/dev/tcp/127.0.0.1/$port"; } 2>/dev/null; then
+      if IFS= read -r -t 3 -u 3 line 2>/dev/null; then
+        case "$line" in
+          "OFS-REFRACT 1 "*)
+            set -- $line
+            RF3_APP_PID="$4"; RF3_GEN="$5"
+            return 0 ;;
+          "OFS-REFRACT "*)
+            rf3_say "o app fala outra versao do protocolo: $line"; return 1 ;;
+        esac
+      fi
+    fi
+    tries=$((tries + 1))
+    sleep 0.5
+  done
+  return 1
+}
+
+# manifesto atual do app -> $1
+rf3_fetch_manifest() {
+  local out="$1" line
+  printf 'MANIFEST\n' >&3 || return 1
+  : > "$out.tmp"
+  while IFS= read -r -t 10 -u 3 line; do
+    [ "$line" = "END" ] && { mv "$out.tmp" "$out"; return 0; }
+    printf '%s\n' "$line" >> "$out.tmp"
+  done
+  return 1
+}
+
+# Lava: o rascunho que o editor (extensao do VS Code) grava sem salvar, em
+# ${XDG_RUNTIME_DIR:-/tmp}/ofs-refract-<uid>/lava/<caminho absoluto sem a
+# 1a barra>; pulse/<pid> avisa a extensao que ha uma refract viva. Mesma
+# pasta e regra do `ofs refract` local (interpreter.ofs, rf_lava_init).
+rf3_lava_init() {
+  RF3_LAVA=""; RF3_PULSE=""; RF3_DH=(); RF3_LH=(); RF3_LW=()
+  RF3_LAVA_MAP=""; RF3_LAVA_LIVE=0; RF3_OAL_SRC=""
+  [ "${OFS_REFRACT_DRAFT:-1}" = 0 ] && return 0
+  local root; root="${XDG_RUNTIME_DIR:-/tmp}/ofs-refract-$(id -u)"
+  mkdir -m 700 "$root" 2>/dev/null
+  # so uma pasta 0700 do proprio usuario (em /tmp outro poderia criar antes)
+  if [ -d "$root" ] && [ ! -L "$root" ] && [ -O "$root" ] && chmod 700 "$root" && mkdir -p "$root/lava" "$root/pulse"; then
+    RF3_LAVA="$root"; RF3_PULSE="$root/pulse/$$"
+    : > "$RF3_PULSE"
+  else
+    rf3_say "lava desligada: $root nao e uma pasta sua (0700); edicoes sem salvar nao entram"
+  fi
+}
+
+rf3_lava_of() { printf '%s/lava/%s' "$RF3_LAVA" "${1#/}"; }
+
+rf3_hash() { if [ -f "$1" ]; then cksum < "$1"; else echo "-"; fi; }
+
+# assinatura dos observados em RF3_SIG. Por arquivo vale quem mudou por
+# ultimo: o disco (salvou) ou a lava (editou sem salvar); a lava apagada
+# devolve o arquivo ao disco; uma lava que ja existia ao iniciar so vale se
+# mudar. Preenche RF3_LAVA_MAP (OFSCC_LAVA: "real<TAB>lava" por linha),
+# RF3_OAL_SRC (OALC_SOURCE) e RF3_LAVA_LIVE (1 = algum fonte vem da lava).
+rf3_watch_sig() {
+  local i=0 f dh lh lp w out=""
+  RF3_LAVA_MAP=""; RF3_LAVA_LIVE=0; RF3_OAL_SRC=""
+  for f in ${RF3_WATCH[@]+"${RF3_WATCH[@]}"}; do
+    dh="$(rf3_hash "$f")"; lh="-"; lp=""
+    if [ -n "$RF3_LAVA" ]; then lp="$(rf3_lava_of "$f")"; lh="$(rf3_hash "$lp")"; fi
+    if [ -z "${RF3_DH[$i]+x}" ]; then
+      RF3_DH[$i]="$dh"; RF3_LH[$i]="$lh"; RF3_LW[$i]=0
+    else
+      w="${RF3_LW[$i]}"
+      if [ "$dh" != "-" ] && [ "$dh" != "${RF3_DH[$i]}" ]; then w=0; RF3_DH[$i]="$dh"; fi
+      if [ "$lh" != "${RF3_LH[$i]}" ]; then
+        if [ "$lh" = "-" ]; then w=0; else w=1; fi
+        RF3_LH[$i]="$lh"
+      fi
+      RF3_LW[$i]="$w"
+    fi
+    if [ "${RF3_LW[$i]}" = 1 ]; then
+      out="$out$lh;"; RF3_LAVA_LIVE=1
+      case "$f" in
+        *.oal) RF3_OAL_SRC="$lp" ;;
+        *) RF3_LAVA_MAP="$RF3_LAVA_MAP$f"$'\t'"$lp"$'\n' ;;
+      esac
+    else
+      out="$out$dh;"
+    fi
+    i=$((i + 1))
+  done
+  RF3_SIG="$(printf '%s' "$out" | cksum)"
+}
+
+refract_remote_run() {
+  local input="$1"
+  [ -n "$input" ] && [ -f "$input" ] || android_die "use: ofs refract --remote app.oal|app.ofs (arquivo nao encontrado: ${input:-})"
+  # sessao longa: o limite de CPU do wrapper vale por processo
+  ulimit -St unlimited 2>/dev/null || true
+  android_refract=true
+  android_install=true
+  android_build "$input" "$output"
+  local ADB="$RF3_SDK/platform-tools/adb"
+  [ -x "$ADB" ] || ADB="$(command -v adb || true)"
+  [ -n "$ADB" ] || android_die "adb nao encontrado"
+  local ADBS=("$ADB")
+  local serial="${android_serial:-${ANDROID_SERIAL:-}}"
+  [ -n "$serial" ] && ADBS+=(-s "$serial")
+  local port="${OFS_REFRACT_PORT:-7341}"
+  local sock="ofs-refract.$RF3_PKG"
+  local st="$RF3_OUT/refract"
+  rm -rf "$st"; mkdir -p "$st/gen"
+  ${ADBS[@]+"${ADBS[@]}"} forward "tcp:$port" "localabstract:$sock" >/dev/null || android_die "adb forward tcp:$port localabstract:$sock falhou"
+  RF3_PULSE=""
+  trap '${ADBS[@]+"${ADBS[@]}"} forward --remove "tcp:'"$port"'" >/dev/null 2>&1 || true; exec 3>&-; [ -z "$RF3_PULSE" ] || rm -f "$RF3_PULSE" "$RF3_PULSE.eco"' EXIT
+  trap 'exit 130' INT TERM
+  rf3_connect "$port" || android_die "o agente do app nao respondeu (localabstract:$sock); veja: adb logcat -s ofs-refract"
+  rf3_fetch_manifest "$st/base.txt" || android_die "o app nao mandou o manifesto"
+  # arquivos observados: os do usuario (o gerado pelo oalc sai; entra o .oal)
+  RF3_WATCH=()
+  case "$RF3_INPUT" in *.oal) RF3_WATCH+=("$RF3_INPUT") ;; esac
+  local f
+  while IFS= read -r f; do
+    # o .ofs gerado pelo oalc sai; num .ofs a entrada e o proprio arquivo
+    [ -n "$f" ] && { [ "$f" != "$RF3_ENTRY" ] || [ "$RF3_ENTRY" = "$RF3_INPUT" ]; } && RF3_WATCH+=("$f")
+  done < "$RF3_OUT/obj/refract_watch.txt"
+  rf3_say "conectado a $RF3_PKG (pid $RF3_APP_PID, geracao $RF3_GEN, porta $port -> localabstract:$sock)"
+  rf3_say "observando: ${RF3_WATCH[*]}"
+  rf3_lava_init
+  if [ -n "$RF3_LAVA" ]; then
+    rf3_say "salve um arquivo (ou so edite, no VS Code) para trocar as veins no app (Ctrl+C sai)"
+  else
+    rf3_say "salve um arquivo para trocar as veins no app (Ctrl+C sai)"
+  fi
+  local period="${OFS_REFRACT_PERIOD:-300}"
+  local nap; nap="$(awk "BEGIN { printf \"%.3f\", $period / 1000 }")"
+  rf3_watch_sig
+  local last="$RF3_SIG"
+  local base="${RF3_INPUT##*/}"; local app="${base%.*}"
+  # erro com fonte da lava (digitacao incompleta): guardado; so aparece se o
+  # conteudo ficar parado com erro por ~1 s, e o mesmo erro nao se repete
+  local err_wait=0 err_n=0 err_text="" err_shown="" lava_now=0
+  while true; do
+    sleep "$nap"
+    rf3_watch_sig
+    local now="$RF3_SIG"
+    if [ "$now" = "$last" ]; then
+      if [ "$err_wait" = 1 ]; then
+        err_n=$((err_n + 1))
+        if [ $(( (err_n + 1) * period )) -ge 1000 ]; then
+          err_wait=0
+          if [ "$err_text" != "$err_shown" ]; then
+            err_shown="$err_text"
+            printf '%s\n' "$err_text" >&2
+            rf3_say "o rascunho do editor nao compila; o app segue como estava"
+          fi
+        fi
+      fi
+      continue
+    fi
+    # espera a gravacao terminar (conteudo estavel por um periodo)
+    sleep "$nap"
+    rf3_watch_sig
+    [ "$RF3_SIG" = "$now" ] || continue
+    last="$now"
+    lava_now="$RF3_LAVA_LIVE"
+    err_wait=0
+    local entry="$RF3_INPUT"
+    case "$RF3_INPUT" in
+      *.oal)
+        local oalc; oalc="$(android_tool oalc)"
+        if ! OALC_INPUT="$RF3_INPUT" OALC_SOURCE="$RF3_OAL_SRC" OALC_OUT_DIR="$st/gen" OALC_TARGET=android "$oalc" > "$st/oalc.log" 2>&1; then
+          if [ "$lava_now" = 1 ]; then
+            err_text="$(cat "$st/oalc.log")"; err_wait=1; err_n=0; continue
+          fi
+          cat "$st/oalc.log" >&2; rf3_say "o oalc recusou o .oal; o app segue como estava"; continue
+        fi
+        if ! cmp -s "$st/gen/AndroidManifest.xml" "$RF3_OUT/AndroidManifest.xml"; then
+          if [ "$lava_now" = 1 ]; then
+            err_text="refract: o cabecalho do app (app/version/permission) mudou no rascunho: isso exige reinstalar (ofs build --target android --refract --install)"
+            err_wait=1; err_n=0; continue
+          fi
+          rf3_say "o cabecalho do app (app/version/permission) mudou: isso exige reinstalar (ofs build --target android --refract --install)"
+          continue
+        fi
+        entry="$st/gen/${app}_oal.ofs" ;;
+    esac
+    local rc=0
+    OFSCC_TARGET=android OFSCC_REFRACT=patch OFSCC_REFRACT_BASE="$st/base.txt" OFSCC_REFRACT_WATCH="$st/watch.txt" \
+      OFSCC_LAVA="$RF3_LAVA_MAP" OFSCC_INPUT="$entry" OFSCC_MODE=ir OFSCC_C_OUT="$st/patch.ll" "$A_OFSCC" > "$st/patch.log" 2>&1 || rc=$?
+    if [ "$rc" != 0 ] && [ "$rc" != 3 ] && [ "$rc" != 4 ] && [ "$lava_now" = 1 ]; then
+      err_text="$(grep -v '^  [A-Z][a-z]* ok\|^  [A-Z][a-z]*ing' "$st/patch.log")"
+      err_wait=1; err_n=0
+      continue
+    fi
+    grep '^refract: ' "$st/patch.log" >&2 || true
+    if [ "$rc" = 3 ]; then continue; fi
+    if [ "$rc" = 4 ]; then [ "${OFS_REFRACT_ONCE:-0}" = 1 ] && return 4; continue; fi
+    if [ "$rc" != 0 ]; then
+      grep -v '^refract: \|^  [A-Z][a-z]* ok\|^  [A-Z][a-z]*ing' "$st/patch.log" >&2 || true
+      rf3_say "o programa nao compila; o app segue como estava"
+      continue
+    fi
+    err_shown=""
+    local gen=$((RF3_GEN + 1))
+    local so="$st/patch-$gen.so"
+    if ! "$RF3_CC" --target="$RF3_TRIPLE" -O2 -fPIC -shared -Wno-override-module "$st/patch.ll" -o "$so" \
+        -L"$RF3_OUT/apk/lib/arm64-v8a" -l"$RF3_LIB" -Wl,-Bsymbolic -Wl,--no-undefined \
+        -Wl,-z,max-page-size=16384 -landroid -llog -laaudio -lm 2> "$st/link.log"; then
+      sed -n 's/.*undefined symbol: \(.*\)/\1/p' "$st/link.log" | sort -u | head -5 | while read -r sym; do
+        rf3_say "o remendo usa '$sym', que o app instalado nao tem (attach novo?): reinstale"
+      done
+      grep -q 'undefined symbol' "$st/link.log" || cat "$st/link.log" >&2
+      continue
+    fi
+    local size; size="$(wc -c < "$so" | tr -d ' ')"
+    local reply=""
+    if ! { printf 'PATCH %d %d\n' "$gen" "$size" >&3 && cat "$so" >&3 && IFS= read -r -t 30 -u 3 reply; }; then
+      rf3_say "a conexao com o app caiu; reconectando (o app reiniciou? a geracao volta a 0)"
+      rf3_connect "$port" && rf3_fetch_manifest "$st/base.txt" || android_die "sem conexao com o app"
+      last=""
+      continue
+    fi
+    case "$reply" in
+      "OK "*)
+        set -- $reply
+        RF3_GEN="$2"
+        rf3_say "geracao $2 aplicada no app em $3 ms: ${4:-} ($size bytes, pid $RF3_APP_PID)"
+        rf3_fetch_manifest "$st/base.txt" || rf3_say "aviso: manifesto nao atualizado"
+        [ "${OFS_REFRACT_ONCE:-0}" = 1 ] && return 0 ;;
+      *)
+        rf3_say "o app recusou o remendo: ${reply#ERR }"
+        [ "${OFS_REFRACT_ONCE:-0}" = 1 ] && return 5 ;;
+    esac
+  done
+}
+
+# .oal no desktop: oalc (OALC_TARGET=desktop) gera <nome>_oal.ofs com main()
+# que abre a janela X11 do tamanho de um celular (backend oal_x11.ofs).
+oal_desktop_entry() {
+  local in="$1" dir="$2"
+  ANDROID_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/ofs/android"
+  mkdir -p "$ANDROID_CACHE" "$dir"
+  android_ofscc
+  local oalc; oalc="$(android_tool oalc)"
+  local abs; abs="$(cd "$(dirname "$in")" && pwd)/$(basename "$in")"
+  OALC_INPUT="$abs" OALC_OUT_DIR="$dir" OALC_TARGET=desktop "$oalc" >&2 || android_die "oalc falhou em $in"
+  local b="${abs##*/}"
+  OAL_ENTRY="$dir/${b%.*}_oal.ofs"
+  OFSCC="$A_OFSCC"
+}
+
+# ofs doc: auto-documentacao gerada do codigo (ofs/tools/ofsdoc.ofs, escrito em OFS).
+#   ofs doc [entradas...] [-o saida] [--check] [--docs pasta] [--title nome] [--repo url] [--lang pt|en|es]
+# Sem entradas: ofs/stdlib, ofs/tools e ofs/ofscc do repositorio. --check nao gera
+# HTML: imprime a cobertura e sai com 1 se um .md citar funcao que nao existe.
+cmd_doc() {
+  local src out="" check=0 dump=0 docs="" title="" repo="" lang="" root="" defaults=0
+  local inputs=()
+  src="$(android_src_dir)" || { echo "ofs doc: fonte do OFS (ofs/tools/ofsdoc.ofs) nao encontrado; defina OFS_SOURCE=<repo>/ofs" >&2; return 2; }
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -o|--output) out="${2:-}"; shift 2 ;;
+      --check) check=1; shift ;;
+      --dump) dump=1; shift ;;
+      --docs) docs="${2:-}"; shift 2 ;;
+      --title) title="${2:-}"; shift 2 ;;
+      --repo) repo="${2:-}"; shift 2 ;;
+      --lang) lang="${2:-}"; shift 2 ;;
+      *) inputs+=("$1"); shift ;;
+    esac
+  done
+  if [ "${#inputs[@]}" -eq 0 ]; then
+    defaults=1
+    inputs=("$src/stdlib" "$src/tools" "$src/ofscc")
+    root="$(cd "$src/.." && pwd)"
+    [ -n "$repo" ] || repo="https://github.com/$OFS_REPO"
+    [ -n "$docs" ] || { [ -d "$root/docs" ] && docs="$root/docs"; }
+    [ -n "$title" ] || title="OFS"
+  else
+    [ -n "$docs" ] || { [ -d docs ] && docs="docs"; }
+    [ -e "${inputs[0]}" ] || { echo "ofs doc: entrada nao encontrada: ${inputs[0]}" >&2; return 2; }
+    if [ -z "$title" ]; then
+      title="$(basename "$(cd "$(dirname "${inputs[0]}")" && pwd)/$(basename "${inputs[0]}")")"
+      title="${title%.ofs}"
+    fi
+  fi
+  [ -n "$out" ] || out="docs_api"
+  local cache="${XDG_CACHE_HOME:-$HOME/.cache}/ofs/tools"
+  mkdir -p "$cache"
+  local bin="$cache/ofsdoc" tool_src="$src/tools/ofsdoc.ofs"
+  [ -f "$tool_src" ] || { echo "ofs doc: $tool_src nao existe" >&2; return 2; }
+  if [ ! -x "$bin" ] || tool_stale "$bin" || [ -n "$(find "$src/tools" -maxdepth 1 -name 'ofsdoc*.ofs' -newer "$bin" -print -quit)" ]; then
+    echo "ofs doc: compilando a ferramenta (primeira vez)..." >&2
+    local ll="$cache/ofsdoc.ll"
+    OFSCC_INPUT="$tool_src" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC" >"$cache/ofsdoc.log" 2>&1 \
+      || { tail -20 "$cache/ofsdoc.log" >&2; echo "ofs doc: falha ao compilar o ofsdoc" >&2; return 1; }
+    native_link "$ll" "$bin" linux
+    chmod +x "$bin"
+    tool_stamp "$bin"
+    rm -f "$ll"
+  fi
+  local joined="" i
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in /*) ;; *) i="$(pwd)/$i" ;; esac
+    joined="${joined:+$joined:}${i%/}"
+  done
+  OFSDOC_INPUT="$joined" OFSDOC_OUT="$out" OFSDOC_DOCS="$docs" OFSDOC_CHECK="$check" OFSDOC_DUMP="$dump" \
+    OFSDOC_TITLE="$title" OFSDOC_REPO="$repo" OFSDOC_ROOT="$root" OFSDOC_LANG="${lang:-${OFS_LANG:-}}" \
+    OFSDOC_ASSETS="$src/tools/ofsdoc" "$bin"
+}
+
+# ofs fmt: formatador (ofs/tools/ofsfmt.ofs, escrito em OFS).
+#   ofs fmt [--check] [--diff] [--stdin] [arquivo.ofs|pasta ...]
+#   ofs fmt --semi [--fmt] ...   so poe o `;` que falta (--fmt: formatacao normal junto)
+# Sem alvos: a pasta atual. Pastas sao percorridas recursivamente (so .ofs).
+cmd_fmt() {
+  local check=0 diff=0 stdin=0 semi=0 fmtflag=0 mode src
+  local targets=()
+  src="$(android_src_dir)" || { echo "ofs fmt: fonte do OFS (ofs/tools/ofsfmt.ofs) nao encontrado; defina OFS_SOURCE=<repo>/ofs" >&2; return 2; }
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --check) check=1; shift ;;
+      --diff) diff=1; shift ;;
+      --stdin) stdin=1; shift ;;
+      --semi) semi=1; shift ;;
+      --fmt) fmtflag=1; shift ;;
+      -h|--help) echo "uso: ofs fmt [--check] [--diff] [--stdin] [--semi [--fmt]] [arquivo.ofs|pasta ...]"; return 0 ;;
+      -*) echo "ofs fmt: opcao desconhecida: $1" >&2; return 2 ;;
+      *) targets+=("$1"); shift ;;
+    esac
+  done
+  local cache="${XDG_CACHE_HOME:-$HOME/.cache}/ofs/tools"
+  mkdir -p "$cache"
+  local bin="$cache/ofsfmt" tool_src="$src/tools/ofsfmt.ofs"
+  [ -f "$tool_src" ] || { echo "ofs fmt: $tool_src nao existe" >&2; return 2; }
+  if [ ! -x "$bin" ] || tool_stale "$bin" || [ "$tool_src" -nt "$bin" ]; then
+    echo "ofs fmt: compilando a ferramenta (primeira vez)..." >&2
+    local ll="$cache/ofsfmt.ll"
+    OFSCC_INPUT="$tool_src" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC" >"$cache/ofsfmt.log" 2>&1 \
+      || { tail -20 "$cache/ofsfmt.log" >&2; echo "ofs fmt: falha ao compilar o ofsfmt" >&2; return 1; }
+    native_link "$ll" "$bin" linux
+    chmod +x "$bin"
+    tool_stamp "$bin"
+    rm -f "$ll"
+  fi
+  # --semi: so os `;` que faltam (sem reformatar); com --fmt, tambem a formatacao
+  mode=fmt
+  if [ "$semi" = 1 ]; then mode=semi; fi
+  if [ "$semi" = 1 ] && [ "$fmtflag" = 1 ]; then mode=both; fi
+  local tmp; tmp="$(mktemp -d "${TMPDIR:-/tmp}/ofsfmt-XXXXXX")"
+  if [ "$stdin" = 1 ]; then
+    cat > "$tmp/in.ofs"
+    OFSFMT_MODE="$mode" OFSFMT_INPUT="$tmp/in.ofs" OFSFMT_OUTPUT="$tmp/out.ofs" "$bin" >&2 || { rm -rf "$tmp"; return 1; }
+    [ -f "$tmp/out.ofs" ] || { rm -rf "$tmp"; echo "ofs fmt: o formatador nao gerou saida" >&2; return 1; }
+    cat "$tmp/out.ofs"
+    rm -rf "$tmp"
+    return 0
+  fi
+  [ "${#targets[@]}" -gt 0 ] || targets=(.)
+  local files=() t f
+  for t in ${targets[@]+"${targets[@]}"}; do
+    if [ -d "$t" ]; then
+      while IFS= read -r f; do files+=("$f"); done < <(find "$t" -type f -name '*.ofs' -not -path '*/.git/*' | LC_ALL=C sort)
+    elif [ -f "$t" ]; then
+      files+=("$t")
+    else
+      echo "ofs fmt: alvo nao encontrado: $t" >&2; rm -rf "$tmp"; return 2
+    fi
+  done
+  local changed=0 failed=0
+  for f in ${files[@]+"${files[@]}"}; do
+    rm -f "$tmp/out.ofs"
+    OFSFMT_MODE="$mode" OFSFMT_INPUT="$f" OFSFMT_OUTPUT="$tmp/out.ofs" "$bin" >&2
+    if [ ! -f "$tmp/out.ofs" ]; then echo "ofs fmt: falhou em $f" >&2; failed=$((failed + 1)); continue; fi
+    if ! cmp -s "$f" "$tmp/out.ofs"; then
+      changed=$((changed + 1))
+      if [ "$diff" = 1 ]; then
+        diff -u --label "$f" --label "$f (formatado)" "$f" "$tmp/out.ofs" || true
+      elif [ "$check" = 1 ]; then
+        echo "$f"
+      else
+        cat "$tmp/out.ofs" > "$f"
+        echo "formatado: $f"
+      fi
+    fi
+  done
+  rm -rf "$tmp"
+  [ "$failed" -eq 0 ] || return 1
+  if [ "$check" = 1 ] && [ "$changed" -gt 0 ]; then
+    echo "ofs fmt: $changed arquivo(s) precisam de formatacao" >&2
+    return 1
+  fi
+  return 0
+}
+
+# ofs quarry: gerenciador de pacotes (ofs/tools/quarry.ofs, escrito em OFS).
+#   ofs quarry add|remove|list|search|update|install|publish [...]
+# Manifesto ofs.claim e lock ofs.lode na pasta atual; instala em $OFS_LIB_HOME
+# ou ~/.ofs/libs (onde o `attach` ja procura). Registro: OFS_QUARRY_REGISTRY
+# (URL http(s)/file:// ou caminho) ou --registry; padrao: registry.json do repo.
+cmd_quarry() {
+  local src sub="${1:-}"
+  case "$sub" in
+    ""|-h|--help|help)
+      case "${OFS_LANG:-en}" in
+        pt*) cat <<'EOF2'
+uso: ofs quarry <subcomando> [...]
+  add <pacote>[@versao|@canal]  adiciona ao ofs.claim, resolve, instala e grava o ofs.lode
+  remove <pacote>               tira do projeto e apaga o que ficou orfao
+  list                          pacotes instalados e versoes
+  search [termo]                procura no registro
+  update [pacote]               sobe versoes dentro das faixas do ofs.claim
+  install                       instala o que o ofs.claim/ofs.lode pedem (sha256 conferido)
+  publish [--out d] [--origin url] [--deposit registry.json]  gera .tar.gz + entrada de registro
+Opcao: --registry <url|caminho>   Env: OFS_QUARRY_REGISTRY, OFS_LIB_HOME
+EOF2
+        ;;
+        es*) cat <<'EOF2'
+uso: ofs quarry <subcomando> [...]
+  add <paquete>[@version|@canal]  agrega a ofs.claim, resuelve, instala y escribe ofs.lode
+  remove <paquete>                lo quita del proyecto y borra lo huerfano
+  list                            paquetes instalados y versiones
+  search [termino]                busca en el registro
+  update [paquete]                sube versiones dentro de los rangos de ofs.claim
+  install                         instala lo que piden ofs.claim/ofs.lode (sha256 verificado)
+  publish [--out d] [--origin url] [--deposit registry.json]  genera .tar.gz + entrada de registro
+Opcion: --registry <url|ruta>   Env: OFS_QUARRY_REGISTRY, OFS_LIB_HOME
+EOF2
+        ;;
+        *) cat <<'EOF2'
+usage: ofs quarry <subcommand> [...]
+  add <package>[@version|@channel]  add to ofs.claim, resolve, install and write ofs.lode
+  remove <package>                  drop from the project and delete orphans
+  list                              installed packages and versions
+  search [term]                     search the registry
+  update [package]                  raise versions within the ofs.claim ranges
+  install                           install what ofs.claim/ofs.lode ask for (sha256 verified)
+  publish [--out d] [--origin url] [--deposit registry.json]  build .tar.gz + registry entry
+Option: --registry <url|path>   Env: OFS_QUARRY_REGISTRY, OFS_LIB_HOME
+EOF2
+        ;;
+      esac
+      [ -n "$sub" ] && return 0; return 2 ;;
+  esac
+  shift
+  src="$(android_src_dir)" || { echo "ofs quarry: fonte do OFS (ofs/tools/quarry.ofs) nao encontrado; defina OFS_SOURCE=<repo>/ofs" >&2; return 2; }
+  local cache="${XDG_CACHE_HOME:-$HOME/.cache}/ofs/tools"
+  mkdir -p "$cache"
+  local bin="$cache/quarry" tool_src="$src/tools/quarry.ofs"
+  [ -f "$tool_src" ] || { echo "ofs quarry: $tool_src nao existe" >&2; return 2; }
+  if [ ! -x "$bin" ] || tool_stale "$bin" \
+     || [ -n "$(find "$src/tools" -maxdepth 1 -name 'quarry*.ofs' -newer "$bin" -print -quit)" ] \
+     || [ -n "$(find "$OFS_STDLIB_PATH" -maxdepth 1 \( -name fs.ofs -o -name sha256.ofs \) -newer "$bin" -print -quit 2>/dev/null)" ]; then
+    echo "ofs quarry: compilando a ferramenta (primeira vez)..." >&2
+    local ll="$cache/quarry.ll"
+    OFSCC_INPUT="$tool_src" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC" >"$cache/quarry.log" 2>&1 \
+      || { tail -20 "$cache/quarry.log" >&2; echo "ofs quarry: falha ao compilar o quarry" >&2; return 1; }
+    native_link "$ll" "$bin" linux
+    chmod +x "$bin"
+    tool_stamp "$bin"
+    rm -f "$ll"
+  fi
+  local args=""
+  [ "$#" -gt 0 ] && args="$(printf '%s\n' "$@")"
+  PWD="$(pwd)" QUARRY_CMD="$sub" QUARRY_ARGS="$args" \
+    QUARRY_CACHE="${QUARRY_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/ofs/quarry}" "$bin"
+}
+
 need_ofscc() {
   if [ ! -x "$OFSCC" ]; then
     echo "ofs: self-hosted compiler not found next to wrapper: $OFSCC" >&2
@@ -522,6 +1865,37 @@ if [ -z "${OFS_LANG:-}" ] && [ -f "$(ofs_lang_file)" ]; then
 fi
 
 cmd="${1:-help}"
+# ofs translate (X3): C -> OFS pelo AST do clang (o tradutor e o modo `translate` do ofscc).
+#   ofs translate arquivo.c [-o saida.ofs]
+# Com -o, grava o .ofs formatado (ofs fmt); sem -o, imprime o texto formatado.
+cmd_translate() {
+  local input="" output=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -o) [ "$#" -ge 2 ] || { echo "ofs translate: -o pede o arquivo de saida" >&2; return 2; }; output="$2"; shift 2 ;;
+      -h|--help) echo "uso: ofs translate <arquivo.c> [-o saida.ofs]"; return 0 ;;
+      -*) echo "ofs translate: opcao desconhecida: $1" >&2; return 2 ;;
+      *) input="$1"; shift ;;
+    esac
+  done
+  [ -n "$input" ] || { echo "uso: ofs translate <arquivo.c> [-o saida.ofs]" >&2; return 2; }
+  case "$input" in *.c) ;; *) echo "ofs translate: a entrada deve ser um arquivo .c" >&2; return 2 ;; esac
+  local tmp rc
+  if [ -n "$output" ]; then
+    tmp="$output"
+  else
+    tmp="$(mktemp "${TMPDIR:-/tmp}/ofs-translate-XXXXXX.ofs")" || return 1
+  fi
+  OFS_SEMI=off OFSCC_MODE=translate OFSCC_INPUT="$input" OFSCC_OUTPUT="$tmp" "$OFSCC"
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    cmd_fmt "$tmp" >/dev/null 2>&1 || true
+    [ -n "$output" ] || cat "$tmp"
+  fi
+  [ -n "$output" ] || rm -f "$tmp"
+  return "$rc"
+}
+
 case "$cmd" in
   version|--version|-v)
     show_version
@@ -540,19 +1914,163 @@ case "$cmd" in
     cmd_language "${1:-}"
     exit $?
     ;;
+  lsp)
+    shift || true
+    cmd_lsp "$@"
+    ;;
+  translate)
+    shift || true
+    cmd_translate "$@"
+    exit $?
+    ;;
 esac
+
+# ---- helpers de twin/test: compila nativo e roda em diretorio limpo ----
+# _ofs_native_build <arq.ofs> <bin> <log> ; retorna 0 se compilou
+_ofs_native_build() {
+  local ll="$2.ll"
+  ( OFSCC_INPUT="$1" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC" ) >"$3" 2>&1 || return 1
+  [ -s "$ll" ] || return 1
+  ( native_link "$ll" "$2" linux ) >>"$3" 2>&1 || return 1
+  rm -f "$ll"; [ -f "$2" ] || return 1
+  chmod +x "$2" 2>/dev/null; return 0
+}
+# _ofs_run_native <bin> <dir> <out> <err> ; escreve codigo em $_RC
+_ofs_run_native() {
+  ( cd "$2" && timeout "${OFS_TEST_TIMEOUT:-30}" "$1" </dev/null >"$3" 2>"$4" ) && _RC=0 || _RC=$?
+}
+_ofs_run_interp() {
+  ( cd "$2" && OFSCC_MODE=run OFSCC_INPUT="$1" timeout "${OFS_TEST_TIMEOUT:-30}" "$OFSCC" </dev/null >"$3" 2>"$4" ) && _RC=0 || _RC=$?
+}
+_ofs_norm() { # remove cores, caminhos temporarios e linhas de progresso
+  sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | sed -E "s#${TMPDIR:-/tmp}/[^ :\"']*#<TMP>#g; s#/tmp/[^ :\"']*#<TMP>#g" |
+    grep -vE '^[[:space:]]*(Parsing|Checking|Forging|Linking|Running|Interpreting)[[:space:]].*(ok|ms)' || true
+}
+
+# ofs twin <arq.ofs>: interpretado x nativo; compara stdout, codigo e stderr.
+# Define _TWIN_MSG com a primeira diferenca; retorna 0 iguais, 1 difere/falha.
+_ofs_twin_core() {
+  local f t; f="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+  t="$(mktemp -d "${TMPDIR:-/tmp}/ofs-twin-XXXXXX")"
+  mkdir -p "$t/n" "$t/i"; _TWIN_MSG=""
+  if ! _ofs_native_build "$f" "$t/bin" "$t/log"; then
+    _TWIN_MSG="nativo nao compilou: $(grep -iE 'error|erro' "$t/log" | head -1 | cut -c1-120)"
+    rm -rf "$t"; return 1
+  fi
+  _ofs_run_native "$t/bin" "$t/n" "$t/n.out" "$t/n.err"; local nrc=$_RC
+  _ofs_run_interp "$f" "$t/i" "$t/i.out" "$t/i.err"; local irc=$_RC
+  _ofs_norm <"$t/n.out" >"$t/n.o"; _ofs_norm <"$t/i.out" >"$t/i.o"
+  _ofs_norm <"$t/n.err" >"$t/n.e"; _ofs_norm <"$t/i.err" >"$t/i.e"
+  local rc=0
+  if [ "$nrc" -ne "$irc" ]; then _TWIN_MSG="codigo de saida: nativo=$nrc interpretado=$irc"; rc=1
+  elif ! cmp -s "$t/n.o" "$t/i.o"; then
+    _TWIN_MSG="stdout difere: $(diff "$t/n.o" "$t/i.o" | grep -m1 '^[<>]' | cut -c1-120)  (< nativo, > interpretado)"; rc=1
+  elif ! cmp -s "$t/n.e" "$t/i.e"; then
+    _TWIN_MSG="stderr difere: $(diff "$t/n.e" "$t/i.e" | grep -m1 '^[<>]' | cut -c1-120)  (< nativo, > interpretado)"; rc=1
+  fi
+  rm -rf "$t"; return $rc
+}
+cmd_twin() {
+  case "${1:-}" in ""|-h|--help) echo "uso: ofs twin <arquivo.ofs>"; [ -n "${1:-}" ] && return 0; return 2 ;; esac
+  [ -f "$1" ] || { echo "ofs twin: arquivo nao encontrado: $1" >&2; return 2; }
+  if _ofs_twin_core "$1"; then echo "iguais: $1"; return 0; fi
+  echo "diferem: $1: $_TWIN_MSG"; return 1
+}
+
+# ofs test [--run] [--twin] [pasta]: *.ofs com .expected ao lado.
+cmd_test() {
+  local mode=native dir="" f
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --run) mode=run; shift ;;
+      --twin) mode=twin; shift ;;
+      -h|--help) echo "uso: ofs test [--run] [--twin] [pasta]   (padrao: ./tests)"; return 0 ;;
+      -*) echo "ofs test: opcao desconhecida: $1" >&2; return 2 ;;
+      *) dir="$1"; shift ;;
+    esac
+  done
+  [ -n "$dir" ] || dir="tests"
+  [ -d "$dir" ] || { echo "ofs test: pasta nao encontrada: $dir" >&2; return 2; }
+  local pass=0 fail=0 total=0 t
+  t="$(mktemp -d "${TMPDIR:-/tmp}/ofs-test-XXXXXX")"
+  while IFS= read -r f; do
+    [ -f "${f%.ofs}.expected" ] || continue
+    f="$(cd "$(dirname "$f")" && pwd)/$(basename "$f")"
+    total=$((total + 1)); rm -rf "$t/w"; mkdir -p "$t/w"
+    local why=""
+    if [ "$mode" = twin ]; then
+      _ofs_twin_core "$f" || why="twin: $_TWIN_MSG"
+    fi
+    if [ -z "$why" ]; then
+      if [ "$mode" = run ]; then
+        _ofs_run_interp "$f" "$t/w" "$t/out" "$t/err"
+      elif _ofs_native_build "$f" "$t/bin" "$t/log"; then
+        _ofs_run_native "$t/bin" "$t/w" "$t/out" "$t/err"
+      else
+        why="nao compilou: $(grep -iE 'error|erro' "$t/log" | head -1 | cut -c1-100)"
+      fi
+    fi
+    if [ -z "$why" ]; then
+      _ofs_norm <"$t/out" >"$t/o"; _ofs_norm <"${f%.ofs}.expected" >"$t/e"
+      cmp -s "$t/o" "$t/e" || why="saida difere do .expected: $(diff "$t/e" "$t/o" | grep -m1 '^[<>]' | cut -c1-100)"
+    fi
+    if [ -z "$why" ]; then pass=$((pass + 1)); echo "ok    $f"
+    else fail=$((fail + 1)); echo "FAIL  $f  ($why)"; fi
+    rm -f "$t/bin" "$t/out" "$t/err"
+  done < <(find "$dir" -name '*.ofs' | sort)
+  rm -rf "$t"
+  echo "resumo: $pass ok, $fail falha(s), $total teste(s)"
+  [ "$fail" -eq 0 ] || return 1
+}
 
 need_ofscc
 shift || true
+
+if [ "$cmd" = doc ]; then
+  cmd_doc "$@"
+  exit $?
+fi
+
+if [ "$cmd" = fmt ] || [ "$cmd" = polish ]; then
+  cmd_fmt "$@"
+  exit $?
+fi
+
+if [ "$cmd" = quarry ]; then
+  cmd_quarry "$@"
+  exit $?
+fi
+
+if [ "$cmd" = twin ]; then
+  cmd_twin "$@"
+  exit $?
+fi
+
+if [ "$cmd" = test ]; then
+  cmd_test "$@"
+  exit $?
+fi
 
 mode="$cmd"
 input=""
 output=""
 target_os="linux"
 run_native=false
+relatorio_build=false
+android_manifest=""
+android_install=false
+android_serial=""
+android_refract=false
+refract_remote=false
+fossil_file=""
+fossil_to=""
+fossil_back=""
+fossil_dig=false
+fossil_layer=""
+prog_args=()
 
 case "$mode" in
-  check|tokens|ast|ir|asm|build|run|clean|ui|test|twin|polish) ;;
+  check|tokens|ast|symbols|ir|asm|build|run|clean|ui|test|twin|polish|refract|assay|fossil|metamorfose) ;;
   *)
     input="$mode"
     mode="run"
@@ -577,9 +2095,91 @@ while [ "$#" -gt 0 ]; do
       run_native=true
       shift
       ;;
+    --release)
+      # contratos (bearing/settle/grain): a checagem estatica fica, a de
+      # execucao sai do binario (padrao: ligada no run e no build)
+      export OFS_CONTRACTS=0
+      shift
+      ;;
+    --nolibc)
+      # ofs build --nolibc: liga com o runtime sem libc (magma_nolibc.o), estatico, -nostdlib
+      # (roadmap secao 6). OFS_LIBC=off faz o mesmo.
+      export OFS_LIBC=off
+      shift
+      ;;
+    --libc)
+      # ofs build --libc: liga com a libc mesmo quando daria sem libc (OFS_LIBC=on)
+      export OFS_LIBC=on
+      shift
+      ;;
+    --relatorio)
+      # ofs build --relatorio: no fim, diz se o programa ficou "100% OFS" ou "com libc: ..."
+      relatorio_build=true
+      shift
+      ;;
+    --debug)
+      # sem otimizar o IR (OFS_OPT=0): o build fica como era antes da otimizacao
+      export OFS_OPT=0
+      shift
+      ;;
+    --quiet|-q)
+      # ofs refract: so os avisos de troca somem (erros continuam)
+      export OFS_REFRACT_QUIET=1
+      shift
+      ;;
+    --manifest)
+      android_manifest="${2:-}"
+      shift 2
+      ;;
+    --install)
+      android_install=true
+      shift
+      ;;
+    --serial)
+      android_serial="${2:-}"
+      shift 2
+      ;;
+    --refract)
+      # ofs build --target android --refract: celulas + agente (Refract L3)
+      android_refract=true
+      shift
+      ;;
+    --remote)
+      # ofs refract --remote app.oal|app.ofs: edicao ao vivo no aparelho
+      refract_remote=true
+      shift
+      ;;
+    --to)
+      # ofs fossil replay: passo, L<linha>, arquivo.ofs:<linha> ou vein;
+      # varios: --to a,b ou --to a --to b (um replay por alvo, em ordem)
+      if [ -n "$fossil_to" ]; then fossil_to="$fossil_to,${2:-}"; else fossil_to="${2:-}"; fi
+      shift 2
+      ;;
+    --back)
+      fossil_back="${2:-}"
+      shift 2
+      ;;
+    --dig|-i)
+      fossil_dig=true
+      shift
+      ;;
+    --layer)
+      fossil_layer="${2:-}"
+      shift 2
+      ;;
+    --)
+      # ofs run/fossil: o que vem depois de -- chega ao programa (process.args())
+      shift
+      prog_args+=("$@")
+      break
+      ;;
     *)
       if [ -z "$input" ]; then
         input="$1"
+      elif [ "$mode" = "fossil" ] && [ "$input" = "replay" ] && [ -z "$fossil_file" ]; then
+        fossil_file="$1"
+      elif [ "$mode" = "run" ] || [ "$mode" = "fossil" ]; then
+        prog_args+=("$1")
       fi
       shift
       ;;
@@ -608,6 +2208,11 @@ case "$mode" in
   check|tokens|ast)
     OFSCC_INPUT="$input" OFSCC_MODE="$mode" "$OFSCC"
     ;;
+  symbols)
+    # Onda 5: JSON com as definicoes e referencias (base do LSP); ver docs/TOOLS.md
+    [ -n "$input" ] || { echo "ofs symbols: indique o arquivo .ofs" >&2; exit 2; }
+    OFSCC_INPUT="$input" OFSCC_MODE=symbols "$OFSCC"
+    ;;
   test|twin|polish)
     # Subcomandos reservados: o ofscc reconhece o stub via OFSCC_MODE e emite
     # o diagnostico i18n (twin tambem emite twin_start/twin_result em NDJSON).
@@ -635,6 +2240,16 @@ case "$mode" in
     echo "Clean complete."
     ;;
   build)
+    # L7: OFS_LIBC=auto (padrao) escolhe a via (sem libc quando o programa so usa o que o runtime sem
+    # libc tem); on forca libc; off (--nolibc) forca sem libc
+    case "${OFS_LIBC:-}" in
+      ''|auto|on|off) ;;
+      *) echo "ofs: erro: OFS_LIBC deve ser auto, on ou off (padrao: auto)" >&2; exit 2 ;;
+    esac
+    if [ "$target_os" = "android" ]; then
+      android_build "$input" "$output"
+      exit 0
+    fi
     if [ "$target_os" = "windows" ] || [ "$target_os" = "win64" ]; then
       case "${output:-$name}" in *.exe) output="${output:-$name}" ;; *) output="${output:-$name}.exe" ;; esac
     else
@@ -653,18 +2268,43 @@ EOF
         OFSCC_INPUT="$oll_src" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC"
         rm -f "$oll_src"
         ;;
+      *.oal)
+        oal_desktop_entry "$input" "$work-oal"
+        OFSCC_INPUT="$OAL_ENTRY" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC"
+        ;;
       *)
-        OFSCC_INPUT="$input" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC"
+        # Windows sem C runtime: o IR sai com o alvo Windows, para o attach pegar as variantes _windows
+        # (process_windows, random_windows, ...) e nao as de Linux
+        if { [ "$target_os" = windows ] || [ "$target_os" = win64 ]; } && [ "${OFS_LIBC:-}" = off ]; then
+          OFSCC_TARGET="${OFSCC_TARGET:-x86_64-pc-windows-gnu}" OFSCC_INPUT="$input" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC"
+        else
+          OFSCC_INPUT="$input" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC"
+        fi
         ;;
     esac
-    native_link "$ll" "$output" "$target_os"
+    # o relatorio (e a conferencia da via no OFS_PROGRESS/OFS_VERBOSE) so custa um objeto a mais
+    # so o relatorio confere a via sem libc no padrao; OFS_PROGRESS/OFS_VERBOSE so mostram a via escolhida
+    want_via=0
+    if [ "$relatorio_build" = true ] || [ -n "${OFS_PROGRESS:-}" ] || [ -n "${OFS_VERBOSE:-}" ]; then want_via=1; fi
+    link_report=0
+    if [ "$relatorio_build" = true ]; then link_report=1; fi
+    OFS_LINK_REPORT="$link_report" OFS_LINK_AUTO=1 native_link "$ll" "$output" "$target_os"
     chmod +x "$output" 2>/dev/null || true
     rm -f "$ll"
+    rm -rf "$work-oal"
+    if [ "$want_via" = 1 ]; then
+      # via de ligacao (L7): 100% OFS ou com libc + o que puxou a libc; o relatorio vai ao stdout
+      if [ "$relatorio_build" = true ]; then
+        echo "Independencia: ${OFS_VIA:-nao se aplica (alvo $target_os)}"
+      else
+        echo "ofs: via: ${OFS_VIA:-padrao}" >&2
+      fi
+    fi
     echo "Built: $output"
     ;;
   run)
     case "$input" in
-      *.oll)
+      *.oll|*.oal)
         run_native=true
         ;;
     esac
@@ -685,6 +2325,10 @@ core main() {
 EOF
           OFSCC_INPUT="$oll_src" OFSCC_MODE=ir OFSCC_C_OUT="$run_ll" "$OFSCC" >&2
           ;;
+        *.oal)
+          oal_desktop_entry "$input" "$run_tmp/oal"
+          OFSCC_INPUT="$OAL_ENTRY" OFSCC_MODE=ir OFSCC_C_OUT="$run_ll" "$OFSCC" >&2
+          ;;
         *)
           OFSCC_INPUT="$input" OFSCC_MODE=ir OFSCC_C_OUT="$run_ll" "$OFSCC" >&2
           ;;
@@ -694,8 +2338,83 @@ EOF
       rm -f "$run_ll"
       "$run_bin"
     else
-      OFSCC_INPUT="$input" OFSCC_MODE="run" "$OFSCC"
+      OFSCC_INPUT="$input" OFSCC_MODE="run" "$OFSCC" ${prog_args[@]+"${prog_args[@]}"}
     fi
+    ;;
+  assay)
+    # A5.1: casos de borda das veins com contrato (fronteira e +-1), interpretado
+    case "$input" in
+      *.ofs) ;;
+      *) echo "ofs assay: use um arquivo .ofs" >&2; exit 2 ;;
+    esac
+    OFSCC_INPUT="$input" OFSCC_MODE=assay "$OFSCC"
+    ;;
+  metamorfose)
+    # L1 (Metamorfose do xen_sys): `ofs metamorfose relatorio [-o arq]` resume o relatorio
+    # gravado com OFS_METAMORFOSE_RELATORIO (usos da via direta e comparacoes da sombra).
+    if [ "$input" != "relatorio" ]; then
+      echo "ofs metamorfose: use 'ofs metamorfose relatorio [-o arquivo]' (ou OFS_METAMORFOSE_RELATORIO=arquivo)" >&2
+      exit 2
+    fi
+    rel="${output:-${OFS_METAMORFOSE_RELATORIO:-}}"
+    [ -n "$rel" ] && [ -f "$rel" ] || { echo "ofs metamorfose: relatorio nao achado (defina OFS_METAMORFOSE_RELATORIO ou -o)" >&2; exit 2; }
+    awk '
+      /^uso / { if (!($2 in modo)) { modo[$2] = $3; ordem[++n] = $2 } }
+      /^sombra / && / ok$/ { ok[$2]++ }
+      /^sombra / && /difere/ { dif[$2]++ }
+      END {
+        if (n == 0) { print "Metamorfose: nenhuma funcao registrada"; exit }
+        print "Metamorfose do xen_sys (funcoes com via direta usadas neste programa):"
+        for (i = 1; i <= n; i++) {
+          f = ordem[i]
+          printf "  %-14s %-8s sombra: %d ok, %d divergencia(s)\n", f, modo[f], ok[f] + 0, dif[f] + 0
+          if (dif[f] + 0 == 0 && ok[f] + 0 > 0) passa++; if (dif[f] + 0 > 0) div++
+        }
+        printf "Pela via direta: %d funcao(oes) usada(s). Verificadas pela sombra sem divergencia: %d. Com divergencia: %d.\n", n, passa + 0, div + 0
+      }' "$rel"
+    ;;
+  fossil)
+    # ofs fossil (Ideia 2): grava as entradas externas de uma execucao
+    # interpretada; `ofs fossil replay arq.fossil` reproduz (cristalizacao e
+    # OSR ficam desligadas: tudo passa pelo interpretador)
+    if [ "$input" = "replay" ]; then
+      [ -n "$fossil_file" ] || { echo "ofs fossil replay: indique o arquivo .fossil" >&2; exit 2; }
+      [ -f "$fossil_file" ] || { echo "ofs fossil replay: '$fossil_file' nao existe" >&2; exit 2; }
+      fz_dig=0
+      [ "$fossil_dig" = true ] && fz_dig=1
+      fz_targets=("")
+      if [ -n "$fossil_to" ]; then IFS=, read -r -a fz_targets <<< "$fossil_to"; fi
+      fz_rc=0
+      for fz_t in "${fz_targets[@]}"; do
+        [ "${#fz_targets[@]}" -gt 1 ] && echo "== --to $fz_t"
+        env -u OFSCC_INPUT OFS_FOSSIL=replay OFS_FOSSIL_FILE="$fossil_file" \
+          OFS_FOSSIL_TO="$fz_t" OFS_FOSSIL_BACK="$fossil_back" OFS_FOSSIL_DIG="$fz_dig" \
+          OFS_FOSSIL_LAYER="$fossil_layer" OFSCC_MODE=run "$OFSCC" || fz_rc=$?
+      done
+      exit "$fz_rc"
+    else
+      case "$input" in
+        *.ofs) ;;
+        *) echo "ofs fossil: use um arquivo .ofs (ou: ofs fossil replay arq.fossil)" >&2; exit 2 ;;
+      esac
+      [ -f "$input" ] || { echo "ofs fossil: '$input' nao existe" >&2; exit 2; }
+      abs_input="$(cd "$(dirname "$input")" && pwd)/$(basename "$input")"
+      [ -n "$output" ] || output="$name.fossil"
+      OFS_FOSSIL=record OFS_FOSSIL_FILE="$output" OFSCC_INPUT="$abs_input" OFSCC_MODE=run "$OFSCC" ${prog_args[@]+"${prog_args[@]}"}
+    fi
+    ;;
+  refract)
+    # Fault Refract L3: o app roda no aparelho e recebe as veins editadas
+    if [ "$refract_remote" = true ]; then
+      refract_remote_run "$input"
+      exit $?
+    fi
+    # Fault Refract: roda interpretado e troca ao vivo as veins editadas
+    case "$input" in
+      *.ofs) ;;
+      *) echo "ofs refract: use um arquivo .ofs (o programa roda interpretado; .oal: ofs refract --remote)" >&2; exit 2 ;;
+    esac
+    OFS_REFRACT=1 OFSCC_INPUT="$input" OFSCC_MODE=run "$OFSCC"
     ;;
   ui)
     [ -n "$output" ] || output="${name}_preview.ppm"

@@ -72,6 +72,21 @@ vein q_opt(name: obsidian) -> obsidian {
     return "";
 }
 
+// flags sem valor (nao pulam o argumento seguinte)
+vein q_is_flag(a: obsidian) -> bool {
+    return ofs_str_eq(a, "--project") || ofs_str_eq(a, "--allow-unsigned");
+}
+
+vein q_flag(name: obsidian) -> bool {
+    forge i = 0;
+    while (i < ofs_array_len(q_args)) {
+        forge a: obsidian = q_args[i];
+        if (ofs_str_eq(a, name)) { return true; }
+        i++;
+    }
+    return false;
+}
+
 // argumentos posicionais (pula --opcao valor)
 vein q_positional(k: stone) -> obsidian {
     forge n = 0;
@@ -79,7 +94,7 @@ vein q_positional(k: stone) -> obsidian {
     while (i < ofs_array_len(q_args)) {
         forge a: obsidian = q_args[i];
         if (qt_starts(a, "--")) {
-            if (!qt_has(a, "=")) { i++; }
+            if (!qt_has(a, "=") && !q_is_flag(a)) { i++; }
         } else {
             if (n == k) { return a; }
             n++;
@@ -593,6 +608,66 @@ vein q_tar_safe(archive: obsidian) -> bool {
     return true;
 }
 
+// ---------------------------------------------------------------- assinatura
+// Assinatura do pacote: `ssh-keygen -Y sign -n ofs-quarry`, num `.tar.gz.sig` ao
+// lado do pacote. Na instalacao: `-Y verify` contra o allowed_signers (opcao
+// --allowed-signers, OFS_QUARRY_ALLOWED_SIGNERS ou ~/.config/ofs/allowed_signers).
+// Sem .sig, o pacote e recusado, a nao ser com --allow-unsigned (ou
+// OFS_QUARRY_ALLOW_UNSIGNED=1). Um .sig invalido e sempre erro.
+
+vein q_sign_file(archive: obsidian, key: obsidian) -> bool {
+    if (!qt_exists(key)) { return q_err(qm("chave de assinatura nao encontrada: ", "signing key not found: ", "clave de firma no encontrada: ") + key); }
+    forge sig = archive + ".sig";
+    qt_rm(sig);
+    if (system("ssh-keygen -Y sign -f " + qt_sq(key) + " -n ofs-quarry " + qt_sq(archive) + " >/dev/null 2>&1") != 0 || !qt_exists(sig)) {
+        return q_err(qm("falha ao assinar com ssh-keygen -Y sign: ", "signing with ssh-keygen -Y sign failed: ", "fallo al firmar con ssh-keygen -Y sign: ") + archive);
+    }
+    q_say(qm("assinado: ", "signed: ", "firmado: ") + sig);
+    return true;
+}
+
+vein q_allowed_signers() -> obsidian {
+    forge f = q_opt("--allowed-signers");
+    if (ofs_str_len(f) == 0) { f = qt_env("OFS_QUARRY_ALLOWED_SIGNERS"); }
+    if (ofs_str_len(f) == 0) { f = qt_env("HOME") + "/.config/ofs/allowed_signers"; }
+    return q_abs(f);
+}
+
+vein q_allow_unsigned() -> bool {
+    return q_flag("--allow-unsigned") || ofs_str_eq(qt_env("OFS_QUARRY_ALLOW_UNSIGNED"), "1");
+}
+
+vein q_verify_sig(name: obsidian, ver: obsidian, archive: obsidian, used: obsidian) -> bool {
+    forge sig = archive + ".sig";
+    if (!qt_exists(sig) && ofs_str_len(used) > 0) { q_fetch(used + ".sig", sig); }
+    if (!qt_exists(sig)) {
+        if (q_allow_unsigned()) {
+            q_say(qm("aviso: pacote sem assinatura aceito: ", "warning: unsigned package accepted: ", "aviso: paquete sin firma aceptado: ") + name + "@" + ver);
+            return true;
+        }
+        return q_err(name + "@" + ver + qm(": pacote sem assinatura (.sig); use --allow-unsigned para aceitar", ": unsigned package (no .sig); use --allow-unsigned to accept it", ": paquete sin firma (.sig); use --allow-unsigned para aceptarlo"));
+    }
+    forge allowed = q_allowed_signers();
+    if (!qt_exists(allowed)) {
+        return q_err(qm("arquivo de chaves confiaveis nao encontrado: ", "trusted keys file not found: ", "archivo de claves de confianza no encontrado: ") + allowed + qm(" (use --allowed-signers)", " (use --allowed-signers)", " (use --allowed-signers)"));
+    }
+    forge tmp_p = q_cache + "/.principal-" + name + ".txt";
+    qt_rm(tmp_p);
+    system("ssh-keygen -Y find-principals -f " + qt_sq(allowed) + " -s " + qt_sq(sig) + " > " + qt_sq(tmp_p) + " 2>/dev/null");
+    forge pl = qt_lines(qt_read(tmp_p));
+    qt_rm(tmp_p);
+    forge principal = "";
+    if (ofs_array_len(pl) > 0) { principal = pl[0]; }
+    if (ofs_str_len(principal) == 0) {
+        return q_err(name + "@" + ver + qm(": assinatura de chave nao confiavel (nao esta em allowed_signers)", ": signature from an untrusted key (not in allowed_signers)", ": firma de clave no confiable (no esta en allowed_signers)"));
+    }
+    if (system("ssh-keygen -Y verify -f " + qt_sq(allowed) + " -I " + qt_sq(principal) + " -n ofs-quarry -s " + qt_sq(sig) + " < " + qt_sq(archive) + " >/dev/null 2>&1") != 0) {
+        return q_err(name + "@" + ver + qm(": assinatura invalida (pacote alterado ou .sig errado)", ": invalid signature (package changed or wrong .sig)", ": firma invalida (paquete alterado o .sig incorrecto)"));
+    }
+    q_say(qm("assinatura conferida: ", "signature verified: ", "firma verificada: ") + name + "@" + ver + " (" + principal + ")");
+    return true;
+}
+
 vein q_extract(name: obsidian, ver: obsidian, sha: obsidian, url: obsidian, archive: obsidian, mainf: obsidian) -> bool {
     if (!q_tar_safe(archive)) { return q_err(qm("pacote com caminhos inseguros (absolutos ou '..'): ", "package with unsafe paths (absolute or '..'): ", "paquete con rutas inseguras (absolutas o '..'): ") + name); }
     forge tmp = q_libhome + "/." + name + ".quarry-tmp";
@@ -648,6 +723,7 @@ vein q_install_pkg(name: obsidian, ver: obsidian, sha: obsidian, mainf: obsidian
                     return "";
                 }
                 system("mv -f " + qt_sq(part) + " " + qt_sq(archive));
+                qt_rm(archive + ".sig");   // assinatura antiga nao vale para o pacote novo
                 used = u;
             }
             i++;
@@ -663,6 +739,7 @@ vein q_install_pkg(name: obsidian, ver: obsidian, sha: obsidian, mainf: obsidian
             return "";
         }
     }
+    if (!q_verify_sig(name, ver, archive, used)) { return ""; }
     if (!q_extract(name, ver, sha, used, archive, mainf)) { return ""; }
     q_say(qm("extraido ", "extracted ", "extraido ") + name + " " + ver + " -> " + q_libhome + "/" + name);
     return used;
@@ -1232,6 +1309,9 @@ vein cmd_publish() -> bool {
     forge cmd = "tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --exclude=.git --exclude='*.tar.gz' -cf -" + files + " | gzip -n -9 > " + qt_sq(archive + ".part");
     if (system(cmd) != 0 || !qt_exists(archive + ".part")) { return q_err(qm("falha ao empacotar com tar/gzip", "packing with tar/gzip failed", "fallo al empaquetar con tar/gzip")); }
     system("mv -f " + qt_sq(archive + ".part") + " " + qt_sq(archive));
+    forge sign_key = q_opt("--sign");
+    if (ofs_str_len(sign_key) == 0) { sign_key = qt_env("OFS_QUARRY_SIGN_KEY"); }
+    if (ofs_str_len(sign_key) > 0 && !q_sign_file(archive, q_abs(sign_key))) { return false; }
     forge sha = sha256.file(archive);
     forge size = fs.size(archive);
     forge origin = q_opt("--origin");
@@ -1301,6 +1381,10 @@ core main() {
         i++;
     }
     q_args = a;
+    if (q_flag("--project")) {
+        q_libhome = q_pwd + "/.ofs/libs";
+        qt_mkdirs(q_libhome);
+    }
     cl_load(Q_CLAIM);
     lk_load(Q_LODE);
     forge cmd = qt_env("QUARRY_CMD");

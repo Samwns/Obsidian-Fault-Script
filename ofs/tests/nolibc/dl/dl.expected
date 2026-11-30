@@ -1,0 +1,30 @@
+base aberta: 1
+add(2,3) = 5
+base_val = 42
+*ptr_to_base = 42
+msg = ola do libbase
+init_flag = 7
+copia = 4
+user aberta: 1
+twice(5) = 52
+peek() = 420
+sysv add(4,4) = 8
+relr add(1,1) = 2
+relr *ptr_to_base = 42
+relr relr_check = 7
+oflib soma(1,2) = 13
+oflib incrementa = 11
+oflib incrementa = 12
+tls recusada: 1
+erro tls: ofs: dlopen: 'LIB/libtls.so' usa TLS (variaveis thread_local, PT_TLS): nao carrega no runtime sem libc
+normal recusada: 1
+erro normal: ofs: dlopen: a biblioteca 'libc.so.6' depende da libc (glibc): o carregador do runtime sem libc nao a carrega. Use a via com libc (OFS_LIBC=on)
+inexistente: 1
+erro inexistente: ofs: dlopen: nao achei 'nao_existe_xyz.so' (procurei em LD_LIBRARY_PATH e nas pastas padrao)
+simbolo ausente: 1
+erro simbolo: ofs: dlsym(nao_existe): simbolo nao encontrado
+fecha user: 0
+add com user fechada = 2
+fecha base: 0
+reabre base: 12
+fim

@@ -1,0 +1,7 @@
+// hello world sem libc (--nolibc): saida com buffer, texto e numero
+core main() {
+    echo("ola, mundo");
+    echo(42);
+    echo(2.5);
+    echo("fim");
+}

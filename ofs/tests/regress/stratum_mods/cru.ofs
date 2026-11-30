@@ -2,8 +2,8 @@
 claim abyss
 
 abyss vein dobra_no_lugar(x: stone) -> stone {
-    forge v: stone = x
-    forge p: *stone = &v
-    *p = *p * 2
-    return v
+    forge v: stone = x;
+    forge p: *stone = &v;
+    *p = *p * 2;
+    return v;
 }

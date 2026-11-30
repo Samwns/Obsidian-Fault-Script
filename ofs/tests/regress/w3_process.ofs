@@ -1,0 +1,30 @@
+// Teste de process.ofs: spawn, write, close_in, read_out, read_err, wait, run, env, args (Onda 3)
+attach {process}
+
+core main() {
+    // env.get / env.set / env.unset
+    env.set("OFS_W3_PROC_TEST", "granito");
+    echo(env.get("OFS_W3_PROC_TEST"));
+    env.unset("OFS_W3_PROC_TEST");
+    echo("vazio=" + env.get("OFS_W3_PROC_TEST"));
+
+    // process.run com argv e stdin
+    forge r = process.run("cat", [], "linha_cat\n");
+    echo("rc=" + ofs_stone_to_obsidian(r.exit_code));
+    echo("out=" + r.stdout);
+
+    // spawn + write + close_in + read_out + read_err + wait
+    forge p = process.spawn("sh", ["-c", "IFS= read -r x; echo \"o:$x\"; echo \"e:$x\" >&2; exit 7"]);
+    process.write(p, "basalto\n");
+    process.close_in(p);
+    forge so = process.read_out(p);
+    forge se = process.read_err(p);
+    forge wrc = process.wait(p);
+    echo("so=" + so);
+    echo("se=" + se);
+    echo("wrc=" + ofs_stone_to_obsidian(wrc));
+
+    // args() devolve pelo menos o argv[0]
+    forge av = process.args();
+    echo(ofs_array_len(av) >= 1);
+}

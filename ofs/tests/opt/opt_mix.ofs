@@ -1,0 +1,43 @@
+// Otimizacao do IR (OFS_OPT, padrao -O2): laco com arrays, aritmetica com
+// estouro (wrap), divisao e chamadas entre veins. A saida tem que ser a mesma
+// com OFS_OPT=0 (ofs build --debug), com -O2 e com -Os.
+vein soma(a: Array<stone>) -> stone {
+    forge s: stone = 0;
+    forge i: stone = 0;
+    while (i < ofs_array_len(a)) {
+        s = s + a[i] * (i + 1);
+        i += 1;
+    }
+    return s;
+}
+
+vein troca(a: Array<stone>, i: stone, j: stone) -> void {
+    forge t: stone = a[i];
+    a[i] = a[j];
+    a[j] = t;
+}
+
+core main() {
+    forge a: Array<stone> = [];
+    forge k: stone = 0;
+    while (k < 20) {
+        ofs_array_push(a, (k * 7 + 3) % 11);
+        k += 1;
+    }
+    troca(a, 0, 19);
+    troca(a, 5, 6);
+    echo(soma(a));
+    forge m: stone = 9223372036854775807;
+    m = m + 1;
+    echo(m);
+    forge q: stone = -17;
+    echo(q / 5);
+    echo(q % 5);
+    forge u: stone = 0;
+    forge v: stone = 1;
+    while (v < 1000) {
+        u = (u + v * v) % 1000003;
+        v += 1;
+    }
+    echo(u);
+}

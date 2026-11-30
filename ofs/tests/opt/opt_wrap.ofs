@@ -1,0 +1,9 @@
+// estouro de inteiro da a volta (complemento de dois), sem erro e sem UB:
+// o IR nao pode marcar nsw/nuw nas somas e multiplicacoes do usuario
+core main() {
+    forge a: stone = 9223372036854775807;
+    forge b: stone = a + 1;
+    forge c: stone = a * 2;
+    echo(b);
+    echo(c);
+}

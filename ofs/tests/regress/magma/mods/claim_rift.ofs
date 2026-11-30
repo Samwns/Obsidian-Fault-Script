@@ -3,4 +3,4 @@ claim rift
 
 extern vein labs(x: stone) -> stone
 
-vein absoluto(x: stone) -> stone { return labs(x) }
+vein absoluto(x: stone) -> stone { return labs(x); }

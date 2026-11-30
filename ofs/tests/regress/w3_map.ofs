@@ -1,0 +1,52 @@
+// Teste do Map<K, V> generico (Onda 3)
+attach {map}
+
+monolith Ponto {
+    x: stone
+    y: stone
+}
+
+core main() {
+    // Map<obsidian, stone> (sobre textmap)
+    forge ages = map.new<obsidian, stone>()
+    ages.set("ana", 31)
+    ages.set("bia", 25)
+    ages.set("ana", 32)
+    echo(ages.len())
+    echo(ages.has("ana"))
+    echo(ages.get("ana", -1))
+    echo(ages.get_or("carlos", -1))
+    echo(ages.remove("bia"))
+    echo(ages.has("bia"))
+    echo(ages.len())
+    forge ks = ages.keys()
+    echo(ofs_array_len(ks))
+    echo(ofs_array_get(ks, 0))
+    ages.clear()
+    echo(ages.len())
+
+    // Map<stone, obsidian> (sobre hashmap)
+    forge names = map.new<stone, obsidian>()
+    names.set(10, "dez")
+    names.set(20, "vinte")
+    echo(names.get(20, ""))
+    echo(names.has(99))
+
+    // Sinonimos tematicos: Map<ingot, rune> e monolith como valor
+    forge labels: Map<ingot, rune> = map.new<ingot, rune>()
+    labels.set(7, "sete")
+    echo(labels.get(7, ""))
+
+    forge pts = map.new<obsidian, Ponto>()
+    forge p1: Ponto
+    p1.x = 3
+    p1.y = 4
+    pts.set("origem", p1)
+    forge got = pts.get("origem", p1)
+    echo(got.x + got.y)
+
+    // Chave crystal (fallback textual)
+    forge temps = map.new<crystal, stone>()
+    temps.set(1.5, 15)
+    echo(temps.get(1.5, 0))
+}

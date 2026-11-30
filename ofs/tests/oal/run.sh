@@ -10,6 +10,9 @@ HERE="$(pwd)"
 export OFS_STDLIB_PATH="$(cd ../../stdlib && pwd)" NO_COLOR=1 OFS_PROGRESS=plain
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/ofs/android"
 OALC="${OALC_BIN:-$CACHE/oalc}"
+# padrao: o ofscc do repositorio (ofs/dist); o cache da CLI pode ser de uma versao instalada antiga
+REPO_CC="$(cd ../../dist 2>/dev/null && pwd)/ofscc"
+if [ -z "${OFSCC_BIN:-}" ] && [ -x "$REPO_CC" ]; then OFSCC_BIN="$REPO_CC"; fi
 OFSCC="${OFSCC_BIN:-$CACHE/ofscc}"
 [ -x "$OALC" ] || { echo "oalc nao encontrado ($OALC); rode 'ofs run app.oal' uma vez ou defina OALC_BIN"; exit 2; }
 T="$(mktemp -d "${TMPDIR:-/tmp}/ofs-oal-test-XXXXXX")"

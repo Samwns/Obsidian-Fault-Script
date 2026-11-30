@@ -38,6 +38,8 @@ attach {F:png.ofs}
 
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
+extern vein clock_gettime(clk: i32, ts: *stone) -> i32
+extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
 
 namespace oal {
     // Eventos de ciclo de vida repassados a oal_app_event (on ...).
@@ -131,6 +133,22 @@ namespace oal {
     forge overlay_scale: stone = 100;      // tamanho de fab/dpad (%)
     forge text_scale: stone = 100;         // tamanho do texto (%)
     forge animating: bool = false;         // true: ON_FRAME a cada quadro
+    forge prof: bool = false;              // medicao de render (o backend liga); loga quadros lentos
+    forge _pr_ts: *stone = null;
+    forge pr_kt: Array<stone> = [];   // us por tipo de no (medicao)
+    forge content_cache: bool = false; // cache do conteudo (oal_android liga; ver _cc_sync)
+    forge _cc_ok: bool = false;        // o conteudo cabe no cache agora (fim de _build)
+    forge _cc_valid: bool = false;     // o buffer reflete o conteudo (sem mudancas pendentes)
+    forge _cc_buf: *stone = null;
+    forge _cc_w: stone = 0;
+    forge _cc_h: stone = 0;
+    forge _cc_drawing: bool = false;   // desenhando no buffer: a altura de corte e a do buffer
+    forge _cc_rects: Array<stone> = []; // retangulos (x,y,w,h) a redesenhar
+    // Escala do buffer de desenho em % da tela (40..100). No Android o buffer da
+    // janela fica menor e o compositor amplia (sem custo de CPU); a densidade
+    // acompanha, entao a interface mantem o tamanho fisico. Util para video e
+    // jogos, onde o conteudo ja tem resolucao menor que a da tela.
+    forge render_scale: stone = 100;
     forge edit_state: stone = 0;           // entrada de texto do sistema: 0 livre, 1 aberta, 2 confirmada, 3 cancelada
     forge edit_ok_label: obsidian = "OK";     // rotulos dos botoes do dialogo de texto do sistema
     forge edit_cancel_label: obsidian = "Cancelar";
@@ -174,7 +192,7 @@ namespace oal {
     forge _st_pink: Array<stone> = [];
     forge _next_style: stone = -1;
 
-    // Superficie de desenho (pixels 0xRRGGBB, 1 stone por pixel)
+    // Superficie de desenho: pixels u32 na ordem da janela (ver canvas.ofs)
     forge width: stone = 0;
     forge height: stone = 0;
     forge pixels: *stone = null;
@@ -332,7 +350,7 @@ namespace oal {
         if (pixels != null) { ofs_free(pixels); }
         width = w;
         height = h;
-        pixels = ofs_alloc(w * h * 8);
+        pixels = canvas.alloc_pixels(w, h);
         _need_build = true;
         _dirty = true;
         if (had && was_portrait != is_portrait()) {
@@ -1391,6 +1409,7 @@ namespace oal {
             if (er != 0) {
                 edit_state = 1 + er;
                 oal_app_event(ON_FRAME);
+                _cc_invalidate();
                 _dirty = true;
                 return;
             }
@@ -1570,9 +1589,139 @@ namespace oal {
         oal_backend_request_frame();
     }
 
+    // Muda algo do conteudo: o cache do conteudo (abaixo) e refeito.
     vein redraw() -> void {
+        _cc_invalidate();
         _dirty = true;
         oal_backend_request_frame();
+    }
+
+    // So rolagem, ou aperto/soltura de um no (ver _cc_press): o cache do conteudo fica.
+    vein _redraw_press() -> void {
+        _dirty = true;
+        oal_backend_request_frame();
+    }
+
+    // ── cache do conteudo (Android: oal.content_cache) ───────────────────
+    // Os nos da camada 0 sao desenhados uma vez num buffer da altura do layout.
+    // A rolagem so copia as faixas visiveis; aperto/soltura redesenha so o
+    // retangulo do no (com clip). Qualquer outra mudanca invalida o buffer.
+    vein _cc_invalidate() -> void {
+        _cc_valid = false;
+        _cc_rects = [];
+    }
+
+    // O no foi apertado ou solto: marca o retangulo dele para redesenhar
+    vein _cc_press(node: stone) -> void {
+        if (node < 0 || !_cc_valid) { return; }
+        forge k = ofs_array_get(_k, node);
+        if (k == K_DPAD || k == K_DIAMOND || k == K_CANVAS || k == K_SLIDER || k == K_COLOR || k == K_KEYBOARD || k == K_FIELD || k == K_TOGGLE) {
+            _cc_invalidate();
+            return;
+        }
+        if (ofs_array_get(_layer, node) != 0) { return; }
+        forge nb = oll.get_node(node);
+        ofs_array_push(_cc_rects, nb.box_x);
+        ofs_array_push(_cc_rects, nb.box_y);
+        ofs_array_push(_cc_rects, nb.box_w);
+        ofs_array_push(_cc_rects, nb.box_h);
+    }
+
+    // Conteudo cabe no cache agora? (chamado no fim de _build)
+    vein _cc_fit_check() -> void {
+        _cc_invalidate();
+        forge has_cv = false;
+        forge i = 0;
+        while (i < ofs_array_len(_k)) {
+            if (ofs_array_get(_k, i) == K_CANVAS) { has_cv = true; }
+            i++;
+        }
+        _cc_ok = content_cache && _canvas_full < 0 && !has_cv && _content_h > 0 && width * _content_h <= 6000000;
+    }
+
+    vein _cc_canvas() -> Canvas {
+        forge cv: Canvas;
+        cv.width = _cc_w;
+        cv.height = _cc_h;
+        cv.buffer = _cc_buf;
+        return cv;
+    }
+
+    // ponteiro para o inicio da linha `row` de um buffer da largura da tela
+    vein _cc_row(base: *stone, row: stone) -> *stone {
+        fracture {
+            forge b: *u32 = base as *u32;
+            return fault_step(b, row * width) as *stone;
+        }
+    }
+
+    // Redesenha o retangulo (coordenadas do buffer) com os nos da camada 0 que o cruzam
+    vein _cc_redraw_rect(x: stone, y: stone, w: stone, h: stone) -> void {
+        forge cvb = _cc_canvas();
+        canvas.push_clip(cvb, x, y, w, h);
+        canvas.fill_rect(cvb, x, y, w, h, c_bg);
+        forge n_nodes = ofs_array_len(_k);
+        _cc_drawing = true;
+        forge i = 0;
+        while (i < n_nodes) {
+            if (ofs_array_get(_layer, i) == 0) {
+                forge nb = oll.get_node(i);
+                if (nb.box_x < x + w && nb.box_x + nb.box_w > x && nb.box_y < y + h && nb.box_y + nb.box_h > y) { _draw_node(cvb, i, 0); }
+            }
+            i++;
+        }
+        _cc_drawing = false;
+        canvas.pop_clip(cvb);
+    }
+
+    // Deixa o buffer pronto: refaz tudo se estava invalido, senao aplica os retangulos marcados
+    vein _cc_sync() -> void {
+        if (!_cc_valid || _cc_buf == null || _cc_w != width || _cc_h != _content_h) {
+            if (_cc_buf == null || _cc_w != width || _cc_h != _content_h) {
+                if (_cc_buf != null) { ofs_free(_cc_buf); }
+                _cc_buf = canvas.alloc_pixels(width, _content_h);
+                _cc_w = width;
+                _cc_h = _content_h;
+            }
+            forge cvb = _cc_canvas();
+            canvas.fill_rect(cvb, 0, 0, _cc_w, _cc_h, c_bg);
+            forge n_nodes = ofs_array_len(_k);
+            _cc_drawing = true;
+            forge i = 0;
+            while (i < n_nodes) {
+                if (ofs_array_get(_layer, i) == 0) { _draw_node(cvb, i, 0); }
+                i++;
+            }
+            _cc_drawing = false;
+            _cc_valid = true;
+            _cc_rects = [];
+            return;
+        }
+        forge nr = ofs_array_len(_cc_rects);
+        forge q = 0;
+        while (q + 3 < nr) {
+            _cc_redraw_rect(ofs_array_get(_cc_rects, q), ofs_array_get(_cc_rects, q + 1), ofs_array_get(_cc_rects, q + 2), ofs_array_get(_cc_rects, q + 3));
+            q = q + 4;
+        }
+        _cc_rects = [];
+    }
+
+    // Copia para a tela as linhas do buffer: a linha de tela y mostra a linha y - oy do buffer
+    vein _cc_blit(cv: Canvas, oy: stone) -> void {
+        forge y0 = oy;
+        if (y0 < 0) { y0 = 0; }
+        forge y1 = oy + _cc_h;
+        if (y1 > height) { y1 = height; }
+        // linhas fora do conteudo: fundo (as copiadas nao precisam limpar antes)
+        if (y1 <= y0) {
+            canvas.fill_rect(cv, 0, 0, width, height, c_bg);
+            return;
+        }
+        if (y0 > 0) { canvas.fill_rect(cv, 0, 0, width, y0, c_bg); }
+        if (y1 < height) { canvas.fill_rect(cv, 0, y1, width, height - y1, c_bg); }
+        // as linhas tem a largura da tela nos dois buffers: o bloco inteiro e contiguo
+        // (um memcpy so, em vez de um por linha)
+        memcpy(_cc_row(cv.buffer, y0), _cc_row(_cc_buf, y0 - oy), (y1 - y0) * width * 4);
     }
 
     // ── construcao + layout ──────────────────────────────────────────────
@@ -1623,6 +1772,7 @@ namespace oal {
             oll.layout_node(_bar, inset_left, inset_top, width - inset_left - inset_right, _bar_h);
         }
         _clamp_scroll();
+        _cc_fit_check();
         _need_build = false;
     }
 
@@ -1643,10 +1793,37 @@ namespace oal {
 
     // ── desenho ──────────────────────────────────────────────────────────
     // Renderiza se preciso. Retorna true se os pixels mudaram.
+    // Relogio em microssegundos (so para a medicao de render; prof)
+    vein _pr_now() -> stone {
+        fracture {
+            if (_pr_ts == null) { _pr_ts = ofs_alloc(16); }
+            clock_gettime(1, _pr_ts);
+            forge sec = fault_step(_pr_ts, 0);
+            forge ns = fault_step(_pr_ts, 1);
+            return (*sec) * 1000000 + (*ns) / 1000;
+        }
+    }
+
+    // Tipos de no com mais tempo no quadro lento (medicao)
+    vein _pr_kinds() -> obsidian {
+        forge out: obsidian = "";
+        forge k = 0;
+        while (k < ofs_array_len(pr_kt)) {
+            forge v = ofs_array_get(pr_kt, k);
+            if (v >= 300) { out = out + ofs_stone_to_obsidian(k) + ":" + ofs_stone_to_obsidian(v) + " "; }
+            k++;
+        }
+        return out;
+    }
+
     vein render() -> bool {
         if (pixels == null) { return false; }
+        forge pr0 = 0;
+        if (prof) { pr0 = _pr_now(); }
         if (_need_build) { _build(); }
         if (!_dirty) { return false; }
+        forge pr1 = 0;
+        if (prof) { pr1 = _pr_now(); }
         forge cv = _canvas();
         if (_canvas_full >= 0) {
             forge cx0 = inset_left;
@@ -1665,16 +1842,37 @@ namespace oal {
             canvas.fill_rect(cv, 0, cy0, cx0, ch0, 0);
             canvas.fill_rect(cv, cx0 + cw0, cy0, width - cx0 - cw0, ch0, 0);
             oal_app_paint(ofs_array_get(_item, _canvas_full), cx0, cy0, cw0, ch0);
-        } else {
+        } else if (!_cc_ok) {
             canvas.fill_rect(cv, 0, 0, width, height, c_bg);
         }
+        forge pr2 = 0;
+        if (prof) { pr2 = _pr_now(); }
         forge n_nodes = ofs_array_len(_k);
         forge oy = _top_h() - scroll;
         forge i = 0;
-        while (i < n_nodes) {
-            if (ofs_array_get(_layer, i) == 0) { _draw_node(cv, i, oy); }
-            i++;
+        if (_cc_ok) {
+            // conteudo ja desenhado no buffer: so copia as linhas visiveis
+            _cc_sync();
+            _cc_blit(cv, oy);
+        } else {
+            while (i < n_nodes) {
+                if (ofs_array_get(_layer, i) == 0) {
+                    if (prof) {
+                        forge tk0 = _pr_now();
+                        _draw_node(cv, i, oy);
+                        forge kk = ofs_array_get(_k, i);
+                        forge dtk = _pr_now() - tk0;
+                        while (ofs_array_len(pr_kt) <= kk) { ofs_array_push(pr_kt, 0); }
+                        ofs_array_set(pr_kt, kk, ofs_array_get(pr_kt, kk) + dtk);
+                    } else {
+                        _draw_node(cv, i, oy);
+                    }
+                }
+                i++;
+            }
         }
+        forge pr3 = 0;
+        if (prof) { pr3 = _pr_now(); }
         if (_bar < 0 && inset_top > 0) {
             canvas.fill_rect(cv, 0, 0, width, inset_top, c_bg);
         }
@@ -1706,6 +1904,14 @@ namespace oal {
         }
         _draw_toast(cv);
         _dirty = false;
+        if (prof) {
+            forge pr4 = _pr_now();
+            if (pr4 - pr0 > 8000) {
+                log("perf render_lento total_us=" + ofs_stone_to_obsidian(pr4 - pr0) + " build_us=" + ofs_stone_to_obsidian(pr1 - pr0) + " limpa_us=" + ofs_stone_to_obsidian(pr2 - pr1) + " nos_us=" + ofs_stone_to_obsidian(pr3 - pr2) + " resto_us=" + ofs_stone_to_obsidian(pr4 - pr3) + " nos=" + ofs_stone_to_obsidian(n_nodes) + " por_tipo=" + _pr_kinds());
+                forge kz = 0;
+                while (kz < ofs_array_len(pr_kt)) { ofs_array_set(pr_kt, kz, 0); kz++; }
+            }
+        }
         return true;
     }
 
@@ -1751,7 +1957,9 @@ namespace oal {
         if (k == K_ROOT || k == K_LIST || k == K_GRID || k == K_GRID_ROW || k == K_ROW || k == K_SPACER) {
             if (k == K_LIST) {
                 forge ln = oll.get_node(id);
-                if (ln.box_y + oy > height || ln.box_y + ln.box_h + oy < 0) { return; }
+                forge cull_h = height;
+                if (_cc_drawing) { cull_h = _cc_h; }
+                if (ln.box_y + oy > cull_h || ln.box_y + ln.box_h + oy < 0) { return; }
                 raster.fill_round_rect(cv, ln.box_x as crystal, (ln.box_y + oy) as crystal, ln.box_w as crystal, ln.box_h as crystal, _curve(id, ST_LIST, 12) as crystal, _fill(id, ST_LIST, c_surface, c_surface, false));
             }
             return;
@@ -1761,7 +1969,9 @@ namespace oal {
         forge y = n.box_y + oy;
         forge w = n.box_w;
         forge h = n.box_h;
-        if (y > height || y + h < 0) { return; }
+        forge cull_h2 = height;
+        if (_cc_drawing) { cull_h2 = _cc_h; }
+        if (y > cull_h2 || y + h < 0) { return; }
         forge pressed = _is_pressed(id);
 
         if (k == K_BAR) {
@@ -2681,7 +2891,10 @@ namespace oal {
     vein touch_down_id(fid: stone, x: stone, y: stone) -> void {
         if (_need_build) { _build(); }
         forge old = _finger(fid);
-        if (old >= 0) { _drop_finger(old); }
+        if (old >= 0) {
+            _cc_press(ofs_array_get(_f_node, old));
+            _drop_finger(old);
+        }
         forge node = hit(x, y);
         ofs_array_push(_f_id, fid);
         ofs_array_push(_f_node, node);
@@ -2702,7 +2915,8 @@ namespace oal {
             if (k == K_SLIDER) { _slider_track(node, x); }
             if (k == K_COLOR) { _cp_track(node, x, y, true); }
         }
-        redraw();
+        _cc_press(node);
+        _redraw_press();
     }
 
     vein touch_move_id(fid: stone, x: stone, y: stone) -> void {
@@ -2737,6 +2951,7 @@ namespace oal {
             forge slop = dp(8);
             if (dy > slop || dy < 0 - slop || dx > slop || dx < 0 - slop) {
                 ofs_array_set(_f_drag, fi, 1);
+                _cc_press(node);
                 if (_lp_fid == fid) { _lp_fid = -1; }
             }
         }
@@ -2744,7 +2959,7 @@ namespace oal {
             scroll = ofs_array_get(_f_scroll, fi) - dy;
             _clamp_scroll();
         }
-        redraw();
+        _redraw_press();
     }
 
     vein touch_up_id(fid: stone, x: stone, y: stone) -> void {
@@ -2752,8 +2967,9 @@ namespace oal {
         if (fi < 0) { return; }
         forge target = ofs_array_get(_f_node, fi);
         forge dragged = ofs_array_get(_f_drag, fi) != 0;
+        _cc_press(target);
         _drop_finger(fi);
-        redraw();
+        _redraw_press();
         if (target < 0) { return; }
         forge k = ofs_array_get(_k, target);
         if (k == K_DPAD) {
@@ -2801,7 +3017,7 @@ namespace oal {
     vein wheel(dy: stone) -> void {
         scroll = scroll + dy;
         _clamp_scroll();
-        redraw();
+        _redraw_press();
     }
 
     // ── ciclo de vida vindo do backend ───────────────────────────────────

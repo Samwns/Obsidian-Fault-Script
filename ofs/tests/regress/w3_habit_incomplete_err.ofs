@@ -1,0 +1,21 @@
+// Erro esperado: impl de habit incompleto
+
+habit Forma {
+    vein area(self) -> crystal
+    vein nome(self) -> obsidian
+}
+
+monolith Rect {
+    w: crystal
+}
+
+impl Forma for Rect {
+    vein area(self) -> crystal {
+        return self.w
+    }
+}
+
+core main() {
+    forge r: Rect
+    echo(r.area())
+}

@@ -2,11 +2,11 @@
 
 claim abyss, quartz
 
-forge NUMEROS: Array<stone> = [40, 2]
+forge NUMEROS: Array<stone> = [40, 2];
 monolith Mineral { peso: stone }
-forge MINERAL: Mineral
+forge MINERAL: Mineral;
 core main() {
     abyss { quartz { "nop" } }
-    MINERAL.peso = NUMEROS[0] + NUMEROS[1]
-    echo(MINERAL.peso)
+    MINERAL.peso = NUMEROS[0] + NUMEROS[1];
+    echo(MINERAL.peso);
 }

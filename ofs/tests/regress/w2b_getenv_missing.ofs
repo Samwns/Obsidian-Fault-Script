@@ -1,0 +1,5 @@
+// getenv de variavel ausente: "" nos dois modos (nao null)
+core main() {
+    forge v = getenv("OFS_VARIAVEL_QUE_NAO_EXISTE_W2B");
+    if (v == null) { echo("null"); } else { echo("vazio:" + v + ":"); }
+}

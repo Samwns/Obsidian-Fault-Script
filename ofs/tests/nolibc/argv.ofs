@@ -1,0 +1,9 @@
+// argc/argv sem libc: _start guarda o que o kernel pôs na pilha (ver core.ofs)
+extern vein ofs_nolibc_argc() -> stone
+extern vein ofs_nolibc_argv(i: stone) -> obsidian
+
+core main() {
+    echo(ofs_nolibc_argc());
+    echo(ofs_nolibc_argv(1));
+    echo(ofs_nolibc_argv(2));
+}

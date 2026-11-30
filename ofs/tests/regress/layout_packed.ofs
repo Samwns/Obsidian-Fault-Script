@@ -1,0 +1,51 @@
+// monolith com layout(packed), layout(c) e layout(align N): bytes, offsets,
+// fault_step, copia e alocacao no heap nos dois modos (inclui nomes tematicos)
+monolith Pac layout(packed) {
+    a: glyph
+    b: ingot
+}
+
+monolith Pad layout(c) {
+    a: u8
+    b: stone
+}
+
+monolith Al32 layout(align 32) {
+    a: u8
+}
+
+vein mk_al() -> Al32 {
+    forge x: Al32;
+    x.a = 11 as u8;
+    return x;
+}
+
+core main() {
+    forge p: Pac;
+    p.a = 7 as glyph;
+    p.b = 123456789 as ingot;
+    forge q: Pad;
+    q.a = 9 as u8;
+    q.b = 42;
+    forge al: Al32;
+    al.a = 5 as u8;
+    forge alh = mk_al();
+    fracture {
+        forge pb: *u8 = p as *u8;
+        forge qb: *u8 = q as *u8;
+        echo(*pb);
+        echo(*(fault_step(pb, 1)));
+        echo((fault_step(p as *Pac, 1) as stone) - (p as stone));
+        echo(*qb);
+        echo(*(fault_step(qb, 1)));
+        echo(*(fault_step(qb, 8)));
+        echo((fault_step(q as *Pad, 1) as stone) - (q as stone));
+        echo((al as stone) % 32);
+        echo((fault_step(al as *Al32, 1) as stone) - (al as stone));
+        echo((alh as stone) % 32);
+    }
+    echo(alh.a);
+    forge p2: Pac = p;
+    echo(p2.a);
+    echo(p2.b);
+}

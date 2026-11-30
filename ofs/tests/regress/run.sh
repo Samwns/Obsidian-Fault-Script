@@ -38,6 +38,8 @@
 # valor (sintaxe, tipo, assinatura, core main, magma.caprock, release) e
 # `claim magma`/`stratum crust`/`caprock` como erro de compilacao.
 #   OFSCC_BIN=<ofscc>  (padrao: ofs/dist/ofscc)
+#   OFS_TEST_OPT=0|1|2|3|s  -O do nativo e do runtime de teste (padrao 2, igual ao ofs build)
+#   OFS_TEST_ALIGN=0..12  alinhamento das funcoes do programa, expoente de 2 (padrao 6, igual ao OFS_ALIGN)
 # Cada .ofs com .expected roda no build nativo e no interpretador; o
 # str_char_at_1mb usa o runtime compilado de stdlib/runtime/magma.ofs (como
 # no Android) e tem limite de tempo.
@@ -59,6 +61,21 @@ T="$(mktemp -d "${TMPDIR:-/tmp}/ofs-regress-XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 # F5: cache dos modulos nativos do quartz (execucao hibrida) so desta rodada
 export OFS_QUARTZ_CACHE="$T/quartz"
+# X1: cache dos cabecalhos (attach {xenolith:...}) tambem so desta rodada
+export OFS_XENOLITH_CACHE="$T/xenolith"
+# Nivel de otimizacao do IR e do runtime nos testes, igual ao `ofs build` (OFS_OPT,
+# padrao 2). OFS_TEST_OPT=0 volta ao -O0. Com nivel > 0 e clang >= 15 o IR sai sem a
+# barreira de laco (OFSCC_LAA_GUARD=0), como faz o launcher.
+OPT_LVL="${OFS_TEST_OPT:-2}"
+case "$OPT_LVL" in 0|1|2|3|s) ;; *) echo "OFS_TEST_OPT deve ser 0, 1, 2, 3 ou s (padrao 2)" >&2; exit 2 ;; esac
+# Alinhamento das funcoes do programa, igual ao OFS_ALIGN do ofs build (padrao 6; 0 = sem
+# alinhamento). So nas ligacoes do IR do programa; o runtime (magma) segue como esta.
+ALIGN_N="${OFS_TEST_ALIGN:-6}"
+case "$ALIGN_N" in 0|[1-9]|1[0-2]) ;; *) echo "OFS_TEST_ALIGN deve ser 0 a 12 (padrao 6)" >&2; exit 2 ;; esac
+if [ "$OPT_LVL" != 0 ]; then
+  cmaj="$(clang --version 2>/dev/null | sed -n 's/.*version \([0-9][0-9]*\).*/\1/p' | head -1)"
+  case "$cmaj" in ''|*[!0-9]*) ;; *) [ "$cmaj" -ge 15 ] && export OFSCC_LAA_GUARD="${OFSCC_LAA_GUARD:-0}" ;; esac
+fi
 FAILED=0
 fail() { echo "FAIL: $*"; FAILED=$((FAILED + 1)); }
 
@@ -74,12 +91,12 @@ show_build_log() { # show_build_log <log>
 
 # runtime a partir do fonte (magma.ofs)
 ( cd "$ROOT/ofs/stdlib/runtime" && OFSCC_MODE=ir OFSCC_INPUT=magma.ofs OFSCC_C_OUT="$T/magma.ll" "$OFSCC" ) >"$T/magma.log" 2>&1 \
-  && clang -Wno-override-module -c "$T/magma.ll" -o "$T/magma.o" 2>>"$T/magma.log" \
+  && clang -Wno-override-module -O"$OPT_LVL" -c "$T/magma.ll" -o "$T/magma.o" 2>>"$T/magma.log" \
   || { show_build_log "$T/magma.log"; echo "FAIL: runtime magma.ofs nao compila"; exit 1; }
 
 native() { # native <src> <bin>
   OFSCC_MODE=ir OFSCC_INPUT="$1" OFSCC_C_OUT="$T/p.ll" "$OFSCC" >"$T/build.log" 2>&1 || return 1
-  clang -Wno-override-module -Wl,--allow-multiple-definition -no-pie -O1 "$T/p.ll" "$T/magma.o" -lm -o "$2" 2>>"$T/build.log"
+  clang -Wno-override-module -mllvm -align-all-functions=$ALIGN_N -Wl,--allow-multiple-definition -no-pie -O"$OPT_LVL" "$T/p.ll" "$T/magma.o" -lm -lpthread -o "$2" 2>>"$T/build.log"
 }
 
 # 1. palavra reservada como nome (`core` em funcao, `anchor` em variavel):
@@ -99,6 +116,7 @@ reserved seal_reserved_name seal
 # sinonimos tematicos (fog/basalt/bast/grotto/inlay/quake) tambem sao reservados
 reserved fog_reserved_name fog
 reserved basalt_reserved_name basalt
+reserved seismic_reserved_name seismic
 
 # 1b. erros de compilacao (F3): mensagem clara e rc != 0, nos dois modos
 #     (check e run), sem executar nada
@@ -115,25 +133,36 @@ compile_err() { # compile_err <teste> <padrao> [<padrao 2>]
   [ "$ok" -eq 1 ] && echo "ok: $1 (erro de compilacao)"
 }
 compile_err undefined_ident "identificador indefinido 'contadr'" "voce quis dizer 'contador'"
-compile_err undefined_call "ERRO SEMANTICO .*undefined_call.ofs:5:23\]: funcao 'a.nao_existe' nao existe" "attach"
-compile_err undefined_call_ns "ERRO SEMANTICO .*undefined_call_ns.ofs:5:52\]: funcao 'a._c_labs' nao existe" "'_c_labs' esta declarada fora do namespace"
+compile_err undefined_call "ERRO SEMANTICO .*undefined_call.ofs:5:22\]: funcao 'a.nao_existe' nao existe" "attach"
+compile_err undefined_call_ns "ERRO SEMANTICO .*undefined_call_ns.ofs:5:51\]: funcao 'a._c_labs' nao existe" "'_c_labs' esta declarada fora do namespace"
 compile_err seal_return_inside "E0042.*'return' is not allowed inside anchor/seal"
 compile_err attach_missing "ERRO DE ATTACH .*attach_missing.ofs:2.*modulo 'modulo-que-nao-existe' nao encontrado" "procurado em"
 # erros de tipo (F3): arquivo:linha:col e a dica
-compile_err type_err_ptr_arith "ERRO DE TIPO .*type_err_ptr_arith.ofs:7:29\]: aritmetica de ponteiro com '+' (\*u8 e stone)" "fault_step(p, n)"
-compile_err type_err_bool_arith "ERRO DE TIPO .*type_err_bool_arith.ofs:6:13\]: operacao '+' entre stone e bool nao existe" "as stone"
-compile_err type_err_obsidian_mul "ERRO DE TIPO .*type_err_obsidian_mul.ofs:5:16\]: operacao '\*' entre obsidian e crystal nao existe" "concatenacao"
-compile_err type_err_crystal_mod "ERRO DE TIPO .*type_err_crystal_mod.ofs:4:13\]: '%' so vale para inteiros (crystal e stone)"
+compile_err type_err_ptr_arith "ERRO DE TIPO .*type_err_ptr_arith.ofs:7:28\]: aritmetica de ponteiro com '+' (\*u8 e stone)" "fault_step(p, n)"
+compile_err type_err_bool_arith "ERRO DE TIPO .*type_err_bool_arith.ofs:6:12\]: operacao '+' entre stone e bool nao existe" "as stone"
+compile_err type_err_obsidian_mul "ERRO DE TIPO .*type_err_obsidian_mul.ofs:5:15\]: operacao '\*' entre obsidian e crystal nao existe" "concatenacao"
+compile_err type_err_crystal_mod "ERRO DE TIPO .*type_err_crystal_mod.ofs:4:12\]: '%' so vale para inteiros (crystal e stone)"
+compile_err type_err_field_missing "ERRO DE TIPO .*type_err_field_missing.ofs:11:12\]: monolith 'Ponto' nao tem o campo 'z'" "campos de 'Ponto': x, y"
 # F4: baixo nivel fora do bloco que o libera (modo estrito)
-compile_err fault_err_deref "ERRO DE FALHA .*fault_err_deref.ofs:6:16\]: acesso por ponteiro '\*p'.*libera: fracture, bedrock ou abyss" "fracture vein"
-compile_err fault_err_call_fracture "ERRO DE FALHA .*fault_err_call_fracture.ofs:8:29\]: 'fault_call'.*libera: so abyss" "abyss {"
-compile_err fault_err_cast "ERRO DE FALHA .*fault_err_cast.ofs:6:21\]: 'as' com ponteiro (\*u8 as stone)"
+compile_err fault_err_deref "ERRO DE FALHA .*fault_err_deref.ofs:6:15\]: acesso por ponteiro '\*p'.*libera: fracture, bedrock ou abyss" "fracture vein"
+compile_err fault_err_call_fracture "ERRO DE FALHA .*fault_err_call_fracture.ofs:8:19\]: 'fault_call'.*libera: so abyss" "abyss {"
+compile_err fault_err_cast "ERRO DE FALHA .*fault_err_cast.ofs:6:19\]: 'as' com ponteiro (\*u8 as stone)"
+# F3: ponteiro tipado guardado em outro tipo de ponteiro (modo estrito: erro)
+compile_err ptr_err_store "ERRO DE PONTEIRO .*ptr_err_store.ofs:6:27\]: ponteiro \*u8 guardado como \*stone" "as \*stone"
+compile_err ptr_err_arg "ERRO DE PONTEIRO .*ptr_err_arg.ofs:12:18\]: ponteiro \*u8 guardado como \*stone" "as \*stone"
+compile_err ptr_err_ret "ERRO DE PONTEIRO .*ptr_err_ret.ofs:5:16\]: ponteiro \*u8 guardado como \*stone" "as \*stone"
+# X2 (revisao do X1): *T guardado/devolvido como obsidian (texto) sem 'as' e erro estrito
+compile_err ptr_err_text_ret "ERRO DE PONTEIRO .*ptr_err_text_ret.ofs:10:16\]: ponteiro \*stone usado como obsidian (texto) sem conversao" "as obsidian"
+compile_err ptr_err_text_atrib "ERRO DE PONTEIRO .*ptr_err_text_atrib.ofs:8:29\]: ponteiro \*stone usado como obsidian (texto) sem conversao" "as obsidian"
+# F3 (a): inteiro guardado em *T sem `as` (estrito: erro; atribuicao e argumento)
+compile_err ptr_int_err_store "ERRO DE PONTEIRO .*ptr_int_err_store.ofs:5:24\]: inteiro stone guardado como \*u8" "as \*u8"
+compile_err ptr_int_err_arg "ERRO DE PONTEIRO .*ptr_int_err_arg.ofs:8:18\]: inteiro stone guardado como \*u8" "as \*u8"
 # F6: tipos de funcao `vein(...) -> R`: aridade, argumento e retorno
 # conferidos em compilacao; vein <-> endereco cru so em abyss
-compile_err vein_type_err_arity "ERRO DE TIPO .*vein_type_err_arity.ofs:6:11\]: chamada de 'f' com 2 argumento(s), mas o tipo vein(stone)->stone pede 1"
-compile_err vein_type_err_arg "ERRO DE TIPO .*vein_type_err_arg.ofs:6:17\]: argumento 1 da chamada: obsidian onde o tipo da vein pede stone"
-compile_err vein_type_err_ret "ERRO DE TIPO .*vein_type_err_ret.ofs:5:41\]: vein de assinatura vein(stone)->obsidian onde o tipo pede vein(stone)->stone" "retorno: obsidian onde o tipo pede stone"
-compile_err vein_type_err_cast "ERRO DE FALHA .*vein_type_err_cast.ofs:6:21\]: 'as' com valor de vein (vein(stone)->stone as stone).*libera: so abyss"
+compile_err vein_type_err_arity "ERRO DE TIPO .*vein_type_err_arity.ofs:6:10\]: chamada de 'f' com 2 argumento(s), mas o tipo vein(stone)->stone pede 1"
+compile_err vein_type_err_arg "ERRO DE TIPO .*vein_type_err_arg.ofs:6:12\]: argumento 1 da chamada: obsidian onde o tipo da vein pede stone"
+compile_err vein_type_err_ret "ERRO DE TIPO .*vein_type_err_ret.ofs:5:37\]: vein de assinatura vein(stone)->obsidian onde o tipo pede vein(stone)->stone" "retorno: obsidian onde o tipo pede stone"
+compile_err vein_type_err_cast "ERRO DE FALHA .*vein_type_err_cast.ofs:6:19\]: 'as' com valor de vein (vein(stone)->stone as stone).*libera: so abyss"
 
 # F5: assembly e erros sao decididos antes de executar nos dois modos.
 compile_err quartz_err_abyss "ERRO DE FALHA" "quartz"
@@ -144,38 +173,57 @@ compile_err quartz_err_const "ERRO DE QUARTZO" "constante"
 compile_err quartz_err_memory_out "ERRO DE QUARTZO" "memoria"
 
 # A5.1: violacao de contrato provada em compilacao (literais/constantes)
-compile_err contract_err_bearing "ERRO DE CONTRATO .*contract_err_bearing.ofs:7:17\]: a chamada de 'dividir' viola o bearing b != 0 (b = 0)" "regra em .*contract_err_bearing.ofs:2:"
-compile_err contract_err_grain "ERRO DE CONTRATO .*contract_err_grain.ofs:5:34\]: o valor \"sem-arroba\" em 'e' nao cumpre a grain de 'Email': contains(\"@\")"
-compile_err contract_err_result "ERRO DE CONTRATO .*contract_err_result.ofs:2:34\]: 'result' so vale no settle"
+compile_err contract_err_bearing "ERRO DE CONTRATO .*contract_err_bearing.ofs:7:10\]: a chamada de 'dividir' viola o bearing b != 0 (b = 0)" "regra em .*contract_err_bearing.ofs:2:"
+compile_err contract_err_grain "ERRO DE CONTRATO .*contract_err_grain.ofs:5:22\]: o valor \"sem-arroba\" em 'e' nao cumpre a grain de 'Email': contains(\"@\")"
+compile_err contract_err_result "ERRO DE CONTRATO .*contract_err_result.ofs:2:27\]: 'result' so vale no settle"
+
+# A8 w2a: aviso de compilacao (nao erro): rc 0 no check e o texto na saida
+compile_warn() { # compile_warn <teste> <padrao>
+  local out rc
+  out="$(OFSCC_MODE=check OFSCC_INPUT="$HERE/$1.ofs" timeout 20 "$OFSCC" 2>&1)"; rc=$?
+  if [ "$rc" -ne 0 ]; then
+    fail "$1: rc=$rc (devia so avisar)"; echo "$out" | tail -4
+  elif ! grep -q -- "$2" <<<"$out"; then
+    fail "$1: aviso ausente"; echo "$out" | tail -4
+  else
+    echo "ok: $1 (aviso de compilacao)"
+  fi
+}
+compile_warn match_missing_warn "AVISO DE MATCH .*match_missing_warn.ofs:11:5\]: match sobre 'Estado' nao cobre a variante 'Quebrado'"
 # erro de sintaxe dentro de um `attach`: arquivo e linha do modulo
-compile_err syntax_err_attach "ERRO SINTATICO .*syntax_err_attach/quebrado.ofs:4:11\]: expected ')'"
+compile_err syntax_err_attach "ERRO SINTATICO .*syntax_err_attach/quebrado.ofs:4:5\]: expected ')'"
 
 # A5.3: valor da arena do bedrock que escapa (nao e texto)
-compile_err arena_err_escape "ERRO DE ARENA .*arena_err_escape.ofs:6:17\]: .*alocado na arena do bedrock e guardado fora dele" "abyss"
-compile_err arena_err_kept_param "ERRO DE ARENA .*arena_err_kept_param.ofs:17:18\]: .*passado a 'guardar', que guarda o parametro 1"
-compile_err arena_err_return "ERRO DE ARENA .*arena_err_return.ofs:10:17\]: P alocado na arena do bedrock e devolvido (return)"
+compile_err arena_err_escape "ERRO DE ARENA .*arena_err_escape.ofs:6:16\]: .*alocado na arena do bedrock e guardado fora dele" "abyss"
+compile_err arena_err_kept_param "ERRO DE ARENA .*arena_err_kept_param.ofs:17:17\]: .*passado a 'guardar', que guarda o parametro 1"
+compile_err arena_err_return "ERRO DE ARENA .*arena_err_return.ofs:10:16\]: P alocado na arena do bedrock e devolvido (return)"
 # geode: captura e copia; laco; C so recebe geode sem captura
-compile_err geode_err_capture_assign "ERRO DE GEODE .*geode_err_capture_assign.ofs:5:10\]: 'n' foi capturada por valor pelo geode" "forge v = n"
-compile_err geode_err_c_capture "ERRO DE GEODE .*geode_err_c_capture.ofs:7:25\]: geode que captura variaveis nao pode ir para o C ('qsort' e extern)"
-compile_err geode_err_break "ERRO DE GEODE .*geode_err_break.ofs:6:20\]: 'shatter/break' fora de laco dentro do geode"
+compile_err geode_err_capture_assign "ERRO DE GEODE .*geode_err_capture_assign.ofs:5:9\]: 'n' foi capturada por valor pelo geode" "forge v = n"
+compile_err geode_err_c_capture "ERRO DE GEODE .*geode_err_c_capture.ofs:7:20\]: geode que captura variaveis nao pode ir para o C ('qsort' e extern)"
+compile_err geode_err_break "ERRO DE GEODE .*geode_err_break.ofs:6:13\]: 'shatter/break' fora de laco dentro do geode"
 # A5.4 + Ideia 4: estrato do arquivo e permissoes (claim/caprock)
-compile_err stratum_err_crust "ERRO DE ESTRATO .*stratum_err_crust.ofs:6:34\]: endereco '&x' num arquivo 'stratum crust'" "stratum fault"
-compile_err stratum_err_crust_block "ERRO DE ESTRATO .*stratum_err_crust_block.ofs:6:15\]: bloco 'fracture' num arquivo 'stratum crust'"
+compile_err stratum_err_crust "ERRO DE ESTRATO .*stratum_err_crust.ofs:6:33\]: endereco '&x' num arquivo 'stratum crust'" "stratum fault"
+compile_err stratum_err_crust_block "ERRO DE ESTRATO .*stratum_err_crust_block.ofs:6:14\]: bloco 'fracture' num arquivo 'stratum crust'"
 compile_err stratum_err_crust_claim "ERRO DE ESTRATO .*stratum_err_crust_claim.ofs\]: 'claim rift' num arquivo 'stratum crust'"
-compile_err claim_err_missing "ERRO DE PERMISSAO .*claim_err_missing.ofs:2:17\]: 'extern vein labs' sem 'claim rift' no topo do arquivo" "acrescente a linha 'claim rift'"
+compile_err claim_err_missing "ERRO DE PERMISSAO .*claim_err_missing.ofs:2:13\]: 'extern vein labs' sem 'claim rift' no topo do arquivo" "acrescente a linha 'claim rift'"
 compile_err claim_err_caprock "ERRO DE PERMISSAO .*claim_err_caprock.ofs:2\]: o modulo .*stratum_mods/fonte.ofs pede 'rift', mas o caprock do programa principal libera so: nada"
 compile_err claim_err_late "ERRO DE ESTRATO .*claim_err_late.ofs:5\]: 'claim' so vale no topo do arquivo"
 compile_err claim_err_unknown "ERRO DE ESTRATO .*claim_err_unknown.ofs:2\]: 'lava' nao e permissao de 'claim'"
 # Ideia 5: magma.cast pede 'claim magma' (sempre erro), nunca em crust, nem
 # anexado alem do caprock; magma.vent precisa do tipo pedido
-compile_err magma_err_claim "ERRO DE PERMISSAO .*magma_err_claim.ofs:5:26\]: 'magma.cast' (compilar e carregar codigo em execucao) sem 'claim magma'" "acrescente a linha 'claim magma'"
-compile_err magma_err_crust "ERRO DE ESTRATO .*magma_err_crust.ofs:6:26\]: 'magma.cast' (compilar e carregar codigo em execucao) num arquivo 'stratum crust'"
+compile_err magma_err_claim "ERRO DE PERMISSAO .*magma_err_claim.ofs:5:25\]: 'magma.cast' (compilar e carregar codigo em execucao) sem 'claim magma'" "acrescente a linha 'claim magma'"
+compile_err magma_err_crust "ERRO DE ESTRATO .*magma_err_crust.ofs:6:25\]: 'magma.cast' (compilar e carregar codigo em execucao) num arquivo 'stratum crust'"
 compile_err magma_err_caprock "ERRO DE PERMISSAO .*magma_err_caprock.ofs:3\]: o modulo .*stdlib/magma.ofs pede 'magma', mas o caprock do programa principal libera so: rift, abyss"
-compile_err magma_err_vent_untyped "ERRO DE TIPO .*magma_err_vent_untyped.ofs:7:12\]: magma.vent precisa do tipo de vein pedido ao mod" "forge f: vein(stone) -> stone = magma.vent"
+compile_err magma_err_vent_untyped "ERRO DE TIPO .*magma_err_vent_untyped.ofs:7:11\]: magma.vent precisa do tipo de vein pedido ao mod" "forge f: vein(stone) -> stone = magma.vent"
+# X1 (xenolith): duas declaracoes do mesmo simbolo C com assinaturas diferentes
+# sao erro, com as duas posicoes (no attach do cabecalho, a do xenolith)
+compile_err extern_err_conflict "ERRO DE EXTERN .*extern_err_conflict.ofs:4:13\]: 'labs' declarada de novo com outra assinatura: (i32) -> stone aqui, (stone) -> stone em .*extern_err_conflict.ofs:3:13"
+compile_err xenolith_err_conflict "ERRO DE EXTERN .*xenolith_err_conflict.ofs:2\]: 'puts' declarada de novo com outra assinatura: (obsidian) -> i32 aqui, (obsidian) -> stone em .*xenolith_err_conflict.ofs:5:13"
 
 # 2. saida esperada (nativo e interpretador)
 # (vazio desde a F2: memoria crua funciona no `ofs run`)
-NATIVE_ONLY=""
+# xenolith_thread: cria threads sobre veins (so nativo; o ofs run nao cria threads)
+NATIVE_ONLY="xenolith_thread"
 for exp in "$HERE"/*.expected; do
   name="$(basename "$exp" .expected)"; src="$HERE/$name.ofs"
   case "$name" in
@@ -187,17 +235,38 @@ for exp in "$HERE"/*.expected; do
   case "$name" in
     quartz_*linux*)
       if [ "$(uname -s)" != Linux ]; then echo "skip: $name (requer Linux)"; continue; fi;;
+    w3_http_loopback)
+      continue;;
+    xenolith_net6)
+      grep -q '^00000000000000000000000000000001 ' /proc/net/if_inet6 2>/dev/null || { echo "skip: $name (sem ::1 nesta maquina)"; continue; };;
   esac
   native "$src" "$T/$name" || { show_build_log "$T/build.log"; fail "$name: nao compila"; continue; }
   out="$(timeout 10 "$T/$name" 2>&1)" || { fail "$name (nativo): rc=$? / tempo"; continue; }
+  if [ "$name" = "w3_sqlite" ] && [[ "$out" == SKIP* ]]; then
+    echo "skip: $name (libsqlite3 ausente)"
+    continue
+  fi
   [ "$out" = "$(cat "$exp")" ] || { fail "$name (nativo): saida"; diff <(echo "$out") "$exp" | head; continue; }
   echo "ok: $name (nativo)"
   # so nativo: casos listados em NATIVE_ONLY
   case " $NATIVE_ONLY " in *" $name "*) continue;; esac
+  # xenolith_net6 no interpretador: o ofscc instalado precisa exportar xen_listen_host (magma novo)
+  if [ "$name" = xenolith_net6 ] && ! nm -D "$OFSCC" 2>/dev/null | grep -q ' xen_listen_host$'; then echo "skip: $name (interp: precisa do magma novo, instalacao do coordenador)"; continue; fi
   out="$(OFSCC_MODE=run OFSCC_INPUT="$src" timeout 20 "$OFSCC" 2>/dev/null)" || { fail "$name (interp): rc=$?"; continue; }
   [ "$out" = "$(cat "$exp")" ] || { fail "$name (interp): saida"; diff <(echo "$out") "$exp" | head; continue; }
   echo "ok: $name (interp)"
 done
+
+# X2 parte 2: toda a stdlib que compila junto no Linux, mais os cabecalhos da
+# libc que o xenolith le: so compila (check estrito, OFS_STRICT_FAULT=1 acima).
+# Sem AVISO/ERRO DE EXTERN: uma assinatura diferente da do C seria erro. Nao
+# roda: o `ofs run` resolve os simbolos de Android/X11 que os modulos declaram.
+out="$(OFSCC_MODE=check OFSCC_INPUT="$HERE/extern_xen_todos_modulos.ofs" timeout 300 "$OFSCC" 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ] && ! grep -q "EXTERN\|ERRO" <<<"$out"; then
+  echo "ok: extern_xen_todos_modulos (check estrito, sem AVISO DE EXTERN)"
+else
+  fail "extern_xen_todos_modulos: rc=$rc"; echo "$out" | grep "EXTERN\|ERRO" | head -5
+fi
 
 # 3. memoria do interpretador: chamadas e lacos nao podem alocar por
 #    execucao (antes ~3 KB por chamada; fib(22) + 300 mil voltas passava de
@@ -212,7 +281,7 @@ out="$( ulimit -v 65536; OFSCC_MODE=run OFSCC_INPUT="$HERE/interp_memory.ofs" ti
 #     dois modos (o builtin `etch` antigo do interpretador nao pode voltar a
 #     esconder a vein da stdlib)
 ETCH_IN='Samuel Guedes\r\n\r\nabc\n  -12 \n1,75\n'
-ETCH_OUT="$(printf 'Nome: [Samuel Guedes]\nCidade: [Cabedelo]\nIdade: Digite um numero inteiro.\nIdade: -11\nAltura: 3.5\nFim: invalido\nFim: -1')"
+ETCH_OUT="$(printf 'Nome: [Samuel Guedes]\nCidade: [Cabedelo]\nIdade: Digite um numero inteiro.\nIdade: -11\nAltura: 3.5\nFim: -1')"  # fim da entrada: cai no padrao sem tentar de novo
 ETCH_SRC="$ROOT/ofs/tests/runtime/test_etch_input.ofs"
 out="$(cd "$ROOT/ofs/tests/runtime" && printf "$ETCH_IN" | OFSCC_MODE=run OFSCC_INPUT="$ETCH_SRC" timeout 20 "$OFSCC" 2>&1)"
 [ "$out" = "$ETCH_OUT" ] && echo "ok: io.etch (interp)" || { fail "io.etch (interp)"; echo "$out" | tail -4; }
@@ -224,6 +293,31 @@ else
 fi
 out="$(cd "$ROOT/ofs/tests/runtime" && printf 'Ana\n' | OFSCC_MODE=run OFSCC_INPUT="$ROOT/ofs/tests/runtime/test_etch_crust.ofs" timeout 20 "$OFSCC" 2>&1)"
 [ "$out" = "Nome: oi Ana" ] && echo "ok: io.etch em stratum crust" || { fail "io.etch em stratum crust"; echo "$out" | tail -4; }
+
+# 3e. etch_split (varios valores numa linha) e fim da entrada (EOF): com a
+#     entrada acabada o etch para na hora (tentativas enormes nao viram laco);
+#     igual nos dois modos
+SPLIT_SRC="$ROOT/ofs/tests/runtime/test_etch_split.ofs"
+SPLIT_IN='  1 2\t\tcinco  \n'
+SPLIT_OUT="$(printf 'Valores: 3\n[1]\n[2]\n[cinco]\nVazio: 0')"
+out="$(cd "$ROOT/ofs/tests/runtime" && printf "$SPLIT_IN" | OFSCC_MODE=run OFSCC_INPUT="$SPLIT_SRC" timeout 20 "$OFSCC" 2>&1)"
+[ "$out" = "$SPLIT_OUT" ] && echo "ok: etch_split (interp)" || { fail "etch_split (interp)"; echo "$out" | tail -4; }
+if (cd "$ROOT/ofs/tests/runtime" && native "$SPLIT_SRC" "$T/split"); then
+  out="$(printf "$SPLIT_IN" | "$T/split" 2>&1)"
+  [ "$out" = "$SPLIT_OUT" ] && echo "ok: etch_split (nativo)" || { fail "etch_split (nativo)"; echo "$out" | tail -4; }
+else
+  fail "etch_split: nao compila"; show_build_log "$T/build.log"
+fi
+EOF_SRC="$ROOT/ofs/tests/runtime/test_etch_eof.ofs"
+EOF_OUT="$(printf 'n: 7\nx: 2.5\nv: 0\nt: fim\ntrue')"
+out="$(cd "$ROOT/ofs/tests/runtime" && timeout 20 env OFSCC_MODE=run OFSCC_INPUT="$EOF_SRC" "$OFSCC" </dev/null 2>&1)"
+[ "$out" = "$EOF_OUT" ] && echo "ok: etch com EOF (interp)" || { fail "etch com EOF (interp)"; echo "$out" | tail -4; }
+if (cd "$ROOT/ofs/tests/runtime" && native "$EOF_SRC" "$T/eofb"); then
+  out="$(timeout 20 "$T/eofb" </dev/null 2>&1)"
+  [ "$out" = "$EOF_OUT" ] && echo "ok: etch com EOF (nativo)" || { fail "etch com EOF (nativo)"; echo "$out" | tail -4; }
+else
+  fail "etch com EOF: nao compila"; show_build_log "$T/build.log"
+fi
 
 # 3c. `quake` (sinonimo de `throw`): mensagem e rc 1 nos dois modos
 QK_SRC="$HERE/keyword_quake.ofs"
@@ -266,6 +360,25 @@ fi
 out="$(cd "$T/semi" && OFS_SEMI= OFSCC_MODE=run OFSCC_INPUT=semi_fix.ofs timeout 20 "$OFSCC" 2>&1)"
 [ "$out" = "6" ] && echo "ok: semi (segunda vez sem aviso, mesma saida)" || { fail "semi (segunda vez)"; echo "$out" | tail -3; }
 
+# 3e. `seismic` = `tremor`: mesmo IR
+if ( cd "$HERE" && OFSCC_MODE=ir OFSCC_INPUT=seismic_tremor_a.ofs OFSCC_C_OUT="$T/st_a.ll" "$OFSCC" >/dev/null 2>&1 ) &&
+   ( cd "$HERE" && OFSCC_MODE=ir OFSCC_INPUT=seismic_tremor_b.ofs OFSCC_C_OUT="$T/st_b.ll" "$OFSCC" >/dev/null 2>&1 ) &&
+   cmp -s "$T/st_a.ll" "$T/st_b.ll"; then
+  echo "ok: seismic = tremor (IR igual)"
+else
+  fail "seismic = tremor: IR diferente ou nao compila"
+fi
+
+# 3f. nomes tematicos dos tipos (ingot/flux/molten/glyph/rune/dull): o mesmo
+#     programa escrito com os nomes antigos gera o mesmo IR
+if ( cd "$HERE" && OFSCC_MODE=ir OFSCC_INPUT=type_aliases.ofs OFSCC_C_OUT="$T/ta_a.ll" "$OFSCC" >/dev/null 2>&1 ) &&
+   ( cd "$HERE" && OFSCC_MODE=ir OFSCC_INPUT=type_aliases_old.ofs OFSCC_C_OUT="$T/ta_b.ll" "$OFSCC" >/dev/null 2>&1 ) &&
+   cmp -s <(grep -v source_filename "$T/ta_a.ll") <(grep -v source_filename "$T/ta_b.ll"); then
+  echo "ok: nomes tematicos de tipo = nomes antigos (IR igual)"
+else
+  fail "type_aliases: IR diferente dos nomes antigos ou nao compila"
+fi
+
 # 4. erro de runtime do interpretador (`Interpreter runtime error`) termina
 #    com codigo != 0 (antes saia com 0 e seguia executando)
 out="$(OFSCC_MODE=run OFSCC_INPUT="$HERE/interp_runtime_error.ofs" timeout 20 "$OFSCC" 2>&1)"; rc=$?
@@ -278,7 +391,7 @@ else
 fi
 
 # 5. FFI do interpretador (F1): extern sem simbolo da o erro do linker
-#    ("undefined reference") no carregamento, antes de rodar, com rc 1; e
+#    ("undefined reference") na chamada (item 7: antes de rodar, na carga), rc 1; e
 #    o que a F2 ainda nao cobre (callback com crystal) e erro claro (rc 1).
 ffi_err() { # ffi_err <teste> <padrao na saida>
   local out rc
@@ -305,7 +418,7 @@ for via in OFS_LIB_PATH home; do
       out="$(env -u OFS_LIB_PATH -u OFS_LIB_HOME "${envs[@]}" OFSCC_MODE=run OFSCC_INPUT="$HERE/attach_lib_path.ofs" timeout 20 "$OFSCC" 2>&1)"
     else
       out="$(env -u OFS_LIB_PATH -u OFS_LIB_HOME "${envs[@]}" OFSCC_MODE=ir OFSCC_INPUT="$HERE/attach_lib_path.ofs" OFSCC_C_OUT="$T/alp.ll" "$OFSCC" >"$T/alp.log" 2>&1 \
-        && clang -Wno-override-module -no-pie -O1 "$T/alp.ll" "$T/magma.o" -lm -o "$T/alp" 2>>"$T/alp.log" && timeout 10 "$T/alp" 2>&1)" || out="$(tail -3 "$T/alp.log")"
+        && clang -Wno-override-module -mllvm -align-all-functions=$ALIGN_N -no-pie -O"$OPT_LVL" "$T/alp.ll" "$T/magma.o" -lm -o "$T/alp" 2>>"$T/alp.log" && timeout 10 "$T/alp" 2>&1)" || out="$(tail -3 "$T/alp.log")"
     fi
     [ "$out" = "42" ] && echo "ok: attach_lib_path ($via, $m)" || { fail "attach_lib_path ($via, $m)"; echo "$out" | tail -3; }
   done
@@ -329,6 +442,23 @@ if native "$HERE/array_oob.ofs" "$T/array_oob"; then
 else fail "array_oob: nao compila"; show_build_log "$T/build.log"; fi
 OFSCC_MODE=run OFSCC_INPUT="$HERE/array_oob.ofs" timeout 20 "$OFSCC" >"$T/oob.out" 2>"$T/oob.err"; oob_check interp $? "$T/oob.out" "$T/oob.err"
 
+# 1c. indice fora do limite no meio de um laco quente (ofs/tests/regress,
+#     otimizacao do sort): erro com a mensagem, rc 1 e so o que veio antes do
+#     erro no stdout; o caminho rapido (elem_size 8) e o lento (elem_size 1)
+oob_hot_check() { # oob_hot_check <nome> <modo> <rc> <stdout> <stderr> <msg>
+  if [ "$3" -ne 1 ]; then fail "$1 ($2): rc=$3 (esperado 1)"
+  elif ! grep -qF "$6" "$5"; then fail "$1 ($2): stderr sem a mensagem"; tail -3 "$5"
+  elif grep -q "nao chega aqui" "$4" || [ "$(head -1 "$4")" != "antes" ]; then fail "$1 ($2): stdout inesperado"; head -3 "$4"
+  else echo "ok: $1 ($2, rc=1)"; fi
+}
+for hl in "arr_oob_hot_loop|ofs: indice 1000 fora do limite do array (tamanho 1000)" "arr_oob_esz_hot_loop|ofs: indice 6 fora do limite do array (tamanho 6)"; do
+  hn="${hl%%|*}"; hm="${hl#*|}"
+  if native "$HERE/$hn.ofs" "$T/$hn"; then
+    timeout 10 "$T/$hn" >"$T/$hn.out" 2>"$T/$hn.err"; oob_hot_check "$hn" nativo $? "$T/$hn.out" "$T/$hn.err" "$hm"
+  else fail "$hn: nao compila"; show_build_log "$T/build.log"; fi
+  OFSCC_MODE=run OFSCC_INPUT="$HERE/$hn.ofs" timeout 20 "$OFSCC" >"$T/$hn.out" 2>"$T/$hn.err"; oob_hot_check "$hn" interp $? "$T/$hn.out" "$T/$hn.err" "$hm"
+done
+
 # 8. F4 sem OFS_STRICT_FAULT: [AVISO DE FALHA] no stderr (com a data em que
 #    vira erro), compila e roda nos dois modos com o stdout so do programa
 for m in run native; do
@@ -336,13 +466,45 @@ for m in run native; do
     out="$(env -u OFS_STRICT_FAULT OFSCC_MODE=run OFSCC_INPUT="$HERE/fault_warn_default.ofs" timeout 20 "$OFSCC" 2>"$T/fw.err")"; rc=$?
   else
     env -u OFS_STRICT_FAULT OFSCC_MODE=ir OFSCC_INPUT="$HERE/fault_warn_default.ofs" OFSCC_C_OUT="$T/fw.ll" "$OFSCC" >"$T/fw.err" 2>&1 \
-      && clang -Wno-override-module -no-pie -O1 "$T/fw.ll" "$T/magma.o" -lm -o "$T/fw" 2>>"$T/fw.log"; rc=$?
+      && clang -Wno-override-module -mllvm -align-all-functions=$ALIGN_N -no-pie -O"$OPT_LVL" "$T/fw.ll" "$T/magma.o" -lm -o "$T/fw" 2>>"$T/fw.log"; rc=$?
     [ "$rc" -eq 0 ] && { out="$(timeout 10 "$T/fw" 2>&1)"; rc=$?; }
   fi
   if [ "$rc" -ne 0 ] || [ "$out" != "4" ]; then fail "fault_warn_default ($m): rc=$rc saida=$out"
-  elif ! grep -q "AVISO DE FALHA .*fault_warn_default.ofs:6:11\]: acesso por ponteiro" "$T/fw.err" || ! grep -q "viram erro em 2027-01-09" "$T/fw.err"; then
+  elif ! grep -q "AVISO DE FALHA .*fault_warn_default.ofs:6:10\]: acesso por ponteiro" "$T/fw.err" || ! grep -q "viram erro em 2027-01-09" "$T/fw.err"; then
     fail "fault_warn_default ($m): sem o aviso"; tail -3 "$T/fw.err"
   else echo "ok: fault_warn_default ($m, aviso)"; fi
+done
+
+# 8b. F3 sem OFS_STRICT_FAULT: ponteiro tipado trocado sem `as` e so aviso
+#     (com a data de virada), nos dois modos; o stdout e so o do programa
+for m in run native; do
+  if [ "$m" = run ]; then
+    out="$(env -u OFS_STRICT_FAULT OFSCC_MODE=run OFSCC_INPUT="$HERE/ptr_warn_default.ofs" timeout 20 "$OFSCC" 2>"$T/pw.err")"; rc=$?
+  else
+    env -u OFS_STRICT_FAULT OFSCC_MODE=ir OFSCC_INPUT="$HERE/ptr_warn_default.ofs" OFSCC_C_OUT="$T/pw.ll" "$OFSCC" >"$T/pw.err" 2>&1 \
+      && clang -Wno-override-module -mllvm -align-all-functions=$ALIGN_N -no-pie -O"$OPT_LVL" "$T/pw.ll" "$T/magma.o" -lm -o "$T/pw" 2>>"$T/pw.log"; rc=$?
+    [ "$rc" -eq 0 ] && { out="$(timeout 10 "$T/pw" 2>&1)"; rc=$?; }
+  fi
+  if [ "$rc" -ne 0 ] || [ "$out" != "false" ]; then fail "ptr_warn_default ($m): rc=$rc saida=$out"
+  elif ! grep -q "AVISO DE PONTEIRO .*ptr_warn_default.ofs:6:27\]: ponteiro \*u8 guardado como \*stone" "$T/pw.err" || ! grep -q "viram erro em 2027-03-16" "$T/pw.err"; then
+    fail "ptr_warn_default ($m): sem o aviso"; tail -3 "$T/pw.err"
+  else echo "ok: ptr_warn_default ($m, aviso)"; fi
+done
+
+# 8c. F3 (a) sem OFS_STRICT_FAULT: inteiro em *T sem `as` e so aviso (com a
+#     data de virada), nos dois modos; o stdout e so o do programa
+for m in run native; do
+  if [ "$m" = run ]; then
+    out="$(env -u OFS_STRICT_FAULT OFSCC_MODE=run OFSCC_INPUT="$HERE/ptr_int_warn_default.ofs" timeout 20 "$OFSCC" 2>"$T/piw.err")"; rc=$?
+  else
+    env -u OFS_STRICT_FAULT OFSCC_MODE=ir OFSCC_INPUT="$HERE/ptr_int_warn_default.ofs" OFSCC_C_OUT="$T/piw.ll" "$OFSCC" >"$T/piw.err" 2>&1 \
+      && clang -Wno-override-module -mllvm -align-all-functions=$ALIGN_N -no-pie -O"$OPT_LVL" "$T/piw.ll" "$T/magma.o" -lm -o "$T/piw" 2>>"$T/piw.log"; rc=$?
+    [ "$rc" -eq 0 ] && { out="$(timeout 10 "$T/piw" 2>&1)"; rc=$?; }
+  fi
+  if [ "$rc" -ne 0 ] || [ "$out" != "3" ]; then fail "ptr_int_warn_default ($m): rc=$rc saida=$out"
+  elif ! grep -q "AVISO DE PONTEIRO .*ptr_int_warn_default.ofs:6:24\]: inteiro stone guardado como \*u8" "$T/piw.err" || ! grep -q "viram erro em 2027-03-16" "$T/piw.err"; then
+    fail "ptr_int_warn_default ($m): sem o aviso"; tail -3 "$T/piw.err"
+  else echo "ok: ptr_int_warn_default ($m, aviso)"; fi
 done
 
 # 9. F6: chamar um valor de vein null: mensagem no stderr e rc 1 nos dois
@@ -358,17 +520,30 @@ if native "$HERE/vein_type_null_call.ofs" "$T/vnull"; then
 else fail "vein_type_null_call: nao compila"; show_build_log "$T/build.log"; fi
 OFSCC_MODE=run OFSCC_INPUT="$HERE/vein_type_null_call.ofs" timeout 20 "$OFSCC" >"$T/vnull.out" 2>"$T/vnull.err"; vnull_check interp $? "$T/vnull.out" "$T/vnull.err"
 
-# 9b. throw de outra vein chamada dentro de um tremor: o tremor vale no texto
-#     da propria vein, entao encerra com rc 1 e a mensagem nos dois modos
-tu_check() { # tu_check <modo> <rc> <saida>
+# 9b. throw de outra vein que sobe ate o main sem tremor: encerra com rc 1
+#     e a mensagem nos dois modos
+# a mensagem vai para o STDERR (rc 1); o STDOUT fica so com o que o programa imprimiu
+tu_check() { # tu_check <modo> <rc> <saida> <erro>
   if [ "$2" -ne 1 ]; then fail "tremor_uncaught ($1): rc=$2 (esperado 1)"
-  elif ! grep -q "erro de fora" "$3" || grep -q "nao chega aqui" "$3"; then fail "tremor_uncaught ($1): saida inesperada"; tail -3 "$3"
-  else echo "ok: tremor_uncaught ($1, rc=1)"; fi
+  elif [ "$(cat "$3")" != "antes" ] || grep -q "nao chega aqui" "$3"; then fail "tremor_uncaught ($1): stdout inesperado (esperado so 'antes')"; tail -3 "$3"
+  elif ! grep -q "erro de fora" "$4" || grep -q "nao chega aqui" "$4"; then fail "tremor_uncaught ($1): stderr inesperado"; tail -3 "$4"
+  else echo "ok: tremor_uncaught ($1, rc=1, mensagem no stderr)"; fi
 }
 if native "$HERE/tremor_uncaught.ofs" "$T/tu"; then
-  timeout 10 "$T/tu" >"$T/tu.out" 2>&1; tu_check nativo $? "$T/tu.out"
+  timeout 10 "$T/tu" >"$T/tu.out" 2>"$T/tu.err"; tu_check nativo $? "$T/tu.out" "$T/tu.err"
 else fail "tremor_uncaught: nao compila"; show_build_log "$T/build.log"; fi
-OFSCC_MODE=run OFSCC_INPUT="$HERE/tremor_uncaught.ofs" timeout 20 "$OFSCC" >"$T/tu.out" 2>&1; tu_check interp $? "$T/tu.out"
+OFSCC_MODE=run OFSCC_INPUT="$HERE/tremor_uncaught.ofs" timeout 20 "$OFSCC" >"$T/tu.out" 2>"$T/tu.err"; tu_check interp $? "$T/tu.out" "$T/tu.err"
+# throw direto no main: stdout so com o echo anterior, stderr com a mensagem
+td_check() { # td_check <modo> <rc> <saida> <erro>
+  if [ "$2" -ne 1 ]; then fail "throw_main_direct ($1): rc=$2 (esperado 1)"
+  elif [ "$(cat "$3")" != "antes" ]; then fail "throw_main_direct ($1): stdout inesperado"; tail -3 "$3"
+  elif [ "$(cat "$4")" != "erro direto" ]; then fail "throw_main_direct ($1): stderr inesperado"; tail -3 "$4"
+  else echo "ok: throw_main_direct ($1, rc=1, mensagem no stderr)"; fi
+}
+if native "$HERE/throw_main_direct.ofs" "$T/td"; then
+  timeout 10 "$T/td" >"$T/td.out" 2>"$T/td.err"; td_check nativo $? "$T/td.out" "$T/td.err"
+else fail "throw_main_direct: nao compila"; show_build_log "$T/build.log"; fi
+OFSCC_MODE=run OFSCC_INPUT="$HERE/throw_main_direct.ofs" timeout 20 "$OFSCC" >"$T/td.out" 2>"$T/td.err"; td_check interp $? "$T/td.out" "$T/td.err"
 
 # 10. F5: `ofs run` hibrido do quartz: a 1a execucao compila o modulo
 #     nativo, a 2a usa o cache (mesmo hash); sem clang e sem cache, erro
@@ -398,8 +573,8 @@ ctr_check() { # ctr_check <teste> <modo> <rc> <stdout> <stderr> <padrao>
   elif grep -q "nao chega aqui" "$4" || [ "$(head -1 "$4")" != "4" ]; then fail "$1 ($2): stdout inesperado"; head -3 "$4"
   else echo "ok: $1 ($2, rc=1)"; fi
 }
-for ct in "contract_fail_settle|ofs: \[CONTRATO VIOLADO .*contract_fail_settle.ofs:2:64\]: settle de 'dividir' falhou: result \* b == a (result = 3, b = 2, a = 7)" \
-          "contract_fail_grain|ofs: \[CONTRATO VIOLADO .*contract_fail_grain.ofs:4:17\]: grain de 'Pos' falhou no parametro 'p' de 'usar': value > 0 (value = -3)"; do
+for ct in "contract_fail_settle|ofs: \[CONTRATO VIOLADO .*contract_fail_settle.ofs:2:58\]: settle de 'dividir' falhou: result \* b == a (result = 3, b = 2, a = 7)" \
+          "contract_fail_grain|ofs: \[CONTRATO VIOLADO .*contract_fail_grain.ofs:4:14\]: grain de 'Pos' falhou no parametro 'p' de 'usar': value > 0 (value = -3)"; do
   cn="${ct%%|*}"; cp="${ct#*|}"
   if native "$HERE/$cn.ofs" "$T/$cn"; then
     timeout 10 "$T/$cn" >"$T/ct.out" 2>"$T/ct.err"; ctr_check "$cn" nativo $? "$T/ct.out" "$T/ct.err" "$cp"
@@ -407,7 +582,7 @@ for ct in "contract_fail_settle|ofs: \[CONTRATO VIOLADO .*contract_fail_settle.o
   OFSCC_MODE=run OFSCC_INPUT="$HERE/$cn.ofs" timeout 20 "$OFSCC" >"$T/ct.out" 2>"$T/ct.err"; ctr_check "$cn" interp $? "$T/ct.out" "$T/ct.err" "$cp"
 done
 OFS_CONTRACTS=0 OFSCC_MODE=ir OFSCC_INPUT="$HERE/contract_fail_settle.ofs" OFSCC_C_OUT="$T/rel.ll" "$OFSCC" >"$T/rel.log" 2>&1 \
-  && clang -Wno-override-module -no-pie -O1 "$T/rel.ll" "$T/magma.o" -lm -o "$T/rel" 2>>"$T/rel.log" \
+  && clang -Wno-override-module -mllvm -align-all-functions=$ALIGN_N -no-pie -O"$OPT_LVL" "$T/rel.ll" "$T/magma.o" -lm -o "$T/rel" 2>>"$T/rel.log" \
   && out="$(timeout 10 "$T/rel" 2>&1)" && [ "$out" = "$(printf '4\n3\nnao chega aqui')" ] \
   && ! grep -q "__ofs_contract_fail\|ofs_array_fail" "$T/rel.ll" \
   && echo "ok: contract release (OFS_CONTRACTS=0, sem checagem)" || { fail "contract release (OFS_CONTRACTS=0)"; tail -3 "$T/rel.log"; }
@@ -439,7 +614,7 @@ for m in check run; do
   OFSCC_MODE=$m OFSCC_INPUT="$HERE/leak_warn.ofs" timeout 20 "$OFSCC" >"$T/lw.out" 2>"$T/lw.err"; rc=$?
   n="$(grep -c "AVISO DE VAZAMENTO" "$T/lw.err")"
   if [ "$rc" -ne 0 ]; then fail "leak_warn ($m): rc=$rc (aviso nao e erro)"
-  elif [ "$n" != "1" ] || ! grep -q "AVISO DE VAZAMENTO .*leak_warn.ofs:19:35\]: 'vaza' recebe ofs_alloc" "$T/lw.err" || ! grep -q "OFS_LEAK_WARN=0" "$T/lw.err"; then
+  elif [ "$n" != "1" ] || ! grep -q "AVISO DE VAZAMENTO .*leak_warn.ofs:19:26\]: 'vaza' recebe ofs_alloc" "$T/lw.err" || ! grep -q "OFS_LEAK_WARN=0" "$T/lw.err"; then
     fail "leak_warn ($m): esperava 1 aviso (vaza)"; cat "$T/lw.err" | head -6
   elif [ "$m" = run ] && [ "$(cat "$T/lw.out")" != "$(printf '5\nfim')" ]; then fail "leak_warn (run): stdout"; cat "$T/lw.out"
   else echo "ok: leak_warn ($m, 1 aviso)"; fi
@@ -465,11 +640,11 @@ for m in run native; do
     out="$(env -u OFS_STRICT_FAULT OFSCC_MODE=run OFSCC_INPUT="$HERE/claim_warn_default.ofs" timeout 20 "$OFSCC" 2>"$T/cw.err")"; rc=$?
   else
     env -u OFS_STRICT_FAULT OFSCC_MODE=ir OFSCC_INPUT="$HERE/claim_warn_default.ofs" OFSCC_C_OUT="$T/cw.ll" "$OFSCC" >"$T/cw.err" 2>&1 \
-      && clang -Wno-override-module -no-pie -O1 "$T/cw.ll" "$T/magma.o" -lm -o "$T/cw" 2>>"$T/cw.log"; rc=$?
+      && clang -Wno-override-module -mllvm -align-all-functions=$ALIGN_N -no-pie -O"$OPT_LVL" "$T/cw.ll" "$T/magma.o" -lm -o "$T/cw" 2>>"$T/cw.log"; rc=$?
     [ "$rc" -eq 0 ] && { out="$(timeout 10 "$T/cw" 2>&1)"; rc=$?; }
   fi
   if [ "$rc" -ne 0 ] || [ "$out" != "8" ]; then fail "claim_warn_default ($m): rc=$rc saida=$out"
-  elif ! grep -q "AVISO DE PERMISSAO .*claim_warn_default.ofs:3:17\]: 'extern vein labs' sem 'claim rift'" "$T/cw.err" || ! grep -q "viram erro em 2027-03-16" "$T/cw.err"; then
+  elif ! grep -q "AVISO DE PERMISSAO .*claim_warn_default.ofs:3:13\]: 'extern vein labs' sem 'claim rift'" "$T/cw.err" || ! grep -q "viram erro em 2027-03-16" "$T/cw.err"; then
     fail "claim_warn_default ($m): sem o aviso"; tail -3 "$T/cw.err"
   else echo "ok: claim_warn_default ($m, aviso)"; fi
 done
@@ -490,7 +665,7 @@ export OFS_MAGMA_CACHE="$T/magma"
 for mt in cast_basic cast_errors cast_reload; do
   msrc="$HERE/magma/$mt.ofs"; mexp="$HERE/magma/$mt.expected"
   if OFSCC_MODE=ir OFSCC_INPUT="$msrc" OFSCC_C_OUT="$T/mg.ll" "$OFSCC" >"$T/build.log" 2>&1 \
-     && clang -Wno-override-module -rdynamic -no-pie -O1 "$T/mg.ll" "$T/magma.o" -lm -o "$T/mg_$mt" 2>>"$T/build.log"; then
+     && clang -Wno-override-module -mllvm -align-all-functions=$ALIGN_N -rdynamic -no-pie -O"$OPT_LVL" "$T/mg.ll" "$T/magma.o" -lm -o "$T/mg_$mt" 2>>"$T/build.log"; then
     out="$(cd "$HERE/magma" && OFS_MAGMA_OFSCC="$OFSCC" timeout 120 "$T/mg_$mt" 2>&1)"; rc=$?
     if [ "$rc" -ne 0 ] || [ "$out" != "$(cat "$mexp")" ]; then fail "magma $mt (nativo): rc=$rc"; diff <(echo "$out") "$mexp" | head; else echo "ok: magma $mt (nativo)"; fi
   else fail "magma $mt: nao compila"; show_build_log "$T/build.log"; fi
@@ -502,12 +677,224 @@ for want in compilado cache; do
   grep -q "magma.cast: .*\.so ($want)" <<<"$out" && echo "ok: magma cache ($want)" || { fail "magma cache: esperava '($want)'"; echo "$out" | tail -3; }
 done
 if OFSCC_MODE=ir OFSCC_INPUT="$HERE/magma/cast_basic.ofs" OFSCC_C_OUT="$T/mg.ll" "$OFSCC" >"$T/build.log" 2>&1 \
-   && clang -Wno-override-module -no-pie -O1 "$T/mg.ll" "$T/magma.o" -lm -o "$T/mg_noexp" 2>>"$T/build.log"; then
+   && clang -Wno-override-module -mllvm -align-all-functions=$ALIGN_N -no-pie -O"$OPT_LVL" "$T/mg.ll" "$T/magma.o" -lm -o "$T/mg_noexp" 2>>"$T/build.log"; then
   out="$(cd "$HERE/magma" && timeout 60 "$T/mg_noexp" 2>&1)"; rc=$?
   [ "$rc" -eq 0 ] && grep -q "nao exporta o runtime do OFS" <<<"$out" && echo "ok: magma sem runtime exportado (erro como valor)" || { fail "magma sem -rdynamic: rc=$rc"; echo "$out" | tail -3; }
 else fail "magma sem -rdynamic: nao compila"; fi
 out="$(cd "$HERE/magma" && OFS_MAGMA_CACHE="$T/magma-sem-cc" OFS_MAGMA_CC="$T/clang-inexistente" OFSCC_MODE=run OFSCC_INPUT="$HERE/magma/cast_basic.ofs" timeout 60 "$OFSCC" 2>&1)"; rc=$?
 [ "$rc" -eq 0 ] && grep -q "clang-inexistente) nao foi encontrado" <<<"$out" && echo "ok: magma sem clang (erro como valor)" || { fail "magma sem clang: rc=$rc"; echo "$out" | tail -3; }
 unset OFS_MAGMA_CACHE
+
+# 16. W2b: divisao inteira por zero em execucao: mensagem com arquivo:linha e
+#     rc 1 nos dois modos (OFS_LANG=pt); as duas primeiras linhas saem antes
+div_check() { # div_check <modo> <rc> <stdout> <stderr>
+  if [ "$2" -ne 1 ]; then fail "w2b_div_zero ($1): rc=$2 (esperado 1)"
+  elif ! grep -q "erro: divisao por zero (.*w2b_div_zero.ofs:4)" "$4"; then fail "w2b_div_zero ($1): stderr sem a mensagem"; tail -3 "$4"
+  elif grep -q "nao chega aqui" "$3" || [ "$(cat "$3")" != "$(printf '3\n2')" ]; then fail "w2b_div_zero ($1): stdout inesperado"; head -3 "$3"
+  else echo "ok: w2b_div_zero ($1, rc=1)"; fi
+}
+if OFS_LANG=pt native "$HERE/w2b_div_zero.ofs" "$T/w2b_dz"; then
+  OFS_LANG=pt timeout 10 "$T/w2b_dz" >"$T/dz.out" 2>"$T/dz.err"; div_check nativo $? "$T/dz.out" "$T/dz.err"
+else fail "w2b_div_zero: nao compila"; show_build_log "$T/build.log"; fi
+OFS_LANG=pt OFSCC_MODE=run OFSCC_INPUT="$HERE/w2b_div_zero.ofs" timeout 20 "$OFSCC" >"$T/dz.out" 2>"$T/dz.err"; div_check interp $? "$T/dz.out" "$T/dz.err"
+# 16z. layout(align N): alinhamento invalido da erro de compilacao nos dois modos
+compile_err layout_align_err "o alinhamento precisa ser potencia de 2 positiva"
+# 16y. divisao composta (/=, %=) por zero em array/campo
+div_comp_check() { # div_comp_check <modo> <rc> <stdout> <stderr>
+  if [ "$2" -ne 1 ]; then fail "w2b_div_zero_compound ($1): rc=$2 (esperado 1)"
+  elif ! grep -q "erro: divisao por zero (.*w2b_div_zero_compound.ofs:15)" "$4"; then fail "w2b_div_zero_compound ($1): stderr sem a mensagem"; tail -3 "$4"
+  elif grep -q "nao chega aqui" "$3" || [ "$(cat "$3")" != "$(printf '5\n2')" ]; then fail "w2b_div_zero_compound ($1): stdout inesperado"; head -3 "$3"
+  else echo "ok: w2b_div_zero_compound ($1, rc=1)"; fi
+}
+if OFS_LANG=pt native "$HERE/w2b_div_zero_compound.ofs" "$T/w2b_dzc"; then
+  OFS_LANG=pt timeout 10 "$T/w2b_dzc" >"$T/dzc.out" 2>"$T/dzc.err"; div_comp_check nativo $? "$T/dzc.out" "$T/dzc.err"
+else fail "w2b_div_zero_compound: nao compila"; show_build_log "$T/build.log"; fi
+OFS_LANG=pt OFSCC_MODE=run OFSCC_INPUT="$HERE/w2b_div_zero_compound.ofs" timeout 20 "$OFSCC" >"$T/dzc.out" 2>"$T/dzc.err"; div_comp_check interp $? "$T/dzc.out" "$T/dzc.err"
+# 16a. tremor: `catch (e: T)` so aceita obsidian (erro de compilacao nos dois modos)
+compile_err tremor_catch_type_err "catch (e: stone) nao e aceito"
+# 17. Onda 3: erros de compilacao de genericos (> 64 instancias) e habit incompleto
+compile_err w3_generics_limit_err "ERRO DE GENERICO .*limite de 64 instancias atingido"
+compile_err w3_habit_incomplete_err "ERRO DE HABIT .*nao implementa o metodo 'nome'"
+# 16b. freestanding (`-none`, kernel Migmatite): llvm.trap no lugar da mensagem
+if OFSCC_TARGET=x86_64-unknown-none-elf OFSCC_MODE=ir OFSCC_INPUT="$HERE/w2b_div_zero.ofs" OFSCC_C_OUT="$T/dz_none.ll" "$OFSCC" >/dev/null 2>&1 \
+   && grep -q 'call void @llvm.trap()' "$T/dz_none.ll" && ! grep -q 'call void @ofs_div_zero' "$T/dz_none.ll"; then
+  echo "ok: w2b_div_zero (freestanding: llvm.trap)"
+else fail "w2b_div_zero (freestanding): IR sem llvm.trap ou com ofs_div_zero"; fi
+# 16c. attach {x} no alvo Windows: x_windows.ofs da stdlib (Win32 no IR)
+win_ir() { # win_ir <arquivo.ofs> <simbolo>...
+  local f="$1"; shift
+  OFSCC_TARGET=x86_64-w64-mingw32 OFSCC_MODE=ir OFSCC_INPUT="$f" OFSCC_C_OUT="$T/win.ll" "$OFSCC" >/dev/null 2>&1 || return 1
+  local s; for s in "$@"; do grep -q "$s" "$T/win.ll" || return 1; done
+}
+if win_ir "$HERE/chrono_basic.ofs" GetSystemTimeAsFileTime && win_ir "$HERE/random_basic.ofs" BCryptGenRandom \
+   && win_ir "$HERE/w2b_win_net.ofs" WSAStartup \
+   && win_ir "$ROOT/ofs/stdlib/process_windows.ofs" CreateProcessW \
+   && win_ir "$ROOT/ofs/stdlib/tls_windows.ofs" AcquireCredentialsHandleA \
+   && win_ir "$ROOT/ofs/stdlib/desktop_windows.ofs" OpenClipboard; then
+  echo "ok: attach Windows (chrono/random/net/process/tls/desktop -> *_windows.ofs)"
+else fail "attach Windows: IR sem as chamadas Win32"; fi
+
+# 18. Onda 3: HTTP loopback (redirect 302 + chunked + POST) em servidor local
+if command -v python3 >/dev/null 2>&1; then
+  rm -f "$T/http_port"
+  python3 - <<'PY' "$T/http_port" &
+import sys, http.server, socketserver
+
+class H(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def do_GET(self):
+        if self.path == "/redir":
+            self.send_response(302)
+            self.send_header("Location", "/chunked")
+            self.send_header("Content-Length", "0")
+            self.send_header("Connection", "close")
+            self.end_headers()
+        elif self.path == "/chunked":
+            c1 = b"ola-"
+            c2 = b"http-ofs"
+            body = f"{len(c1):x}\r\n".encode() + c1 + b"\r\n" + f"{len(c2):x}\r\n".encode() + c2 + b"\r\n0\r\n\r\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+        else:
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length", "0"))
+        data = self.rfile.read(n)
+        resp = b"ECHO:" + data
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(resp)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(resp)
+    def log_message(self, *args):
+        pass
+
+srv = socketserver.TCPServer(("127.0.0.1", 0), H)
+with open(sys.argv[1], "w") as f:
+    f.write(str(srv.server_address[1]))
+srv.serve_forever()
+PY
+  HTTP_SRV_PID=$!
+  for _ in $(seq 1 50); do [ -s "$T/http_port" ] && break; sleep 0.05; done
+  if [ -s "$T/http_port" ]; then
+    export OFS_TEST_PORT="$(cat "$T/http_port")"
+    if native "$HERE/w3_http_loopback.ofs" "$T/w3_http_loopback"; then
+      out="$(timeout 15 "$T/w3_http_loopback" 2>&1)"
+      if [ "$out" = "$(cat "$HERE/w3_http_loopback.expected")" ]; then
+        echo "ok: w3_http_loopback (nativo)"
+      else
+        fail "w3_http_loopback (nativo): saida"
+      fi
+    else
+      show_build_log "$T/build.log"; fail "w3_http_loopback: nao compila"
+    fi
+    out="$(OFSCC_MODE=run OFSCC_INPUT="$HERE/w3_http_loopback.ofs" timeout 20 "$OFSCC" 2>/dev/null)"
+    if [ "$out" = "$(cat "$HERE/w3_http_loopback.expected")" ]; then
+      echo "ok: w3_http_loopback (interp)"
+    else
+      fail "w3_http_loopback (interp): saida"
+    fi
+    unset OFS_TEST_PORT
+  else
+    fail "w3_http_loopback: servidor local nao iniciou"
+  fi
+  kill "$HTTP_SRV_PID" 2>/dev/null || true
+  wait "$HTTP_SRV_PID" 2>/dev/null || true
+else
+  echo "skip: w3_http_loopback (python3 ausente)"
+fi
+
+# 19. Onda 4: plume (threads), conduit/clasp e atomicos. Os casos de saida
+#     normal estao em <nome>.expected (nativo e interpretador); aqui ficam o
+#     erro de tipo de plume e o deadlock (rc 1, mesma mensagem nos dois modos)
+compile_err plume_err_arg "ERRO DE TIPO .*plume_err_arg.ofs:3:15\]: plume espera um geode ou vein sem parametros e sem retorno"
+DEADLOCK_MSG="erro: deadlock: conduit sem valor e sem plume viva que o envie"
+if native "$HERE/plume_deadlock.ofs" "$T/pd"; then
+  out="$(timeout 10 "$T/pd" 2>&1)"; rc=$?
+  if [ "$rc" -ne 1 ] || ! grep -qF "$DEADLOCK_MSG" <<<"$out"; then fail "plume_deadlock (nativo): rc=$rc ou mensagem"; echo "$out" | tail -3
+  else echo "ok: plume_deadlock (nativo, rc=1)"; fi
+else fail "plume_deadlock: nao compila"; show_build_log "$T/build.log"; fi
+out="$(OFSCC_MODE=run OFSCC_INPUT="$HERE/plume_deadlock.ofs" timeout 20 "$OFSCC" 2>&1)"; rc=$?
+if [ "$rc" -ne 1 ] || ! grep -qF "$DEADLOCK_MSG" <<<"$out"; then fail "plume_deadlock (interp): rc=$rc ou mensagem"; echo "$out" | tail -3
+else echo "ok: plume_deadlock (interp, rc=1)"; fi
+# plume viva bloqueada + main no join: todas as threads paradas (contagem de bloqueadas)
+if native "$HERE/plume_deadlock_join.ofs" "$T/pdj"; then
+  out="$(timeout 10 "$T/pdj" 2>&1)"; rc=$?
+  if [ "$rc" -ne 1 ] || ! grep -qF "$DEADLOCK_MSG" <<<"$out"; then fail "plume_deadlock_join (nativo): rc=$rc ou mensagem"; echo "$out" | tail -3
+  else echo "ok: plume_deadlock_join (nativo, rc=1)"; fi
+else fail "plume_deadlock_join: nao compila"; show_build_log "$T/build.log"; fi
+out="$(OFSCC_MODE=run OFSCC_INPUT="$HERE/plume_deadlock_join.ofs" timeout 20 "$OFSCC" 2>&1)"; rc=$?
+if [ "$rc" -ne 1 ] || ! grep -qF "$DEADLOCK_MSG" <<<"$out"; then fail "plume_deadlock_join (interp): rc=$rc ou mensagem"; echo "$out" | tail -3
+else echo "ok: plume_deadlock_join (interp, rc=1)"; fi
+# plume sem join: o ofs run roda a plume no fim do programa (so o interpretador)
+out="$(OFSCC_MODE=run OFSCC_INPUT="$HERE/plume_sem_join.ofs" timeout 20 "$OFSCC" 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ] && [ "$out" = "$(printf 'fim\nplume')" ]; then echo "ok: plume_sem_join (interp, roda no fim)"
+else fail "plume_sem_join (interp): rc=$rc saida=$out"; fi
+
+# X4: sem clang, o leitor proprio le os cabecalhos comuns (o nome do clang aponta
+# para um binario inexistente); a saida tem de ser a mesma nos dois modos
+NOCLANG_OUT="$(OFS_XENOLITH_CLANG=/nao/existe/clang OFS_XENOLITH_READER=auto OFS_XENOLITH_CACHE="$T/xenolith_nc" OFSCC_MODE=run OFSCC_INPUT="$HERE/xenolith_noclang.ofs" timeout 60 "$OFSCC" 2>"$T/nc.err" </dev/null)"; nc_rc=$?
+if [ "$nc_rc" -eq 0 ] && [ "$NOCLANG_OUT" = "$(cat "$HERE/xenolith_noclang.expected")" ]; then echo "ok: xenolith_noclang (interp, sem clang)"
+else fail "xenolith_noclang (interp, sem clang): rc=$nc_rc"; tail -3 "$T/nc.err"; fi
+if OFS_XENOLITH_CLANG=/nao/existe/clang OFS_XENOLITH_CACHE="$T/xenolith_nc2" OFSCC_MODE=ir OFSCC_INPUT="$HERE/xenolith_noclang.ofs" OFSCC_C_OUT="$T/nc.ll" "$OFSCC" >"$T/nc2.log" 2>&1 \
+   && clang -Wno-override-module -O2 -Wl,--allow-multiple-definition -no-pie "$T/nc.ll" "$T/magma.o" -lm -o "$T/nc.bin" 2>>"$T/nc2.log" \
+   && [ "$(timeout 10 "$T/nc.bin" 2>/dev/null)" = "$(cat "$HERE/xenolith_noclang.expected")" ]; then echo "ok: xenolith_noclang (nativo, sem clang)"
+else fail "xenolith_noclang (nativo, sem clang)"; show_build_log "$T/nc2.log"; fi
+
+# nocapture (IR): parametro ponteiro que nao escapa recebe o atributo (positiva:
+# recursao e monolith lido por campo); o que e guardado ou devolvido nao recebe
+# (negativa: a analise nao pode ser otimista demais); OFSCC_NOALIAS=0 tira tudo
+NC_IR="$T/nocapture_ir.ll"
+if OFSCC_MODE=ir OFSCC_INPUT="$HERE/nocapture_params.ofs" OFSCC_C_OUT="$NC_IR" "$OFSCC" >"$T/nc_ir.log" 2>&1 \
+   && grep -q '^define i64 @soma(ptr nocapture readonly %a' "$NC_IR" && grep -q '^define void @zera(ptr nocapture %a' "$NC_IR" \
+   && grep -q '^define ptr @nome_de(ptr nocapture readonly %c' "$NC_IR" && grep -q '^define i64 @dobra(ptr nocapture readonly %c' "$NC_IR" \
+   && grep -q '^define void @guarda(ptr %a) {' "$NC_IR" && grep -q '^define ptr @primeiro(ptr readonly %a) {' "$NC_IR"; then
+  echo "ok: nocapture_params (IR: nocapture so onde nao escapa)"
+else fail "nocapture_params (IR de nocapture)"; show_build_log "$T/nc_ir.log"; fi
+NC_OFF="$T/nocapture_off.ll"
+if OFSCC_NOALIAS=0 OFSCC_MODE=ir OFSCC_INPUT="$HERE/nocapture_params.ofs" OFSCC_C_OUT="$NC_OFF" "$OFSCC" >"$T/nc_off.log" 2>&1 \
+   && ! grep -q nocapture "$NC_OFF"; then echo "ok: nocapture (OFSCC_NOALIAS=0 tira todos)"
+else fail "nocapture (OFSCC_NOALIAS=0 deveria tirar todos)"; fi
+
+# readonly (IR): parametro ponteiro so recebe readonly quando a vein e o que ela
+# chama nao escrevem memoria que nao e local (leitura, recursao pura, escrita so
+# em local, campo lido recebem; escrita por indice/campo/push/global, chamada
+# indireta, extern e chamada a vein que escreve nao). Resultado igual nos modos.
+RO_IR="$T/readonly_ir.ll"
+# ro_def NOME ARQ: a linha `define` da vein NOME (so os atributos dos parametros importam)
+ro_def() { grep -E "^define [^@]+ @$1\(" "$2"; }
+ro_has() { ro_def "$1" "$RO_IR" | grep -q readonly; }
+if OFSCC_MODE=ir OFSCC_INPUT="$HERE/readonly_params.ofs" OFSCC_C_OUT="$RO_IR" "$OFSCC" >"$T/ro_ir.log" 2>&1 \
+   && ro_has soma_fixa && ro_has so_local && ro_has ping && ro_has pong && ro_has le_campo \
+   && ! ro_has escreve && ! ro_has chama_escreve && ! ro_has le_global && ! ro_has ida && ! ro_has volta \
+   && ! ro_has chama_ptr && ! ro_has com_extern && ! ro_has empurra && ! ro_has zera_campo \
+   && ! ro_has copia && ! ro_has anexa; then
+  echo "ok: readonly_params (IR: readonly so onde a vein nao escreve)"
+else fail "readonly_params (IR de readonly)"; show_build_log "$T/ro_ir.log"; fi
+F3_IR="$T/f3_residuos.ll"
+if OFSCC_MODE=ir OFSCC_INPUT="$HERE/f3_residuos.ofs" OFSCC_C_OUT="$F3_IR" "$OFSCC" >"$T/f3_ir.log" 2>&1 \
+   && grep -q '^define void @registra(' "$F3_IR" && grep -q 'call void @registra(' "$F3_IR" && ! grep -q 'call ptr @registra(' "$F3_IR"; then
+  echo "ok: f3_residuos (IR: procedimento chamado como void)"
+else fail "f3_residuos (IR: chamada de procedimento deveria ser void)"; show_build_log "$T/f3_ir.log"; fi
+RO_OFF="$T/readonly_off.ll"
+if OFSCC_READONLY=0 OFSCC_MODE=ir OFSCC_INPUT="$HERE/readonly_params.ofs" OFSCC_C_OUT="$RO_OFF" "$OFSCC" >"$T/ro_off.log" 2>&1 \
+   && ! grep -q readonly "$RO_OFF" && grep -q nocapture "$RO_OFF"; then echo "ok: readonly (OFSCC_READONLY=0 tira so readonly)"
+else fail "readonly (OFSCC_READONLY=0 deveria tirar so readonly)"; fi
+RO_NA="$T/readonly_noalias.ll"
+if OFSCC_NOALIAS=0 OFSCC_MODE=ir OFSCC_INPUT="$HERE/readonly_params.ofs" OFSCC_C_OUT="$RO_NA" "$OFSCC" >"$T/ro_na.log" 2>&1 \
+   && ! grep -q readonly "$RO_NA" && ! grep -q nocapture "$RO_NA"; then echo "ok: readonly (OFSCC_NOALIAS=0 tira tudo)"
+else fail "readonly (OFSCC_NOALIAS=0 deveria tirar readonly tambem)"; fi
+RO_RUN="$T/readonly_run"
+if OFSCC_MODE=ir OFSCC_INPUT="$HERE/readonly_params.ofs" OFSCC_C_OUT="$T/readonly_run.ll" "$OFSCC" >"$T/ro_run.log" 2>&1 \
+   && clang -Wno-override-module -O2 -Wl,--allow-multiple-definition -no-pie "$T/readonly_run.ll" "$T/magma.o" -lm -o "$RO_RUN" 2>>"$T/ro_run.log" \
+   && [ "$(timeout 10 "$RO_RUN" 2>/dev/null)" = "$(cat "$HERE/readonly_params.expected")" ]; then echo "ok: readonly_params (nativo -O2 igual ao esperado)"
+else fail "readonly_params (nativo -O2)"; show_build_log "$T/ro_run.log"; fi
 
 [ "$FAILED" -eq 0 ] && echo "regress: tudo ok" || { echo "regress: $FAILED falha(s)"; exit 1; }

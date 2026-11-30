@@ -1,0 +1,7 @@
+// throw direto no main (sem vein): a mensagem vai para o STDERR, rc 1, nos dois
+// modos; o que veio antes continua no STDOUT
+core main() {
+    echo("antes");
+    throw "erro direto";
+    echo("nao chega aqui");
+}

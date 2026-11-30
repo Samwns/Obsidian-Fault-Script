@@ -124,7 +124,7 @@ The warning goes to stderr, so it doesn't mix with the program's output. A file 
 | `default` | `KW_DEFAULT` | Match fallback arm |
 | `basalt` / `bast` / `const` | `KW_CONST` | Constant (`basalt`: lava that hardened; `bast` is the short form; `const` still works) |
 | `strata` | `KW_STRATA` | Enum declaration |
-| `tremor` | `KW_TREMOR` | Error handling block |
+| `tremor` / `seismic` | `KW_TREMOR` | Error handling block (`seismic`: the seismic zone where the `quake` is expected) |
 | `catch` | `KW_CATCH` | Error handler |
 | `throw` / `quake` | `KW_THROW` | Raise error value (`quake`: the earthquake that `tremor` catches) |
 | `tectonic` | `KW_TECTONIC` | Mode directive prefix |
@@ -140,7 +140,7 @@ The warning goes to stderr, so it doesn't mix with the program's output. A file 
 | `erode` | `TOK_ERODE` | Synonym of `continue` |
 | `mine` | `TOK_MINE` | `mine (item in iterable)` loop |
 
-None of them can be used as a vein, variable or parameter name: the parser answers `` `seal` e palavra reservada e nao pode ser usada como nome ``. The thematic synonyms (`fog`, `basalt`, `bast`, `grotto`, `inlay`, `quake`) are reserved too. The ones most often hit by accident are `seal` (e.g. `aead.seal`), `mine` (`forge mine: bool`), `layout`, `intent` and `default`.
+None of them can be used as a vein, variable or parameter name: the parser answers `` `seal` e palavra reservada e nao pode ser usada como nome ``. The thematic synonyms (`fog`, `basalt`, `bast`, `grotto`, `inlay`, `quake`, `seismic`) are reserved too. The ones most often hit by accident are `seal` (e.g. `aead.seal`), `mine` (`forge mine: bool`), `layout`, `intent` and `default`.
 
 Contextual words (not reserved; valid names elsewhere): `mineral`, `grain`, `bearing`, `settle`, `value` and `result` (contracts, section 4) and `geode` (capturing function, section 4: only when `geode (...)` is followed by `->` or `{`).
 
@@ -150,13 +150,36 @@ Contextual words (not reserved; valid names elsewhere): `mineral`, `grain`, `bea
 
 ### Primitive types
 
-| Type | Use | General representation |
-|---|---|---|
-| `stone` | main integer | 64 bits |
-| `crystal` | floating point | 64 bits |
-| `obsidian` | string | pointer |
-| `bool` | boolean | logical |
-| `void` | no return value | function return |
+| Type | Also valid | Use | General representation |
+|---|---|---|---|
+| `stone` | `ingot` | main integer | 64 bits |
+| `crystal` | — | floating point | 64 bits |
+| `f32` | `flux` | short floating point | 32 bits |
+| `obsidian` | `rune` | string | pointer |
+| `bool` | `molten` | boolean | logical |
+| `u8` | `glyph` | character (byte) | 8 bits |
+| `void` | `dull` | no return value | function return |
+
+**Thematic type names.** The names in the "also valid" column are the same type, and both can be used in the same file:
+
+- `ingot` is the ingot, the whole bar that comes out of the forge (`fog`);
+- `flux` is the flux that "flows", the value with a decimal point;
+- `molten` is molten or solid, true or false;
+- `glyph` is the letter carved in stone;
+- `rune` is the rune, the inscription made of `glyph`;
+- `dull` is dull, without shine: nothing.
+
+`crystal` keeps its name. The new names work in every type position: declaration, parameter, return, `monolith` field, `as`, `Array<rune>`, function type (`vein(ingot) -> dull`), `extern`/`rift vein` and `mineral`. Since they only apply in type position, **they are not reserved words**: a variable or vein may be called `rune` or `glyph`. Error messages show the old name (`stone`, `obsidian`).
+
+```ofs
+fog life: ingot = 100;
+fog scale: flux = 0.5 as flux;
+fog height: crystal = 1.75;
+fog alive: molten = true;
+fog letter: glyph = 65 as glyph;
+fog name: rune = "Samuel";
+vein clear() -> dull { }
+```
 
 ### Small integer types
 
@@ -182,7 +205,7 @@ forge pixel: u32 = (r as u32 << 16) | (g as u32 << 8)
 The `uN` types are truly **unsigned**, in the interpreter and in native builds:
 
 - `>>` and `>>=` are logical shifts (zeros come in from the left); on `stone`/`iN` they stay arithmetic (`-16 >> 2` is `-4`).
-- On `u64`, comparisons (`<`, `<=`, `>`, `>=`), `/`, `%`, `/=` and `%=` are unsigned, and so is the text form (`echo`, `"" + x`): `0xFFFFFFFFFFFFFFFF as u64` shows as `18446744073709551615`.
+- On `u64`, comparisons (`<`, `<=`, `>`, `>=`), `/`, `%`, `/=` and `%=` are unsigned, and so is the text form (`echo` with one or several arguments, `"" + x`): `0xFFFFFFFFFFFFFFFF as u64` shows as `18446744073709551615`.
 - `u8`/`u16`/`u32` are zero-extended to 64 bits in arithmetic; `u64` stays `u64` through `+ - * / %` and the bit operators, so `(a ^ b) >> k` remains logical.
 
 ### Composite types
@@ -237,6 +260,7 @@ The type checker (`typeck`) computes the final type of every expression and writ
 | `stone == null` | `null` → 0 | address held in a `stone` |
 | `"text" + v` | `stone`, `crystal`, `bool`, variant → `obsidian` | `"c=" + 1.5` gives `c=1.5`; `"ok=" + true` gives `ok=true`; a variant gives its name |
 | `x op= v` | same as `x = x op v` | `c += 1` with `c: crystal` adds `1.0` |
+| same | integer → `obsidian` | `forge s: obsidian = 5` stores `"5"`; passing `7` to an `obsidian` parameter receives `"7"` |
 
 **Meaningless combinations: compile error**
 
@@ -246,6 +270,7 @@ Reported as `[ERRO DE TIPO arquivo:linha:column]` with a hint, in both modes, be
 |---|---|
 | `p + 1`, `p * 2` with `p: *u8` | pointer arithmetic: use `fault_step(p, n)` or `(p as stone) + n` |
 | `s + b` with `b: bool` | `bool` is not a number: `(b as stone)` |
+| `r.z` with `r: Rect` and `Rect` has no `z` | a field the monolith does not declare: the hint lists its fields |
 | `name * c`, `name - 1` with `name: obsidian` | `obsidian` only accepts `+` (concatenation) |
 | `c % 2` with `c: crystal` | `%` is integer-only |
 | `c & 1`, `b \| b` | bits only exist on integers (for `bool` use `&&`/`\|\|`) |
@@ -263,7 +288,50 @@ Reported as `[ERRO DE TIPO arquivo:linha:column]` with a hint, in both modes, be
 
 When `typeck` does not know the type of one side (a call without a known signature, for instance), it neither converts nor reports an error.
 
-**Variants in `echo`**: `echo(v)` of a variant (a `strata` type or a literal like `Green`) prints the **name** in both modes. The numeric tag is `v as stone`.
+**Variants in `echo`**: `echo(v)` of a variant (a `strata` type or a literal like `Green`) prints the **name** in both modes (`Green`). With a payload it prints `Name(value)` (`Pronto(7)`). The numeric tag is `v as stone`.
+
+---
+
+### Typed pointers (F3)
+
+Each pointer has the type of what it points to: `*u8`, `*stone`, `*Monolith`, `*Array<stone>`. Two different pointer types do not mix without `as`:
+
+```
+fracture {
+    forge n: stone = 16
+    forge a: *u8 = n as *u8
+    forge b: *stone = a            // [AVISO DE PONTEIRO]: ponteiro *u8 guardado como *stone
+    forge c: *stone = a as *stone  // fine: explicit conversion
+}
+```
+
+| Case | Result |
+|---|---|
+| same type, or `null` | no warning |
+| `*u8` stored as `*stone` (declaration, `=`, argument, `return`, `push`, `Array` element, `op=`) | `[AVISO DE PONTEIRO file:line:column]`; the program builds and runs the same way |
+| the same, with `OFS_STRICT_FAULT=1` | `[ERRO DE PONTEIRO file:line:column]`; compilation stops with exit code 1 |
+| integer (`stone`, `i32`...) stored as `*T` without `as` (declaration, `=`, argument, `return`) | `[AVISO DE PONTEIRO file:line:column]` with `inteiro stone guardado como *u8 (sem conversão)`; with `OFS_STRICT_FAULT=1`, `[ERRO DE PONTEIRO ...]`. To use the number as an address, `(n as *T)` inside `fracture` |
+| explicit `as` (`a as *stone`) | allowed; outside a block it still needs `fracture`/`bedrock`/`abyss` (section 12) |
+| `*T` (any typed pointer) stored, assigned or returned as `obsidian` (text), without `as` | `[AVISO DE PONTEIRO file:line:column]` with `ponteiro *stone usado como obsidian (texto) sem conversão`; with `OFS_STRICT_FAULT=1`, `[ERRO DE PONTEIRO ...]`. The same in `ofs run` and `ofs build`, because the check is done by the type checker. To treat the address as real text, use `as obsidian` inside `fracture` |
+| integer stored as a pointer | outside this rule: use `as` (section 12) |
+
+- The rule applies inside and outside `fracture`, `bedrock` and `abyss`: the block allows the `as`, not the implicit mixing of types.
+- When the `typeck` does not know the type of one side (a call without a known signature), it does not check.
+- Two `extern` declarations of the same C symbol with different types (pointers included) are a compile error: see "Conflicting declarations" in section 11.
+
+**Migration (same as F4).** Until **2027-03-16** it is only a warning on stderr, and the program builds the same way. From that date on, strict mode becomes the default. `OFS_STRICT_FAULT=1` (the mode used by the repository tests) already turns it into an error. The stdlib, the runtime, the compiler, the tools and the examples have no pointer warnings. Tests: `ofs/tests/regress/ptr_*.ofs`.
+
+### Arithmetic: division by zero, overflow and literals
+
+- **Integer division by zero** (`/`, `%`, `/=` and `%=`) is a fatal runtime error: `erro: divisao por zero (file.ofs:line)` on stderr (`error: division by zero` with `OFS_LANG=en`, the default) and exit code 1, the same in `ofs run` and `ofs build`. The message follows `OFS_LANG` (`pt`, `es` or `en`; default `en`). A constant non-zero divisor is not checked (no cost in loops).
+- On **freestanding** targets (`*-none-*`, such as the Migmatite kernel) the check becomes `llvm.trap`, with no message.
+- **Integer overflow wraps** (two's complement, 64 bits): `9223372036854775807 + 1` is `-9223372036854775808`. There is no overflow error.
+- **Shifts** (`<<`, `>>`, `<<=`, `>>=`): the count is masked by the width of the left operand's type (`& 63` for `stone` and `u64`, `& 31` for `i32` and `u32`, `& 15` for `i16` and `u16`, `& 7` for `i8` and `u8`). So `1 << 64` is `1` and `1 << 65` is `2`, with no error. The same in `ofs run`, `ofs build` and `ofs build --debug`.
+- **INT_MIN divided by -1**: `/`, `%`, `/=` and `%=` give `INT_MIN` and `0`, with no error and no floating-point trap. `(-9223372036854775807 - 1) / -1` is `-9223372036854775808`, and the remainder is `0`. Division by zero is still an error.
+- **Float to integer** (`as stone`, `as i32`, `as u8`...) **saturates**: `NaN` becomes `0`; a value above the maximum becomes the maximum; below the minimum, the minimum (for an unsigned type, a negative value becomes `0`). The fraction is dropped (toward zero). Before, an out-of-range value gave whatever x86 returned (for example `INT_MIN`).
+- **Floating point** (`crystal`) follows IEEE 754: `1.0 / 0.0` is `inf`, and `0.0 / 0.0` prints `"nan"` (with no negative sign), the same in both modes.
+- **Exponent literals** work in both modes: `1e3`, `1.0e3`, `2.5E-3`, `1e20`.
+- **Text escapes**: `\n`, `\t`, `\r`, `\"`, `\\`, `\0`, `\xHH` (one byte) and `\uXXXX` (Unicode codepoint encoded as UTF-8, `\u00e9` = `é`). `\x00` and `\u0000` are compile errors, because `obsidian` text ends in NUL.
 
 ---
 
@@ -326,6 +394,9 @@ core main() {
     echo("ok")
 }
 ```
+
+
+`echo(a, b, ...)` with several arguments prints all of them in sequence, with no separator, and ends with a line break. Each argument comes out as it would in an `echo` of its own (`null` shows as `null`, `bool` as `true`/`false`), and all of them are evaluated before any text is printed. The same in both modes (`ofs build` and `ofs run`).
 
 ### Intent
 
@@ -440,6 +511,51 @@ core main() {
 - Tests: `ofs/tests/regress/geode_*.ofs`, the `geode` case in `ofs/tests/refract/run.sh`.
 
 
+### `plume`: threads (Wave 4)
+
+`plume(geode () -> void { ... })` creates a thread and returns a handle of type `plume`. `t.join()` waits for the thread; if it threw an error (`throw`), the error comes back at the `join` and a `tremor` around it catches it.
+
+```
+forge r: Array<stone> = [0, 0]
+forge t0 = plume(geode () -> void { ofs_array_set(r, 0, 1) })
+forge t1 = plume(geode () -> void { ofs_array_set(r, 1, 2) })
+t0.join()
+t1.join()
+```
+
+- The geode takes no parameters and returns no value. Capture is by value, as with any geode. To share state, use an `Array`, a `Map`, or the `conduit`/`clasp` types of the standard library.
+- **Native:** each `plume` is a pthread. Runtime state is per thread (`thread_local`): the `bedrock` arena, the `char_at` cache, the pending error, and window state (`frame`/`impulse`). So a plume starts with zeroed window state and does not see the main thread's. The `char_at` cache is per thread, but each `free` (and each realloc or arena close) in one thread invalidates the other threads' caches: an atomic counter is checked on each cache hit, and it only exists after the first thread is created, so a program without threads pays nothing.
+- **`ofs run` (interpreter):** the plume goes into a queue and runs entirely at `join()`. A `conduit` receive on an empty queue, or a busy `clasp` lock, runs the pending plumes first. If nothing changes, the program stops with `erro: deadlock: ...` and exit code 1; the same message in both modes.
+- **Limit of `ofs run`:** because the plume runs without interleaving with the thread that called it, a plume that fills a full `conduit` while `main` waits cannot finish. The interpreter reports a deadlock in that case. Use enough capacity.
+- **Deadlock with live plumes:** native counts the blocked threads (`main` and the plumes waiting on a `conduit` or in `join()`). If all of them are blocked, the program stops with `erro: deadlock: ...` and exit code 1, as in `ofs run`.
+- **Plume without `join()`:** in `ofs run` it runs at the end of the program, after `main`. On native the process may end before the thread, so always `join()`.
+- Under `ofs refract`, `plume` gives a clear error: Fault Refract does not run threads yet.
+- Freestanding target (`*-none-*`, kernel): no TLS and no `plume`.
+- Windows: pthread comes from winpthreads (mingw), linked statically (the `.exe` does not need `libwinpthread-1.dll`). Validation runs under wine (`ofs/tests/windows_wine/run.sh`) and in CI.
+
+### Runtime contract on the `-none` target
+
+On a `*-none-*` target (kernel, no libc or OS), the program does not link on its own: the kernel must provide the symbols below. The list is what the compiler leaves undefined in a program that uses arrays (literal, read, write and `push`), strings (concatenation, equality and length), allocation and an uncaught `throw`. It is the same with the installed `ofscc` and with the new one, and `ofs/tests/none_contract/run.sh` checks it against the `nm -u` of a synthetic program: if the contract grows without this section being updated, the test fails.
+
+What the kernel has to implement:
+
+<!-- contrato-none:inicio -->
+- `echo_err`: writes a string to file descriptor 2 (used by an uncaught `throw`).
+- `exit`: ends the process with the given code (an uncaught `throw` exits with 1).
+- `ofs_alloc`: allocates `n` zeroed bytes (strings and arrays). Inside `bedrock`, it comes from the arena.
+- `ofs_array_nil`: access to a null array. Does not return.
+- `ofs_array_oob`: index out of bounds (index and length). Does not return.
+- `ofs_array_push`: appends an element to the array, growing the block when needed.
+- `ofs_free`: frees a block from `ofs_alloc`.
+  Memory from `ofs_alloc` has a 16-byte header before the pointer (heap pool): free it only with `ofs_free`/`ofs_realloc`, never with C `free`/`realloc`. To hand memory to a C library that will `free` it, allocate with its `malloc`/`calloc` (through `extern`).
+- `ofs_str_concat`: concatenates two strings and returns a new one.
+- `ofs_str_eq`: compares two strings (1 if equal, 0 otherwise).
+- `ofs_str_len`: length of a string in bytes.
+- `ofs_str_release`: frees a string only when the compiler has proved it is exclusive (`own` != 0).
+<!-- contrato-none:fim -->
+
+The test covers only that synthetic program. Other constructs may pull in more symbols (for example `echo`, division by zero or functions from `ofs/stdlib`): before using one of them on a `-none` target, run `nm -u` on the object and add the symbol to this list.
+
 ### Contracts and refined types (`mineral`, `grain`, `bearing`, `settle`)
 
 A **`mineral`** is a type with a rule: a base type plus one or more **`grain`** clauses (inside the rule, `value` is the value being checked). A vein can have **`bearing`** (precondition: the caller guarantees it) and **`settle`** (postcondition: holds for the return; `result` is the returned value), as many as needed, between the signature and the body.
@@ -502,6 +618,8 @@ monolith Rect {
 
 A field can be another `monolith`. The field holds a **reference** to the sub-object (8 bytes in the system layout); `forge c: Corpo` already creates the zeroed sub-object, so `c.pos.x = 1` works directly. `c.pos = v` makes the field point to `v`; `forge w: Vec3 = c.pos` copies. Same in native code and in `ofs run` (test: `ofs/tests/regress/monolith_nested.ofs`).
 
+A field the monolith does not declare (`r.z` with `r: Rect`, which only has `w` and `h`) is `[ERRO DE TIPO arquivo:linha:column]` in both modes, naming the monolith and listing its fields in the hint (test: `ofs/tests/regress/type_err_field_missing.ofs`).
+
 ```ofs
 monolith Vec3 {
     x: stone
@@ -519,6 +637,23 @@ core main() {
     forge c: Corpo
     c.pos.z = 3
     echo(c.pos.z)   // 3
+}
+```
+
+### Passing to a `vein`
+
+A `monolith` passed as an argument goes **by reference**: the `vein` gets the caller's own object, so `p.x = 5` inside it changes the caller's object. Assigning the whole parameter (`p = q`) also writes into the caller's object. To work on a copy, create a new `monolith` and copy the fields. Same in native and in `ofs run` (test: `ofs/tests/regress/readonly_params.ofs`).
+
+```ofs
+vein zera(r: Rect) {
+    r.w = 0
+}
+
+core main() {
+    forge r: Rect
+    r.w = 7
+    zera(r)
+    echo(r.w)   // 0
 }
 ```
 
@@ -543,20 +678,74 @@ echo(r.area())
 
 ### Explicit layout
 
-> **Planned:** `layout` is a reserved word, but the parser does not accept `layout` on a `monolith` yet (it reports `expected '{' after monolith name`). Every `monolith` uses the native layout today. The syntax below is the intended one.
+A `monolith` can declare its memory layout in parentheses right after the type name:
 
 ```ofs
-monolith Header layout packed {
-    tag: stone
-    flags: stone
+monolith Packet layout(packed) {
+    kind: u8
+    value: stone
+}
+
+monolith Header layout(c) {
+    tag: u8
+    size: stone
+}
+
+monolith Page layout(align 64) {
+    head: u8
 }
 ```
 
-Supported layouts:
+Supported layouts in both modes (`ofs run` and `ofs build`):
 
-- `native`
-- `packed`
-- `c`
+- `layout(c)`: natural C alignment (default; each field aligned to its own size up to 8 bytes).
+- `layout(packed)`: no padding between fields (`<{...}>` in LLVM IR; size = sum of field sizes). Offsets, raw pointer reads, `fault_step` and FFI all follow the packed layout.
+- **aarch64 in `ofs run`:** a struct larger than 16 bytes returned through memory (sret) goes through the `__ofs_ffi_sret` trampoline, with the result pointer in `x8`, as in native code. Checked on the device (aarch64, Android) with `ofs/tests/abi/struct_c.ofs`: the output matches `.expected`. qemu does not help here: the static binary has no `dlsym` for the runtime itself.
+- **Struct by value in the C ABI:** a `monolith layout(c)` can be passed and returned by value to an `extern`/`rift vein` (with `abi c`), in `ofs run` and in the native build. The classification is clang's: x86-64 SysV classifies each eightbyte (INTEGER or SSE) and uses up to 16 bytes in registers (when the integer registers run out, the whole struct goes on the stack); larger than 16 bytes goes through memory (`byval`, and `sret` for the return). AAPCS64 (Linux and Android): HFA of 1 to 4 `crystal` or `flux` members in `v0`..`v3`, up to 16 bytes in `x0`..`x7`, the rest by pointer. **Not supported:** Windows (`[ERRO DE ABI]`, Microsoft's ABI is different), a `monolith` with a field that is another `monolith`, and structs in C callbacks. Test: `ofs/tests/abi`. On Apple arm64 (`arm64-apple-macosx`) uses the same AAPCS64 plan (as clang does), and `i8`/`i16` arguments and returns of `extern`/`rift` get `zeroext`/`signext`, as clang does on that target (not on Linux). Checked only by IR (`ofs/tests/abi/apple_arm.sh`): there is no Mac here.
+- `layout(align N)`: `N` must be a positive power of 2; raises instance alignment (stack and heap) and rounds the struct size up to a multiple of `N` (followed by `fault_step` and FFI). An invalid alignment is a compile error.
+
+Tests: `ofs/tests/regress/layout_packed.ofs`, `ofs/tests/regress/layout_align_err.ofs`.
+
+### Generics (`<T>`)
+
+`monolith`, `vein`, and `impl` accept type parameters (`<T>`, `<K, V>`), monomorphized at compile time (`Name__Type` mangling, capped at 64 instances per generic declaration with a clear compile error if exceeded):
+
+```ofs
+monolith Box<T> { val: T }
+impl Box<T> {
+    vein get(self) -> T { return self.val; }
+}
+vein id<T>(x: T) -> T { return x; }
+
+core main() {
+    forge b: Box<stone>;
+    b.val = 7;
+    forge n = id<ingot>(b.get());
+    echo(n);
+}
+```
+
+Thematic aliases (`ingot`, `rune`, `molten`, etc.) resolve to their canonical type before monomorphization (`Box<ingot>` is identical to `Box<stone>`). Bounds `<T: Habit>` verify at compile time that `T` implements `Habit`. The stdlib provides `Map<K, V>` in `map.ofs`.
+
+### `habit` interfaces (static and dynamic dispatch)
+
+`habit` defines a method interface that structs or primitives implement via `impl Habit for Target`:
+
+```ofs
+habit Shape {
+    vein area(self) -> stone;
+    vein name(self) -> obsidian;
+}
+
+impl Shape for Rect {
+    vein area(self) -> stone { return self.w * self.h; }
+    vein name(self) -> obsidian { return "rect"; }
+}
+```
+
+A variable, field, or element of type `Shape` boxes values as a `{data, vtable}` reference, supporting heterogeneous collections (`Array<Shape>`) and virtual dispatch identically in native builds and the interpreter; incomplete implementations are compile errors. Bounded generics (`vein f<T: Shape>(x: T)`) use static monomorphized dispatch.
+
+Tests: `ofs/tests/regress/w3_generics.ofs`, `ofs/tests/regress/w3_habit.ofs`, `ofs/tests/regress/w3_map.ofs`.
 
 ---
 
@@ -615,6 +804,8 @@ ofs: indice 7 fora do limite do array (tamanho 5)
 
 The check applies in `ofs run`, in the default `ofs build` and in `ofs build --release`: the inline fast path of arrays (A6) already compares the index with the size before the direct access and falls into the runtime when out of bounds. Measured cost (A5.4, `bench/`): no noticeable difference in the 6 benchmark programs (sort 14 × 13 ms); in a loop that only reads and writes `a[k]` (100 million accesses) 137 × 126 ms (~9%). That is why release keeps the check (the release IR does not change).
 
+**`monolith` elements in `Array<T>`:** `forge x: T = a[i]` or `ofs_array_get(a, i)` returns a **shallow copy** of the `monolith` (just like `forge y: T = x`): scalar fields are copied and reference fields (`Array`, nested `monolith`) stay shared. To write scalar field edits back to the array, use `a[i] = x` or `ofs_array_set(a, i, x)` (test: `ofs/tests/regress/w2c_array_monolith_copy.ofs`).
+
 ---
 
 ## 8. Control flow
@@ -669,19 +860,46 @@ if (code == 200) {
 }
 ```
 
-Or with `match` (synonym: `assay`), which compares the value with each case using `==`; `_` is the default case:
+Or with `match` (synonym: `assay`). The value is compared with each arm in order; the first one that matches runs, and `_` is the default case:
 
 ```ofs
-match (code) {
-    200 => { echo("ok") }
-    404 => { echo("nao encontrado") }
-    _ => { echo("erro") }
+core main() {
+    forge code: stone = 404;
+    match (code) {
+        200 => { echo("ok") }
+        404 => { echo("nao encontrado") }
+        _ => { echo("erro") }
+    }
 }
 ```
 
+Arm patterns:
+
+- **literal** (`stone`, `obsidian`, `bool`): compared with `==`;
+- **variant** of a `strata`: `Name` (no payload) or `Name(v)`, which binds `v` to the arm's payload;
+- **monolith**: `Ponto { x: 0, y }` tests the fields given a literal and binds the variable `y` to the field `y`;
+- **`_`**: any value.
+
+An arm can have a **guard** (`if`): `Solid(v) if v > 3 => ...`. The guard sees the arm's `v`; if it fails, `match` moves on to the next arm.
+
+```ofs
+strata Resposta { Pronto(stone), Falhou }
+
+core main() {
+    forge r = Pronto(42);
+    match (r) {
+        Pronto(v) if v > 40 => { echo("muito pronto " + v) }
+        Pronto(v) => { echo("pronto " + v) }
+        Falhou => { echo("falhou") }
+    }
+}
+```
+
+The discriminant is evaluated once. A `break`/`continue` inside an arm applies to the enclosing loop. `match` is a statement (it produces no value). If a `match` over a `strata` does not cover every variant and has no `_`, the compiler gives a **warning** (`[AVISO DE MATCH ...]` on stderr), not an error.
+
 ### Error handling and interruption (`throw`)
 
-The `throw` statement displays a diagnostic message and ends execution with exit code 1:
+The `throw` statement ends execution with exit code 1. When no `tremor` catches it, the message goes to the **standard error** (stderr), not to standard output, in both modes (`ofs build` and `ofs run`). What the program printed before stays on standard output:
 
 ```ofs
 vein dividir(dividendo: stone, divisor: stone) -> stone {
@@ -697,6 +915,18 @@ core main() {
 ```
 
 ### Catching errors with `tremor` / `catch`
+
+`seismic` is the same block as `tremor` (the seismic zone where the `quake` is expected); both names work:
+
+```ofs
+core main() {
+    seismic {
+        quake "falhou";
+    } catch (e: obsidian) {
+        echo(e);
+    }
+}
+```
 
 Inside a `tremor`, `throw` (or `quake`) does not end the program: it leaves the blocks it is in, running their `seal`/`anchor`, and lands in `catch` with the message in the variable (always `obsidian`; the annotated type is optional):
 
@@ -716,32 +946,40 @@ vein divide(a: stone, b: stone) -> stone {
 
 - `catch` only runs if there was a `throw`. Without `catch`, the error is discarded and the program continues after the `tremor`.
 - `return`, `break` and `continue` pass through `tremor` normally.
-- Capture applies to a `throw` that is **in the block's text**, including inside loops and nested blocks. A `throw` from another vein called inside the `tremor` is not caught: it ends the program with exit code 1, as outside it. This is the same in the interpreter and in native builds.
-- Before this version the whole `tremor` block was silently ignored: not even its body ran.
+- A `throw`/`quake` raised in another `vein` called inside `tremor` (including via a `vein` value or `geode`) **unwinds** up to the nearest `tremor`/`seismic` on the call stack, running each `vein`'s `seal`/`anchor` along the way. If it reaches `core main` with no enclosing `tremor`, it prints the message and exits with code 1 in both modes (`ofs run` and `ofs build`).
+- `catch (e: T)` only accepts `obsidian` (or its alias `rune`); any other type is a compile error.
+- Tests: `ofs/tests/regress/tremor_catch.ofs`, `tremor_cross_vein.ofs`, `tremor_uncaught.ofs`, `tremor_catch_type_err.ofs`.
 
 ### `strata` (variant enumerations)
 
 ```ofs
-strata Status { Idle, Running, Failed }
+strata Status { Idle, Running, Failed(stone) }
 ```
 
-> **Note**: a variant is a numeric tag (`v as stone`) and can be stored in a `strata` type (`forge c: Status = Idle`, parameters, return values, `Array<Status>`). `echo(c)` prints the name (`Idle`) in both modes. The payload of `Ok(7)` is not stored by native code yet (see `?` propagation).
+Each variant has a **tag**: its position inside its own `strata` (`Idle` = 0, `Running` = 1, `Failed` = 2; `v as stone` gives the tag). Variant names are unique in the program. A variant can carry **one** value (payload), declared in the type: `Failed(stone)`, `Texto(obsidian)`, `Peso(crystal)` or `Ativo(bool)`. For now the payload types are `stone`, `crystal`, `bool` and `obsidian`. Giving a value to a variant with no declared type is a compile error: with `strata X { Solid }`, `Solid(7)` does not compile; declare `Solid(stone)`.
+
+- `Failed(7)` checks the value's type. `Failed` with no value, on a variant with a payload, is an error.
+- `echo(v)` prints `Idle` (no payload) or `Failed(7)` (with payload), the same in both modes; concatenation uses the same text.
+- `==` compares the variant and, if there is a payload, the value (`obsidian` by content).
+- A value of the strata, with or without a payload, can go to a variable, parameter, return value, `Array<Status>` and a `monolith` field without losing the payload.
+
+> **Note (native)**: a `strata` with no payload variant at all is still an integer (the tag). A `strata` with a payload is a **box**: the value is the address of 16 bytes holding the tag and the payload. In `extern`/`rift`, such a strata is passed to C as that address (`i64`), not as a tag. Strata without payload are unchanged.
 
 ### `?` propagation
 
 `expr?` unwraps a result variant:
 
-- `Solid(v)?` and `Ore(v)?` evaluate to `v`.
-- `Crack(e)?` and `Barren?` leave the current `vein` immediately (pending `anchor`s run), propagating the failure. Failure variants are the ones named `Crack` and `Barren`; any other variant counts as success.
+- A success variant with a payload: `Solid(v)?` evaluates to `v`. For `f()?`, the `strata` that `f` returns decides: all success variants must have the same payload type, otherwise it is a compile error (use `match`).
+- A success variant without a payload: `expr?` evaluates to the variant itself.
+- `Crack(e)?` and `Barren?` leave the current `vein` immediately (pending `anchor`s run), propagating the failure. Failure variants are the ones named `Crack` and `Barren`; any other counts as success.
 
 The propagated value is the same in both modes:
 
-- In the native build variants are payload-less `i64` tags: the tag is the variant's position in declaration order across all `strata` of the program (with `strata Outcome { Solid, Crack }` declared first, `Crack` = 1). A `vein ... -> stone` that propagates `Crack` returns that tag, and `echo` prints `1` in both modes. With an `obsidian` return you get the tag as text; with `crystal`, the number; in `core main` it becomes the exit code.
-- In the interpreter, if the declared return type is the `strata` type itself (`-> Outcome`), the whole variant (with payload) is returned.
-- Since native code keeps no payload, `x?` over an expression that is not a direct constructor (e.g. `f()?`) evaluates to the success variant's tag, not its payload.
+- If the declared return type is the `strata` type itself (`-> Outcome`), the whole variant, with its payload, is returned: `echo` shows `Crack(boom)`.
+- With any other return type, the **tag** of the failure variant comes back (its position in its `strata`: with `strata Outcome { Solid(stone), Crack(obsidian) }`, `Crack` = 1), converted to the return type: `echo` prints `1` for `-> stone`; with `obsidian`, the tag's text; with `crystal`, the number; in `core main` it becomes the exit code.
 
 ```ofs
-strata Outcome { Solid, Crack }
+strata Outcome { Solid(stone), Crack(obsidian) }
 
 vein ok() -> stone {
     forge v = Solid(7)?      // 7
@@ -759,7 +997,7 @@ core main() {
 }
 ```
 
-Test: `ofs/tests/regress/question_propagation.ofs`.
+Tests: `ofs/tests/regress/question_propagation.ofs`, `question_payload.ofs`, `strata_payload.ofs`, `strata_echo.ofs`, `match_patterns.ofs`, `match_guard.ofs`.
 
 ### `break` and `continue`
 
@@ -900,6 +1138,12 @@ The first option that exists wins:
 
 In `attach {module}`, a hyphen becomes an underscore (`terminal-colors` → `terminal_colors.ofs`). A module that does not exist in any of these places is a **compile error**, with the list of paths tried:
 
+**Windows:** on a Windows target (`OFSCC_TARGET` containing `windows`, `mingw` or `msvc`), `attach {module}` (and `#attach`/`$attach`) uses the stdlib's `module_windows.ofs` when it exists, otherwise `module.ofs`. `chrono`, `random` and `net` pick their Win32 version automatically; `attach {F:...}` is not affected.
+
+**Platform variants:** `attach {module}` (and `#attach`/`$attach`) picks the file by `OFSCC_TARGET`, in this order: `windows`, `mingw` or `msvc` -> `module_windows.ofs`; `android` (before the `linux` of the triple) -> `module_android.ofs`; `apple`, `darwin` or `macos` -> `module_macos.ofs`, then `module_darwin.ofs`; `none` (freestanding, such as `x86_64-unknown-none-elf`) -> `module_none.ofs`. Without a variant, `module.ofs` is used; without `OFSCC_TARGET`, the base file is used. The search is in the stdlib (`OFS_STDLIB_PATH`). Without `OFSCC_TARGET`, the host decides: on a Mac (`OFS_HOST_OS=Darwin`, which the launcher sets with `uname -s`; without it, the existence of `/System/Library/CoreServices/SystemVersion.plist`) `_macos` and then `_darwin` are used; on Linux nothing changes. `attach {F:file.ofs}` also picks the variant next to the file (`file_none.ofs` on the `-none` target), and never points at the file itself. That is why the runtime, which attaches `F:../net.ofs`, picks `net_none.ofs` on `-none` (no network there: connections return an error).
+
+**Architecture variants (L1):** besides the platform, the file can carry the architecture in its name: `module_x86_64.ofs`, `module_aarch64.ofs`, and the combinations `module_linux_x86_64.ofs` or `module_android_aarch64.ofs`. The choice order, from the first that exists to the last, is: (1) `<platform>_<arch>`; (2) `<platform>`; (3) `_<arch>`; (4) the base file. The architecture comes from `OFSCC_TARGET` (`x86_64`, `amd64` and `x86-64` become `x86_64`; `aarch64` and `arm64` become `aarch64`; `android` with no other name is `aarch64`) or, with an empty target, from the host (`OFS_HOST_ARCH`, which the launcher sets with `uname -m`; on Windows, `PROCESSOR_ARCHITECTURE`). The platform `linux` covers Linux and Android (which is the Linux kernel): `android` tries `_android_<arch>`, `_android`, then `_linux_<arch>` and `_linux`. So a `_linux_x86_64` file is never picked on Windows or `-none`, and `_x86_64` applies only when no platform file exists. With an empty target on Linux, `_linux` and `_linux_<arch>` now apply (before, only the base file); on Windows there is no platform suffix, as before.
+
 ```
 [ERRO DE ATTACH app.ofs:2]: modulo 'graficos' nao encontrado
   procurado em (nesta ordem):
@@ -911,6 +1155,103 @@ In `attach {module}`, a hyphen becomes an underscore (`terminal-colors` → `ter
 (Before, `attach {x}` of a missing module was silently ignored.)
 
 A syntax error inside an attached file reports that file and its own line: `[ERRO SINTATICO lib/util.ofs:4:11]: expected ')'` (before, only `4:11` was shown, the line of the already expanded source).
+
+### System without libc: syscall reserve, direct path and Metamorphosis (L0 and L1)
+
+`xen_sys` is the only part of the runtime that talks to the system. It has two paths for the same functions: **libc** (the usual one, with the POSIX wrappers) and **direct** (the kernel syscall through `quartz`, no libc), only on Linux (x86-64 and aarch64).
+
+- **Syscall reserve (L0).** The numbers come from the system headers, not from a hand-written table. `ofs/tools/xenolith_sys.ofs` runs `clang -dM -E` over `<sys/syscall.h>` (the host for x86-64; the NDK sysroot for aarch64) and writes `ofs/stdlib/xenolith_reserva/sys_linux_<arch>.ofs`, with one `const SYS_<name>: stone = <number>;` per syscall. The generation is reproducible (`ofs/tests/xenolith_sys/run.sh` generates again and compares, and checks the numbers against clang and against the 30 that `xen_sys` uses). Without headers, the reserve in the repository stays as it is. The tool is an OFS program (`OFSCC_MODE=run OFSCC_INPUT=ofs/tools/xenolith_sys.ofs`), not a compiler mode: the `OFSCC_MODE` dispatcher is large, and this avoids touching the bootstrap.
+- **Direct path (L1).** `xen_sys_direta_linux_<arch>.ofs` has `_sd_sc6`, the syscall with up to 6 arguments: on x86-64, `syscall` with the number in `rax`, the arguments in `rdi`, `rsi`, `rdx`, `r10`, `r8`, `r9`, and `rcx`/`r11` clobbered; on aarch64, `svc #0` with the number in `x8` and the arguments in `x0`..`x5`. On top of it, `xen_sys_direta_wrap.ofs` has one function per syscall (`read`, `write`, `openat`, `close`, `lseek`, `mmap`, `munmap`, `clock_gettime`, `nanosleep`, `exit_group`, `getrandom`, `socket`, `connect`, `bind`, `listen`, `accept4`, `sendto`, `recvfrom`, `setsockopt`, `getsockname`, `futex`, `wait4`, `execve`, `pipe2`, `dup3`, `fcntl`, `ioctl`, `getpid`). `clone` has only the number (`SYS_clone`); creating threads is L3. Outside Linux, `xen_sys_direta.ofs` has the same functions as stubs that return `-38` (ENOSYS), and `xen_sys` stays on libc. A syscall error is `-errno`; the public `xen_*` functions turn it into `-1`, as before.
+- **Metamorphosis.** `OFS_METAMORFOSE` chooses the path, read **once** per process: `libc` (default), `direta` (the syscall in every function that has a direct path) or `sombra` (shadow). In shadow mode, both paths run on the first `OFS_METAMORFOSE_N` calls (default 16) of each function **with no side effect** (the clock; the file position, only on a query with offset 0 and `SEEK_CUR`). The results are compared (clock: difference under 1 s; position: equal), and shadow returns the libc result. Nothing goes to standard output: the events go to the file in `OFS_METAMORFOSE_RELATORIO`, one line per event (`uso <function> <mode>` on first use, `sombra <function> ok` or `sombra <function> difere ...`). `ofs metamorfose relatorio [-o file]` summarizes the file: the functions that used the direct path, the shadow comparisons and the divergences. Shadow mode never runs `write`, `read`, `open`, `close`, `socket` or `exit_group`, because repeating those calls changes something. For the direct path's clock, the Linux vDSO comes before the syscall (`OFS_VDSO=off` turns it off; see PERFORMANCE, vDSO).
+- **What still uses libc:** `connect`, `bind` and the address lookups (`getaddrinfo`, the libc DNS until L5), threads (pthread, until L3) and `time`. The L1 goal is therefore still incomplete, and the report says so.
+
+Measurement (L1, Linux x86-64, median of 5 runs with `taskset -c 2`, 1 million calls or 50 MB in 64 KB blocks, file in the page cache): `getpid` 257 ns direct against 262 ns libc (ties); reading 50 MB 4.34 ms against 4.64 ms (ties); `clock_gettime` 336 ns direct against 25 ns libc (libc uses the vDSO, the syscall does not). The section 6 goal ("tie or win") holds for `getpid` and reading, and not for the clock: so the clock stays on libc. The full table is in `docs/PERFORMANCE.md`.
+
+### C header: `attach {xenolith:...}` (X1)
+
+OFS consumes the C header directly, with no hand-written `extern`:
+
+```ofs
+#attach {xenolith:stdio.h}
+#attach {xenolith:string.h}
+#attach {xenolith:math.h}
+#attach {xenolith:./mine.h}     // relative to the folder of the file that does the attach
+
+core main() {
+    puts("hi");
+    echo(strlen("abc"));
+    echo(sqrt(16.0));
+    echo(EOF);
+}
+```
+
+The compiler reads the header with its **own reader** (`ofs/ofscc/cread.ofs`, written in OFS, no clang needed) and, when it cannot read something, with **clang** (`-Xclang -ast-dump=json` for functions and enums; `-dM -E` for the `#define`s). The choice is `OFS_XENOLITH_READER` (`auto`, the default; `own`; `clang`; see `TOOLS.md`). They become `extern vein` (with the C calling convention) and `const`. Only declarations whose name appears in the program are emitted, so the IR does not get unused declarations. The result is cached (see `TOOLS.md`). It works the same in `ofs build`, `ofs run` and `ofs check`.
+
+An `attach {xenolith:...}` counts as `claim rift` (it is C code), so the same permission rules as `extern` apply.
+
+#### Own reader (X4)
+
+- **Preprocessor:** `#include <...>` and `"..."`, with `#include_next`, `#pragma once` and include guards; object-like and function-like `#define` and `#undef` (with `#` and `##`); `#if`, `#ifdef`, `#ifndef`, `#elif`, `#else` and `#endif` with `defined()` and integer expressions with C precedence; `__has_include`, `__has_include_next`, `__has_attribute` and `__has_builtin`.
+- **Declarations:** `typedef`, `struct`/`union`/`enum` (nested and anonymous), prototypes (variadic included) and `extern` variables (which produce nothing). `__attribute__`, `__asm__`, `__extension__`, `restrict`, `__inline` and `_Noreturn` are ignored. Function pointers stay outside the mapping, as with clang.
+- **Predefined macros and hosts:** the own reader reads three hosts, each with the macros of its target (from clang 22, with their ABI values): Linux x86_64 (LP64), Linux aarch64 (AAPCS64, unsigned `char`) and Android aarch64 (Termux and others, bionic: `__ANDROID__`, `__BIONIC__` and `__ANDROID_API__` 26). Android is detected by `/system/build.prop`, by Termux's `$PREFIX`, or by `uname -o` = Android. Windows, macOS and the `none` target are not read by the own reader: in `auto` they go to clang; in `own` they are an error. Linux aarch64 follows the Android path (its own predefined macros and `/usr/include/aarch64-linux-gnu`), but its headers were not checked: this machine has no glibc aarch64 sysroot.
+- **Paths:** they start with `./`, `../` or `/`, or exist next to the file that does the attach. Any other name with a `/` (`sys/stat.h`) is a system header.
+
+Checked: for 15 libc headers (`stdio`, `stdlib`, `string`, `unistd`, `dlfcn`, `time`, `fcntl`, `errno`, `ctype`, `stdint`, `signal`, `sys/stat`, `sys/socket`, `pthread`, `math`) the own reader gives the same set of functions and constants as clang. The only difference is the order of the `#define` constants, which clang does not publish in definition order.
+
+Checked on Android aarch64 (`OFS_XENOLITH_HOST=android-aarch64`, folders of the NDK sysroot, target `aarch64-linux-android26`): `stdio.h`, `unistd.h`, `sys/wait.h`, `fcntl.h`, `errno.h`, `sys/socket.h` and `dlfcn.h` give the same cache as the NDK clang. In `string.h`, `stdlib.h`, `time.h` and `pthread.h` the only difference is the `size_t` return (see Limits). Every declaration the stdlib uses matches.
+
+Limits: floating-point expressions in `#if` are not evaluated (in `auto` they fall back to clang); `__VA_OPT__` is not supported (it is read as a plain identifier). Libc functions that clang knows as builtins (for example `strlen`) come out with the builtin's type when the header redeclares them with another type; the own reader uses the written type, so to get the same IR declare them with the builtin's type (`size_t`). The cache checks the date and size of the requested header, as the clang cache does: after changing a header included by another one, delete the cache folder.
+
+On Android (bionic) clang prints the `size_t` return as `unsigned long` in `strlen`, `fread`, `strcspn`, `strlcat` and others, and as `size_t` in `strftime`, `strnlen`, `mbstowcs`, `wcstombs`, `malloc_usable_size` and `strxfrm_l`. The own reader gives u64 to every `size_t` return on Android, so those last ones come out different (none is used by the stdlib). On glibc the `__size_t` return follows clang (stone).
+
+#### Header fallback (X4)
+
+When neither the own reader nor clang can read a system header, the file that does the `attach` may have a **fallback**: `xenolith_reserva/<header>.ofs` in that file's folder, with `/` replaced by `_` (`sys/wait.h` becomes `sys_wait.h.ofs`). With the fallback, the reader's error becomes the notice `AVISO DE XENOLITH` (on stderr) and the fallback's declarations take its place. Without a fallback, the `attach` still stops with `ERRO DE XENOLITH`, as before. The fallback has the cache's format (`extern vein` and `const`) and only needs the names the module uses; the filter by use also applies to it. The stdlib has fallbacks for `time.h`, `unistd.h`, `sys/wait.h`, `stdio.h`, `stdlib.h`, `string.h` and `dlfcn.h` in `ofs/stdlib/xenolith_reserva/`, generated from the NDK clang and checked against the own reader. To test the failure: `OFS_XENOLITH_READER=clang OFS_XENOLITH_CLANG=/nao/existe/clang` (see `ofs/tests/xenolith/run.sh`, sections 13 and 14).
+
+#### Android, host and the stdlib (X2 and migration)
+
+- **Android:** with `OFSCC_TARGET=android` the header comes from the **NDK sysroot** (never from the host headers). The NDK is found by `OFS_XENOLITH_NDK`, `ANDROID_NDK_HOME`, `ANDROID_NDK`, or the newest NDK under `ANDROID_SDK`/`ANDROID_HOME`/`ANDROID_SDK_ROOT`/`~/Android/Sdk`, and the clang is the NDK's own (unless `OFS_XENOLITH_CLANG`). Without an NDK, the `attach` stops with `ERRO DE XENOLITH`. Each target has its own cache key.
+- **Own reader:** it reads the Linux x86_64, Linux aarch64 and Android aarch64 headers (see Predefined macros). On another host (macOS, Windows) clang reads the headers of that host.
+- **Opaque types and repeats:** a pointer to a type with a name the mapper does not know (like `FILE *` without the desugared form) becomes `*stone`. A function-pointer parameter (a callback, like `ALooper_callbackFunc`) becomes `stone` (the address, passed with `fault_addr`); a function-pointer return is skipped. A function declared with `()` and no prototype takes zero parameters, as in clang. The same header requested by more than one `attach` of the program enters once, and constants that two headers bring (like `SOCK_STREAM`, from `sys/socket.h` and `netdb.h`) also enter once.
+- **Stdlib:** `tls` (`dlfcn.h`, `string.h`), `chrono` (`time.h`, `unistd.h`; the wall clock comes from `xen_wall_ns`, in the `xen_sys` layer), `random` (`unistd.h`, `time.h`), `process` (`unistd.h`, `sys/wait.h`, `stdio.h`, `stdlib.h`, `string.h`, `dlfcn.h`, `spawn.h`; on Android the `process_android.ofs` variant uses `fork` + `execvp` with `fcntl.h`, because `posix_spawn` only exists in bionic from API 28), `net` (`sys/socket.h`, `netinet/in.h`, `arpa/inet.h`, `netdb.h`, `unistd.h`, with C `int` → `i32`; `htons` stays in OFS as `port_be`, because it is inline in bionic) and the Android modules `android` (`android/native_activity.h`, `android/input.h`, `android/native_window.h`, `android/asset_manager.h`, `android/looper.h`, `android/choreographer.h`, `android/log.h`), `oal_android` (`android/configuration.h`, `sys/system_properties.h`), `audio_android` (`aaudio/AAudio.h`, `time.h`) and `android_http` (`stdio.h`), using the NDK sysroot when `OFSCC_TARGET=android`. No longer kept by hand (the callback and `__` names are read now): `ALooper_*`, `AChoreographer_*`, `AInputQueue_attachLooper`, `AConfiguration_*`, `AAudioStreamBuilder_setDataCallback`, `__android_log_write` and `__system_property_get`; the `_name` wrappers in the stdlib only forward to them. `posix_spawn*` and `posix_spawn_file_actions_*` come from `spawn.h`. `inet_addr` is read by xenolith (`i32` return, masked at use). Outside xenolith: shared modules without a `_windows` variant (fs, json, sort, zip, png, wav, avi, gpu, sqlite...), because Windows builds them today and the host has no Windows headers; X11, Wayland, EGL/GLES/Vulkan (via `dlopen`), Win32 and AppKit; and the `-none` runtime, which uses `net_none.ofs` (no headers). With the reserve (above), `chrono`, `random`, `process`, `tls`, `net` and the Android modules also compile when no header can be read.
+
+### Whole C module: `attach {xenolith:c:...}` (X3)
+
+`attach {xenolith:c:lib.c}` translates the C file at compile time, with the same cache as X1 (the key includes the content and date of the `.c` and the translator version). The functions of the `.c` become OFS functions and are called like the others. The `main` of the `.c` does not come in. The path is relative to the folder of the file that does the attach.
+
+```ofs
+attach {xenolith:c:lib.c}
+
+core main() {
+    echo(fat(5))
+}
+```
+
+If the program uses a function the translator did not cover, the build stops with `ERRO DE XENOLITH` and the reason. The other functions stay available. Subset and limits: `ofs translate` in `docs/en/TOOLS.md`.
+
+**Type mapping** (C → OFS):
+
+| C | OFS |
+|---|---|
+| `int`, `unsigned` | `i32`, `u32` (a negative return stays negative) |
+| `long`, `long long`, `size_t`, `ssize_t`, `ptrdiff_t`, `time_t`, `off_t`, `int64_t` | `stone` (`unsigned long` → `u64`) |
+| `short`, `unsigned short`, `signed char`, `unsigned char` | `i16`, `u16`, `i8`, `u8` |
+| `_Bool` | `u8` (C only sets the `al` byte; `bool` becomes `u8`) |
+| `float`, `double` | `flux` (f32), `crystal` (f64) |
+| `char *`, `const char *` | `obsidian` |
+| `void *` | `*stone` |
+| function pointer (parameter) | `stone` (the address; pass it with `fault_addr`) |
+| `FILE *`, pointer to `struct`/`union` | `*stone` (opaque, like the stdlib handles) |
+| any other `T *` | `*T` (for example `int *` → `*i32`) |
+| `uint8_t`…`uint64_t`, `int8_t`…`int32_t` | `u8`…`u64`, `i8`…`i32` |
+| `enum` (type) | `i32` |
+| enumerators and numeric `#define`s (integers and reals, with `( )`, `-`, hexadecimal, `<<` and names of other macros) | `const NAME: stone` or `const NAME: crystal` |
+
+On Windows (LLP64) `long` and `unsigned long` are `i32` and `u32`.
+
+**Not mapped** (skipped; `OFS_VERBOSE=1` shows the count): function pointers in the **return**, `struct`/`union` passed by value, `va_list`, `long double`, plain `char` as a value, `static` or `inline` functions, `__builtin...` and `__ofs...` names, and names that are language keywords (a `__` name that is a declared function, like `__errno_location`, is included). **Variadic** functions are emitted only when they are in the compiler's table (`printf`, `sprintf`, `snprintf`, `sscanf` and a few others), with the fixed arity from the table; `printf("%d", n)` works.
+
+Not covered yet: `struct` by value (a `monolith` with `layout(c)` in a later phase), and cross targets that need a sysroot other than Android (pass the flags with `OFS_XENOLITH_CFLAGS`; Android uses the NDK sysroot by itself).
 
 ### Undefined names
 
@@ -956,6 +1297,8 @@ rift vein text_size(s: obsidian) -> stone bind "strlen" abi c
 ```
 
 ### Function address and indirect call (`fault_addr`, `fault_call`)
+
+**Names the LLVM knows (`memcmp`, `memcpy`, `strlen`...).** A user `vein` with one of these names may become a library call or inline code, even with `-fno-builtin` (LLVM recognizes the name). So for `memcmp` only the **sign** of the result is guaranteed, as in C: the magnitude may differ between the native build and `ofs run` (`ofs twin`). Example: with `a = 0x80` and `b = 0x01` and constant size `1`, native gives `127` and the interpreter gives `1`; both are positive.
 
 The typed way to pass a vein to C is the function type (section 4): declare the `rift vein` parameter with the signature and pass the vein's name, without `abyss`:
 
@@ -1009,10 +1352,11 @@ Important fields:
 
 `ofs run` calls the same native system library functions the native build would link, with no C code and no libffi:
 
-- **Resolved at load time.** Every `extern vein`/`rift vein` called by the program (or passed to `fault_addr`) becomes an address via `dlsym(RTLD_DEFAULT, "symbol")`, using `bind` when present. The interpreter first opens `libm` (the build links `-lm`) and the libraries in `OFS_FFI_LIBS` (`libfoo.so:/path/libbar.so`); if a symbol is missing it also tries `libX11`/`libXft` (`ofs build` links both when present). A missing symbol gives the linker's error (`undefined reference to 'x'`) before running, with exit code 1. An `extern` that is declared but never called does not need to exist (as in the link).
+- **Resolved at load time.** Every `extern vein`/`rift vein` called by the program (or passed to `fault_addr`) becomes an address via `dlsym(RTLD_DEFAULT, "symbol")`, using `bind` when present. The interpreter first opens `libm` (the build links `-lm`) and the libraries in `OFS_FFI_LIBS` (`libfoo.so:/path/libbar.so`); if a symbol is missing it also tries `libX11`/`libXft` (`ofs build` links both when present). A missing symbol is an error only when the call is reached: the linker's `undefined reference to 'x'`, with exit code 1 (a branch that never runs does not stop the program). Runtime `ofs_*` symbols (such as `ofs_alloc` and `ofs_free`) can be called without an `extern`, through the binary's own `dlsym`.
 - **OFS runtime.** `ofscc` is linked with `-rdynamic`, so `ofs_alloc`, `ofs_echo_color` etc. are found too. Veins defined in `stdlib/runtime/*.ofs` (pulled in with `attach`) run the native version linked into `ofscc`, like the builtins, when the signature fits the Rift; `OFS_RUN_RUNTIME=interp` turns this off.
+- **Narrow extern parameter.** An integer passed to a `u8`, `i8`, `i16`, `i32` or `u32` parameter of `extern`/`rift` is converted to the declared type (truncation or extension), literals and expressions included (`su(200, -3)` with `i16`). Before, the call went out as `i64` against the declaration.
 - **Conversion.** `stone`, `bool`, integers (`i8`..`u64`, narrowed to width and sign), pointers and `obsidian` (the value's own `char*`) go as `i64`; `crystal` goes in an FP register. The return follows the declared type: `char*` becomes `obsidian` without a copy (as in native code, where `obsidian` is the pointer; `NULL` becomes `null`), `*T` becomes the address (it can go back to the native function, be compared with `null`, converted with `as` and dereferenced), `monolith` the block and `Array` the `ofs_array` itself.
-- **Trampolines.** The call goes through `__ofs_ffi_dispatch`, generated by `llvmgen` inside `ofscc`: one case with the exact LLVM type per signature class (up to 4 arguments with any `stone`/`crystal` mix and an integer or `crystal` return; up to 12 integer-only; variadics with 1 to 3 fixed and up to 4 extra). Any other class is a clear error.
+- **Trampolines.** The call goes through `__ofs_ffi_dispatch`, generated by `llvmgen` inside `ofscc`: one case with the exact LLVM type per signature class (up to 4 arguments with any `stone`/`crystal` mix and an integer or `crystal` return; up to 12 integer-only; variadics with 1 to 3 fixed and up to 4 extra). Beyond that, the generic path `__ofs_ffi_generic` accepts up to 16 arguments of any class: 6 integers in registers, 8 `crystal` in floating-point registers and the rest on the stack, in order; so `printf` with more extras fits.
 - **Variadics** (`printf`, `snprintf`, `open`...): the ones `llvmgen` knows by name; extras use the declared type (or the value's type), with the right convention (`%al` on x86-64).
 - `fault_addr(extern)` returns the native address and `fault_call(address, ...)` calls it with arguments in the value's type (as in native code). `fault_step` adds to a native pointer.
 - **Raw memory (F2).** The interpreter runs natively, so a pointer is a real address. `*p` and `*p = v` read and write with the width of the pointee type (`u8`/`i8`/`u16`/`i16`/`u32`/`i32`/`u64`/`i64`/`stone`/`f32`/`f64`/`crystal`/`bool` (4 bytes)/`obsidian`/`*T`), using the `typeck` static type (the same one `llvmgen` uses); narrow integers are sign-extended (`iN`) or zero-extended (`uN`), as in native code. A null `p` faults like native code (address 0). `fault_memcpy`/`fault_memset` use real `memcpy`/`memset` of any size; `fault_step(p, i)` adds `i * sizeof(*p)` with the static type of `p`.
@@ -1039,6 +1383,18 @@ Mixing high and low level in the same file is valid and recommended:
 - explicit storage with `bedrock.ofs`.
 
 ---
+
+### Conflicting declarations
+
+Two declarations of the **same C symbol** (the `bind`, or the name when there is no `bind`) with different signatures are a compile error: the result would be undefined, because the extern table is global. The signature is the type of each parameter and the return type (after the thematic names). Identical repeated declarations are still allowed. For a `printf`-like function only the fixed part of the signature is compared.
+
+```
+[ERRO DE EXTERN app.ofs:4]: 'labs' declarada de novo com outra assinatura: (i32) -> stone aqui, (stone) -> stone em app.ofs:3:17
+```
+
+An `attach {xenolith:...}` counts as a declaration: if the program also declares `puts` by hand with another type, the message points to the `attach` line.
+
+**Migration (same as pointers).** Until **2027-03-16** it is only a warning (`[AVISO DE EXTERN]`), and the program compiles. With `OFS_STRICT_FAULT=1` it is already an error.
 
 ## 12. Low-level blocks
 
@@ -1209,6 +1565,17 @@ Exact semantics (the same in the native build and in the `ofs run` interpreter):
 
 These intrinsics cover operations that assembly already has and give OFS its own machine-oriented vocabulary.
 
+### Atomics (`fault_atomic_*`)
+
+Inside `fracture` (or `abyss`), on a pointer to `stone` (64 bits), with `seq_cst` ordering:
+
+- `fault_atomic_load(p)`: reads the value.
+- `fault_atomic_store(p, v)`: writes the value.
+- `fault_atomic_add(p, v)`: adds and returns the previous value.
+- `fault_atomic_cas(p, expected, new)`: swaps if the value equals `expected`; returns `true` if it swapped.
+
+In `ofs run` these are plain reads and writes, because the interpreter runs one thread.
+
 ### `quartz`: inline assembly
 
 `quartz` emits assembly directly into the LLVM IR, with a side effect (`sideeffect`) by default. It is only allowed in `abyss { ... }` or `abyss vein`; `fracture` and `bedrock` alone do not authorize assembly. `asm` remains the CLI command `ofs asm`, which generates a `.s` file.
@@ -1320,7 +1687,7 @@ core main() {
 - `magma.vent(m, "name")` → a **typed** vein value (F6). The type is the one of the place that stores the value (`forge f: vein(T) -> R = ...`, `=`, argument, `return`): the compiler passes it as the requested signature, and at runtime it is checked against the one declared in the mod (the `.so` manifest). Mismatch or missing vein: the value is `null` and `magma.crack(m)` says what differs. With no destination type (`forge f = magma.vent(...)`) it is a `[ERRO DE TIPO]`. Namespace veins use the program name (`"lava.grau"`).
 - `magma.veins(m)` lists `name: signature`; `magma.release(m)` stops the mod from handing out veins (the code **stays loaded**: vein values, strings and addresses already handed out may be stored, the same caution as Refract wave 4); `magma.caprock("crust")` is the ceiling for the next mods (`"rift"`, `"rift, abyss"`…; `""` removes it).
 - **Globals:** the mod does not see the program's globals and vice versa; they talk through arguments, return values and vein values (a mod may receive a program vein as a callback). The mod's globals are its own and start at load time. The same source (same generated code) gives the same `.so` and the **same module** (shared state); an edited mod is another `.so`, and the old version stays valid for whoever kept its veins.
-- **Boundary:** signature types are the F6 ones (scalars, `obsidian`, `Array<T>`, vein values, `monolith` by name: both sides must declare it the same way). Rift limits under `ofs run`: up to 12 integer parameters, or up to 4 with `crystal`.
+- **Boundary:** signature types are the F6 ones (scalars, `obsidian`, `Array<T>`, vein values, `monolith` by name: both sides must declare it the same way). Rift limits under `ofs run`: up to 16 arguments in total (integers, `crystal`, `obsidian`); beyond that, a clear error.
 - **Security:** calling `magma.cast` requires `claim magma` at the top of the file; it is **always an error** (`[ERRO DE PERMISSAO]`, no migration). In a `stratum crust` file it is `[ERRO DE ESTRATO]`; `stratum abyss` counts as `claim magma`. The `magma` module declares `claim rift, abyss, magma`, so a `caprock` without `magma` forbids attaching it. The mod is compiled in strict mode (`OFS_STRICT_FAULT=1`) with the `magma.caprock` ceiling applied to all of it (including the mod file and its `attach`es).
 - **How it works:** the mod is compiled by `ofscc` in a separate process (`OFSCC_MODE=cast`: the `ir` output plus the `@__magma_manifest`), turned into a `.so` by clang (`-shared -fPIC -O2 -Wl,-Bsymbolic`) in a **cache keyed by the hash** of the generated IR (expanded source with its `attach`es, clang and system; `OFS_MAGMA_CACHE`, `$XDG_CACHE_HOME/ofs/magma` or `~/.cache/ofs/magma`) and opened with `dlopen` (`RTLD_LOCAL`); the mod's globals are initialized once (`__ofs_init_globals`). The mod uses the program's runtime (same heap, stdout and strings): under `ofs run` the `ofscc` is already linked with `-rdynamic`; `ofs build` links programs that use `magma.cast` with `--export-dynamic` (linking by hand: `-rdynamic`; without it, `magma.crack` says how).
 - **Compiler and clang:** `OFS_MAGMA_OFSCC`; under `ofs run`, the running `ofscc` itself; otherwise `$OFSCC`, the `ofscc` next to the `ofs` on `PATH`, `~/.local/lib/ofs/ofscc`, `ofscc` on `PATH`, `/usr/local/bin`, `/usr/lib/ofs`. The mod's stdlib: `OFS_STDLIB_PATH` or the folder next to `ofscc`. clang: `OFS_MAGMA_CC` (or `OFS_QUARTZ_CC`), else `clang`. If one is missing, the error comes back in `magma.crack`. `OFS_VERBOSE=1` shows the `.so` and whether it came from the cache. Linux and macOS (on Windows, `magma.crack` says it does not exist yet).

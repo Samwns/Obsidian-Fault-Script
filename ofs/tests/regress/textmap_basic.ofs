@@ -1,0 +1,100 @@
+// textmap.ofs e textset: muitas chaves (20 mil), remocoes, reinsercoes,
+// churn com tumulos, textos, clear.
+attach {textmap}
+
+core main() {
+    forge m = textmap.new();
+    forge i = 0;
+    while (i < 20000) {
+        textmap.set(m, "k" + ofs_stone_to_obsidian(i), i * 2);
+        i++;
+    }
+    echo(textmap.len(m));
+    echo(textmap.get(m, "k777"));
+    echo(textmap.get(m, "nada"));
+    echo(textmap.get_or(m, "nada", 9));
+
+    // remove os multiplos de 3 (6667 chaves)
+    i = 0;
+    while (i < 20000) {
+        if (i % 3 == 0) { textmap.remove(m, "k" + ofs_stone_to_obsidian(i)); }
+        i++;
+    }
+    echo(textmap.len(m));
+    echo(textmap.has(m, "k3"));
+    echo(textmap.has(m, "k4"));
+
+    // reinsere os removidos com valor negativo
+    i = 0;
+    while (i < 20000) {
+        if (i % 3 == 0) { textmap.set(m, "k" + ofs_stone_to_obsidian(i), 0 - i); }
+        i++;
+    }
+    echo(textmap.len(m));
+    echo(textmap.get(m, "k3"));
+    echo(textmap.get(m, "k999"));
+    echo(textmap.get(m, "k1000"));
+
+    // soma dos valores e contagem das chaves vivas
+    forge ks = textmap.keys(m);
+    forge soma = 0;
+    forge j = 0;
+    while (j < ofs_array_len(ks)) {
+        soma = soma + textmap.get(m, ofs_array_get(ks, j));
+        j++;
+    }
+    echo(ofs_array_len(ks));
+    echo(soma);
+
+    // churn: 60 rodadas de remove + insert nas mesmas 2000 chaves
+    forge c = textmap.new();
+    i = 0;
+    while (i < 2000) {
+        textmap.set(c, "c" + ofs_stone_to_obsidian(i), i);
+        i++;
+    }
+    forge r = 0;
+    while (r < 60) {
+        i = 0;
+        while (i < 2000) {
+            textmap.remove(c, "c" + ofs_stone_to_obsidian(i));
+            i++;
+        }
+        i = 0;
+        while (i < 2000) {
+            textmap.set(c, "c" + ofs_stone_to_obsidian(i), i + r);
+            i++;
+        }
+        r++;
+    }
+    echo(textmap.len(c));
+    echo(textmap.get(c, "c1999"));
+
+    // textos
+    textmap.set_str(m, "cidade", "Recife");
+    textmap.set_str(m, "vazio", "");
+    echo(textmap.get_str(m, "cidade"));
+    echo(textmap.get_str(m, "nada") == "");
+    textmap.set(m, "cidade", 5);
+    echo(textmap.get(m, "cidade"));
+    echo(textmap.get_str(m, "cidade") == "");
+
+    // clear mantem a capacidade e o mapa volta a aceitar chaves
+    textmap.clear(c);
+    echo(textmap.len(c));
+    echo(textmap.has(c, "c5"));
+    textmap.set(c, "c5", 42);
+    echo(textmap.get(c, "c5"));
+
+    // textset: conjunto sem valores
+    forge s = textset.new();
+    textset.add(s, "x");
+    textset.add(s, "y");
+    textset.add(s, "x");
+    echo(textset.len(s));
+    echo(textset.has(s, "y"));
+    textset.remove(s, "y");
+    echo(textset.has(s, "y"));
+    echo(textset.len(s));
+    echo(ofs_array_get(textset.items(s), 0));
+}

@@ -1,0 +1,20 @@
+// Item 3 das pendencias: `forge p: *T;` global sem inicializador vira `null`
+// (antes `global ptr 0`, que o llc recusa). Vale tambem para ponteiro de
+// monolith e Array global.
+
+monolith Par {
+    x: i32
+    y: i32
+}
+
+forge pos: *i8;
+forge par: *Par;
+forge lista: Array<stone>;
+forge n: stone;
+
+core main() {
+    if (pos == null) { echo(1); }
+    if (par == null) { echo(2); }
+    echo(n);
+    if (lista == null) { echo(3); }
+}

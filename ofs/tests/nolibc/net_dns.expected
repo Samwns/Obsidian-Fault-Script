@@ -1,0 +1,14 @@
+localhost fam=0 rc=0 0:0:0:0:0:0:0:1 porta 80
+localhost fam=0 rc=0 127.0.0.1 porta 80
+maquina.teste fam=0 rc=0 10.0.0.5 porta 80
+dns.teste fam=0 rc=0 8193:3512:0:0:0:0:0:5 porta 80
+dns.teste fam=0 rc=0 10.1.2.3 porta 80
+dns.teste fam=2 rc=0 10.1.2.3 porta 80
+v4only.teste fam=0 rc=0 10.9.8.7 porta 80
+v4only.teste fam=10 rc=-2
+nx.teste fam=0 rc=-2
+mudo.teste fam=0 rc=-3
+127.0.0.1 fam=0 rc=0 127.0.0.1 porta 80
+::1 fam=0 rc=0 0:0:0:0:0:0:0:1 porta 80
+2001:db8::7 fam=10 rc=0 8193:3512:0:0:0:0:0:7 porta 80
+10.0.0.5 fam=10 rc=-9

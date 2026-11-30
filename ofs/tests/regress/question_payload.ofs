@@ -1,0 +1,48 @@
+// A8 w2a: `?` devolve o payload da variante de sucesso nos dois modos; a
+// falha sai da vein: com retorno `strata` a variante inteira (com payload),
+// com retorno comum a etiqueta local (Crack = 1, Barren = 1).
+strata Outcome {
+    Solid(stone),
+    Crack(obsidian)
+}
+
+strata Lode {
+    Ore(crystal),
+    Barren
+}
+
+vein dobro(x: stone) -> Outcome {
+    if (x > 0) { return Solid(x * 2); }
+    return Crack("nao positivo");
+}
+
+vein usa(x: stone) -> stone {
+    forge v = dobro(x)?;
+    return v + 1;
+}
+
+vein repassa(x: stone) -> Outcome {
+    forge v = dobro(x)?;
+    return Solid(v + 100);
+}
+
+vein peso(b: bool) -> Lode {
+    if (b) { return Ore(2.5); }
+    return Barren;
+}
+
+vein medida(b: bool) -> crystal {
+    forge p = peso(b)?;
+    return p * 2.0;
+}
+
+core main() {
+    echo(usa(4));
+    echo(usa(-1));
+    echo(repassa(3));
+    echo(repassa(-5));
+    echo(medida(true));
+    echo(medida(false));
+    forge o = dobro(0);
+    echo(o);
+}

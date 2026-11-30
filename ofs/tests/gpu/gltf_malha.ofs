@@ -1,0 +1,52 @@
+// Teste da fase G5 (glTF): o mesmo quadrado em tres arquivos (buffer embutido em
+// base64, buffer externo com indices u32, e .glb) tem que dar a mesma malha, igual
+// a uma malha montada na mao com gpu3d.mesh_put_*. Sem GPU: roda sempre.
+// Os fixtures ficam em gltf/ (gerados uma vez; o gpu3d.sh copia para o diretorio temporario).
+
+claim rift, abyss
+
+attach {gpu3d}
+attach {gltf}
+
+namespace teste_gltf {
+    vein sim(b: bool) -> obsidian {
+        if (b) { return "1"; }
+        return "0";
+    }
+
+    // malha de referencia: o mesmo quadrado, escrito direto
+    vein referencia() -> stone {
+        forge r = gpu3d.mesh_new(4, 6);
+        gpu3d.mesh_put_vertex(r, 0, -1.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0);
+        gpu3d.mesh_put_vertex(r, 1, 1.0, -1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0);
+        gpu3d.mesh_put_vertex(r, 2, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0);
+        gpu3d.mesh_put_vertex(r, 3, -1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+        gpu3d.mesh_put_index(r, 0, 0);
+        gpu3d.mesh_put_index(r, 1, 1);
+        gpu3d.mesh_put_index(r, 2, 2);
+        gpu3d.mesh_put_index(r, 3, 0);
+        gpu3d.mesh_put_index(r, 4, 2);
+        gpu3d.mesh_put_index(r, 5, 3);
+        return r;
+    }
+}
+
+core main() {
+    forge emb = gltf.mesh("gltf/quad_embutido.gltf");
+    forge ext = gltf.mesh("gltf/quad_externo.gltf");
+    forge glb = gltf.mesh("gltf/quad.glb");
+    if (emb < 0 || ext < 0 || glb < 0) {
+        echo("FAIL carga: " + gltf.last_error());
+        return;
+    }
+    forge ref = teste_gltf.referencia();
+    echo("vertices=" + ofs_stone_to_obsidian(gpu3d.mesh_vertices(emb)));
+    echo("triangulos=" + ofs_stone_to_obsidian(gpu3d.mesh_triangles(emb)));
+    echo("embutido_igual_ref=" + teste_gltf.sim(gpu3d.mesh_hash(emb) == gpu3d.mesh_hash(ref)));
+    echo("externo_igual_embutido=" + teste_gltf.sim(gpu3d.mesh_hash(ext) == gpu3d.mesh_hash(emb)));
+    echo("glb_igual_embutido=" + teste_gltf.sim(gpu3d.mesh_hash(glb) == gpu3d.mesh_hash(emb)));
+    // arquivo que nao existe e JSON quebrado dizem o motivo
+    forge falta = gltf.mesh("gltf/nao_existe.gltf");
+    echo("ausente_rc=" + ofs_stone_to_obsidian(falta));
+    echo("ausente_msg=" + gltf.last_error());
+}

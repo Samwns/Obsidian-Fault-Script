@@ -1,0 +1,36 @@
+// Teste da fase G4 (gpu_vulkan): uma abertura que falha (janela sem X11 valido) nao
+// deixa estado para ttras; a abertura headless seguinte funciona, e depois de fechar
+// o contexto ele abre de novo. Headless, offscreen (16 x 16). Sem Vulkan ou dispositivo:
+// SKIP e codigo 0. Rode com DISPLAY apontando para um servidor inexistente (ex.: :99).
+
+claim rift, abyss
+
+attach {gpu_vulkan}
+
+extern vein ofs_alloc(size: stone) -> *stone
+
+core main() {
+    if (gpu_vulkan.open_window("falha", 64, 64)) {
+        echo("janela_inesperada=1");
+        gpu_vulkan.close();
+    } else {
+        echo("janela_falhou=1");
+    }
+    if (!gpu_vulkan.open_headless(16, 16)) {
+        echo("SKIP: " + gpu_vulkan.crack());
+        return;
+    }
+    gpu_vulkan.begin();
+    gpu_vulkan.clear(255);
+    gpu_vulkan.triangle(0.0, 0.0, 8.0, 0.0, 0.0, 8.0, 65280);
+    echo("reabriu=" + ofs_stone_to_obsidian(gpu_vulkan.end()));
+    gpu_vulkan.close();
+    if (!gpu_vulkan.open_headless(16, 16)) {
+        echo("reabriu2_falhou=1");
+        return;
+    }
+    gpu_vulkan.begin();
+    gpu_vulkan.triangle(0.0, 0.0, 8.0, 0.0, 0.0, 8.0, 16711680);
+    echo("reabriu2=" + ofs_stone_to_obsidian(gpu_vulkan.end()));
+    gpu_vulkan.close();
+}

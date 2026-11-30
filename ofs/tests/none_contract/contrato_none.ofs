@@ -1,0 +1,25 @@
+strata Cor { Vermelho, Verde, Azul }
+vein usa_array(a: Array<stone>, i: stone) -> stone {
+    a[i] = 7;
+    ofs_array_push(a, 9);
+    return a[i] + ofs_array_len(a);
+}
+vein usa_texto(s: obsidian) -> stone {
+    forge t: obsidian = s + "xyz";
+    if (ofs_str_eq(t, "abc")) {
+        return ofs_str_len(t);
+    }
+    return 0;
+}
+vein falha(x: stone) -> void {
+    if (x > 1) {
+        throw "erro de teste";
+    }
+}
+core main() {
+    forge v: Array<stone> = [1, 2, 3];
+    forge r = usa_array(v, 1);
+    forge s: obsidian = "abc";
+    forge n = usa_texto(s);
+    falha(r + n);
+}

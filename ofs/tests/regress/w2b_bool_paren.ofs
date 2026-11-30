@@ -1,0 +1,9 @@
+// bool comparado com uma comparacao entre parenteses (i1 no nativo)
+core main() {
+    forge n = 3;
+    forge inside = true;
+    if (inside != (n != 0)) { echo("diff"); } else { echo("igual"); }
+    forge outside = false;
+    if (outside == (n == 0)) { echo("igual2"); } else { echo("diff2"); }
+    if ((n > 5) != outside) { echo("diff3"); } else { echo("igual3"); }
+}

@@ -20,9 +20,9 @@ attach {F:raster.ofs}
 attach {F:hashmap.ofs}
 
 extern vein fopen(path: obsidian, mode: obsidian) -> *stone
-extern vein fclose(f: *stone) -> stone
+extern vein fclose(f: *stone) -> i32
 extern vein fread(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
-extern vein fseek(f: *stone, offset: stone, whence: stone) -> stone
+extern vein fseek(f: *stone, offset: stone, whence: i32) -> i32
 extern vein ftell(f: *stone) -> stone
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void

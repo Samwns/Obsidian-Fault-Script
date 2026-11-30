@@ -252,7 +252,7 @@ Everything is drawn in software into an RGBA buffer (`canvas` + `raster` + `ttf`
 
 ## Desktop
 
-`ofs run app.oal` opens the app in a phone-sized X11 window (`oal_x11.ofs`). It is **experimental and unsupported**: it only serves to check the layout; OAL targets Android.
+`ofs run app.oal` opens the app in a phone-sized window (`oal_x11.ofs`): on Wayland when `WAYLAND_DISPLAY` is set, otherwise on X11 (`OFS_WINDOW=wayland` or `x11` forces the choice). It is **experimental and unsupported**: it only serves to check the layout; OAL targets Android.
 
 ## Limits
 

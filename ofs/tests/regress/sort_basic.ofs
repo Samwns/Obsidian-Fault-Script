@@ -1,0 +1,96 @@
+// sort.ofs (stdlib): ordenacao estavel, busca e limite inferior para stone,
+// crystal e obsidian, com comparador padrao e proprio. Nos dois modos.
+attach {sort}
+
+vein desc(a: stone, b: stone) -> stone { return b - a; }
+
+// compara pelo valor absoluto (comparador proprio para stones_by)
+vein por_abs(a: stone, b: stone) -> stone {
+    forge x = a;
+    if (x < 0) { x = -x; }
+    forge y = b;
+    if (y < 0) { y = -y; }
+    return x - y;
+}
+
+vein por_len(a: obsidian, b: obsidian) -> stone { return ofs_str_len(a) - ofs_str_len(b); }
+
+vein linha(v: Array<stone>) -> obsidian {
+    forge s = "";
+    cycle (x in v) { s = s + ofs_stone_to_obsidian(x) + " "; }
+    return s;
+}
+
+vein linha_txt(v: Array<obsidian>) -> obsidian {
+    forge s = "";
+    cycle (x in v) { s = s + x + " "; }
+    return s;
+}
+
+core main() {
+    // stone: ordem crescente, busca, limite inferior
+    forge v: Array<stone> = [42, 7, 19, 3, 88, 1, 56, -5, 7];
+    sort.stones(v);
+    echo(linha(v));
+    echo(sort.is_sorted_stones(v));
+    echo(sort.search_stones(v, 19));
+    echo(sort.search_stones(v, 20));
+    echo(sort.search_stones(v, 7));
+    echo(sort.lower_bound_stones(v, 7));
+    echo(sort.lower_bound_stones(v, 20));
+    echo(sort.lower_bound_stones(v, 1000));
+
+    // decrescente com comparador proprio e ordem pelo valor absoluto
+    sort.stones_by(v, desc);
+    echo(linha(v));
+    forge ab: Array<stone> = [-10, 3, -2, 7, -1];
+    sort.stones_by(ab, por_abs);
+    echo(linha(ab));
+    echo(sort.is_sorted_stones(ab));
+
+    // casos de borda: vazio, um elemento, ja ordenado
+    forge vazio: Array<stone> = [];
+    sort.stones(vazio);
+    echo(ofs_array_len(vazio));
+    echo(sort.search_stones(vazio, 1));
+    forge um: Array<stone> = [9];
+    sort.stones(um);
+    echo(sort.search_stones(um, 9));
+    forge ja: Array<stone> = [1, 2, 3];
+    echo(sort.is_sorted_stones(ja));
+    echo(sort.is_sorted_stones([3, 1]));
+
+    // grande e pseudoaleatorio: confere a ordem e o tamanho
+    forge g: Array<stone> = [];
+    forge x = 12345;
+    forge i = 0;
+    while (i < 5000) {
+        x = (x * 1103515245 + 12345) & 2147483647;
+        ofs_array_push(g, x % 1000);
+        i++;
+    }
+    sort.stones(g);
+    echo(sort.is_sorted_stones(g));
+    echo(ofs_array_len(g));
+
+    // crystal
+    forge c: Array<crystal> = [3.5, -1.25, 9.0, 0.5, 2.0];
+    sort.crystals(c);
+    echo(ofs_array_get(c, 0));
+    echo(ofs_array_get(c, 4));
+    echo(sort.search_crystals(c, 2.0));
+    echo(sort.search_crystals(c, 2.5));
+    echo(sort.lower_bound_crystals(c, 1.0));
+
+    // obsidian: comparacao por bytes, busca e comparador proprio
+    forge n: Array<obsidian> = ["pedra", "ardosia", "basalto", "xisto", "mica", "gnaisse"];
+    sort.obsidians(n);
+    echo(linha_txt(n));
+    echo(sort.search_obsidians(n, "mica"));
+    echo(sort.search_obsidians(n, "zzz"));
+    echo(sort.lower_bound_obsidians(n, "c"));
+    // estavel: de tamanhos 5,7,5,4,7,7 sai mica, pedra, xisto (ordem original) e depois ardosia, basalto, gnaisse
+    forge m: Array<obsidian> = ["pedra", "ardosia", "xisto", "mica", "basalto", "gnaisse"];
+    sort.obsidians_by(m, por_len);
+    echo(linha_txt(m));
+}

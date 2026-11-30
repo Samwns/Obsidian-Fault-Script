@@ -1,0 +1,44 @@
+// A8 w2a: guardas no `match` (`Nome(v) if cond => ...`), nos dois modos. O
+// guard ve o bind do braco; se falha, o proximo braco e testado; o guard de um
+// braco so roda se o padrao casou.
+strata Medida {
+    Vazio,
+    Valor(stone)
+}
+
+vein visita(log: Array<stone>, x: stone) -> bool {
+    ofs_array_push(log, x);
+    return x > 5;
+}
+
+vein classe(m: Medida) -> obsidian {
+    match (m) {
+        Valor(v) if v > 100 => { return "grande"; }
+        Valor(v) if v > 10 => { return "medio"; }
+        Valor(v) => { return "pequeno"; }
+        _ => { return "vazio"; }
+    }
+}
+
+core main() {
+    echo(classe(Valor(500)));
+    echo(classe(Valor(50)));
+    echo(classe(Valor(3)));
+    echo(classe(Vazio));
+    forge log: Array<stone> = [];
+    forge m = Valor(2);
+    match (m) {
+        Valor(v) if visita(log, v) => { echo("A"); }
+        Valor(v) if visita(log, v + 1) => { echo("B"); }
+        _ => { echo("C"); }
+    }
+    echo(ofs_array_len(log));
+    echo(log[0]);
+    echo(log[1]);
+    forge k = Valor(9);
+    match (k) {
+        Valor(v) if v == 1 => { echo("um"); }
+        Valor(v) if v == 9 => { echo("nove " + v); }
+        _ => { echo("outro"); }
+    }
+}

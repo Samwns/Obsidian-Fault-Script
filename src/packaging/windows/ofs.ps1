@@ -7,6 +7,8 @@ $ErrorActionPreference = "Stop"
 $OfsVersion = "__OFS_VERSION__"
 $Repo = "Samwns/Obsidian-Fault-Script"
 
+# OFS_STDLIB_PATH sozinha tambem vale: as ferramentas (test, twin, ui...) a leem.
+if (-not $env:OFS_STDLIB -and $env:OFS_STDLIB_PATH) { $env:OFS_STDLIB = $env:OFS_STDLIB_PATH }
 if (-not $env:OFS_STDLIB) {
     $bundledStdlib = Join-Path $PSScriptRoot 'stdlib'
     if (Test-Path $bundledStdlib) {
@@ -46,7 +48,16 @@ function Get-LlvmIrFlags {
     return @()
 }
 
-$LlvmIrFlags = Get-LlvmIrFlags
+# Alinhamento das funcoes do programa, igual ao launcher Linux: OFS_ALIGN=2^n (expoente,
+# padrao 6 = 64 bytes; 0 desliga). Valor invalido e erro (exit 2) na checagem abaixo.
+function Get-OfsAlignFlags {
+    $a = $env:OFS_ALIGN
+    if (-not $a) { $a = '6' }
+    if ($a -cmatch '^([1-9]|1[0-2])$') { return @('-mllvm', "-align-all-functions=$a") }
+    return @()
+}
+
+$LlvmIrFlags = @(Get-LlvmIrFlags) + @(Get-OfsAlignFlags)
 
 function Invoke-OfsccEnv {
     param(
@@ -89,17 +100,32 @@ ofs - Obsidian Fault Script compiler v$OfsVersion
 Usage:
   ofs <file.ofs>                        Run a script directly (interpreted)
   ofs run    <file.ofs> [--native]      Run interpreted (or --native temporary build)
-  ofs build  <file.ofs> [-o output]     Compile to native executable
+  ofs build  <file.ofs> [-o output] [--debug]  Compile to native (OFS_OPT=0|1|2|3|s, default 2)
   ofs build --target android <app.oal|app.ofs> [-o app.apk] [--manifest f] [--install] [--serial id]
                                         Build an Android APK (needs Android SDK + NDK + JDK)
   ofs check  <file.ofs>                 Type-check only (no output)
   ofs tokens <file.ofs>                 Print token stream (debug)
   ofs ast    <file.ofs>                 Print AST (debug)
+  ofs symbols <file.ofs>                Definitions and references as JSON (editor base)
   ofs ir     <file.ofs>                 Emit LLVM IR (debug)
   ofs asm    <file.ofs>                 Emit target-native assembly
   ofs odl    <file.odl> [-o page.html]  Compile ODL to HTML
   ofs oes    <file.oes> [-o style.css]  Compile OES to CSS
+  ofs translate <file.c> [-o out.ofs]   Translate C to OFS (formatted)
   ofs translate <file> --to odl|oes     Import HTML or CSS
+  ofs lsp                               Language server over stdio (for editors)
+  ofs refract <file.ofs>                Run and apply every saved edit without restarting (--quiet)
+  ofs fossil  <file.ofs> [-o out.fossil] Run and record the external inputs
+  ofs fossil replay <f.fossil>          Replay the recording (--to, --back N, --dig, --layer)
+  ofs test    [folder]                  Run *.ofs that have a .expected file (--run, --twin)
+  ofs twin    <file.ofs>                Run interpreted and native, compare outputs
+  ofs fmt     [--check] [--diff] [--stdin] [--semi [--fmt]] [targets]
+                                        Format .ofs in place (polish = fmt)
+  ofs doc     [dir|file.ofs]            Generated docs (-o out, --check, --docs dir)
+  ofs quarry  <subcommand>              Packages: add, remove, list, search, update, install, publish
+  ofs ui      <file.oll> [-o out.ppm]   Render an OLL layout to a PPM image
+  ofs clean                             Remove temporary build artifacts
+  ofs language [en|pt|es]               Show or change the CLI language
   ofs version                           Print compiler version
   ofs update                            Update to the latest release
   ofs help                              Show this help message
@@ -263,8 +289,8 @@ function Get-StaleBy([string] $Target, [string[]] $Dirs) {
 
 # Liga um .ll de host (Windows) com o runtime magma.o.
 function Link-HostIr([string] $Ll, [string] $Exe) {
-    $runtime = Join-Path $PSScriptRoot 'magma.o'
-    Invoke-Native 'clang' (@('-Wno-override-module') + $LlvmIrFlags + @('-O2', '-Wl,/OPT:REF', '-Wl,/force:multiple', $Ll, $runtime, '-lws2_32', '-o', $Exe)) 'clang (link de ferramenta)'
+    $lk = Invoke-HostLink $Ll $Exe 'O2'
+    if ($lk[0] -ne 0) { Write-Host $lk[1]; Stop-Android "clang (link de ferramenta) falhou (codigo $($lk[0]))" }
 }
 
 # ofscc com suporte a OFSCC_TARGET (o instalado pode ser anterior a isso).
@@ -515,12 +541,665 @@ function Invoke-AndroidBuild {
     }
 }
 
+# ---------------------------------------------------------------------------
+# Paridade com o wrapper Linux (src/packaging/linux/ofs): fmt/polish, doc,
+# quarry, test, twin, ui, refract, fossil, clean, language. Ferramentas .ofs
+# (tools\*.ofs) sao compiladas para o host com cache em %LOCALAPPDATA%\ofs\tools.
+# Regra: estas funcoes devolvem um codigo inteiro; mensagens vao por Write-Host
+# ou [Console]::Error, nunca pelo fluxo de saida (senao o `exit` quebra).
+# ---------------------------------------------------------------------------
+$Utf8NoBom = New-Object System.Text.UTF8Encoding $false
+$OfsTestTimeout = if ($env:OFS_TEST_TIMEOUT) { [int]$env:OFS_TEST_TIMEOUT } else { 30 }
+
+function Stop-Ofs([string] $Message) {
+    [Console]::Error.WriteLine("ofs: $Message")
+    exit 1
+}
+
+function Get-AbsPath([string] $P) {
+    return [IO.Path]::GetFullPath((Join-Path (Get-Location).Path $P))
+}
+
+# Roda um bloco com variaveis de ambiente definidas (valor $null remove) e restaura depois.
+function Invoke-EnvBlock([hashtable] $Vars, [scriptblock] $Block) {
+    $saved = @{}
+    foreach ($k in $Vars.Keys) {
+        $saved[$k] = [Environment]::GetEnvironmentVariable($k)
+        [Environment]::SetEnvironmentVariable($k, $Vars[$k])
+    }
+    try {
+        & $Block
+    } finally {
+        foreach ($k in $Vars.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
+    }
+}
+
+# Programa interativo (saida direto no console); devolve o codigo de saida.
+function Invoke-ToolInherit {
+    param([string] $Exe, [string] $WorkDir = (Get-Location).Path)
+    $p = Start-Process -FilePath $Exe -WorkingDirectory $WorkDir -NoNewWindow -Wait -PassThru
+    return $p.ExitCode
+}
+
+# Roda um programa sem janela e captura stdout/stderr (UTF-8). Espera no maximo
+# TimeoutSec (0 = sem limite). Devolve @{ Code; Out; Err; TimedOut }.
+function Invoke-Capture {
+    param([string] $Exe, [string[]] $Arguments = @(), [string] $WorkDir, [int] $TimeoutSec = 0)
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Exe
+    $psi.Arguments = ((@($Arguments) | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' ')
+    $psi.WorkingDirectory = $WorkDir
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $p.StandardInput.Close()
+    $outTask = $p.StandardOutput.ReadToEndAsync()
+    $errTask = $p.StandardError.ReadToEndAsync()
+    $timedOut = $false
+    if ($TimeoutSec -gt 0) {
+        if (-not $p.WaitForExit($TimeoutSec * 1000)) {
+            $timedOut = $true
+            try { $p.Kill() } catch { }
+        }
+    }
+    [void]$p.WaitForExit()
+    $code = if ($timedOut) { 124 } else { $p.ExitCode }
+    return @{ Code = $code; Out = $outTask.Result; Err = $errTask.Result; TimedOut = $timedOut }
+}
+
+# Normaliza a saida como o _ofs_norm do wrapper Linux: sem cores, sem CR,
+# caminhos temporarios viram <TMP> e somem as linhas de progresso do ofscc.
+function Normalize-OfsOut([string] $Text) {
+    if (-not $Text) { return '' }
+    $t = $Text -replace "\x1b\[[0-9;]*[A-Za-z]", ''
+    $t = $t -replace "`r", ''
+    $tmp = [IO.Path]::GetTempPath().TrimEnd('\')
+    $t = $t -replace [regex]::Escape($tmp), '<TMP>'
+    $lines = @($t -split "`n" | Where-Object { $_ -notmatch '^\s*(Parsing|Checking|Forging|Linking|Running|Interpreting)\s.*(ok|ms)' })
+    return ($lines -join "`n")
+}
+
+function Get-FirstDiff([string] $A, [string] $B) {
+    $la = @($A -split "`n")
+    $lb = @($B -split "`n")
+    $max = [Math]::Max($la.Count, $lb.Count)
+    for ($k = 0; $k -lt $max; $k++) {
+        $x = if ($k -lt $la.Count) { $la[$k] } else { '' }
+        $y = if ($k -lt $lb.Count) { $lb[$k] } else { '' }
+        if ($x -cne $y) { return "linha $($k + 1): nativo='$x' interpretado='$y'" }
+    }
+    return ''
+}
+
+function Get-FirstError([string] $Log) {
+    $hit = @($Log -split "`n" | Where-Object { $_ -match '(?i)error|erro' } | Select-Object -First 1)
+    if ($hit.Count -gt 0) { return ([string]$hit[0]).Trim() }
+    return ''
+}
+
+# Bibliotecas do link Windows: ws2_32 sempre; bcrypt se o IR usa BCryptGenRandom
+# (random_windows); OFS_LINK_LIBS do usuario (ex.: "-lssl -lcrypto" ou "foo.lib").
+function Get-WinLinkLibs([string] $Ll) {
+    $libs = @('-lws2_32', '-lpthread')  # onda 4: plume usa pthread (winpthreads no mingw)
+    if (Select-String -Path $Ll -Pattern 'BCryptGenRandom' -SimpleMatch -Quiet) { $libs += '-lbcrypt' }
+    if (Select-String -Path $Ll -Pattern '@magma__cast(' -SimpleMatch -Quiet) {
+        [Console]::Error.WriteLine('ofs: aviso: magma.cast nao existe no Windows (so Linux e macOS); o runtime devolve erro')
+    }
+    if ($env:OFS_LINK_LIBS) { $libs += @($env:OFS_LINK_LIBS -split '\s+' | Where-Object { $_ }) }
+    return ,$libs
+}
+
+# Runtime Windows: OFS_RUNTIME ou magma.o ao lado do ofs.ps1 (a instalacao traz o seu).
+function Get-WinRuntime {
+    foreach ($c in @($env:OFS_RUNTIME, (Join-Path $PSScriptRoot 'magma.o'))) {
+        if ($c -and (Test-Path $c)) { return $c }
+    }
+    Stop-Ofs 'runtime Windows (magma.o) nao encontrado (defina OFS_RUNTIME)'
+}
+
+# clang (LLVM) liga um .ll do host com o runtime. Devolve @(codigo, log): nao sai do script.
+function Invoke-HostLink([string] $Ll, [string] $Exe, [string] $Opt = 'O2') {
+    $libs = Get-WinLinkLibs $Ll
+    # $Opt vazio = sem flag -O (o --debug do launcher Linux: o clang liga como esta)
+    $optArgs = @()
+    if ($Opt) { $optArgs = @("-$Opt") }
+    $clangArgs = @('-Wno-override-module') + $LlvmIrFlags + $optArgs + @('-Wl,/OPT:REF', '-Wl,/force:multiple', $Ll, (Get-WinRuntime)) + $libs + @('-o', $Exe)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $log = (& clang @clangArgs 2>&1 | Out-String)
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+    return @($code, $log)
+}
+
+# Ferramenta .ofs do repo (tools\<nome>.ofs) compilada para o host, com cache.
+function Get-HostTool([string] $Name) {
+    $src = Find-OfsTool $Name
+    if (-not $src) { Stop-Ofs "tools\$Name.ofs nao encontrado (reinstale o OFS ou defina OFS_SOURCE=<repo>\ofs)" }
+    $cache = Join-Path $env:LOCALAPPDATA 'ofs\tools'
+    New-Item -ItemType Directory -Force -Path $cache | Out-Null
+    $bin = Join-Path $cache "$Name.exe"
+    $key = Join-Path $cache "$Name.key"
+    $want = (Get-Item $Ofscc).LastWriteTimeUtc.Ticks.ToString() + '|' + $Ofscc
+    $have = if (Test-Path $key) { (Get-Content $key -Raw).Trim() } else { '' }
+    if ((Get-StaleBy $bin @((Split-Path $src -Parent), $env:OFS_STDLIB)) -or $have -ne $want) {
+        [Console]::Error.WriteLine("ofs: compilando a ferramenta $Name (primeira vez)...")
+        $ll = Join-Path $cache "$Name.ll"
+        $r = Invoke-OfsccAndroid $Ofscc $src $ll ''
+        if ($r[0] -ne 0 -or -not (Test-Path $ll)) { Write-Host $r[1]; Stop-Ofs "falha ao compilar $Name" }
+        $lk = Invoke-HostLink $ll $bin 'O2'
+        Remove-Item $ll -ErrorAction SilentlyContinue
+        if ($lk[0] -ne 0) { Write-Host $lk[1]; Stop-Ofs "falha ao ligar $Name" }
+        [IO.File]::WriteAllText($key, $want)
+    }
+    return $bin
+}
+
+# Compila um .ofs para um binario de teste (IR + link). Devolve $true se deu certo.
+function Build-NativeTemp([string] $Src, [string] $Bin, [ref] $Log) {
+    $ll = "$Bin.ll"
+    $r = Invoke-OfsccAndroid $Ofscc $Src $ll ''
+    $Log.Value = $r[1]
+    if ($r[0] -ne 0 -or -not (Test-Path $ll)) { return $false }
+    $lk = Invoke-HostLink $ll $Bin 'O2'
+    Remove-Item $ll -ErrorAction SilentlyContinue
+    if ($lk[0] -ne 0) { $Log.Value = $lk[1]; return $false }
+    return (Test-Path $Bin)
+}
+
+# ofs twin: interpretado x nativo; compara codigo, stdout e stderr normalizados.
+function Invoke-OfsTwinCore([string] $File, [ref] $Msg) {
+    $f = (Resolve-Path -LiteralPath $File).ProviderPath
+    $t = Join-Path ([IO.Path]::GetTempPath()) ('ofs-twin-' + [Guid]::NewGuid().ToString('N'))
+    $nDir = Join-Path $t 'n'
+    $iDir = Join-Path $t 'i'
+    New-Item -ItemType Directory -Path $nDir, $iDir -Force | Out-Null
+    $Msg.Value = ''
+    try {
+        $bin = Join-Path $t 'bin.exe'
+        $log = ''
+        if (-not (Build-NativeTemp $f $bin ([ref] $log))) {
+            $Msg.Value = 'nativo nao compilou: ' + (Get-FirstError $log)
+            return $false
+        }
+        $nr = Invoke-Capture -Exe $bin -WorkDir $nDir -TimeoutSec $script:OfsTestTimeout
+        $ir = Invoke-EnvBlock @{ OFSCC_MODE = 'run'; OFSCC_INPUT = $f } { Invoke-Capture -Exe $Ofscc -WorkDir $iDir -TimeoutSec $script:OfsTestTimeout }
+        if ($nr.Code -ne $ir.Code) { $Msg.Value = "codigo de saida: nativo=$($nr.Code) interpretado=$($ir.Code)"; return $false }
+        $nO = Normalize-OfsOut $nr.Out
+        $iO = Normalize-OfsOut $ir.Out
+        if ($nO -cne $iO) { $Msg.Value = 'stdout difere: ' + (Get-FirstDiff $nO $iO) + '  (nativo x interpretado)'; return $false }
+        $nE = Normalize-OfsOut $nr.Err
+        $iE = Normalize-OfsOut $ir.Err
+        if ($nE -cne $iE) { $Msg.Value = 'stderr difere: ' + (Get-FirstDiff $nE $iE) + '  (nativo x interpretado)'; return $false }
+        return $true
+    } finally {
+        Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Invoke-TwinCommand([string[]] $TArgs) {
+    if ($TArgs.Count -eq 0 -or $TArgs[0] -in @('-h', '--help')) {
+        Write-Host 'uso: ofs twin <arquivo.ofs>'
+        if ($TArgs.Count -gt 0) { return 0 }
+        return 2
+    }
+    $file = $TArgs[0]
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { [Console]::Error.WriteLine("ofs twin: arquivo nao encontrado: $file"); return 2 }
+    $msg = ''
+    if (Invoke-OfsTwinCore $file ([ref] $msg)) { Write-Host "iguais: $file"; return 0 }
+    Write-Host "diferem: ${file}: $msg"
+    return 1
+}
+
+function Invoke-TestCommand([string[]] $TArgs) {
+    $mode = 'native'
+    $dir = ''
+    foreach ($a in $TArgs) {
+        if ($a -eq '--run') { $mode = 'run' }
+        elseif ($a -eq '--twin') { $mode = 'twin' }
+        elseif ($a -in @('-h', '--help')) { Write-Host 'uso: ofs test [--run] [--twin] [pasta]   (padrao: ./tests)'; return 0 }
+        elseif ($a.StartsWith('-')) { [Console]::Error.WriteLine("ofs test: opcao desconhecida: $a"); return 2 }
+        else { $dir = $a }
+    }
+    if (-not $dir) { $dir = 'tests' }
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { [Console]::Error.WriteLine("ofs test: pasta nao encontrada: $dir"); return 2 }
+    $pass = 0; $fail = 0; $total = 0
+    $t = Join-Path ([IO.Path]::GetTempPath()) ('ofs-test-' + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $t | Out-Null
+    try {
+        $files = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Filter '*.ofs' | Sort-Object FullName)
+        foreach ($item in $files) {
+            $f = $item.FullName
+            $expected = [IO.Path]::ChangeExtension($f, '.expected')
+            if (-not (Test-Path -LiteralPath $expected)) { continue }
+            $total++
+            $w = Join-Path $t 'w'
+            if (Test-Path $w) { Remove-Item $w -Recurse -Force }
+            New-Item -ItemType Directory -Path $w | Out-Null
+            $why = ''
+            $r = $null
+            if ($mode -eq 'twin') {
+                $msg = ''
+                if (-not (Invoke-OfsTwinCore $f ([ref] $msg))) { $why = "twin: $msg" }
+            }
+            if (-not $why) {
+                if ($mode -eq 'run') {
+                    $r = Invoke-EnvBlock @{ OFSCC_MODE = 'run'; OFSCC_INPUT = $f } { Invoke-Capture -Exe $Ofscc -WorkDir $w -TimeoutSec $script:OfsTestTimeout }
+                } else {
+                    $bin = Join-Path $t 'bin.exe'
+                    $log = ''
+                    if (Build-NativeTemp $f $bin ([ref] $log)) {
+                        $r = Invoke-Capture -Exe $bin -WorkDir $w -TimeoutSec $script:OfsTestTimeout
+                    } else {
+                        $why = 'nao compilou: ' + (Get-FirstError $log)
+                    }
+                    Remove-Item $bin -ErrorAction SilentlyContinue
+                }
+            }
+            if (-not $why) {
+                $o = Normalize-OfsOut $r.Out
+                $e = Normalize-OfsOut ([IO.File]::ReadAllText($expected))
+                if ($o -cne $e) { $why = 'saida difere do .expected: ' + (Get-FirstDiff $e $o) }
+            }
+            if (-not $why) { $pass++; Write-Host "ok    $f" }
+            else { $fail++; Write-Host "FAIL  $f  ($why)" }
+        }
+    } finally {
+        Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Write-Host "resumo: $pass ok, $fail falha(s), $total teste(s)"
+    if ($fail -gt 0) { return 1 }
+    return 0
+}
+
+# Pasta do fonte do OFS (ofs\ofscc\ofscc.ofs): OFS_SOURCE, o repo, ou a instalacao.
+function Find-OfsSourceDir {
+    $cands = @($env:OFS_SOURCE, $PSScriptRoot, (Join-Path $PSScriptRoot '..\..\..\ofs'), (Join-Path $PSScriptRoot '..\ofs'))
+    foreach ($c in $cands) {
+        if ($c -and (Test-Path (Join-Path $c 'ofscc\ofscc.ofs'))) { return (Resolve-Path -LiteralPath $c).ProviderPath }
+    }
+    return $null
+}
+
+# fmt / polish: formatador ofsfmt.ofs. --semi so poe o `;` que falta; --fmt junto.
+function Invoke-FmtCommand([string[]] $FArgs) {
+    $check = $false; $diff = $false; $useStdin = $false; $semi = $false; $fmtflag = $false
+    $targets = @()
+    foreach ($a in $FArgs) {
+        if ($a -eq '--check') { $check = $true }
+        elseif ($a -eq '--diff') { $diff = $true }
+        elseif ($a -eq '--stdin') { $useStdin = $true }
+        elseif ($a -eq '--semi') { $semi = $true }
+        elseif ($a -eq '--fmt') { $fmtflag = $true }
+        elseif ($a -in @('-h', '--help')) { Write-Host 'uso: ofs fmt [--check] [--diff] [--stdin] [--semi [--fmt]] [arquivo.ofs|pasta ...]'; return 0 }
+        elseif ($a.StartsWith('-')) { [Console]::Error.WriteLine("ofs fmt: opcao desconhecida: $a"); return 2 }
+        else { $targets += $a }
+    }
+    $tool = Get-HostTool 'ofsfmt'
+    $mode = 'fmt'
+    if ($semi) { $mode = 'semi' }
+    if ($semi -and $fmtflag) { $mode = 'both' }
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ofsfmt-' + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    $outFile = Join-Path $tmp 'out.ofs'
+    try {
+        if ($useStdin) {
+            $inFile = Join-Path $tmp 'in.ofs'
+            $ms = New-Object System.IO.MemoryStream
+            [Console]::OpenStandardInput().CopyTo($ms)
+            [IO.File]::WriteAllBytes($inFile, $ms.ToArray())
+            Invoke-EnvBlock @{ OFSFMT_MODE = $mode; OFSFMT_INPUT = $inFile; OFSFMT_OUTPUT = $outFile } { Invoke-ToolInherit $tool } | Out-Null
+            if (-not (Test-Path $outFile)) { [Console]::Error.WriteLine('ofs fmt: o formatador nao gerou saida'); return 1 }
+            $bytes = [IO.File]::ReadAllBytes($outFile)
+            $stdout = [Console]::OpenStandardOutput()
+            $stdout.Write($bytes, 0, $bytes.Length)
+            $stdout.Flush()
+            return 0
+        }
+        if ($targets.Count -eq 0) { $targets = @('.') }
+        $files = @()
+        foreach ($t in $targets) {
+            if (Test-Path -LiteralPath $t -PathType Container) {
+                $files += @(Get-ChildItem -LiteralPath $t -Recurse -File -Filter '*.ofs' | Where-Object { $_.FullName -notmatch '\\\.git\\' } | Sort-Object FullName | ForEach-Object { $_.FullName })
+            } elseif (Test-Path -LiteralPath $t -PathType Leaf) {
+                $files += (Resolve-Path -LiteralPath $t).ProviderPath
+            } else {
+                [Console]::Error.WriteLine("ofs fmt: alvo nao encontrado: $t")
+                return 2
+            }
+        }
+        $changed = 0; $failed = 0
+        foreach ($f in $files) {
+            if (Test-Path $outFile) { Remove-Item $outFile -Force }
+            Invoke-EnvBlock @{ OFSFMT_MODE = $mode; OFSFMT_INPUT = $f; OFSFMT_OUTPUT = $outFile } { Invoke-ToolInherit $tool } | Out-Null
+            if (-not (Test-Path $outFile)) { [Console]::Error.WriteLine("ofs fmt: falhou em $f"); $failed++; continue }
+            $h1 = (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash
+            $h2 = (Get-FileHash -LiteralPath $outFile -Algorithm SHA256).Hash
+            if ($h1 -eq $h2) { continue }
+            $changed++
+            if ($diff) {
+                $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+                try {
+                    if (Get-Command git -ErrorAction SilentlyContinue) { & git --no-pager diff --no-index --no-color -- $f $outFile | Out-Host }
+                    else { Write-Host "--- $f"; Write-Host "+++ $f (formatado)" }
+                } finally { $ErrorActionPreference = $prev }
+            } elseif ($check) {
+                Write-Host $f
+            } else {
+                Copy-Item -LiteralPath $outFile -Destination $f -Force
+                Write-Host "formatado: $f"
+            }
+        }
+        if ($failed -gt 0) { return 1 }
+        if ($check -and $changed -gt 0) { [Console]::Error.WriteLine("ofs fmt: $changed arquivo(s) precisam de formatacao"); return 1 }
+        return 0
+    } finally {
+        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Caminho relativo (sem unidade) de $Target a partir de $Base: o ofsdoc separa
+# OFSDOC_INPUT por ':', entao C:\... nao serve. Devolve $null se nao der.
+function Get-RelPathNoColon([string] $Base, [string] $Target) {
+    $b = [IO.Path]::GetFullPath($Base).TrimEnd('\') + '\'
+    $t = [IO.Path]::GetFullPath($Target)
+    if ($t.TrimEnd('\') -eq $b.TrimEnd('\')) { return '.' }
+    $rel = [Uri]::UnescapeDataString((New-Object Uri $b).MakeRelativeUri((New-Object Uri $t)).ToString()) -replace '/', '\'
+    if ($rel -match '^[a-zA-Z]+:' -or $rel -match '^file') { return $null }
+    return $rel.TrimEnd('\')
+}
+
+# doc: ofsdoc.ofs (auto-documentacao). Entradas padrao: stdlib, tools e ofscc do fonte.
+function Invoke-DocCommand([string[]] $DArgs) {
+    $src = Find-OfsSourceDir
+    if (-not $src) { [Console]::Error.WriteLine('ofs doc: fonte do OFS (ofs\ofscc\ofscc.ofs) nao encontrado; defina OFS_SOURCE=<repo>\ofs'); return 2 }
+    $out = ''; $check = $false; $dump = $false; $docs = ''; $title = ''; $repo = ''; $lang = ''
+    $inputs = @()
+    for ($k = 0; $k -lt $DArgs.Count; $k++) {
+        $a = $DArgs[$k]
+        if ($a -in @('-o', '--output')) { $k++; if ($k -lt $DArgs.Count) { $out = $DArgs[$k] } }
+        elseif ($a -eq '--check') { $check = $true }
+        elseif ($a -eq '--dump') { $dump = $true }
+        elseif ($a -eq '--docs') { $k++; if ($k -lt $DArgs.Count) { $docs = $DArgs[$k] } }
+        elseif ($a -eq '--title') { $k++; if ($k -lt $DArgs.Count) { $title = $DArgs[$k] } }
+        elseif ($a -eq '--repo') { $k++; if ($k -lt $DArgs.Count) { $repo = $DArgs[$k] } }
+        elseif ($a -eq '--lang') { $k++; if ($k -lt $DArgs.Count) { $lang = $DArgs[$k] } }
+        else { $inputs += $a }
+    }
+    $root = ''
+    if ($inputs.Count -eq 0) {
+        $inputs = @((Join-Path $src 'stdlib'), (Join-Path $src 'tools'), (Join-Path $src 'ofscc'))
+        $root = Split-Path $src -Parent
+        if (-not $repo) { $repo = "https://github.com/$Repo" }
+        if (-not $docs) { $d = Join-Path $root 'docs'; if (Test-Path $d) { $docs = $d } }
+        if (-not $title) { $title = 'OFS' }
+    } else {
+        if (-not $docs -and (Test-Path 'docs')) { $docs = 'docs' }
+        if (-not (Test-Path -LiteralPath $inputs[0])) { [Console]::Error.WriteLine("ofs doc: entrada nao encontrada: $($inputs[0])"); return 2 }
+        if (-not $title) { $title = (Split-Path (Get-AbsPath $inputs[0]) -Leaf) -replace '\.ofs$', '' }
+    }
+    if (-not $out) { $out = 'docs_api' }
+    $tool = Get-HostTool 'ofsdoc'
+    $base = (Get-Location).Path
+    $parts = @()
+    foreach ($i in $inputs) {
+        $abs = Get-AbsPath $i
+        $rel = Get-RelPathNoColon $base $abs
+        if (-not $rel) { [Console]::Error.WriteLine("ofs doc: entrada em outra unidade nao suportada no Windows: $i (use um caminho na mesma unidade)"); return 2 }
+        $parts += $rel
+    }
+    $docsAbs = if ($docs) { Get-AbsPath $docs } else { $null }
+    $vars = @{
+        OFSDOC_INPUT = ($parts -join ':')
+        OFSDOC_OUT = (Get-AbsPath $out)
+        OFSDOC_DOCS = $docsAbs
+        OFSDOC_CHECK = $(if ($check) { '1' } else { '0' })
+        OFSDOC_DUMP = $(if ($dump) { '1' } else { '0' })
+        OFSDOC_TITLE = $title
+        OFSDOC_REPO = $repo
+        OFSDOC_ROOT = $(if ($root) { $root } else { $null })
+        OFSDOC_LANG = $(if ($lang) { $lang } else { $env:OFS_LANG })
+        OFSDOC_ASSETS = (Join-Path $src 'tools\ofsdoc')
+    }
+    return (Invoke-EnvBlock $vars { Invoke-ToolInherit $tool $base })
+}
+
+# quarry: gerenciador de pacotes (tools\quarry.ofs).
+function Invoke-QuarryCommand([string[]] $QArgs) {
+    if ($QArgs.Count -eq 0) { Write-Host 'usage: ofs quarry <subcommand> [...]'; return 2 }
+    if ($QArgs[0] -in @('-h', '--help', 'help')) {
+        Write-Host 'usage: ofs quarry <subcommand> [...]'
+        Write-Host '  add <package>[@version|@channel]  add to ofs.claim, resolve, install and write ofs.lode'
+        Write-Host '  remove <package>                  drop from the project and delete orphans'
+        Write-Host '  list                              installed packages and versions'
+        Write-Host '  search [term]                     search the registry'
+        Write-Host '  update [package]                  raise versions within the ofs.claim ranges'
+        Write-Host '  install                           install what ofs.claim/ofs.lode ask for (sha256 verified)'
+        Write-Host '  publish [--out d] [--origin url] [--deposit registry.json]  build .tar.gz + registry entry'
+        Write-Host 'Option: --registry <url|path>   Env: OFS_QUARRY_REGISTRY, OFS_LIB_HOME'
+        return 0
+    }
+    $sub = $QArgs[0]
+    $rest = @()
+    if ($QArgs.Count -gt 1) { $rest = @($QArgs[1..($QArgs.Count - 1)]) }
+    $tool = Get-HostTool 'quarry'
+    $qcache = if ($env:QUARRY_CACHE) { $env:QUARRY_CACHE } else { Join-Path $env:LOCALAPPDATA 'ofs\quarry' }
+    $vars = @{ PWD = (Get-Location).Path; QUARRY_CMD = $sub; QUARRY_ARGS = ($rest -join "`n"); QUARRY_CACHE = $qcache }
+    return (Invoke-EnvBlock $vars { Invoke-ToolInherit $tool })
+}
+
+# ui: renderiza um layout OLL (oll.ofs) para PPM, como `ofs ui` no Linux.
+function Invoke-UiCommand([string[]] $UArgs) {
+    $inFile = ''; $out = ''
+    for ($k = 0; $k -lt $UArgs.Count; $k++) {
+        $a = $UArgs[$k]
+        if ($a -in @('-o', '--output')) { $k++; if ($k -lt $UArgs.Count) { $out = $UArgs[$k] } }
+        elseif (-not $inFile) { $inFile = $a }
+    }
+    if (-not $inFile) { Show-Usage; return 2 }
+    if (-not (Test-Path -LiteralPath $inFile -PathType Leaf)) { [Console]::Error.WriteLine("ofs ui: arquivo nao encontrado: $inFile"); return 2 }
+    if (-not $out) { $out = (Split-Path $inFile -Leaf) -replace '\.[^.]*$', '' ; $out = "${out}_preview.ppm" }
+    $absIn = (Resolve-Path -LiteralPath $inFile).ProviderPath.Replace('\', '/')
+    $absOut = (Get-AbsPath $out).Replace('\', '/')
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ofs-ui-' + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+        $runner = Join-Path $tmp 'runner.ofs'
+        $ll = Join-Path $tmp 'runner.ll'
+        $exe = Join-Path $tmp 'runner.exe'
+        $template = @'
+attach {F:oll.ofs}
+vein main() -> void {
+    forge root_id = oll.load("__IN__")
+    if (root_id < 0) {
+        echo("Error: failed to parse OLL layout: __IN__")
+        exit(1)
+    }
+    oll.compute_layout(root_id)
+    forge root_n = oll.get_node(root_id)
+    forge w = root_n.box_w
+    if (w <= 0) { w = 1024 }
+    forge h = root_n.box_h
+    if (h <= 0) { h = 768 }
+    echo("OLL UI: __ARG__ (" + ofs_stone_to_obsidian(w) + "x" + ofs_stone_to_obsidian(h) + ")")
+    echo("Total nodes: " + ofs_stone_to_obsidian(oll.node_count()))
+    forge cv = canvas.create(w, h)
+    oll.render(cv)
+    canvas.save_ppm(cv, "__OUT__")
+    echo("Rendered layout preview saved to: __ARG_OUT__")
+}
+'@
+        $src = $template.Replace('__IN__', $absIn).Replace('__ARG_OUT__', $out).Replace('__ARG__', $inFile).Replace('__OUT__', $absOut)
+        [IO.File]::WriteAllText($runner, $src, $Utf8NoBom)
+        $log = ''
+        $r = Invoke-OfsccAndroid $Ofscc $runner $ll ''
+        if ($r[0] -ne 0 -or -not (Test-Path $ll)) { Write-Host $r[1]; Stop-Ofs 'falha ao compilar o runner de ui' }
+        $lk = Invoke-HostLink $ll $exe 'O2'
+        if ($lk[0] -ne 0) { Write-Host $lk[1]; Stop-Ofs 'falha ao ligar o runner de ui' }
+        return (Invoke-ToolInherit $exe)
+    } finally {
+        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# refract: roda interpretado e troca ao vivo as veins editadas (local).
+# `--remote` (adb, app Android) nao existe no Windows.
+function Invoke-RefractCommand([string[]] $RArgs) {
+    $remote = $false; $rFile = ''
+    foreach ($a in $RArgs) {
+        if ($a -eq '--remote') { $remote = $true }
+        elseif ($a -in @('--quiet', '-q')) { $env:OFS_REFRACT_QUIET = '1' }
+        elseif (-not $rFile) { $rFile = $a }
+    }
+    if ($remote) {
+        [Console]::Error.WriteLine("ofs refract --remote: ainda nao existe no Windows (usa adb e o agente do app Android). Use 'ofs refract <arq.ofs>' ou rode no Linux.")
+        return 2
+    }
+    if (-not $rFile) { Show-Usage; return 2 }
+    if ([IO.Path]::GetExtension($rFile).ToLowerInvariant() -ne '.ofs') {
+        [Console]::Error.WriteLine('ofs refract: use um arquivo .ofs (o programa roda interpretado; .oal: ofs refract --remote)')
+        return 2
+    }
+    if (-not (Test-Path -LiteralPath $rFile -PathType Leaf)) { [Console]::Error.WriteLine("ofs refract: arquivo nao encontrado: $rFile"); return 2 }
+    $abs = (Resolve-Path -LiteralPath $rFile).ProviderPath
+    return (Invoke-EnvBlock @{ OFS_REFRACT = '1'; OFSCC_INPUT = $abs; OFSCC_MODE = 'run' } { Invoke-ToolInherit $Ofscc })
+}
+
+# fossil: grava as entradas externas de uma execucao; `fossil replay` reproduz.
+function Invoke-FossilCommand([string[]] $FArgs) {
+    $to = ''; $back = ''; $dig = $false; $layer = ''; $out = ''
+    $pos = @()
+    for ($k = 0; $k -lt $FArgs.Count; $k++) {
+        $a = $FArgs[$k]
+        if ($a -eq '--to') { $k++; if ($k -lt $FArgs.Count) { $to = $FArgs[$k] } }
+        elseif ($a -eq '--back') { $k++; if ($k -lt $FArgs.Count) { $back = $FArgs[$k] } }
+        elseif ($a -eq '--layer') { $k++; if ($k -lt $FArgs.Count) { $layer = $FArgs[$k] } }
+        elseif ($a -in @('--dig', '-i')) { $dig = $true }
+        elseif ($a -in @('-o', '--output')) { $k++; if ($k -lt $FArgs.Count) { $out = $FArgs[$k] } }
+        else { $pos += $a }
+    }
+    if ($pos.Count -eq 0) { Show-Usage; return 2 }
+    if ($pos[0] -eq 'replay') {
+        if ($pos.Count -lt 2) { [Console]::Error.WriteLine('ofs fossil replay: indique o arquivo .fossil'); return 2 }
+        $ff = $pos[1]
+        if (-not (Test-Path -LiteralPath $ff -PathType Leaf)) { [Console]::Error.WriteLine("ofs fossil replay: '$ff' nao existe"); return 2 }
+        $vars = @{
+            OFSCC_INPUT = $null; OFSCC_MODE = 'run'; OFS_FOSSIL = 'replay'
+            OFS_FOSSIL_FILE = (Resolve-Path -LiteralPath $ff).ProviderPath
+            OFS_FOSSIL_TO = $to; OFS_FOSSIL_BACK = $back
+            OFS_FOSSIL_DIG = $(if ($dig) { '1' } else { '0' })
+            OFS_FOSSIL_LAYER = $layer
+        }
+        return (Invoke-EnvBlock $vars { Invoke-ToolInherit $Ofscc })
+    }
+    $src0 = $pos[0]
+    if ([IO.Path]::GetExtension($src0).ToLowerInvariant() -ne '.ofs') {
+        [Console]::Error.WriteLine('ofs fossil: use um arquivo .ofs (ou: ofs fossil replay arq.fossil)')
+        return 2
+    }
+    if (-not (Test-Path -LiteralPath $src0 -PathType Leaf)) { [Console]::Error.WriteLine("ofs fossil: '$src0' nao existe"); return 2 }
+    $abs = (Resolve-Path -LiteralPath $src0).ProviderPath
+    if (-not $out) { $out = [IO.Path]::GetFileNameWithoutExtension($src0) + '.fossil' }
+    return (Invoke-EnvBlock @{ OFS_FOSSIL = 'record'; OFS_FOSSIL_FILE = $out; OFSCC_INPUT = $abs; OFSCC_MODE = 'run' } { Invoke-ToolInherit $Ofscc })
+}
+
+# clean: remove *.ll/*.bc/*.s do diretorio atual e as pastas ofs-* temporarias.
+function Invoke-CleanCommand {
+    foreach ($pat in @('*.ll', '*.bc', '*.s')) {
+        Get-ChildItem -Path $pat -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+    Get-ChildItem -Path ([IO.Path]::GetTempPath()) -Filter 'ofs-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host 'Clean complete.'
+    return 0
+}
+
+# language: idioma da CLI, guardado em %APPDATA%\ofs\lang (como ~/.config/ofs/lang no Linux).
+function Invoke-LanguageCommand([string[]] $LArgs) {
+    $cfgDir = Join-Path $env:APPDATA 'ofs'
+    $cfgFile = Join-Path $cfgDir 'lang'
+    $current = $env:OFS_LANG
+    if (-not $current -and (Test-Path $cfgFile)) { $current = (Get-Content $cfgFile -TotalCount 1).Trim() }
+    if (-not $current) { $current = 'en' }
+    $want = if ($LArgs.Count -gt 0) { $LArgs[0] } else { '' }
+    if (-not $want) {
+        Write-Host "ofs language: $current"
+        Write-Host 'available: en pt es'
+        Write-Host 'usage: ofs language <en|pt|es>'
+        return 0
+    }
+    if ($want -notin @('en', 'pt', 'es')) { [Console]::Error.WriteLine("ofs language: idioma invalido '$want' (use en, pt ou es)"); return 2 }
+    New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
+    [IO.File]::WriteAllText($cfgFile, "$want`n", $Utf8NoBom)
+    Write-Host "ofs language: $want"
+    return 0
+}
+
+# Nivel de otimizacao do clang na ligacao, igual ao launcher Linux: OFS_OPT=0|1|2|3|s
+# (padrao 2; `--debug` = 0, sem flag -O). Devolve o nome da flag sem o '-' ('' com 0).
+function Get-OfsOptFlag {
+    $o = $env:OFS_OPT
+    if (-not $o) { $o = '2' }
+    if ($o -ceq '0') { return '' }
+    if ($o -ceq '1') { return 'O1' }
+    if ($o -ceq '2') { return 'O2' }
+    if ($o -ceq '3') { return 'O3' }
+    if ($o -ceq 's') { return 'Os' }
+    Stop-Ofs "OFS_OPT deve ser 0, 1, 2, 3 ou s (0 = sem otimizar o IR; padrao 2)"
+}
+
+# ofs lsp: servidor de linguagem por stdio (o mesmo lsp/server.js do Linux). O compilador
+# que ele usa e o ofscc.exe do pacote (sem bash no Windows). O processo herda o stdin/stdout.
+function Invoke-LspCommand([string[]] $LArgs) {
+    $srv = $null
+    $candidatos = @($env:OFS_LSP_SERVER, (Join-Path $PSScriptRoot 'lsp\server.js'), (Join-Path $PSScriptRoot '..\..\vscode-extension\src\lsp\server.js'))
+    foreach ($c in $candidatos) {
+        if ($c -and (Test-Path $c)) { $srv = $c; break }
+    }
+    if (-not $srv) { [Console]::Error.WriteLine('ofs lsp: servidor LSP (lsp/server.js) nao encontrado'); return 1 }
+    $node = Get-Command node -ErrorAction SilentlyContinue
+    if (-not $node) { [Console]::Error.WriteLine('ofs lsp: node nao encontrado (o servidor LSP roda em Node.js 18 ou mais novo)'); return 1 }
+    if (-not $env:OFS_LSP_COMPILER) { $env:OFS_LSP_COMPILER = $Ofscc }
+    $argLine = '"' + $srv + '"'
+    foreach ($a in $LArgs) { $argLine += ' ' + $a }
+    $p = Start-Process -FilePath $node.Source -ArgumentList $argLine -NoNewWindow -Wait -PassThru
+    return $p.ExitCode
+}
+
+# ofs translate <arquivo.c> [-o saida.ofs]: C para OFS, como o launcher Linux. O resultado
+# passa pelo `ofs fmt`; sem -o, sai no stdout.
+function Invoke-CTranslate([string] $InputFile, [string] $Output) {
+    if ([IO.Path]::GetExtension($InputFile).ToLowerInvariant() -ne '.c') {
+        [Console]::Error.WriteLine('ofs translate: a entrada deve ser um arquivo .c')
+        return 2
+    }
+    $tmp = $Output
+    if (-not $tmp) { $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ofs-translate-' + [guid]::NewGuid().ToString('N') + '.ofs') }
+    $code = Invoke-EnvBlock @{ OFS_SEMI = 'off'; OFSCC_MODE = 'translate'; OFSCC_INPUT = (Get-AbsPath $InputFile); OFSCC_OUTPUT = (Get-AbsPath $tmp) } { Invoke-ToolInherit $Ofscc }
+    if ($code -ne 0) { return $code }
+    Invoke-FmtCommand @($tmp) | Out-Null
+    if (-not $Output) {
+        [Console]::Out.Write([IO.File]::ReadAllText($tmp, [Text.Encoding]::UTF8))
+        Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
+    }
+    return 0
+}
+
 $argsList = @()
 foreach ($arg in $ArgsFromUser) {
     if ($null -ne $arg) { $argsList += $arg.ToString() }
 }
 
 $cmd = if ($argsList.Count -gt 0) { $argsList[0] } else { "help" }
+$langFile = Join-Path $env:APPDATA 'ofs\lang'
+if (-not $env:OFS_LANG -and (Test-Path $langFile)) { $env:OFS_LANG = (Get-Content $langFile -TotalCount 1).Trim() }
 if ($cmd -in @("version", "--version", "-v")) {
     Show-Version
     exit 0
@@ -534,8 +1213,34 @@ if ($cmd -eq "update") {
     exit 0
 }
 
+$toolRest = @()
+if ($argsList.Count -gt 1) { $toolRest = @($argsList[1..($argsList.Count - 1)]) }
+if ($cmd -eq "language") { exit (Invoke-LanguageCommand $toolRest) }
+
 if (-not (Test-Path $Ofscc)) {
     throw "ofs: self-hosted compiler not found: $Ofscc"
+}
+
+if ($cmd -in @("fmt", "polish")) { exit (Invoke-FmtCommand $toolRest) }
+if ($cmd -eq "doc") { exit (Invoke-DocCommand $toolRest) }
+if ($cmd -eq "quarry") { exit (Invoke-QuarryCommand $toolRest) }
+if ($cmd -eq "test") { exit (Invoke-TestCommand $toolRest) }
+if ($cmd -eq "twin") { exit (Invoke-TwinCommand $toolRest) }
+if ($cmd -eq "ui") { exit (Invoke-UiCommand $toolRest) }
+if ($cmd -eq "refract") { exit (Invoke-RefractCommand $toolRest) }
+if ($cmd -eq "fossil") { exit (Invoke-FossilCommand $toolRest) }
+if ($cmd -eq "clean") { exit (Invoke-CleanCommand) }
+if ($cmd -eq "lsp") { exit (Invoke-LspCommand $toolRest) }
+
+# OFS_OPT valido como no launcher Linux (sensivel a maiuscula)
+if ($env:OFS_OPT -and ($env:OFS_OPT -cnotin @('0', '1', '2', '3', 's'))) {
+    [Console]::Error.WriteLine('ofs: OFS_OPT deve ser 0, 1, 2, 3 ou s (0 = sem otimizar o IR; padrao 2)')
+    exit 2
+}
+# OFS_ALIGN: 0 a 12 (expoente de 2), como no launcher Linux
+if ($env:OFS_ALIGN -and ($env:OFS_ALIGN -cnotmatch '^(0|[1-9]|1[0-2])$')) {
+    [Console]::Error.WriteLine('ofs: OFS_ALIGN deve ser 0 a 12 (expoente de 2; padrao 6)')
+    exit 2
 }
 
 $rest = if ($argsList.Count -gt 1) { $argsList[1..($argsList.Count - 1)] } else { @() }
@@ -548,7 +1253,7 @@ $androidManifest = ""
 $androidInstall = $false
 $androidSerial = ""
 
-if ($mode -notin @("check", "tokens", "ast", "ir", "asm", "build", "run", "assay", "odl", "oes", "translate")) {
+if ($mode -notin @("check", "tokens", "ast", "symbols", "ir", "asm", "build", "run", "assay", "odl", "oes", "translate")) {
     $inputFile = $mode
     $extension = [IO.Path]::GetExtension($inputFile).ToLowerInvariant()
     if ($extension -eq ".odl") { $mode = "odl" }
@@ -580,6 +1285,9 @@ for ($i = 0; $i -lt $rest.Count; $i++) {
         if ($i -lt $rest.Count) { $androidSerial = $rest[$i] }
     } elseif ($rest[$i] -eq "--native") {
         $runNative = $true
+    } elseif ($rest[$i] -eq "--debug") {
+        # sem otimizar (OFS_OPT=0), como o launcher Linux
+        $env:OFS_OPT = "0"
     } elseif ($rest[$i] -eq "--release") {
         # contratos (bearing/settle/grain): sem checagem em execucao
         $env:OFS_CONTRACTS = "0"
@@ -598,9 +1306,19 @@ if ($mode -eq "build" -and $targetOs -eq "android") {
     exit 0
 }
 
+$inputExt = [IO.Path]::GetExtension($inputFile).ToLowerInvariant()
+if ($inputExt -in @(".oll", ".oal") -and $mode -in @("build", "run")) {
+    Stop-Ofs "$inputExt (visualizador OLL/OAL desktop) usa X11 e so existe no Linux; no Windows use 'ofs ui' (OLL) ou 'ofs build --target android' (OAL)"
+}
+
 $name = [IO.Path]::GetFileNameWithoutExtension($inputFile)
 $work = Join-Path ([IO.Path]::GetTempPath()) "ofs-$name-$PID"
 $ll = "$work.ll"
+
+# ofs translate <arq.c>: C para OFS (sem --to); com --to odl|oes, importa HTML/CSS (abaixo)
+if ($mode -eq "translate" -and -not $translateTo) {
+    exit (Invoke-CTranslate $inputFile $output)
+}
 
 if ($mode -in @("odl", "oes", "translate")) {
     $toolName = if ($mode -eq "translate") {
@@ -614,9 +1332,8 @@ if ($mode -in @("odl", "oes", "translate")) {
     $toolExe = "$work-tool.exe"
     Invoke-OfsccEnv -InputPath $tool -Mode "ir" -IrOutput $toolLl
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    $runtime = Join-Path $PSScriptRoot "magma.o"
-    & clang -Wno-override-module @LlvmIrFlags -O3 "-Wl,/OPT:REF" $toolLl $runtime -lm -o $toolExe
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $lk = Invoke-HostLink $toolLl $toolExe 'O3'
+    if ($lk[0] -ne 0) { [Console]::Error.Write($lk[1]); exit $lk[0] }
     if (-not $output) {
         if ($mode -eq "odl") { $output = "$name.html" }
         elseif ($mode -eq "oes") { $output = "$name.css" }
@@ -637,7 +1354,8 @@ if ($mode -in @("odl", "oes", "translate")) {
     exit $exitCode
 }
 
-if ($mode -in @("check", "tokens", "ast")) {
+if ($mode -in @("check", "tokens", "ast", "symbols")) {
+    # symbols: JSON das definicoes e referencias (base do LSP), como no launcher Linux
     Invoke-OfsccEnv -InputPath $inputFile -Mode $mode
     exit $LASTEXITCODE
 }
@@ -672,12 +1390,11 @@ if ($mode -eq "run" -and -not $runNative) {
 
 if ($mode -in @("build", "run")) {
     if (-not $output) { $output = $name }
-    $runtime = Join-Path $PSScriptRoot "magma.o"
     Invoke-OfsccEnv -InputPath $inputFile -Mode "ir" -IrOutput $ll
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    & clang -Wno-override-module @LlvmIrFlags -O3 "-Wl,/OPT:REF" $ll $runtime -lm -o $output
+    $lk = Invoke-HostLink $ll $output (Get-OfsOptFlag)
     Remove-Item $ll -ErrorAction SilentlyContinue
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if ($lk[0] -ne 0) { [Console]::Error.Write($lk[1]); exit $lk[0] }
     if ($mode -eq "run") {
         & ".\$output"
         exit $LASTEXITCODE

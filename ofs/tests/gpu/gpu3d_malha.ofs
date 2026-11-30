@@ -1,0 +1,25 @@
+// Teste da fase G5 (3D): geradores de malha, formato .o3d (salvar e carregar) e
+// hash dos dados. Nao precisa de GPU: roda sempre. Grava gpu3d_malha.o3d no
+// diretorio atual (o gpu3d.sh roda num diretorio temporario).
+
+claim rift, abyss
+
+attach {gpu3d}
+
+core main() {
+    forge cubo = gpu3d.mesh_cube();
+    echo("cubo v=" + ofs_stone_to_obsidian(gpu3d.mesh_vertices(cubo)) + " t=" + ofs_stone_to_obsidian(gpu3d.mesh_triangles(cubo)));
+    forge esfera = gpu3d.mesh_sphere(8, 16);
+    echo("esfera v=" + ofs_stone_to_obsidian(gpu3d.mesh_vertices(esfera)) + " t=" + ofs_stone_to_obsidian(gpu3d.mesh_triangles(esfera)));
+    forge plano = gpu3d.mesh_plane(4);
+    echo("plano v=" + ofs_stone_to_obsidian(gpu3d.mesh_vertices(plano)) + " t=" + ofs_stone_to_obsidian(gpu3d.mesh_triangles(plano)));
+    echo("hash_cubo=" + ofs_stone_to_obsidian(gpu3d.mesh_hash(cubo)));
+    echo("hash_esfera=" + ofs_stone_to_obsidian(gpu3d.mesh_hash(esfera)));
+
+    forge salvo = gpu3d.mesh_save(esfera, "gpu3d_malha.o3d");
+    echo("salvo=" + ofs_stone_to_obsidian(salvo as stone));
+    forge lido = gpu3d.mesh_load("gpu3d_malha.o3d");
+    echo("lido_v=" + ofs_stone_to_obsidian(gpu3d.mesh_vertices(lido)) + " lido_t=" + ofs_stone_to_obsidian(gpu3d.mesh_triangles(lido)));
+    echo("lido_hash_igual=" + ofs_stone_to_obsidian((gpu3d.mesh_hash(lido) == gpu3d.mesh_hash(esfera)) as stone));
+    echo("inexistente=" + ofs_stone_to_obsidian(gpu3d.mesh_load("nao_existe_gpu3d.o3d")));
+}

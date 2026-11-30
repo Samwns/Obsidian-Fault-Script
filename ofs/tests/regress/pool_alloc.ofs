@@ -1,0 +1,76 @@
+// Pool do heap (reservoir.ofs, perf3): blocos pequenos vao para listas livres
+// por classe (16 em 16 bytes ate 256) e voltam para elas; blocos grandes vao
+// para a libc. Casos de borda: tamanhos nas bordas das classes, reuso de
+// bloco liberado (tem de sair zerado), arrays que crescem no laco (realloc de
+// bloco do pool, inclusive cruzando a fronteira de 256 bytes), alias de array,
+// strings que nascem e morrem no laco e um array de textos. A saida e a mesma
+// no build nativo e no interpretador.
+core main() {
+    // 1. arrays de tamanhos variados, criados e liberados muitas vezes:
+    //    cada um tem de comecar com len 0 e so os valores escritos
+    forge total: stone = 0;
+    forge k: stone = 0;
+    while (k < 3000) {
+        forge a: Array<stone> = []
+        forge n: stone = k % 70;
+        forge j: stone = 0;
+        while (j < n) {
+            ofs_array_push(a, j * k + 1);
+            j += 1;
+        }
+        if (ofs_array_len(a) != n) { echo("len errado"); }
+        forge e: stone = 0;
+        if (n > 0) { e = a[0] + a[n - 1]; }
+        total = (total + ofs_array_len(a) * 7 + e) % 1000000007;
+        k += 1;
+    }
+    echo(total);
+
+    // 2. crescimento no laco: o mesmo array passa de 4 para 4096 elementos
+    //    (classes pequenas, depois o bloco grande), somando tudo
+    forge g: Array<stone> = []
+    forge i: stone = 0;
+    forge soma: stone = 0;
+    while (i < 4096) {
+        ofs_array_push(g, i * 3);
+        i += 1;
+    }
+    i = 0;
+    while (i < 4096) {
+        soma = (soma + g[i]) % 1000000007;
+        i += 1;
+    }
+    echo(ofs_array_len(g));
+    echo(soma);
+
+    // 3. alias: b e a mesmo array; crescer por a aparece em b
+    forge a2: Array<stone> = []
+    forge b2: Array<stone> = a2
+    forge t: stone = 0;
+    while (t < 9) {
+        ofs_array_push(a2, t);
+        t += 1;
+    }
+    echo(ofs_array_len(b2));
+    echo(b2[8]);
+
+    // 4. textos que nascem e morrem no laco (concatenacao e tamanhos de
+    //    bordas das classes), e um array de textos que cresce
+    forge s: obsidian = "";
+    forge q: stone = 0;
+    forge acc: stone = 0;
+    while (q < 2000) {
+        s = "ab" + "cdefghijklmnop";
+        acc = (acc + ofs_str_len(s) + ofs_str_char_at(s, q % 16)) % 1000000007;
+        q += 1;
+    }
+    echo(acc);
+    forge textos: Array<obsidian> = []
+    forge w: stone = 0;
+    while (w < 300) {
+        ofs_array_push(textos, "t" + "x");
+        w += 1;
+    }
+    echo(ofs_array_len(textos));
+    echo(textos[299]);
+}

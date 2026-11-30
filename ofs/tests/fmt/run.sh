@@ -30,7 +30,9 @@ ir() { # ir <arquivo.ofs> <saida.ll>: 0 se compilou
   ( cd "$(dirname "$1")" && OFSCC_INPUT="$1" OFSCC_MODE=ir OFSCC_C_OUT="$2" timeout 120 "$OFSCC" >/dev/null 2>&1 )
 }
 
-irnorm() { sed -E 's/^(@[^ ]+) = .*CONTRATO VIOLADO .*$/\1 = <mensagem de contrato>/' "$1"; }
+# mensagens de contrato e a localizacao "arquivo.ofs:linha" da guarda de divisao
+# por zero (ofs_div_zero) carregam a linha: normalizadas, a formatacao muda so isso
+irnorm() { sed -E -e 's/^(@[^ ]+) = .*CONTRATO VIOLADO .*$/\1 = <mensagem de contrato>/' -e 's/^(@[^ ]+) = private unnamed_addr constant \[[0-9]+ x i8\] c"[^"]*\.ofs:[0-9]+\\00", align 1$/\1 = <local de divisao>/' "$1"; }
 
 fmt --stdin </dev/null >/dev/null 2>&1   # compila a ferramenta uma vez
 
@@ -77,6 +79,38 @@ fmt "$T/proj" >/dev/null 2>&1
 [ "$(cat "$T/proj/b.ofs")" = "forge y: stone = 1" ] && echo "ok: pasta reescrita no lugar" || fail "pasta nao reescrita"
 [ "$(cat "$T/proj/c.txt")" = "nao e ofs" ] && echo "ok: so .ofs" || fail "tocou em arquivo que nao e .ofs"
 fmt --check "$T/proj" >/dev/null 2>&1 && echo "ok: --check passa depois de formatar (exit 0)" || fail "--check depois de formatar devia sair com 0"
+
+# --semi: so os `;` que faltam (o texto fica igual); --fmt junto formata tambem
+SEMI="$HERE/semi"
+cmp -s <(fmt --semi --stdin < "$SEMI/basico.ofs" 2>/dev/null) "$SEMI/basico.expected" \
+  && echo "ok: --semi == basico.expected" || fail "--semi: saida difere de basico.expected"
+cmp -s <(fmt --semi --fmt --stdin < "$SEMI/basico.ofs" 2>/dev/null) "$SEMI/basico_fmt.expected" \
+  && echo "ok: --semi --fmt == basico_fmt.expected" || fail "--semi --fmt: saida difere de basico_fmt.expected"
+cmp -s <(fmt --semi --stdin < "$SEMI/lib_attach.ofs" 2>/dev/null) "$SEMI/lib_attach.expected" \
+  && echo "ok: --semi com attach relativo (lib que nao compila sozinha)" || fail "--semi: lib_attach difere do esperado"
+cmp -s <(fmt --semi --stdin < "$SEMI/bind_chamada.ofs" 2>/dev/null) "$SEMI/bind_chamada.expected" \
+  && echo "ok: --semi com bind(...)/plume(...) dentro de expressao" || fail "--semi: bind_chamada difere do esperado"
+cmp -s <(fmt --semi --stdin < "$SEMI/ja_tem.ofs" 2>/dev/null) "$SEMI/ja_tem.ofs" \
+  && echo "ok: --semi em arquivo ja com os ';' nao muda nada" || fail "--semi mexeu em arquivo ja correto"
+printf 'forge  y:stone=1\n' | fmt --semi --stdin 2>/dev/null | grep -qx 'forge  y:stone=1;' \
+  && echo "ok: --semi nao reformata (espacos do autor mantidos)" || fail "--semi reformatou o texto"
+cp "$SEMI/basico.ofs" "$T/semi_chk.ofs"
+out="$(fmt --check --semi "$T/semi_chk.ofs" 2>/dev/null)"; rc=$?
+[ "$rc" = 1 ] && echo "$out" | grep -q 'semi_chk.ofs' \
+  && echo "ok: --check --semi sai com 1 e lista o arquivo sem ';'" || fail "--check --semi (rc=$rc): $out"
+fmt --semi "$T/semi_chk.ofs" >/dev/null 2>&1
+cmp -s "$T/semi_chk.ofs" "$SEMI/basico.expected" && echo "ok: --semi na pasta escreve o resultado" || fail "--semi no arquivo"
+fmt --check --semi "$T/semi_chk.ofs" >/dev/null 2>&1 && echo "ok: --check --semi passa depois (exit 0)" || fail "--check --semi depois do --semi"
+
+# consistencia com arquivos reais: tirar os ';' e pôr de volta (e o compilador concorda)
+if command -v python3 >/dev/null 2>&1; then
+  cons="$(python3 "$HERE/semi_consistency.py" "$OFS" "$OFSCC" "$T" \
+    "$ROOT/ofs/ofscc/lexer.ofs" "$ROOT/ofs/ofscc/tokens.ofs" "$ROOT/ofs/stdlib/chrono.ofs" "$ROOT/ofs/stdlib/canvas.ofs" "$ROOT/ofs/stdlib/avi.ofs" 2>&1)"; crc=$?
+  echo "$cons"
+  [ "$crc" = 0 ] || fail "consistencia do --semi: $crc falha(s)"
+else
+  echo "skip: python3 ausente (consistencia do --semi com arquivos reais)"
+fi
 
 echo
 [ "$FAILED" = 0 ] && echo "ofs fmt: todos os testes passaram" || { echo "ofs fmt: $FAILED falha(s)"; exit 1; }

@@ -1,0 +1,80 @@
+// push com crescimento geometrico: o bloco de heap cresce pelo realloc (sem copia no
+// runtime). Casos de borda: array inline (pequeno, sem bloco), crescimento grande
+// (100 mil), textos, array de fora do bedrock que cresce dentro
+// dele (continua no heap) e array criado e crescido dentro do bedrock (arena). Nos dois modos.
+
+attach {F:../../stdlib/runtime/matrix.ofs}
+
+core main() {
+    // inline e primeiros crescimentos: 0, 1, 4, 5, 8, 9 elementos
+    forge small: Array<stone> = [];
+    forge k = 0;
+    while (k < 9) {
+        ofs_array_push(small, k * 10);
+        k += 1;
+        if (k == 1 || k == 4 || k == 5 || k == 8 || k == 9) {
+            echo(ofs_array_len(small));
+            echo(small[k - 1]);
+        }
+    }
+
+    // crescimento grande com soma conferida
+    forge a: Array<stone> = [];
+    k = 0;
+    while (k < 100000) {
+        ofs_array_push(a, k * 3 + 1);
+        k += 1;
+    }
+    forge s = 0;
+    k = 0;
+    while (k < ofs_array_len(a)) {
+        s = s + a[k];
+        k += 1;
+    }
+    echo(ofs_array_len(a));
+    echo(s);
+    echo(a[0]);
+    echo(a[99999]);
+
+    // textos: cada elemento e um bloco proprio
+    forge t: Array<obsidian> = [];
+    k = 0;
+    while (k < 3000) {
+        ofs_array_push(t, "s" + ofs_stone_to_obsidian(k));
+        k += 1;
+    }
+    echo(t[0]);
+    echo(t[2999]);
+    echo(ofs_array_len(t));
+
+    // array de fora do bedrock que cresce dentro dele: segue no heap
+    forge outro: Array<stone> = [];
+    bedrock {
+        k = 0;
+        while (k < 5000) {
+            ofs_array_push(outro, k);
+            k += 1;
+        }
+    }
+    echo(ofs_array_len(outro));
+    echo(outro[4999]);
+
+    // array criado e crescido dentro do bedrock: soma calculada la dentro, sai como numero
+    forge dentro = 0;
+    bedrock {
+        forge c: Array<stone> = [];
+        forge j = 0;
+        while (j < 5000) {
+            ofs_array_push(c, j);
+            j += 1;
+        }
+        forge soma = 0;
+        j = 0;
+        while (j < ofs_array_len(c)) {
+            soma = soma + c[j];
+            j += 1;
+        }
+        dentro = soma;
+    }
+    echo(dentro);
+}

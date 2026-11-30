@@ -1,0 +1,24 @@
+// `seismic` e o mesmo bloco que `tremor`: o `quake` no texto do bloco cai no
+// `catch`; sem `quake`, o `catch` nao roda
+vein dividir(a: stone, b: stone) -> stone {
+    forge r = 0;
+    seismic {
+        if (b == 0) { quake "divisao por zero"; }
+        r = a / b;
+    } catch (e: obsidian) {
+        echo("falhou: " + e);
+        r = -1;
+    }
+    return r;
+}
+
+core main() {
+    echo(dividir(10, 2));
+    echo(dividir(1, 0));
+    tremor {
+        quake "pelo tremor";
+    } catch (e: obsidian) {
+        echo("tremor: " + e);
+    }
+    echo("fim");
+}

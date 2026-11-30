@@ -1,0 +1,56 @@
+// xenolith nativo (IPv6, X2): resolucao por getaddrinfo (AF_UNSPEC), loopback
+// "::1" e "localhost" pelos helpers de host, e connect/bind pela familia do fd
+// (IPv4). Nos dois modos. Sem ::1 na maquina, a parte IPv6 e pulada com motivo.
+claim rift, abyss
+attach {xenolith}
+
+core main() {
+    abyss {
+    forge msg = xen_alloc(8);
+    xen_memcpy(msg, "ping" as *stone, 4);
+    forge buf = xen_alloc(64);
+
+    forge srv6 = xen_listen_host("::1", 47321, 4);
+    if (srv6 < 0) {
+        echo("skip ipv6: sem ::1 nesta maquina");
+    }
+    if (srv6 >= 0) {
+        echo("listen ::1 ", srv6 >= 0);
+        forge cli6 = xen_connect_host("::1", 47321);
+        echo("connect ::1 ", cli6 >= 0);
+        forge c6 = xen_accept(srv6);
+        echo("accept ::1 ", c6 >= 0);
+        echo("send ::1 ", xen_send(cli6, msg, 4));
+        forge n6 = xen_recv(c6, buf, 64);
+        echo("recv ::1 ", n6, " ", xen_memcmp(buf, msg, 4));
+        echo("fecha ::1 ", xen_close(c6), " ", xen_close(cli6), " ", xen_close(srv6));
+    }
+
+    forge srvl = xen_listen_host("localhost", 47322, 4);
+    echo("listen localhost ", srvl >= 0);
+    forge cll = xen_connect_host("localhost", 47322);
+    echo("connect localhost ", cll >= 0);
+    forge cla = xen_accept(srvl);
+    echo("accept localhost ", cla >= 0);
+    echo("send localhost ", xen_send(cll, msg, 4));
+    forge nl = xen_recv(cla, buf, 64);
+    echo("recv localhost ", nl, " ", xen_memcmp(buf, msg, 4));
+    echo("fecha localhost ", xen_close(cla), " ", xen_close(cll), " ", xen_close(srvl));
+
+    // familia pelo fd: socket IPv4 criado a mao, bind e connect por "127.0.0.1" e "localhost"
+    forge s4 = xen_socket(2, 1, 0);
+    echo("bind v4 ", xen_reuse(s4), " ", xen_bind(s4, "127.0.0.1", 47323));
+    echo("listen v4 ", xen_listen(s4, 4));
+    forge c4 = xen_socket(2, 1, 0);
+    echo("connect v4 ", xen_connect(c4, "localhost", 47323));
+    forge a4 = xen_accept(s4);
+    echo("accept v4 ", a4 >= 0);
+    echo("fecha v4 ", xen_close(a4), " ", xen_close(c4), " ", xen_close(s4));
+
+    // erros: nome que nao resolve e porta sem escuta (ECONNREFUSED)
+    echo("host ruim ", xen_connect_host("nao.existe.aqui", 47324));
+    echo("recusada ", xen_connect_host("127.0.0.1", 47325));
+    xen_free(msg);
+    xen_free(buf);
+    }
+}

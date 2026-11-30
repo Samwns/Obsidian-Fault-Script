@@ -1,0 +1,32 @@
+// alocador sem libc: arrays que crescem (blocos grandes, mremap), strings concatenadas e
+// blocos pequenos liberados e reusados. A saida e conferida com a conta de cabeca.
+core main() {
+    forge v: Array<stone> = [];
+    forge i = 0;
+    while (i < 200000) {
+        ofs_array_push(v, i);
+        i++;
+    }
+    forge soma = 0;
+    i = 0;
+    while (i < ofs_array_len(v)) {
+        soma = soma + ofs_array_get(v, i);
+        i++;
+    }
+    echo(soma);
+    forge s = "";
+    i = 0;
+    while (i < 10000) {
+        s = s + "ab";
+        i++;
+    }
+    echo(ofs_str_len(s));
+    forge total = 0;
+    i = 0;
+    while (i < 300000) {
+        forge t = "x" + ofs_stone_to_obsidian(i);
+        total = total + ofs_str_len(t);
+        i++;
+    }
+    echo(total);
+}

@@ -1,0 +1,15 @@
+backend=cpu
+png=ok
+cena1=627957996
+px_triangulo=16711680
+px_fundo=1059360
+px_sprite_0_0=16711680
+px_sprite_1_0=65535
+rotacionado_desenhou=1
+cena2=501925289
+cena2_chamadas=0
+cena3=872643055
+px_shader=65280
+shader_ruim_zero=1
+shader_ruim_motivo=1
+quadros=6

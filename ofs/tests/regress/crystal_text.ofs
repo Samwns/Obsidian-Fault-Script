@@ -5,20 +5,20 @@
 extern vein ofs_crystal_to_obsidian(v: crystal) -> obsidian
 
 vein fmt_at(depth: stone, f: crystal) -> obsidian {
-    if (depth > 0) { return fmt_at(depth - 1, f) }
-    return ofs_crystal_to_obsidian(f)
+    if (depth > 0) { return fmt_at(depth - 1, f); }
+    return ofs_crystal_to_obsidian(f);
 }
 
 core main() {
-    forge pad = ""
-    forge k = 0
+    forge pad = "";
+    forge k = 0;
     while (k < 12) {
-        pad = pad + "x"
-        forge f: crystal = (k as crystal) + 0.5
-        echo(fmt_at(k, f) + " " + ofs_crystal_to_obsidian(f * 2.0) + " " + pad)
-        echo(f)
-        k++
+        pad = pad + "x";
+        forge f: crystal = (k as crystal) + 0.5;
+        echo(fmt_at(k, f) + " " + ofs_crystal_to_obsidian(f * 2.0) + " " + pad);
+        echo(f);
+        k++;
     }
-    echo(1.0)
-    echo(ofs_crystal_to_obsidian(1.0))
+    echo(1.0);
+    echo(ofs_crystal_to_obsidian(1.0));
 }

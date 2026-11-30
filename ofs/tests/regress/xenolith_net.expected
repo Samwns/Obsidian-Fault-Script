@@ -1,0 +1,13 @@
+socket true
+reuse 0
+bind 0
+listen 0
+connect 0
+send 4
+accept true
+recv 4 0
+eco 4
+cliente recebeu 4 0
+fecha 0 0 0
+recusada -1
+host ruim -1

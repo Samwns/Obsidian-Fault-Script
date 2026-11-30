@@ -1,0 +1,8 @@
+//! claim rift
+#attach {xenolith:./xenolith_own_pp.h}
+
+core main() {
+    echo(XOWN_BASE);
+    echo(XOWN_ESCOLHA);
+    echo(XOWN_TEM_STDIO);
+}

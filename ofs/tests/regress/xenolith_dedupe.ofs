@@ -1,0 +1,8 @@
+// o mesmo cabecalho do sistema pedido por dois anexos (sys/socket.h e netdb.h trazem
+// as mesmas constantes de bits/socket.h): cada constante entra uma vez so
+attach {xenolith:sys/socket.h}
+attach {xenolith:netdb.h}
+core main() {
+    echo(SOCK_STREAM);
+    echo(AF_UNIX);
+}

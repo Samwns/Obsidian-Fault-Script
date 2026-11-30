@@ -6,27 +6,27 @@
 // correcao precisava de mais de 1 GB).
 
 vein fib(n: stone) -> stone {
-    if (n < 2) { return n }
-    return fib(n - 1) + fib(n - 2)
+    if (n < 2) { return n; }
+    return fib(n - 1) + fib(n - 2);
 }
 
 vein depth(n: stone) -> stone {
-    if (n == 0) { return 0 }
-    return depth(n - 1) + 1
+    if (n == 0) { return 0; }
+    return depth(n - 1) + 1;
 }
 
 core main() {
-    echo(fib(22))
-    echo(depth(5000))
-    forge a: Array<stone> = [3, 7]
-    forge s: stone = 0
-    forge i: stone = 0
+    echo(fib(22));
+    echo(depth(5000));
+    forge a: Array<stone> = [3, 7];
+    forge s: stone = 0;
+    forge i: stone = 0;
     while (i < 300000) {
-        forge t: stone = a[i % 2] * 3
-        s = (s + t + i) % 1000003
-        i += 1
+        forge t: stone = a[i % 2] * 3;
+        s = (s + t + i) % 1000003;
+        i += 1;
     }
-    echo(s)
-    a[1] = 9
-    echo(a[0] + a[1])
+    echo(s);
+    a[1] = 9;
+    echo(a[0] + a[1]);
 }

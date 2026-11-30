@@ -1,0 +1,13 @@
+// F3 (final): campo que o monolith nao declara e [ERRO DE TIPO] nos dois modos
+// (antes o llvmgen derivava stone em silencio e `p.z` lia lixo)
+monolith Ponto {
+    x: stone;
+    y: stone;
+}
+
+core main() {
+    forge p: Ponto;
+    p.x = 1;
+    echo(p.z);
+    echo("nao chega aqui");
+}

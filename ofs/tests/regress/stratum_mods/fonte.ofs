@@ -5,5 +5,5 @@ claim rift
 extern vein abs(x: stone) -> stone
 
 vein distancia(a: stone, b: stone) -> stone {
-    return abs(a - b)
+    return abs(a - b);
 }

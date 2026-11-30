@@ -1,0 +1,10 @@
+attach {F:util.ofs}
+
+core main() {
+    forge p: Ponto
+    p.x = 3
+    p.y = 4
+    forge r = dobro(p.x)
+    echo(p.soma())
+    echo(r)
+}

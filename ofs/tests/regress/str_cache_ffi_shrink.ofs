@@ -1,0 +1,21 @@
+// Item 11 das pendencias: o cache de ofs_str_char_at (comprimento por
+// ponteiro) nao pode sobreviver a uma FFI que encolhe o buffer no lugar. Antes
+// o char_at lia o texto antigo (len 40) depois do strcpy de "xy". Agora o
+// compilador chama __ofs_str_forget nos obsidian passados a extern/rift.
+
+claim rift
+rift vein c_calloc(n: stone, m: stone) -> *u8 bind "calloc" abi c
+rift vein c_strcpy(d: obsidian, s: obsidian) -> obsidian bind "strcpy" abi c
+
+core main() {
+    fracture {
+        forge buf: *u8 = c_calloc(64, 1);
+        forge t: obsidian = buf as obsidian;
+        c_strcpy(t, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        echo(ofs_str_char_at(t, 39));
+        c_strcpy(t, "xy");
+        echo(ofs_str_char_at(t, 1));
+        echo(ofs_str_char_at(t, 5));
+        echo(ofs_str_len(t));
+    }
+}

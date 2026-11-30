@@ -1,0 +1,34 @@
+// Array com elem_size 1 (matrix.create) usa o caminho lento de a[i] / a[i] = v:
+// endereco data + i * elem_size e copia de bytes (nao chama o runtime). O set
+// copia so o byte baixo do valor (300 vira 44). Nos dois modos e com -O2, o
+// laco nao pode mudar o resultado.
+attach {F:../../stdlib/runtime/matrix.ofs}
+
+core main() {
+    forge src: Array<stone> = [0, 0, 0, 0, 0, 0];
+    forge d: *stone = ofs_array_data(src);
+    forge b: *stone = matrix.create(4, 1);
+    forge i: stone = 0;
+    while (i < 6) {
+        fracture {
+            ofs_array_push(b, fault_step(d, i));
+        }
+        i += 1;
+    }
+    i = 0;
+    while (i < 6) {
+        ofs_array_set(b, i, 300 + i);
+        i += 1;
+    }
+    forge s: stone = 0;
+    i = 0;
+    while (i < 6) {
+        fracture {
+            forge p: *glyph = (ofs_array_data(b) as stone + i) as *glyph;
+            s = s * 3 + *p;
+        }
+        i += 1;
+    }
+    echo(s);
+    echo(matrix.length(b));
+}

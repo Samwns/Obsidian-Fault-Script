@@ -1,0 +1,18 @@
+// Dobra o valor de entrada.
+// @param v valor a dobrar
+// @returns o dobro de v
+vein dobro(v: stone) -> stone {
+    return v * 2
+}
+
+monolith Ponto {
+    x: stone
+    y: stone
+}
+
+impl Ponto {
+    // Soma as duas coordenadas do ponto.
+    vein soma(self) -> stone {
+        return self.x + self.y
+    }
+}

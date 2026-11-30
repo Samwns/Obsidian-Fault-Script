@@ -1,0 +1,20 @@
+// Teste unitario sem rede do http.ofs: parse_url, IPv6, redirect, chunked e header_get (Onda 3)
+attach {http}
+
+core main() {
+    forge u1 = http.parse_url("https://example.org/a/b?x=1");
+    echo(u1.scheme + "|" + u1.host + "|" + ofs_stone_to_obsidian(u1.port) + "|" + u1.path);
+
+    forge u2 = http.parse_url("http://[::1]:8080/v1");
+    echo(u2.scheme + "|" + u2.host + "|" + ofs_stone_to_obsidian(u2.port) + "|" + u2.path);
+
+    echo(http.resolve_redirect("http://exemplo.org:8080/dir/pag", "/novo?k=1"));
+    echo(http.resolve_redirect("https://exemplo.org/dir/sub/pag", "outro"));
+
+    forge raw_h = "HTTP/1.1 302 Found\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\nLocation: /ok";
+    echo(http.header_get(raw_h, "transfer-encoding"));
+    echo(http.header_get(raw_h, "Location"));
+
+    forge dec = http.decode_chunked("4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n");
+    echo(dec);
+}

@@ -1,0 +1,59 @@
+// A8 w2a: strata com payload, nos dois modos. Uma variante com payload e
+// guardada como caixa no nativo; o valor passa por variavel, parametro,
+// retorno, Array, campo de monolith e igualdade sem perder o payload.
+strata Forma {
+    Ponto,
+    Circulo(stone),
+    Rotulo(obsidian),
+    Peso(crystal),
+    Ativo(bool)
+}
+
+monolith Cena {
+    f: Forma
+    n: stone
+}
+
+vein tamanho(f: Forma) -> stone {
+    if (f == Ponto) { return 0; }
+    if (f == Circulo(3)) { return 3; }
+    return 9;
+}
+
+vein dobra(f: Forma) -> Forma {
+    return Circulo(7);
+}
+
+core main() {
+    forge a = Circulo(5);
+    forge b = Circulo(5);
+    forge c = Circulo(6);
+    echo(a);
+    echo(a == b);
+    echo(a == c);
+    echo(a != c);
+    forge r = Rotulo("sol");
+    echo(r);
+    echo(Ponto);
+    echo(Peso(2.5));
+    echo(Ativo(true));
+    echo(Ativo(false));
+    echo(dobra(Ponto));
+    echo(tamanho(Circulo(3)));
+    echo(tamanho(Ponto));
+    echo(tamanho(Rotulo("x")));
+    forge lista: Array<Forma> = [Circulo(1), Rotulo("oi"), Ponto];
+    echo(lista[0]);
+    echo(lista[1]);
+    echo(lista[2]);
+    forge cena: Cena;
+    cena.f = Ativo(true);
+    cena.n = 4;
+    echo(cena.f);
+    echo(cena.n);
+    forge t: stone = Circulo(12) as stone;
+    echo(t);
+    echo(Ponto as stone);
+    echo(Peso(1.5) == Peso(1.5));
+    echo(Rotulo("a") == Rotulo("b"));
+}

@@ -1,8 +1,8 @@
 // extern sem simbolo: o build nativo falha no link; o `ofs run` da o mesmo
-// erro ("undefined reference") no carregamento, antes de rodar, com rc 1.
+// erro ("undefined reference") quando a chamada e alcancada, com rc 1 (item 7:
+// antes falhava ja na carga, mesmo se a chamada nunca rodasse).
 extern vein ofs_ffi_simbolo_que_nao_existe(x: stone) -> stone
 
 core main() {
-    echo("nao chega aqui")
-    echo(ofs_ffi_simbolo_que_nao_existe(1))
+    echo(ofs_ffi_simbolo_que_nao_existe(1));
 }

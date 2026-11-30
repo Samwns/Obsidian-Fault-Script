@@ -3,7 +3,7 @@
 // com o programa rodando; o contador `passo` nunca reinicia.
 claim rift
 
-extern vein usleep(us: stone) -> stone
+extern vein usleep(us: u32) -> i32
 
 forge passo: stone = 0;
 

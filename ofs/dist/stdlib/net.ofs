@@ -1,23 +1,29 @@
 claim rift
 
-rift vein socket(domain: stone, type: stone, protocol: stone) -> stone abi c
-rift vein close(fd: stone) -> stone abi c
-rift vein htons(port: stone) -> stone abi c
-rift vein inet_addr(ip: obsidian) -> stone abi c
-rift vein connect(fd: stone, addr: *stone, addrlen: stone) -> stone abi c
-rift vein bind(fd: stone, addr: *stone, addrlen: stone) -> stone abi c
-rift vein listen(fd: stone, backlog: stone) -> stone abi c
-rift vein accept(fd: stone, addr: *stone, addrlen: *stone) -> stone abi c
-rift vein send(fd: stone, buf: obsidian, len: stone, flags: stone) -> stone abi c
-rift vein recv(fd: stone, buf: obsidian, len: stone, flags: stone) -> stone abi c
-rift vein getaddrinfo(node: obsidian, service: obsidian, hints: *stone, res: *stone) -> stone abi c
-rift vein freeaddrinfo(res: *stone) -> void abi c
-rift vein setsockopt(fd: stone, level: stone, name: stone, val: *stone, len: stone) -> stone abi c
-extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
+// net (Linux, Android e macOS): as funcoes de socket vem dos cabecalhos do
+// sistema pelo xenolith, com os tipos do C (int -> i32). O namespace e as
+// assinaturas da API continuam em `stone`: a conversao fica so nos usos.
+// Fica a mao, com motivo: `htons` (inline no bionic, e o mapeador nao le
+// funcoes inline) vira `port_be` em OFS, e os campos de struct (ai_addr,
+// sockaddr_in) sao montados por deslocamento, como antes.
+// Alvo freestanding (-none): ver net_none.ofs.
+attach {xenolith:sys/socket.h}
+attach {xenolith:netinet/in.h}
+attach {xenolith:arpa/inet.h}
+attach {xenolith:netdb.h}
+attach {xenolith:unistd.h}
+attach {xenolith:string.h}
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
 
 namespace net {
+    // Ordem de bytes de rede (big-endian) de uma porta, em OFS puro: vale em
+    // todo alvo, inclusive o interpretador. htons do C nao entra (inline no bionic).
+    vein port_be(port: stone) -> stone {
+        forge p = port & 65535;
+        return ((p & 255) << 8) | (p >> 8);
+    }
+
     // true se `host` ja e um IPv4 literal (so digitos e pontos).
     vein is_ipv4(host: obsidian) -> bool {
         forge n = ofs_str_len(host);
@@ -92,25 +98,26 @@ namespace net {
         fracture {
             *tv = secs;
         }
-        setsockopt(fd, 1, 20, tv, 16);
-        setsockopt(fd, 1, 21, tv, 16);
+        setsockopt(fd as i32, 1, 20, tv, 16);
+        setsockopt(fd as i32, 1, 21, tv, 16);
     }
 
     vein tcp_connect(ip: obsidian, port: stone) -> stone {
         fracture {
-            forge s = socket(2, 1, 0);
+            forge s = socket(2, 1, 0) as stone;
             if (s < 0) {
                 return -1;
             }
             set_timeout(s, timeout_s);
             forge addr: *stone = ofs_alloc(16);
-            forge port_net = htons(port);
-            forge ip_net = inet_addr(ip);
+            forge port_net = port_be(port);
+            // inet_addr devolve in_addr_t (u32) como i32: mascara antes de subir para 64 bits.
+            forge ip_net = (inet_addr(ip) as stone) & 4294967295;
             forge w0 = 2 + (port_net * 65536) + (ip_net * 4294967296);
             *addr = w0;
-            forge res = connect(s, addr, 16);
+            forge res = connect(s as i32, addr as *stone, 16) as stone;
             if (res != 0) {
-                close(s);
+                close(s as i32);
                 return -1;
             }
             return s;
@@ -119,12 +126,70 @@ namespace net {
 
     vein tcp_send(fd: stone, data: obsidian) -> stone {
         forge len = ofs_str_len(data);
-        return send(fd, data, len, 0);
+        return send(fd as i32, data, len, 0);
+    }
+
+    vein tcp_send_bytes(fd: stone, buf: *stone, len: stone) -> stone {
+        if (buf == null || len <= 0) { return 0; }
+        fracture {
+            return send(fd as i32, (buf as stone) as obsidian, len, 0);
+        }
+    }
+
+    // Conecta por nome ou IP (IPv4 e IPv6 via getaddrinfo AF_UNSPEC).
+    // Devolve o fd do socket, ou -1 se falhar.
+    vein tcp_connect_host(host: obsidian, port: stone) -> stone {
+        fracture {
+            forge hints: *stone = ofs_alloc(48);
+            memset(hints, 0, 48);
+            // ai_family = 0 (AF_UNSPEC), ai_socktype = 1 (SOCK_STREAM)
+            *(fault_step(hints as *i32, 2)) = 1 as i32;
+            forge res: *stone = ofs_alloc(8);
+            *res = 0;
+            forge rc = getaddrinfo(host, ofs_stone_to_obsidian(port), hints, res);
+            ofs_free(hints);
+            if (rc != 0) {
+                ofs_free(res);
+                return -1;
+            }
+            forge head = *res;
+            ofs_free(res);
+            if (head == 0) { return -1; }
+
+            forge cur = head;
+            forge chosen = -1;
+            while (cur != 0) {
+                forge ai_i32: *i32 = cur as *i32;
+                forge ai_u32: *u32 = cur as *u32;
+                forge ai_ptr: *stone = cur as *stone;
+                forge fam = (*(fault_step(ai_i32, 1))) as stone;
+                forge stype = (*(fault_step(ai_i32, 2))) as stone;
+                forge proto = (*(fault_step(ai_i32, 3))) as stone;
+                forge alen = (*(fault_step(ai_u32, 4))) as stone;
+                forge sa = *(fault_step(ai_ptr, 3));
+                if (sa == 0) { sa = *(fault_step(ai_ptr, 4)); }
+                if (sa != 0 && alen > 0) {
+                    forge s = socket(fam as i32, stype as i32, proto as i32) as stone;
+                    if (s >= 0) {
+                        set_timeout(s, timeout_s);
+                        if (connect(s as i32, sa as *stone, alen as i32) == 0) {
+                            chosen = s;
+                            break;
+                        }
+                        close(s as i32);
+                    }
+                }
+                cur = *(fault_step(ai_ptr, 5));
+            }
+            freeaddrinfo(head as *stone);
+            return chosen;
+        }
     }
 
     vein tcp_recv(fd: stone, max_len: stone) -> obsidian {
-        forge buf: obsidian = ofs_alloc(max_len + 1);
-        forge n = recv(fd, buf, max_len, 0);
+        forge buf: obsidian = null;
+        fracture { buf = ofs_alloc(max_len + 1) as obsidian; }
+        forge n = recv(fd as i32, buf, max_len, 0);
         if (n <= 0) {
             return "";
         }
@@ -151,7 +216,7 @@ namespace net {
                     buf = nb;
                     cap = ncap;
                 }
-                forge n = recv(fd, (((buf as stone) + len) as obsidian), cap - len, 0);
+                forge n = recv(fd as i32, (((buf as stone) + len) as obsidian), cap - len, 0);
                 if (n <= 0) { break; }
                 len = len + n;
             }
@@ -161,27 +226,27 @@ namespace net {
     }
 
     vein tcp_close(fd: stone) -> void {
-        close(fd);
+        close(fd as i32);
     }
 
     vein tcp_listen(port: stone, backlog: stone) -> stone {
         fracture {
-            forge s = socket(2, 1, 0);
+            forge s = socket(2, 1, 0) as stone;
             if (s < 0) {
                 return -1;
             }
             forge addr: *stone = ofs_alloc(16);
-            forge port_net = htons(port);
+            forge port_net = port_be(port);
             forge w0 = 2 + (port_net * 65536);
             *addr = w0;
-            forge b_res = bind(s, addr, 16);
+            forge b_res = bind(s as i32, addr as *stone, 16);
             if (b_res != 0) {
-                close(s);
+                close(s as i32);
                 return -1;
             }
-            forge l_res = listen(s, backlog);
+            forge l_res = listen(s as i32, backlog as i32);
             if (l_res != 0) {
-                close(s);
+                close(s as i32);
                 return -1;
             }
             return s;
@@ -193,7 +258,7 @@ namespace net {
             forge client_addr: *stone = ofs_alloc(16);
             forge len_ptr: *stone = ofs_alloc(8);
             *len_ptr = 16;
-            return accept(server_fd, client_addr, len_ptr);
+            return accept(server_fd as i32, client_addr, len_ptr as *u32) as stone;
         }
     }
 }

@@ -1,0 +1,41 @@
+// Otimizacao (secao 5): a alocacao de `[...]` e a liberacao de arrays saem
+// inline no nativo (malloc/free direto, sem o runtime). Cobre: literal em laco
+// (cresce por push), `[]` vazio, array que cresce bastante, e arrays dentro de
+// `bedrock` (o bloco vem da arena, nao do malloc).
+core main() {
+    forge total = 0;
+    forge i = 0;
+    while (i < 1000) {
+        forge a: Array<stone> = [i, i + 1];
+        ofs_array_push(a, i * 2);
+        ofs_array_push(a, 3);
+        ofs_array_push(a, 4);
+        ofs_array_push(a, 5);
+        total = total + a[0] + a[4] + ofs_array_len(a);
+        i++;
+    }
+    echo(total);
+    forge e: Array<stone> = [];
+    echo(ofs_array_len(e));
+    ofs_array_push(e, 7);
+    echo(e[0]);
+    forge big: Array<stone> = [];
+    forge k = 0;
+    while (k < 300) {
+        ofs_array_push(big, k);
+        k++;
+    }
+    echo(big[299]);
+    echo(ofs_array_len(big));
+    forge z = 0;
+    forge r = 0;
+    while (r < 50) {
+        bedrock {
+            forge b: Array<stone> = [r, 2];
+            ofs_array_push(b, 9);
+            z = z + b[0] + b[2];
+        }
+        r++;
+    }
+    echo(z);
+}

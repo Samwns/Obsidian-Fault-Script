@@ -1,0 +1,77 @@
+// Teste da fase G5 (glTF): a textura base (PNG em arquivo externo, em data: e no
+// bufferView do .glb) e o desenho do quadrado texturizado, headless (sem tela).
+// Sem EGL/GLES imprime SKIP e sai com 0. Compara com gltf_textura.gles.expected.
+
+claim rift, abyss
+
+attach {gpu}
+attach {gpu3d}
+attach {vecmath}
+attach {gltf}
+
+namespace teste_textura {
+    vein hash_canvas(cv: Canvas) -> stone {
+        forge h: stone = 7;
+        forge y = 0;
+        while (y < cv.height) {
+            forge x = 0;
+            while (x < cv.width) {
+                h = (h * 31 + canvas.get_pixel(cv, x, y)) % 1000000007;
+                x = x + 1;
+            }
+            y = y + 1;
+        }
+        return h;
+    }
+
+    vein sim(b: bool) -> obsidian {
+        if (b) { return "1"; }
+        return "0";
+    }
+
+    // um quadro com a malha e a textura dadas; devolve o checksum da imagem
+    vein quadro(g: Gpu, malha: stone, tex: stone) -> stone {
+        gpu.frame_begin(g);
+        gpu3d.begin(g);
+        gpu3d.clear(g, 2105392);
+        gpu3d.camera(g, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 0.9, 0.1, 100.0);
+        gpu3d.draw_mesh(g, malha, vecmath.mat4_identity(), tex);
+        gpu3d.end(g);
+        gpu.frame_end(g);
+        return hash_canvas(gpu.read_pixels(g));
+    }
+}
+
+core main() {
+    forge g = gpu.open_headless(128, 96);
+    if (!gpu.ok(g) || gpu.backend(g) != "gles" && gpu.backend(g) != "vulkan") {
+        echo("SKIP: " + gpu.crack());
+        return;
+    }
+    gpu3d.light(0.0, 0.0, 1.0, 0.6, 0.4);
+    forge malha = gltf.mesh("gltf/quad.glb");
+    if (malha < 0) {
+        echo("FAIL malha: " + gltf.last_error());
+        return;
+    }
+    forge t_glb = gltf.texture(g, "gltf/quad.glb");
+    forge t_emb = gltf.texture(g, "gltf/quad_embutido.gltf");
+    forge t_ext = gltf.texture(g, "gltf/quad_externo.gltf");
+    echo("textura_glb_ok=" + teste_textura.sim(t_glb >= 1));
+    echo("textura_embutida_ok=" + teste_textura.sim(t_emb >= 1));
+    echo("textura_externa_ok=" + teste_textura.sim(t_ext >= 1));
+    if (t_glb < 1) {
+        echo("FAIL textura: " + gltf.last_error());
+        gpu.close(g);
+        return;
+    }
+    forge c_glb = teste_textura.quadro(g, malha, t_glb);
+    forge c_emb = teste_textura.quadro(g, malha, t_emb);
+    forge c_ext = teste_textura.quadro(g, malha, t_ext);
+    forge c_branca = teste_textura.quadro(g, malha, 0);
+    echo("quadro_glb_checksum=" + ofs_stone_to_obsidian(c_glb));
+    echo("textura_glb_igual_embutida=" + teste_textura.sim(c_glb == c_emb));
+    echo("textura_glb_igual_externa=" + teste_textura.sim(c_glb == c_ext));
+    echo("textura_muda_a_imagem=" + teste_textura.sim(c_glb != c_branca));
+    gpu.close(g);
+}

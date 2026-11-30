@@ -1,0 +1,113 @@
+// random (stdlib): xoshiro256** com semente splitmix64. Com `seed(n)` a sequencia
+// e fixa (igual no nativo e no ofs run, conferida contra uma referencia em C);
+// a parte secure_* so mostra propriedades (tamanho, formato, nao repetir).
+attach {random}
+
+core main() {
+    // sem seed: a semente vem do relogio e do pid, o numero cai no intervalo
+    echo(random.int(3, 3) == 3);
+
+    // u64 cru com semente fixa
+    random.seed(42);
+    forge i = 0;
+    while (i < 5) {
+        echo(random.next_u64());
+        i++;
+    }
+    random.seed(42);
+    forge primeiro = random.next_u64();
+    random.seed(42);
+    echo(random.next_u64() == primeiro);
+
+    // int(1, 6): dados; int(-5, 5): faixa com negativos
+    random.seed(7);
+    i = 0;
+    while (i < 12) {
+        echo(random.int(1, 6));
+        i++;
+    }
+    random.seed(8);
+    i = 0;
+    while (i < 6) {
+        echo(random.int(-5, 5));
+        i++;
+    }
+
+    // distribuicao de int(0, 9) em 1000 sorteios (rejeicao, sem vies)
+    random.seed(12);
+    forge cnt: Array<stone> = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    i = 0;
+    while (i < 1000) {
+        forge v = random.int(0, 9);
+        cnt[v] = cnt[v] + 1;
+        i++;
+    }
+    forge linha = "";
+    i = 0;
+    while (i < 10) {
+        linha = linha + ofs_stone_to_obsidian(cnt[i]);
+        if (i < 9) { linha = linha + " "; }
+        i++;
+    }
+    echo(linha);
+
+    // float() em [0, 1): imprime truncado (x * 1e6) para comparar com a referencia
+    random.seed(9);
+    i = 0;
+    while (i < 5) {
+        echo((random.float() * 1000000.0) as stone);
+        i++;
+    }
+
+    // chance(0.3) em 1000 sorteios
+    random.seed(11);
+    forge acertos = 0;
+    i = 0;
+    while (i < 1000) {
+        if (random.chance(0.3)) { acertos++; }
+        i++;
+    }
+    echo(acertos);
+
+    // shuffle (Fisher-Yates) de 1..10
+    random.seed(3);
+    forge baralho: Array<stone> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    random.shuffle(baralho);
+    forge texto = "";
+    i = 0;
+    while (i < ofs_array_len(baralho)) {
+        texto = texto + ofs_stone_to_obsidian(baralho[i]) + " ";
+        i++;
+    }
+    echo(texto);
+
+    // choice: um elemento; array vazio devolve 0
+    random.seed(5);
+    forge opcoes: Array<stone> = [10, 20, 30, 40, 50];
+    i = 0;
+    while (i < 5) {
+        echo(random.choice(opcoes));
+        i++;
+    }
+    forge vazio: Array<stone> = [];
+    echo(random.choice(vazio));
+
+    // entropia do sistema: tamanho, formato hexadecimal e nao repetir
+    forge hex = random.secure_bytes(16);
+    echo(ofs_str_len(hex));
+    forge hex_ok = true;
+    i = 0;
+    while (i < ofs_str_len(hex)) {
+        forge c = ofs_str_char_at(hex, i);
+        if (!((c >= 48 && c <= 57) || (c >= 97 && c <= 102))) { hex_ok = false; }
+        i++;
+    }
+    echo(hex_ok);
+    echo(ofs_str_len(random.secure_bytes(0)));
+    echo(random.secure_u64() != random.secure_u64());
+    fracture {
+        forge buf: *stone = ofs_alloc(32);
+        echo(random.secure_fill(buf, 32));
+        ofs_free(buf);
+    }
+}

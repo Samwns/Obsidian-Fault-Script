@@ -1,7 +1,7 @@
 // `;` depois de `}` na mesma linha e separador vazio
 core main() {
-    forge q = 0
-    forge o = 0
-    while (q < 3) { o = o + 1; if (o > 0) { o = o + 4 }; q++ }
+    forge q = 0;
+    forge o = 0;
+    while (q < 3) { o = o + 1; if (o > 0) { o = o + 4; }; q++; }
     echo(o);
 }

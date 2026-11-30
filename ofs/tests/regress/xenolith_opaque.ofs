@@ -1,0 +1,8 @@
+// ponteiro para typedef opaco num cabecalho local (attach relativo): o fclose do
+// cabecalho entra como extern (*stone), e a chamada funciona nos dois modos
+attach {xenolith:stdio.h}
+attach {xenolith:./xenolith_opaque.h}
+core main() {
+    forge f = fopen("/dev/null", "r");
+    echo(fclose(f));
+}

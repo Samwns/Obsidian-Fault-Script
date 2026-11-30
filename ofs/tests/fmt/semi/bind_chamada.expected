@@ -1,0 +1,10 @@
+// bind(...) e plume(...) como chamada no meio de uma expressao: nao quebram a sentenca
+core main() {
+    forge b = bind(3, 4, 16);
+    forge t = plume(geode() { echo(1); });
+    echo(b);
+}
+
+vein global(bind: stone) -> bool {
+    return bind == 1 || bind == 2;
+}

@@ -1,0 +1,29 @@
+// Teste da fase G4 (gpu_vulkan) com janela X11: abre a janela, apresenta alguns
+// quadros pelo swapchain e fecha. Precisa de DISPLAY; sem ele (ou sem Vulkan,
+// ou sem dispositivo) imprime SKIP e sai com 0. So verifica que o caminho roda
+// sem erro; o conteudo da tela nao e comparado.
+
+claim rift, abyss
+
+attach {gpu_vulkan}
+
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein write(fd: stone, buf: obsidian, n: stone) -> stone
+
+core main() {
+    if (!gpu_vulkan.open_window("ofs vulkan", 320, 240)) {
+        echo("SKIP: " + gpu_vulkan.crack());
+        return;
+    }
+    echo("janela=ok");
+    forge f = 0;
+    while (f < 30) {
+        if (!gpu_vulkan.begin()) { break; }
+        gpu_vulkan.clear(2105392);
+        gpu_vulkan.triangle(20.0, 20.0, 200.0, 40.0, 40.0, 180.0, 16711680);
+        gpu_vulkan.end();
+        f = f + 1;
+    }
+    echo("quadros=" + ofs_stone_to_obsidian(f));
+    gpu_vulkan.close();
+}

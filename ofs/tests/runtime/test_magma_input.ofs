@@ -1,5 +1,5 @@
 attach {F:../../stdlib/io.ofs}
 
 core main() {
-    echo(prompt("input>"))
+    echo(prompt("input>"));
 }

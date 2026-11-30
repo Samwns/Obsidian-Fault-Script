@@ -1,0 +1,208 @@
+// xenolith_macho: le um Mach-O 64 bits (objeto, dylib ou universal/fat), ou um dyld shared cache,
+// e lista os exports ou os numeros das syscalls dos stubs (roadmap secao 6, L0 macOS). A biblioteca e
+// ofs/stdlib/xenolith_macho.ofs (OFS puro); aqui so ha a leitura dos arquivos.
+//
+// Uso (variaveis de ambiente, como as outras ferramentas de ofs/tools):
+//   XMO_ARQ     caminho de um Mach-O avulso (objeto, dylib ou universal)
+//   XMO_DSC     caminho do arquivo principal do dyld shared cache (ex. dyld_shared_cache_arm64e);
+//               os sub-caches (.01, .02, ...) sao abertos ao lado dele. Tem prioridade sobre XMO_ARQ.
+//   XMO_IMAGEM  nome da imagem dentro da cache (padrao libsystem_kernel.dylib; casa o fim do caminho)
+//   XMO_ARCH    arm64 ou x86_64: a fatia do universal (vazio = a primeira; em arquivo thin, ignorado)
+//   XMO_MODO    exports (padrao) ou stubs
+// Saida:
+//   exports: "E <endereco> <nome>" por simbolo exportado (trie do dylib, ou os definidos do objeto)
+//   stubs:   "S <nome> <numero|-1>" por simbolo exportado (-1 = sem stub reconhecido)
+// Em modo dyld cache, o endereco e virtual (mach header da imagem + valor do trie).
+//
+// Pelo compilador instalado (ofs/dist/ofscc), como as outras ferramentas:
+//   OFSCC_MODE=run OFSCC_INPUT=ofs/tools/xenolith_macho.ofs XMO_ARQ=... ofs/dist/ofscc
+// Documentacao: docs/TOOLS.md.
+
+claim rift
+
+attach {F:../stdlib/xenolith_macho.ofs}
+attach {xenolith:sys/mman.h}
+
+extern vein fopen(path: obsidian, mode: obsidian) -> *stone
+extern vein fclose(file: *stone) -> i32
+extern vein fread(buffer: *stone, size: stone, count: stone, file: *stone) -> stone
+extern vein fseek(file: *stone, offset: stone, origin: i32) -> i32
+extern vein ftell(file: *stone) -> stone
+extern vein fileno(file: *stone) -> i32
+extern vein calloc(count: stone, size: stone) -> *stone
+extern vein getenv(name: obsidian) -> obsidian
+
+vein xm_env(nome: obsidian, padrao: obsidian) -> obsidian {
+    forge v = getenv(nome);
+    if (ofs_str_len(v) == 0) { return padrao; }
+    return v;
+}
+
+// Le o arquivo inteiro para um buffer (bytes crus). 0 se nao abre.
+vein xm_le(path: obsidian) -> stone {
+    forge f = fopen(path, "rb");
+    if (f == null) { return 0; }
+    fseek(f, 0, 2);
+    forge n = ftell(f);
+    fseek(f, 0, 0);
+    forge raw = calloc(n + 1, 1);
+    fread(raw, 1, n, f);
+    fclose(f);
+    fracture { return raw as stone; }
+    return 0;
+}
+
+// Tamanho do ultimo arquivo mapeado por xm_mapeia (o dyld shared cache tem GBs: nao se le inteiro).
+forge __xm_tam: stone = 0;
+
+// Mapeia o arquivo inteiro so de leitura (mmap, sem copiar). 0 se nao abre.
+vein xm_mapeia(path: obsidian) -> stone {
+    forge f = fopen(path, "rb");
+    if (f == null) { return 0; }
+    fseek(f, 0, 2);
+    forge n = ftell(f);
+    fseek(f, 0, 0);
+    forge p = mmap(null, n, 1, 2, fileno(f), 0);
+    fclose(f);
+    __xm_tam = n;
+    fracture {
+        if ((p as stone) == -1) { return 0; }
+        return p as stone;
+    }
+    return 0;
+}
+
+// posicao do primeiro espaco de um texto "addr nome", ou -1
+vein xm_espaco(s: obsidian) -> stone {
+    forge i = 0;
+    while (i < ofs_str_len(s)) {
+        if (ofs_str_char_at(s, i) == 32) { return i; }
+        i++;
+    }
+    return -1;
+}
+
+// Lista de exportacoes: trie do dylib, ou os simbolos definidos (objeto sem trie).
+vein xm_lista(img: stone) -> Array<obsidian> {
+    forge lista: Array<obsidian> = [];
+    xmo_exportacoes(img, lista);
+    if (ofs_array_len(lista) == 0) { xmo_simbolos_def(img, lista); }
+    return lista;
+}
+
+// Sufixo do sub-cache i (0-based): ".01", ".02", ... (v1), ou o fileSuffix da entrada v2.
+vein xm_sufixo(main: stone, i: stone, v2: bool) -> obsidian {
+    if (v2) {
+        fracture { return ((main + xmo_u32(main + 392) + i * 56 + 24) as obsidian); }
+    }
+    forge d = ofs_stone_to_obsidian(i + 1);
+    if (ofs_str_len(d) < 2) { d = "0" + d; }
+    return "." + d;
+}
+
+// Modo dyld shared cache: abre o principal e os sub-caches, acha a imagem e lista exports ou stubs.
+vein xm_dsc(caminho: obsidian, alvo: obsidian, modo: obsidian) -> void {
+    forge mestre = xm_mapeia(caminho);
+    if (mestre == 0) {
+        echo("xenolith_macho: nao consegui abrir a cache " + caminho);
+        return;
+    }
+    forge tam_mestre = __xm_tam;
+    if (!dsc_eh_cache(mestre)) {
+        echo("xenolith_macho: " + caminho + " nao e um dyld shared cache (magic dyld_v1)");
+        return;
+    }
+    forge arquivos: Array<stone> = [];
+    ofs_array_push(arquivos, mestre);
+    forge n_sub = xmo_u32(mestre + 396);
+    forge v2 = dsc_sub_v2(mestre, tam_mestre);
+    forge i = 0;
+    while (i < n_sub) {
+        forge caminho_sub = caminho + xm_sufixo(mestre, i, v2);
+        forge sub = xm_mapeia(caminho_sub);
+        if (sub == 0) {
+            echo("xenolith_macho: nao consegui abrir o sub-cache " + caminho_sub);
+            return;
+        }
+        ofs_array_push(arquivos, sub);
+        i++;
+    }
+    forge vm = dsc_imagem_vm(mestre, alvo);
+    if (vm == 0) {
+        echo("xenolith_macho: imagem " + alvo + " nao esta na cache");
+        return;
+    }
+    forge img = dsc_ponteiro(arquivos, vm);
+    if (img == 0 || xmo_u32(img) != XMO_MAGIC64) {
+        echo("xenolith_macho: a imagem " + alvo + " nao esta mapeada (mapping ausente)");
+        return;
+    }
+    forge trie = dsc_trie(arquivos, img);
+    if (trie == 0) {
+        echo("xenolith_macho: " + alvo + " sem export trie legivel");
+        return;
+    }
+    forge lista: Array<obsidian> = [];
+    xmo_trie(img, trie, 0, "", lista);
+    forge k = 0;
+    while (k < ofs_array_len(lista)) {
+        forge linha: obsidian = ofs_array_get(lista, k);
+        forge e = xm_espaco(linha);
+        if (e > 0) {
+            forge addr_txt = ofs_str_substr(linha, 0, e);
+            forge nome = ofs_str_substr(linha, e + 1, ofs_str_len(linha) - e - 1);
+            forge abs = vm + ofs_obsidian_to_stone(addr_txt);
+            if (modo == "stubs") {
+                forge num = xmo_stub_em(xmo_cpu(img), dsc_ponteiro(arquivos, abs));
+                echo("S " + nome + " " + ofs_stone_to_obsidian(num));
+            } else {
+                echo("E " + ofs_stone_to_obsidian(abs) + " " + nome);
+            }
+        }
+        k++;
+    }
+}
+
+core main() {
+    forge dsc = xm_env("XMO_DSC", "");
+    if (ofs_str_len(dsc) > 0) {
+        xm_dsc(dsc, xm_env("XMO_IMAGEM", "libsystem_kernel.dylib"), xm_env("XMO_MODO", "exports"));
+        return;
+    }
+    forge arq = xm_env("XMO_ARQ", "");
+    if (ofs_str_len(arq) == 0) {
+        echo("xenolith_macho: defina XMO_ARQ (Mach-O) ou XMO_DSC (dyld shared cache)");
+        return;
+    }
+    forge buf = xm_le(arq);
+    if (buf == 0) {
+        echo("xenolith_macho: nao consegui abrir " + arq);
+        return;
+    }
+    forge fatia = xmo_fatia(buf, xm_env("XMO_ARCH", ""));
+    if (fatia < 0) {
+        echo("xenolith_macho: " + arq + " nao e Mach-O 64 bits (ou a arquitetura pedida nao esta no universal)");
+        return;
+    }
+    forge img = buf + fatia;
+    forge modo = xm_env("XMO_MODO", "exports");
+    forge lista = xm_lista(img);
+    forge i = 0;
+    while (i < ofs_array_len(lista)) {
+        forge linha: obsidian = ofs_array_get(lista, i);
+        forge e = xm_espaco(linha);
+        if (e > 0) {
+            forge addr_txt = ofs_str_substr(linha, 0, e);
+            forge nome = ofs_str_substr(linha, e + 1, ofs_str_len(linha) - e - 1);
+            if (modo == "stubs") {
+                forge f = xmo_vm_para_off(img, ofs_obsidian_to_stone(addr_txt));
+                forge num = -1;
+                if (f >= 0) { num = xmo_numero_stub(img, f); }
+                echo("S " + nome + " " + ofs_stone_to_obsidian(num));
+            } else {
+                echo("E " + addr_txt + " " + nome);
+            }
+        }
+        i++;
+    }
+}

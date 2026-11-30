@@ -1,13 +1,14 @@
-// throw de outra vein, chamada de dentro de um tremor: o tremor vale no texto
-// da propria vein (como no nativo), entao o erro encerra o programa com 1
+// throw de uma vein que atravessa duas veias sem nenhum tremor: o erro sobe ate
+// o main, nao e tratado, imprime a mensagem e encerra com 1 (nos dois modos)
 vein falha() -> void {
     throw "erro de fora";
 }
+vein meio() -> void {
+    falha();
+    echo("nao chega aqui");
+}
 core main() {
-    tremor {
-        falha();
-    } catch (e) {
-        echo("nao chega aqui");
-    }
+    echo("antes");
+    meio();
     echo("nao chega aqui");
 }

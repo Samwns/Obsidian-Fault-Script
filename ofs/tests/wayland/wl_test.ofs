@@ -1,0 +1,58 @@
+// Teste do wlwin: abre uma janela, apresenta um padrao conhecido por ~60 quadros
+// e imprime contadores + soma de verificacao do canvas (igual nos dois modos).
+attach {F:../../stdlib/wlwin.ofs}
+
+// padrao deterministico: fundo, uma barra que anda e um quadrado fixo
+vein pattern(cv: Canvas, n: stone) -> void {
+    canvas.clear(cv, 0x101820);
+    canvas.fill_rect(cv, 0, 0, 320, 8, 0x3366FF);
+    canvas.fill_rect(cv, (n * 5) % 300, 40, 20, 20, 0x00FFAA);
+    canvas.fill_rect(cv, 200, 120, 60, 40, 0xFFCC00);
+}
+
+vein checksum(cv: Canvas) -> stone {
+    forge sum = 0;
+    forge y = 0;
+    while (y < cv.height) {
+        forge x = 0;
+        while (x < cv.width) {
+            sum = (sum * 31 + canvas.get_pixel(cv, x, y)) % 1000000007;
+            x++;
+        }
+        y++;
+    }
+    return sum;
+}
+
+core main() {
+    if (!wlwin.open("OFS Wayland test", 320, 200)) {
+        echo("wl_test: sem Wayland, pulando");
+        return;
+    }
+    forge cv = canvas.create(320, 200);
+    forge n = 0;
+    forge closed = false;
+    while (n < 60 && wlwin.is_open()) {
+        forge ev = wlwin.poll();
+        while (ev != 0) {
+            if (ev == wlwin.EV_CLOSE) { closed = true; }
+            ev = wlwin.poll();
+        }
+        pattern(cv, n);
+        wlwin.present(cv);
+        wlwin.sleep_ms(16);
+        n++;
+    }
+    echo("configured=" + wlwin.configured());
+    echo("display_ptr=" + (wlwin.wl_display_ptr() != 0));
+    echo("egl_window=" + (wlwin.egl_window(320, 200) != 0));
+    echo("size=" + wlwin.width() + "x" + wlwin.height());
+    echo("frames_run=" + n);
+    echo("closed_by_user=" + closed);
+    echo("server_decorations=" + wlwin.server_decorations());
+    echo("checksum=" + checksum(cv));
+    wlwin.close();
+    forge res = "falhou";
+    if (wlwin.presented() > 0 && n == 60) { res = "ok"; }
+    echo("result=" + res);
+}

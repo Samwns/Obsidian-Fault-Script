@@ -23,14 +23,12 @@ claim rift
 
 attach {F:android.ofs}
 
+// fopen, fclose, fread, fseek e ftell vem do stdio.h do NDK (xenolith).
+attach {xenolith:stdio.h}
+// memcpy pelo string.h do xenolith
+attach {xenolith:string.h}
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
-extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
-extern vein fopen(path: obsidian, mode: obsidian) -> *stone
-extern vein fclose(f: *stone) -> stone
-extern vein fread(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
-extern vein fseek(f: *stone, offset: stone, whence: stone) -> stone
-extern vein ftell(f: *stone) -> stone
 extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
 extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
 extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
@@ -189,7 +187,8 @@ namespace ahttp {
             fracture {
                 *p = z;
             }
-            forge out = _android_strdup(buf);
+            forge out: obsidian = null;
+            fracture { out = _android_strdup(buf as obsidian); }
             ofs_free(buf);
             return out;
         }

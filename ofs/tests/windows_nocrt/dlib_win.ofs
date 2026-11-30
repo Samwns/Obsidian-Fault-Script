@@ -1,0 +1,16 @@
+// Bibliotecas e sistema no Windows sem C runtime (L6, item 4): dlopen/dlsym sobre LoadLibraryA e
+// GetProcAddress (kernel32, DLL do sistema) e system() por CreateProcessW (cmd /d /s /c).
+extern vein dlopen(path: obsidian, flags: stone) -> stone
+extern vein dlsym(handle: stone, name: obsidian) -> stone
+extern vein system(cmd: obsidian) -> i32
+
+core main() {
+    forge h = dlopen("kernel32.dll", 1);
+    echo("dlopen kernel32 ", h != 0);
+    echo("dlsym Sleep ", dlsym(h, "Sleep") != 0);
+    echo("dlsym inexistente ", dlsym(h, "NaoExiste_xyz") == 0);
+    echo("dlsym do exe ", dlsym(0, "ExitProcess") != 0);
+    echo("dlopen ausente ", dlopen("nao_existe_xyz.dll", 1) == 0);
+    echo("system ", system("exit 3"));
+    echo("system ok ", system("exit 0"));
+}

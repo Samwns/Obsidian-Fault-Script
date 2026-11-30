@@ -1,0 +1,19 @@
+// Teste do renderizador OLL sem janela (fase G2c): monta a barra de menu, a
+// barra de atividades, a pagina de boas-vindas e a barra de status num canvas
+// 412x868 e imprime a soma de verificacao dos pixels. Native e interpretador
+// devem imprimir a mesma linha (ver ofs/tests/oll/run.sh).
+claim rift
+
+attach {F:oll_x11.ofs}
+
+extern vein ofs_stone_to_obsidian(val: stone) -> obsidian
+
+core main() {
+    forge t: OllX11Theme = oll_x11.theme_dark_modern();
+    oll_x11.offscreen_begin(412, 868);
+    oll_x11.render_menu_bar(null, 0, null, -1, t, 412);
+    oll_x11.render_activity_bar(null, 0, null, 0, -1, t, 868);
+    oll_x11.render_welcome_page(null, 0, null, t, -1, 412, 868, 420);
+    oll_x11.render_status_bar(null, 0, null, t, 3, 5, 0, "main.ofs", 0, 412, 868, "main");
+    echo("oll_offscreen checksum=" + ofs_stone_to_obsidian(oll_x11.offscreen_checksum()));
+}

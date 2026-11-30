@@ -1,0 +1,9 @@
+// F3: ponteiro tipado guardado em outro tipo de ponteiro sem `as` (erro no modo estrito)
+core main() {
+    fracture {
+        forge n: stone = 16;
+        forge a: *u8 = n as *u8;
+        forge b: *stone = a;
+        echo("nao chega aqui");
+    }
+}

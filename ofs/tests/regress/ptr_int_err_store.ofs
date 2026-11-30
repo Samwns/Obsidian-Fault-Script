@@ -1,0 +1,8 @@
+// F3 (a): inteiro guardado em `*T` sem `as` (erro no modo estrito)
+core main() {
+    fracture {
+        forge n: stone = 16;
+        forge a: *u8 = n;
+        echo("nao chega aqui");
+    }
+}

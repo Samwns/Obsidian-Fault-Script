@@ -1,0 +1,25 @@
+fecha fundo 1
+meio ok 10
+fecha meio
+topo ok 10
+1
+fecha fundo 5
+meio pegou fundo:5
+fecha meio
+topo pegou meio->fundo:5
+1
+fecha fundo 2
+laco ok 20
+fecha fundo 3
+laco fundo:3
+fecha fundo 4
+laco fundo:4
+fecha fundo 9
+meio pegou fundo:9
+fecha meio
+sismo meio->fundo:9
+fecha fundo 6
+vein_val fundo:6
+geode gd:107
+fecha fundo 8
+fim

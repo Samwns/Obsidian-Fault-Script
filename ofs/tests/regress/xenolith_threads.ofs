@@ -1,0 +1,95 @@
+//! claim rift
+// xenolith nativo (X2): plumes alocando em paralelo com xen_alloc/xen_free.
+// Cada thread tem a sua lista livre (thread_local); um bloco criado numa
+// thread e liberado noutra entra na lista da que libera. Nada se mistura:
+// cada thread confere o padrao dos proprios blocos.
+attach {xenolith}
+
+vein put8(p: *stone, i: stone, v: stone) -> void {
+    fracture {
+        forge b: *u8 = ((p as stone) + i) as *u8
+        *b = v as u8
+    }
+}
+
+vein get8(p: *stone, i: stone) -> stone {
+    fracture {
+        forge b: *u8 = ((p as stone) + i) as *u8
+        return (*b) as stone
+    }
+    return 0
+}
+
+vein n2p(n: stone) -> *stone {
+    fracture {
+        return n as *stone
+    }
+    return null
+}
+
+vein p2n(p: *stone) -> stone {
+    fracture {
+        return p as stone
+    }
+    return 0
+}
+
+vein trabalho(semente: stone) -> stone {
+    forge erros: stone = 0
+    forge k: stone = 0
+    while (k < 3000) {
+        forge tam: stone = 1 + (k * 29 + semente) % 300
+        forge p: *stone = xen_alloc(tam)
+        forge v: stone = (semente * 13 + k) % 200 + 20
+        forge i: stone = 0
+        while (i < tam) {
+            if (get8(p, i) != 0) { erros++ }
+            put8(p, i, v)
+            i++
+        }
+        i = 0
+        while (i < tam) {
+            if (get8(p, i) != v) { erros++ }
+            i++
+        }
+        xen_free(p)
+        k++
+    }
+    return erros
+}
+
+core main() {
+    forge r = [0, 0, 0, 0]
+    forge t0 = plume(geode () -> void { ofs_array_set(r, 0, trabalho(1)) })
+    forge t1 = plume(geode () -> void { ofs_array_set(r, 1, trabalho(2)) })
+    forge t2 = plume(geode () -> void { ofs_array_set(r, 2, trabalho(3)) })
+    forge t3 = plume(geode () -> void { ofs_array_set(r, 3, trabalho(4)) })
+    t0.join()
+    t1.join()
+    t2.join()
+    t3.join()
+    echo("paralelo erros " + ofs_stone_to_obsidian(ofs_array_get(r, 0) + ofs_array_get(r, 1) + ofs_array_get(r, 2) + ofs_array_get(r, 3)))
+
+    // migracao: a thread principal aloca 50 blocos; uma plume os libera
+    forge blocos = ofs_array_new(64, 8)
+    forge s: stone = 0
+    while (s < 50) {
+        forge b: *stone = xen_alloc(40 + s)
+        put8(b, 0, 77)
+        ofs_array_push(blocos, p2n(b))
+        s++
+    }
+    forge soltos = [0]
+    forge t4 = plume(geode () -> void {
+        forge q: stone = 0
+        while (q < 50) {
+            forge bq: *stone = n2p(ofs_array_get(blocos, q))
+            if (get8(bq, 0) == 77) { ofs_array_set(soltos, 0, ofs_array_get(soltos, 0) + 1) }
+            xen_free(bq)
+            q++
+        }
+    })
+    t4.join()
+    echo("migrados " + ofs_stone_to_obsidian(ofs_array_get(soltos, 0)))
+    echo("fim")
+}

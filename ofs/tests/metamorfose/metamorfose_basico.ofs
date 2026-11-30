@@ -1,0 +1,41 @@
+// Metamorfose do xen_sys (L1): o mesmo programa nas tres vias (OFS_METAMORFOSE=libc,
+// direta, sombra) tem a mesma saida. Arquivo, posicao, relogio e sleep. O arquivo vai
+// para a pasta atual (o run.sh roda numa pasta temporaria).
+attach {xenolith}
+
+vein ponteiro(texto: obsidian) -> *stone {
+    forge p: *stone = null;
+    fracture { p = texto as *stone; }
+    return p;
+}
+
+vein grava(f: stone, texto: obsidian) -> stone {
+    return xen_write(f, ponteiro(texto), ofs_str_len(texto));
+}
+
+core main() {
+    forge caminho = "meta_teste.txt";
+    forge f = xen_open(caminho, 1);
+    echo(f >= 0);
+    echo(grava(f, "linha 1\n"));
+    echo(grava(f, "linha 2\n"));
+    echo(xen_close(f));
+    f = xen_open(caminho, 0);
+    echo(xen_size(caminho));
+    echo(xen_seek(f, 8, 0));
+    forge buf: *stone = xen_alloc(8);
+    echo(xen_read(f, buf, 8));
+    echo(xen_memcmp(buf, ponteiro("linha 2\n"), 8) == 0);
+    echo(xen_seek(f, 0, 1));
+    echo(xen_read(f, buf, 8));
+    echo(xen_read(f, buf, 8));
+    echo(xen_close(f));
+    xen_free(buf);
+    echo(xen_open("arquivo_que_nao_existe.txt", 0) < 0);
+    forge t0 = xen_now_ns();
+    xen_sleep_ns(2000000);
+    forge t1 = xen_now_ns();
+    echo(t1 - t0 >= 2000000);
+    echo(xen_wall_ns() > 1700000000000000000);
+    echo("fim");
+}

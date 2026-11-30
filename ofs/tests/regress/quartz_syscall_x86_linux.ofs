@@ -3,9 +3,9 @@
 claim abyss, quartz
 
 abyss vein escrever_quartz() -> stone {
-    forge n: stone = 0
-    forge texto: obsidian = "quartz\n"
+    forge n: stone = 0;
+    forge texto: obsidian = "quartz\n";
     quartz { "syscall" in "{rax}" 1 in "{rdi}" 1 in "{rsi}" (texto as *u8) in "{rdx}" 7 melt "rcx" "r11" "memory" } -> n "={rax}"
-    return n
+    return n;
 }
-core main() { echo(escrever_quartz()) }
+core main() { echo(escrever_quartz()); }

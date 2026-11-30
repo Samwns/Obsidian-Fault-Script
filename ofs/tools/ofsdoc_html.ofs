@@ -100,7 +100,8 @@ vein od_src_url(mi: stone, ln: stone) -> obsidian {
 }
 
 vein od_is_builtin_type(tok: obsidian) -> bool {
-    return ofs_str_eq(tok, "stone") || ofs_str_eq(tok, "crystal") || ofs_str_eq(tok, "obsidian") || ofs_str_eq(tok, "bool") || ofs_str_eq(tok, "void") || ofs_str_eq(tok, "Array") || ofs_str_eq(tok, "null") || ofs_str_eq(tok, "u8") || ofs_str_eq(tok, "u16") || ofs_str_eq(tok, "u32") || ofs_str_eq(tok, "u64") || ofs_str_eq(tok, "i8") || ofs_str_eq(tok, "i16") || ofs_str_eq(tok, "i32") || ofs_str_eq(tok, "i64") || ofs_str_eq(tok, "f32") || ofs_str_eq(tok, "f64");
+    return ofs_str_eq(tok, "stone") || ofs_str_eq(tok, "crystal") || ofs_str_eq(tok, "obsidian") || ofs_str_eq(tok, "bool") || ofs_str_eq(tok, "void") || ofs_str_eq(tok, "Array") || ofs_str_eq(tok, "null") || ofs_str_eq(tok, "u8") || ofs_str_eq(tok, "u16") || ofs_str_eq(tok, "u32") || ofs_str_eq(tok, "u64") || ofs_str_eq(tok, "i8") || ofs_str_eq(tok, "i16") || ofs_str_eq(tok, "i32") || ofs_str_eq(tok, "i64") || ofs_str_eq(tok, "f32") || ofs_str_eq(tok, "f64") ||
+        ofs_str_eq(tok, "ingot") || ofs_str_eq(tok, "flux") || ofs_str_eq(tok, "molten") || ofs_str_eq(tok, "glyph") || ofs_str_eq(tok, "rune") || ofs_str_eq(tok, "dull");
 }
 
 vein od_is_decl_kw(tok: obsidian) -> bool {

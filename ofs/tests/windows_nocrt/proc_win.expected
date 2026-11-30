@@ -1,0 +1,8 @@
+out=ola
+
+rc=0
+findstr=entrada
+
+saida=3
+env=valor-win
+vazio=

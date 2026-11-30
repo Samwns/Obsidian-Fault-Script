@@ -1,5 +1,6 @@
-// OFS Standard Library — avi: leitor AVI (RIFF/OpenDML) e decodificador
-// Microsoft Video 1 (CRAM/MSVC, 16 bits) em OFS puro.
+// OFS Standard Library — avi: leitor AVI (RIFF/OpenDML) e decodificadores
+// Microsoft Video 1 (CRAM/MSVC, 16 bits) e MPEG-4 Part 2 (Xvid/DivX 5,
+// ver mpeg4v.ofs) em OFS puro.
 //
 //   forge v = avi.open("/.../op.avi")          // -1 se nao abrir
 //   avi.codec(v)          // FourCC do video, ex.: "CRAM", "XVID"
@@ -19,10 +20,12 @@
 
 claim rift
 
+attach {mpeg4v}
+
 extern vein fopen(path: obsidian, mode: obsidian) -> *stone
-extern vein fclose(f: *stone) -> stone
+extern vein fclose(f: *stone) -> i32
 extern vein fread(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
-extern vein fseek(f: *stone, offset: stone, whence: stone) -> stone
+extern vein fseek(f: *stone, offset: stone, whence: i32) -> i32
 extern vein ftell(f: *stone) -> stone
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
@@ -52,6 +55,9 @@ namespace avi {
     forge _a0: Array<stone> = [];
     forge _an: Array<stone> = [];
     forge _last: Array<stone> = [];          // ultimo quadro decodificado
+    forge _m4: Array<stone> = [];            // MPEG-4: 0 nao testado, 1 suportado, 2 nao
+    forge _m4_owner: stone = -1;             // video que esta usando o decodificador MPEG-4
+    forge _m4_shown: stone = -1;
     forge _buf: *stone = null;               // dados do quadro atual
     forge _buf_cap: stone = 0;
     forge _lut: *stone = null;               // RGB555 -> 0xRRGGBB
@@ -239,6 +245,7 @@ namespace avi {
             ofs_array_push(_a0, a0);
             ofs_array_push(_an, ofs_array_len(_ao) - a0);
             ofs_array_push(_last, -1);
+            ofs_array_push(_m4, 0);
             return ofs_array_len(_file) - 1;
         }
     }
@@ -281,10 +288,49 @@ namespace avi {
     vein audio_bytes(v: stone) -> stone { return ofs_array_get(_abytes, v); }
 
     // Microsoft Video 1 (CRAM / MSVC / msvc / cram) com 16 bits por pixel.
+    vein _is_mpeg4(v: stone) -> bool {
+        forge t = ofs_array_get(_fourcc, v);
+        return t == _tag("XVID") || t == _tag("xvid") || t == _tag("DIVX") || t == _tag("divx") || t == _tag("DX50") || t == _tag("dx50") || t == _tag("FMP4") || t == _tag("fmp4") || t == _tag("MP4V") || t == _tag("mp4v");
+    }
+
     vein supported(v: stone) -> bool {
         forge t = ofs_array_get(_fourcc, v);
         forge msv1 = t == _tag("CRAM") || t == _tag("cram") || t == _tag("MSVC") || t == _tag("msvc") || t == _tag("WHAM") || t == _tag("wham");
-        return msv1 && ofs_array_get(_bpp, v) == 16;
+        if (msv1) { return ofs_array_get(_bpp, v) == 16; }
+        if (!_is_mpeg4(v)) { return false; }
+        forge st = ofs_array_get(_m4, v);
+        if (st == 0) {
+            // o cabecalho VOL vem no primeiro bloco com dados
+            st = 2;
+            forge c = 0;
+            while (c < frames(v) && c < 8) {
+                forge n = chunk(v, c);
+                if (n > 0) {
+                    if (mpeg4v.probe(chunk_ptr(), n)) { st = 1; } else { last_error = "MPEG-4: " + mpeg4v.error; }
+                    break;
+                }
+                c++;
+            }
+            _m4_owner = -1;
+            ofs_array_set(_m4, v, st);
+        }
+        return st == 1;
+    }
+
+    // Bloco de video k (cru) no buffer interno; devolve o tamanho (0 vazio, -1 erro).
+    vein chunk(v: stone, k: stone) -> stone {
+        fracture {
+            if (k < 0 || k >= frames(v)) { return -1; }
+            forge v0 = ofs_array_get(_v0, v);
+            forge len = ofs_array_get(_vl, v0 + k);
+            if (len <= 0) { return 0; }
+            forge f = ofs_array_get(_file, v) as *stone;
+            if (_read_at(f, ofs_array_get(_vo, v0 + k), len) < 0) { return -1; }
+            return len;
+        }
+    }
+    vein chunk_ptr() -> stone {
+        fracture { return _buf as stone; }
     }
 
     // Todo o audio do arquivo (blocos ##wb em ordem) num bloco novo de
@@ -321,6 +367,7 @@ namespace avi {
             forge last = ofs_array_get(_last, v);
             if (i == last) { return true; }
             if (i < last) { last = -1; }
+            if (_is_mpeg4(v)) { return _decode_m4(v, i, last, dst); }
             _ensure_lut();
             forge f = ofs_array_get(_file, v) as *stone;
             forge v0 = ofs_array_get(_v0, v);
@@ -336,6 +383,48 @@ namespace avi {
             ofs_array_set(_last, v, i);
             return true;
         }
+    }
+
+    // MPEG-4: cada bloco do AVI e um intervalo de exibicao; os VOPs saem
+    // numa fila (ordem de exibicao, com B-VOPs) e cada bloco consome um quadro.
+    // Bloco sem quadro novo (VOP nao codificado, "packed bitstream") repete o anterior.
+    vein _decode_m4(v: stone, i: stone, last: stone, dst: *stone) -> bool {
+        if (_m4_owner != v || last < 0) {
+            // recomeca do inicio (outro video, ou voltou no tempo)
+            if (_m4_owner != v) {
+                forge c0 = 0;
+                while (c0 < frames(v) && c0 < 8) {
+                    forge n0 = chunk(v, c0);
+                    if (n0 > 0) {
+                        mpeg4v.probe(chunk_ptr(), n0);
+                        break;
+                    }
+                    c0++;
+                }
+            }
+            mpeg4v.reset();
+            _m4_owner = v;
+            _m4_shown = -1;
+            last = -1;
+        }
+        forge k = last + 1;
+        while (k <= i) {
+            forge n = chunk(v, k);
+            if (n > 0) {
+                // atrasado: B-VOPs que nao chegam a aparecer nao sao decodificados
+                // (com "packed bitstream" o B de um bloco aparece no bloco seguinte)
+                mpeg4v.skip_b = k < i - 2;
+                if (!mpeg4v.decode_chunk(chunk_ptr(), n)) {
+                    last_error = "MPEG-4: " + mpeg4v.error;
+                }
+            }
+            forge p = mpeg4v.take();
+            if (p >= 0) { _m4_shown = p; }
+            k++;
+        }
+        if (_m4_shown >= 0) { mpeg4v.to_rgb(_m4_shown, dst); }
+        ofs_array_set(_last, v, i);
+        return true;
     }
 
     // Quadro de Microsoft Video 1, 16 bits (RGB555). Blocos 4x4 a partir

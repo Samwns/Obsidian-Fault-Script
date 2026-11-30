@@ -1,0 +1,30 @@
+// conduit<T>: produtor numa plume, consumidor no main; fechado e vazio da erro.
+attach {conduit}
+
+core main() {
+    forge c = conduit.new<stone>(8)
+    forge t = plume(geode () -> void {
+        forge i: stone = 1
+        while (i <= 5) {
+            c.send(i * i)
+            i++
+        }
+        c.close()
+    })
+    forge soma: stone = 0
+    forge k: stone = 0
+    while (k < 5) {
+        soma = soma + c.recv()
+        k++
+    }
+    t.join()
+    echo("soma=" + soma)
+    forge vazio: Array<stone> = []
+    echo("try_recv=" + c.try_recv(vazio))
+    tremor {
+        forge x = c.recv()
+        echo("nao deveria " + x)
+    } catch (e: obsidian) {
+        echo("fechado: " + e)
+    }
+}

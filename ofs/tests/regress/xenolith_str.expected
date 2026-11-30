@@ -1,0 +1,18 @@
+strlen testes 328 erros 0
+strlen vazio 0
+strlen 17 17
+strcmp 200>100 1
+strcmp 100<200 1
+strcmp igual 0
+strcmp prefixo 1
+strcmp fim 1
+strcmp vazio 1
+strncmp 3 0
+strncmp 4 1
+strncmp 0 0
+strchr pos 2
+strchr nao 1
+strchr fim 6
+strdup ola mundo 0
+strdup vazio 0
+fim

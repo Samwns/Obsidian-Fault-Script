@@ -1,0 +1,25 @@
+claim rift
+
+// vDSO (L1b): o relogio pela via direta tem de dar o mesmo que a libc (monotonico
+// e de parede, dentro de 1 s), com e sem o vDSO. A presenca do vDSO vai para o
+// relatorio da Metamorfose (OFS_METAMORFOSE_RELATORIO), e o teste confere la.
+attach {xenolith}
+extern vein _sd_clock_ns(clk: stone) -> stone
+
+core main() {
+    forge ok: stone = 0;
+    forge i: stone = 0;
+    while (i < 200) {
+        forge a = xen_now_ns();
+        forge b = _sd_clock_ns(1);
+        forge d = b - a;
+        if (d >= 0 && d < 1000000000) { ok = ok + 1; }
+        forge w = xen_wall_ns();
+        forge w2 = _sd_clock_ns(0);
+        forge e = w2 - w;
+        if (e >= 0 && e < 1000000000) { ok = ok + 1; }
+        i = i + 1;
+    }
+    echo("relogio ok " + ofs_stone_to_obsidian(ok));
+    echo("relogio ruim " + ofs_stone_to_obsidian(400 - ok));
+}

@@ -1,0 +1,101 @@
+// Teste de interfaces `habit` (Onda 3): despacho estatico (<T: Habit>),
+// dinamico ({dados, vtable} com @vt__X__T), Array<Habit>, cycle e tremor entre chamadas.
+
+habit Forma {
+    vein nome(self) -> obsidian
+    vein area(self) -> crystal
+    vein escalar(self, fator: crystal) -> crystal
+}
+
+monolith Rect {
+    w: crystal
+    h: crystal
+}
+
+impl Forma for Rect {
+    vein nome(self) -> obsidian {
+        return "Rect";
+    }
+    vein area(self) -> crystal {
+        return self.w * self.h;
+    }
+    vein escalar(self, fator: crystal) -> crystal {
+        return self.w * self.h * fator;
+    }
+}
+
+monolith Bomba {
+    codigo: stone
+}
+
+impl Forma for Bomba {
+    vein nome(self) -> obsidian {
+        return "Bomba";
+    }
+    vein area(self) -> crystal {
+        if (self.codigo < 0) {
+            throw "forma_invalida";
+        }
+        return self.codigo as crystal;
+    }
+    vein escalar(self, fator: crystal) -> crystal {
+        return (self.codigo as crystal) * fator;
+    }
+}
+
+impl Forma for ingot {
+    vein nome(self) -> obsidian {
+        return "Ingot";
+    }
+    vein area(self) -> crystal {
+        return self as crystal;
+    }
+    vein escalar(self, fator: crystal) -> crystal {
+        return (self as crystal) * fator;
+    }
+}
+
+// Despacho estatico via generico com restricao `<T: Forma>`
+vein dobro_area<T: Forma>(x: T) -> crystal {
+    return x.area() * 2.0;
+}
+
+// Despacho dinamico via caixa `{dados, vtable}`
+vein descrever(f: Forma) -> void {
+    echo(f.nome() + ":" + f.area() + ":" + f.escalar(2.0));
+}
+
+core main() {
+    forge r: Rect;
+    r.w = 3.0;
+    r.h = 4.0;
+
+    forge n: ingot = 5;
+
+    // despacho estatico
+    echo(r.area());
+    echo(dobro_area<Rect>(r));
+    echo(dobro_area<ingot>(n));
+
+    // despacho dinamico direto e em Array<Forma> + cycle
+    forge d1: Forma = r;
+    descrever(d1);
+    descrever(n);
+
+    forge formas: Array<Forma> = [];
+    ofs_array_push(formas, r);
+    ofs_array_push(formas, n);
+    cycle (f in formas) {
+        echo(f.nome() + "=" + f.area());
+    }
+
+    // throw dentro de chamada dinamica de habit capturado por tremor
+    forge b: Bomba;
+    b.codigo = -1;
+    forge fb: Forma = b;
+    tremor {
+        echo(fb.area());
+    } catch (e: obsidian) {
+        echo("capturado:" + e);
+    }
+}

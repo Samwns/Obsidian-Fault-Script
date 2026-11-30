@@ -1,0 +1,36 @@
+// Item 4 das pendencias: `return` numa vein `-> i32/u8/i8/u16` trunca para o
+// tipo declarado nos dois modos (antes o ofs run devolvia o inteiro cheio).
+// Tambem atribuicao e argumento estreitos.
+
+vein f() -> i32 {
+    return 3000000000;
+}
+
+vein g() -> u8 {
+    return 300;
+}
+
+vein k() -> i8 {
+    return 200;
+}
+
+vein w() -> u16 {
+    return 70000;
+}
+
+vein h(x: i32) -> i32 {
+    return x;
+}
+
+core main() {
+    echo(f());
+    echo(g());
+    echo(k());
+    echo(w());
+    forge a: i32 = 3000000000;
+    echo(a);
+    echo(h(3000000000));
+    forge b: u8 = 0;
+    b = 257;
+    echo(b);
+}

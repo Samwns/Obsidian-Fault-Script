@@ -1,0 +1,14 @@
+mkdir1 0
+mkdir2 -1
+size 3
+stat_missing -1
+access 0 -1
+rename 0
+opendir true
+entry b.txt
+total 3
+closedir 0
+unlink 0
+rmdir 0
+stat_dir_after -1
+cwd true

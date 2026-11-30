@@ -1,0 +1,133 @@
+// Struct por valor na ABI C (item 1): monolith layout(c) passado e devolvido por
+// valor a funcoes de uma lib C (struct_c_lib.c), nas classes SysV/AAPCS64 de 8, 12,
+// 16, 24 e 32 bytes, HFA e com registradores esgotados. Saida igual a do C
+// (struct_c_drv.c), nos dois modos e no aarch64 (NDK, qemu-user).
+claim rift
+
+monolith S8 layout(c) {
+    a: i32
+    b: f32
+}
+
+monolith S12 layout(c) {
+    a: i32
+    b: i32
+    c: f32
+}
+
+monolith S16 layout(c) {
+    d: crystal
+    l: stone
+}
+
+monolith S24 layout(c) {
+    a: stone
+    b: stone
+    c: stone
+}
+
+monolith S32 layout(c) {
+    x0: crystal
+    x1: crystal
+    x2: crystal
+    x3: crystal
+}
+
+monolith H2 layout(c) {
+    x: crystal
+    y: crystal
+}
+
+monolith H4 layout(c) {
+    x: crystal
+    y: crystal
+    z: crystal
+    w: crystal
+}
+
+monolith H3F layout(c) {
+    x: f32
+    y: f32
+    z: f32
+}
+
+monolith S12I layout(c) {
+    a: i32
+    b: i32
+    c: i32
+}
+
+rift vein f8(v: S8) -> S8 bind "f8" abi c
+rift vein f12(v: S12) -> S12 bind "f12" abi c
+rift vein f16(v: S16) -> S16 bind "f16" abi c
+rift vein f24(v: S24) -> S24 bind "f24" abi c
+rift vein f32s(v: S32) -> S32 bind "f32s" abi c
+rift vein fh2(v: H2) -> H2 bind "fh2" abi c
+rift vein fh4(v: H4) -> H4 bind "fh4" abi c
+rift vein fh3(v: H3F) -> H3F bind "fh3" abi c
+rift vein f12i(v: S12I) -> S12I bind "f12i" abi c
+rift vein fexh(a: stone, b: stone, c: stone, d: stone, e: stone, f: stone, v: S16) -> S16 bind "fexh" abi c
+rift vein fexs(a: crystal, b: crystal, c: crystal, d: crystal, e: crystal, f: crystal, g: crystal, h: crystal, v: S16) -> S16 bind "fexs" abi c
+
+core main() {
+    forge a: S8;
+    a.a = 5;
+    a.b = 1.5;
+    forge ra: S8 = f8(a);
+    echo(ra.a, " ", ra.b);
+    forge b: S12;
+    b.a = 5;
+    b.b = 6;
+    b.c = 1.5;
+    forge rb: S12 = f12(b);
+    echo(rb.a, " ", rb.b, " ", rb.c);
+    forge c: S16;
+    c.d = 1.5;
+    c.l = -9;
+    forge rc: S16 = f16(c);
+    echo(rc.d, " ", rc.l);
+    forge d: S24;
+    d.a = 10;
+    d.b = 20;
+    d.c = 30;
+    forge rd: S24 = f24(d);
+    echo(rd.a, " ", rd.b, " ", rd.c);
+    forge e: S32;
+    e.x0 = 2.5;
+    e.x1 = 0.0;
+    e.x2 = 0.0;
+    e.x3 = 4.0;
+    forge re: S32 = f32s(e);
+    echo(re.x0, " ", re.x3);
+    forge f: H2;
+    f.x = 1.25;
+    f.y = 2.5;
+    forge rf: H2 = fh2(f);
+    echo(rf.x, " ", rf.y);
+    forge g: H4;
+    g.x = 1.0;
+    g.y = 2.0;
+    g.z = 3.0;
+    g.w = 4.5;
+    forge rg: H4 = fh4(g);
+    echo(rg.x, " ", rg.w);
+    forge h: H3F;
+    h.x = 1.5;
+    h.y = 2.0;
+    h.z = -1.0;
+    forge rh: H3F = fh3(h);
+    echo(rh.x, " ", rh.z);
+    forge k: S12I;
+    k.a = 4;
+    k.b = 5;
+    k.c = 6;
+    forge rk: S12I = f12i(k);
+    echo(rk.a, " ", rk.b, " ", rk.c);
+    forge m: S16;
+    m.d = 0.5;
+    m.l = 100;
+    forge rm: S16 = fexh(1, 2, 3, 4, 5, 6, m);
+    echo(rm.d, " ", rm.l);
+    forge rn: S16 = fexs(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, m);
+    echo(rn.d, " ", rn.l);
+}

@@ -1,0 +1,25 @@
+// Onda 2c: ofs_str_len O(1) amortizado, ofs_str_substr sem escanear o texto
+// inteiro, ofs_str_char_at_known e ofs_obsidian_to_crystal nos dois modos.
+core main() {
+    forge s: obsidian = "abcdefghijklmnop";
+    forge k = 0;
+    while (k < 13) {
+        s = s + s;
+        k++;
+    }
+    // 131072 bytes
+    forge n = ofs_str_len(s);
+    echo(n);
+    forge sum = 0;
+    forge i = 0;
+    while (i < n) {
+        sum = sum + ofs_str_len(s);
+        i = i + 1024;
+    }
+    echo(sum);
+    echo(ofs_str_substr(s, 0, 5));
+    echo(ofs_str_substr(s, 131067, 5));
+    echo(ofs_str_char_at_known(s, 3));
+    forge f: crystal = ofs_obsidian_to_crystal("3.25");
+    echo(f + 0.5);
+}

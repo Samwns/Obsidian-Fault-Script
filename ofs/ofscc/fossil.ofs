@@ -98,7 +98,7 @@ vein fz_spec(sym: obsidian) -> stone {
         return fz_mk(FZ_WORLD, FZ_RM_OPAQUE, FZ_NONE, 0, 0, 0, FZ_NONE, 0);
     }
     // entrada padrao, relogio, aleatorio, ambiente, processo, arquivos, rede
-    if (fz_in(sym, " getchar fgetc getc ofs_read_line getenv secure_getenv ofs_getenv foundation__get_env ")) { return fz_plain(); }
+    if (fz_in(sym, " getchar fgetc getc ofs_read_line ofs_input_eof getenv secure_getenv ofs_getenv foundation__get_env ")) { return fz_plain(); }
     if (fz_in(sym, " clock pulse__now_ms pulse__wall_time pulse__sleep_ms usleep sleep nanosleep ")) { return fz_plain(); }
     if (fz_in(sym, " rand random rand_r lrand48 mrand48 drand48 srand srandom srand48 arc4random arc4random_uniform ")) { return fz_plain(); }
     if (fz_in(sym, " getpid getppid getuid isatty ")) { return fz_plain(); }

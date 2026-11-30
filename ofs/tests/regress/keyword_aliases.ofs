@@ -7,11 +7,11 @@ bast PI = 3.14;
 const VELHO = 7;
 
 grotto mathx {
-    vein dobro(x: stone) -> stone { return x * 2 }
+    vein dobro(x: stone) -> stone { return x * 2; }
 }
 
 namespace antigo {
-    vein triplo(x: stone) -> stone { return x * 3 }
+    vein triplo(x: stone) -> stone { return x * 3; }
 }
 
 monolith Ponto {
@@ -20,12 +20,12 @@ monolith Ponto {
 }
 
 inlay Ponto {
-    vein soma(self: Ponto) -> stone { return self.x + self.y }
+    vein soma(self: Ponto) -> stone { return self.x + self.y; }
 }
 
 vein falha(n: stone) -> stone {
-    if (n > LIMITE) { quake "grande demais" }
-    return n
+    if (n > LIMITE) { quake "grande demais"; }
+    return n;
 }
 
 core main() {
@@ -43,5 +43,5 @@ core main() {
     p.x = 2;
     p.y = 3;
     echo(p.soma());
-    echo(falha(5))
+    echo(falha(5));
 }

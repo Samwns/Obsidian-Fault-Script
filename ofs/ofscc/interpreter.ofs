@@ -39,6 +39,8 @@ extern vein ofs_str_len(s: obsidian) -> stone
 extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
 extern vein ofs_str_concat(a: obsidian, b: obsidian) -> obsidian
 extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+// item 11: texto que vai ao C pode ser encolhido no lugar: o cache de char_at sai
+extern vein __ofs_str_forget(p: obsidian) -> void
 extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
 extern vein ofs_str_contains(haystack: obsidian, needle: obsidian) -> bool
 extern vein ofs_stone_to_obsidian(v: stone) -> obsidian
@@ -176,6 +178,9 @@ forge CALL_DYN: stone = 4;
 forge CALL_EXTERN: stone = 5;
 // chamada de valor de vein (F6): NK_CALL "__vein_call", c0 = a vein
 forge CALL_VEIN: stone = 6;
+// Onda 3 (`habit`): boxing e despacho dinamico
+forge CALL_HABIT_BOX: stone = 7;
+forge CALL_HABIT_CALL: stone = 8;
 
 // Classe de tipo de um parametro/retorno de `extern vein` (FFI)
 forge TC_INT: stone = 0;
@@ -234,6 +239,9 @@ forge BI_FAULT_CALL: stone = 37;
 forge BI_FAULT_STEP: stone = 38;
 // conversoes para texto inseridas pelo typeck (F3); iguais ao llvmgen
 forge BI_VARIANT_NAME: stone = 39;
+// A8 w2a: `__ofs_is(x, V)` (match) e `__ofs_payload(x, V)`
+forge BI_VARIANT_IS: stone = 45;
+forge BI_VARIANT_PAYLOAD: stone = 46;
 forge BI_BOOL_TEXT: stone = 40;
 forge BI_VEIN_NAME: stone = 41;
 // A5.1: contrato violado (inserido por contracts.ofs; igual ao nativo)
@@ -241,6 +249,21 @@ forge BI_CONTRACT_FAIL: stone = 42;
 // A5.3: texto que sai de um bedrock (copia se estiver numa arena)
 forge BI_BEDROCK_LIFT: stone = 43;
 forge BI_U64_TEXT: stone = 44;
+// getenv do usuario (renomeado para __ofs_getenv pelo typeck): "" se ausente
+forge BI_GETENV: stone = 47;
+forge BI_OBS_TO_CRYSTAL: stone = 48;
+forge BI_STR_CHAR_AT_KNOWN: stone = 49;
+// onda 4: plume (threads) e espera/trava de conduit/clasp, atomicos
+forge BI_PLUME: stone = 50;
+forge BI_PLUME_JOIN: stone = 51;
+forge BI_PLUME_LOCK: stone = 52;
+forge BI_PLUME_UNLOCK: stone = 53;
+forge BI_PLUME_SIGNAL: stone = 54;
+forge BI_PLUME_WAIT: stone = 55;
+forge BI_ATOMIC_LOAD: stone = 56;
+forge BI_ATOMIC_STORE: stone = 57;
+forge BI_ATOMIC_ADD: stone = 58;
+forge BI_ATOMIC_CAS: stone = 59;
 
 // Colunas de um array interpretado (bitmask em _arr_mask)
 forge COL_KIND: stone = 1;
@@ -300,6 +323,7 @@ namespace interpreter {
     forge _dyn_cache_fn: Array<stone> = [];
     forge _dyn_cache_ok: Array<bool> = [];
     forge _dyn_errmsg: Array<obsidian> = [];
+    forge _dyn_rtype: Array<obsidian> = [];   // tipo de retorno da chamada (para o simbolo ofs_* do binario)
 
     // Tabela de simbolos (nomes de variaveis -> id)
     forge _sym_names: Array<obsidian> = [];
@@ -357,6 +381,28 @@ namespace interpreter {
     // variantes em ordem de declaracao (etiqueta numerica = posicao)
     forge _variant_names: Array<obsidian> = [];
     forge _strata_names: Array<obsidian> = [];
+    // Onda 3 (`habit`): nomes e pares (habit, tipo alvo) -> vt_id (1-based)
+    forge _hab_names: Array<obsidian> = [];
+    forge _hab_vt_habit: Array<obsidian> = [];
+    forge _hab_vt_type: Array<obsidian> = [];
+    // A8 w2a, indexadas como _variant_names: strata da variante, etiqueta
+    // local (posicao na strata) e tipo do payload ("" = sem payload)
+    forge _vi_strata: Array<obsidian> = [];
+    forge _vi_local: Array<stone> = [];
+    forge _vi_pl: Array<obsidian> = [];
+    // caixas das variantes com payload (valor guardado em memoria/Array/C):
+    // a palavra e o indice aqui; payload kind = VAL_* ou -1
+    forge _box_names: Array<obsidian> = [];
+    forge _box_gi: Array<stone> = [];
+    forge _box_kind: Array<stone> = [];
+    forge _box_i: Array<stone> = [];
+    forge _box_f: Array<crystal> = [];
+    forge _box_b: Array<bool> = [];
+    forge _box_s: Array<obsidian> = [];
+    forge _box_nullary: Array<stone> = [];
+    forge _box_ht: Array<stone> = [];
+    forge _box_ht_cap: stone = 0;
+    forge _box_ht_cnt: stone = 0;
 
     // Call Argument Stack
     forge _arg_kinds: Array<stone> = [];
@@ -385,9 +431,14 @@ namespace interpreter {
     forge _ext_pcls: Array<Array> = [];
     forge _ext_rcls: Array<stone> = [];
     forge _ext_rtype: Array<obsidian> = [];
+    forge _ext_cplan: Array<obsidian> = [];   // plano C de struct por valor ("?" = ainda nao lido)
     forge _ffi_ready: bool = false;
     forge _ffi_buf: stone = 0;
     forge _ffi_disp: stone = 0;
+    forge _ffi_gen: stone = 0;     // __ofs_ffi_generic: caminho de qualquer assinatura (ate FFI_GEN_MAX)
+    forge _ffi_agg: stone = 0;     // __ofs_ffi_agg: retorno de struct em registradores (item 1)
+    forge _ffi_sret: stone = 0;    // __ofs_ffi_sret: retorno de struct pela memoria no aarch64 (x8)
+    forge _ffi_gbuf: stone = 0;    // buffer dele: 0..5 inteiros, 6..13 double, 14..29 pilha
     forge _ffi_exports: bool = false;
     forge _ffi_libs: obsidian = "";
     forge _ffi_ui_libs: bool = false;
@@ -433,22 +484,229 @@ namespace interpreter {
     vein r_object(type_name: obsidian, h: stone) -> void { r_set(VAL_OBJECT, type_name, 0, 0.0, false, "", h); }
     vein r_null() -> void { r_set(VAL_NULL, "null", 0, 0.0, false, "", -1); }
 
-    // Variante `tag` com o valor dos registradores como payload
-    vein r_variant(tag: obsidian) -> void {
+    // Variante sem payload (nome em _rt)
+    vein r_variant_nullary(tag: obsidian) -> void {
+        r_set(VAL_VARIANT, tag, 0, 0.0, false, "", -1);
+    }
+
+    // Variante `tag` com o valor dos registradores como payload (scalar:
+    // inteiro, crystal, bool ou obsidian; outro vira sem payload)
+    vein r_variant_pl(tag: obsidian) -> void {
         forge pk = _rk;
         forge pi = _ri;
         forge pf: crystal = _rf;
         forge pb = _rb;
         forge ps: obsidian = _rs;
-        forge pr = _rr;
-        r_set(VAL_VARIANT, tag, 0, 0.0, false, tag, -1);
-        if (pk == VAL_INT) { _ri = pi; }
-        else if (pk == VAL_FLOAT) { _rf = pf; }
-        else if (pk == VAL_BOOL) { _rb = pb; }
-        else if (pk == VAL_STRING) { _rs = ps; }
-        else if (pk == VAL_OBJECT || pk == VAL_ARRAY || pk == VAL_POINTER || pk == VAL_NULL) {
-            _rr = pr;
+        r_set(VAL_VARIANT, tag, 0, 0.0, false, "", -1);
+        if (pk == VAL_INT) { _ri = pi; _rr = VAL_INT; }
+        else if (pk == VAL_FLOAT) { _rf = pf; _rr = VAL_FLOAT; }
+        else if (pk == VAL_BOOL) { _rb = pb; _rr = VAL_BOOL; }
+        else if (pk == VAL_STRING) { _rs = ps; _rr = VAL_STRING; }
+    }
+
+    // texto de uma variante: o nome; com payload, Nome(valor)
+    vein variant_text() -> obsidian {
+        if (_rr < 0) { return _rt; }
+        forge pt = "";
+        if (_rr == VAL_INT) { pt = ofs_stone_to_obsidian(_ri); }
+        else if (_rr == VAL_FLOAT) { pt = ofs_crystal_to_obsidian(_rf); }
+        else if (_rr == VAL_BOOL) {
+            if (_rb) { pt = "true"; } else { pt = "false"; }
         }
+        else { pt = _rs; }
+        return _rt + "(" + pt + ")";
+    }
+
+    // ── strata com payload (A8 w2a) ───────────────────────────────────────
+    // Strata com payload em alguma variante e caixa: o valor guardado em
+    // memoria/Array/monolith/C e o indice da caixa (_box_*). Sem payload, a
+    // etiqueta local. A volta (regs_from_raw) usa o tipo da strata.
+    vein rebuild_variant_info() -> void {
+        _vi_strata = [];
+        _vi_local = [];
+        _vi_pl = [];
+        forge vn = ofs_array_len(_variant_names);
+        forge j = 0;
+        while (j < vn) {
+            ofs_array_push(_vi_strata, "");
+            ofs_array_push(_vi_local, 0);
+            ofs_array_push(_vi_pl, "");
+            if (j >= ofs_array_len(_box_nullary)) { ofs_array_push(_box_nullary, -1); }
+            j++;
+        }
+        forge ni = 0;
+        while (ni < _n_count) {
+            if (nk(ni) == NK_STRATA) {
+                forge ex: Array<stone> = nextra(ni);
+                forge loc = 0;
+                forge ek = 0;
+                while (ek < ofs_array_len(ex)) {
+                    forge vid: stone = ofs_array_get(ex, ek);
+                    if (nk(vid) == NK_VARIANT) {
+                        forge gi = variant_index(nval(vid));
+                        if (gi >= 0) {
+                            ofs_array_set(_vi_strata, gi, nval(ni));
+                            ofs_array_set(_vi_local, gi, loc);
+                            forge pl = "";
+                            if (nc0(vid) >= 0) { pl = nval(nc0(vid)); }
+                            ofs_array_set(_vi_pl, gi, pl);
+                        }
+                        loc++;
+                    }
+                    ek++;
+                }
+            }
+            ni++;
+        }
+    }
+
+    // a strata tem alguma variante com payload?
+    vein strata_boxed_i(st: obsidian) -> bool {
+        forge i = 0;
+        while (i < ofs_array_len(_vi_strata)) {
+            if (ofs_str_eq(ofs_array_get(_vi_strata, i), st) && !ofs_str_eq(ofs_array_get(_vi_pl, i), "")) { return true; }
+            i++;
+        }
+        return false;
+    }
+
+    // etiqueta local de uma variante (-1 se nao e variante declarada)
+    vein variant_local(name: obsidian) -> stone {
+        forge gi = variant_index(name);
+        if (gi < 0 || gi >= ofs_array_len(_vi_local)) { return -1; }
+        return ofs_array_get(_vi_local, gi);
+    }
+
+    // nome da variante `tag` da strata st (sem payload), "" se nao ha
+    vein variant_name_of(st: obsidian, tag: stone) -> obsidian {
+        forge i = 0;
+        while (i < ofs_array_len(_vi_strata)) {
+            if (ofs_str_eq(ofs_array_get(_vi_strata, i), st) && ofs_array_get(_vi_local, i) == tag) {
+                return ofs_array_get(_variant_names, i);
+            }
+            i++;
+        }
+        return "";
+    }
+
+    vein box_hash(gi: stone, pk: stone, pi: stone, pf: crystal, pb: bool, ps: obsidian) -> stone {
+        forge h: stone = gi * 2654435761 + pk * 2246822519;
+        if (pk == VAL_INT) {
+            h = h ^ (pi * 3266489917);
+        } else if (pk == VAL_FLOAT) {
+            if (pf == pf && pf >= -1000000000000.0 && pf <= 1000000000000.0) {
+                h = h ^ ((pf as stone) * 2654435761);
+            }
+        } else if (pk == VAL_BOOL) {
+            if (pb) { h = h ^ 123456789; }
+        } else if (pk == VAL_STRING) {
+            forge sl = ofs_str_len(ps);
+            h = h ^ (sl * 668265263);
+            forge lim = sl;
+            if (lim > 32) { lim = 32; }
+            forge i = 0;
+            while (i < lim) {
+                h = h * 31 + ofs_str_char_at(ps, i);
+                i++;
+            }
+        }
+        if (h < 0) { h = 0 - h; }
+        return h;
+    }
+
+    vein box_eq(bi: stone, gi: stone, pk: stone, pi: stone, pf: crystal, pb: bool, ps: obsidian) -> bool {
+        if (ofs_array_get(_box_gi, bi) != gi) { return false; }
+        if (ofs_array_get(_box_kind, bi) != pk) { return false; }
+        if (pk == VAL_INT) { return ofs_array_get(_box_i, bi) == pi; }
+        if (pk == VAL_FLOAT) {
+            forge bf: crystal = ofs_array_get(_box_f, bi) as crystal;
+            return bf == pf || (bf != bf && pf != pf);
+        }
+        if (pk == VAL_BOOL) { return ofs_array_get(_box_b, bi) == pb; }
+        if (pk == VAL_STRING) { return ofs_str_eq(ofs_array_get(_box_s, bi), ps); }
+        return true;
+    }
+
+    vein box_ht_rehash(new_cap: stone) -> void {
+        _box_ht = [];
+        forge i = 0;
+        while (i < new_cap) {
+            ofs_array_push(_box_ht, -1);
+            i++;
+        }
+        _box_ht_cap = new_cap;
+        forge mask = new_cap - 1;
+        forge n = ofs_array_len(_box_names);
+        forge bi = 0;
+        while (bi < n) {
+            forge bk: stone = ofs_array_get(_box_kind, bi);
+            if (bk >= 0) {
+                forge bgi: stone = ofs_array_get(_box_gi, bi);
+                forge bpi: stone = ofs_array_get(_box_i, bi);
+                forge bpf: crystal = ofs_array_get(_box_f, bi) as crystal;
+                forge bpb: bool = ofs_array_get(_box_b, bi);
+                forge bps: obsidian = ofs_array_get(_box_s, bi);
+                forge slot = box_hash(bgi, bk, bpi, bpf, bpb, bps) & mask;
+                while (ofs_array_get(_box_ht, slot) >= 0) {
+                    slot = (slot + 1) & mask;
+                }
+                ofs_array_set(_box_ht, slot, bi);
+            }
+            bi++;
+        }
+    }
+
+    // palavra de memoria de uma variante em regs: etiqueta, ou caixa internada
+    vein variant_word() -> stone {
+        forge gi = variant_index(_rt);
+        if (gi < 0) { return 0; }
+        forge st: obsidian = ofs_array_get(_vi_strata, gi);
+        if (!strata_boxed_i(st)) { return ofs_array_get(_vi_local, gi); }
+        if (_rr < 0 && gi < ofs_array_len(_box_nullary)) {
+            forge nb: stone = ofs_array_get(_box_nullary, gi);
+            if (nb >= 0) { return nb; }
+            forge bi0 = ofs_array_len(_box_names);
+            ofs_array_push(_box_names, _rt);
+            ofs_array_push(_box_gi, gi);
+            ofs_array_push(_box_kind, -1);
+            ofs_array_push(_box_i, 0);
+            ofs_array_push(_box_f, 0.0);
+            ofs_array_push(_box_b, false);
+            ofs_array_push(_box_s, "");
+            ofs_array_set(_box_nullary, gi, bi0);
+            return bi0;
+        }
+        if (_box_ht_cap == 0 || (_box_ht_cnt + 1) * 3 >= _box_ht_cap * 2) {
+            forge nc = _box_ht_cap * 2;
+            if (nc < 256) { nc = 256; }
+            box_ht_rehash(nc);
+        }
+        forge mask = _box_ht_cap - 1;
+        forge slot = box_hash(gi, _rr, _ri, _rf, _rb, _rs) & mask;
+        while (true) {
+            forge cur: stone = ofs_array_get(_box_ht, slot);
+            if (cur < 0) { break; }
+            if (box_eq(cur, gi, _rr, _ri, _rf, _rb, _rs)) { return cur; }
+            slot = (slot + 1) & mask;
+        }
+        forge bi = ofs_array_len(_box_names);
+        ofs_array_push(_box_names, _rt);
+        ofs_array_push(_box_gi, gi);
+        ofs_array_push(_box_kind, _rr);
+        ofs_array_push(_box_i, _ri);
+        ofs_array_push(_box_f, _rf);
+        ofs_array_push(_box_b, _rb);
+        ofs_array_push(_box_s, _rs);
+        ofs_array_set(_box_ht, slot, bi);
+        _box_ht_cnt++;
+        return bi;
+    }
+
+    // caixa `bi` -> registradores (variante com o payload)
+    vein box_regs(bi: stone) -> void {
+        forge bk: stone = ofs_array_get(_box_kind, bi);
+        r_set(VAL_VARIANT, ofs_array_get(_box_names, bi), ofs_array_get(_box_i, bi), ofs_array_get(_box_f, bi),
+            ofs_array_get(_box_b, bi), ofs_array_get(_box_s, bi), bk);
     }
 
     // Nome de tipo que os construtores de valor usam para cada kind
@@ -490,6 +748,7 @@ namespace interpreter {
     }
 
     vein r_to_string() -> obsidian {
+        if (_rk == VAL_VARIANT) { return variant_text(); }
         return val_str(_rk, _rt, _ri, _rf, _rb, _rs);
     }
 
@@ -591,6 +850,27 @@ namespace interpreter {
                 i++;
             }
         }
+        // Expoente (1e3, 2.5E-3): antes era ignorado e 1.0e3 virava 1.0
+        if (i < len) {
+            forge ec = ofs_str_char_at(s, i);
+            if (ec == 101 || ec == 69) {
+                i++;
+                forge eneg = false;
+                if (i < len && ofs_str_char_at(s, i) == 45) { eneg = true; i++; }
+                else if (i < len && ofs_str_char_at(s, i) == 43) { i++; }
+                forge ex = 0;
+                while (i < len) {
+                    forge ed = ofs_str_char_at(s, i);
+                    if (ed < 48 || ed > 57) { break; }
+                    ex = ex * 10 + (ed - 48);
+                    i++;
+                }
+                forge pw: crystal = 1.0;
+                forge pk = 0;
+                while (pk < ex) { pw = pw * 10.0; pk++; }
+                if (eneg) { res = res / pw; } else { res = res * pw; }
+            }
+        }
         if (neg) { return 0.0 - res; }
         return res;
     }
@@ -670,10 +950,24 @@ namespace interpreter {
         if (ofs_str_eq(name, "fault_unreachable")) { return BI_FAULT_TRAP; }
         if (ofs_str_eq(name, "fault_memcpy")) { return BI_FAULT_MEMCPY; }
         if (ofs_str_eq(name, "fault_memset")) { return BI_FAULT_MEMSET; }
+        if (ofs_str_eq(name, "fault_plume_join")) { return BI_PLUME_JOIN; }
+        if (ofs_str_eq(name, "fault_plume_lock")) { return BI_PLUME_LOCK; }
+        if (ofs_str_eq(name, "fault_plume_unlock")) { return BI_PLUME_UNLOCK; }
+        if (ofs_str_eq(name, "fault_plume_signal")) { return BI_PLUME_SIGNAL; }
+        if (ofs_str_eq(name, "fault_plume_wait")) { return BI_PLUME_WAIT; }
+        if (ofs_str_eq(name, "fault_atomic_load")) { return BI_ATOMIC_LOAD; }
+        if (ofs_str_eq(name, "fault_atomic_store")) { return BI_ATOMIC_STORE; }
+        if (ofs_str_eq(name, "fault_atomic_add")) { return BI_ATOMIC_ADD; }
+        if (ofs_str_eq(name, "fault_atomic_cas")) { return BI_ATOMIC_CAS; }
         if (ofs_str_eq(name, "fault_addr")) { return BI_FAULT_ADDR; }
         if (ofs_str_eq(name, "fault_call")) { return BI_FAULT_CALL; }
         if (ofs_str_eq(name, "fault_step")) { return BI_FAULT_STEP; }
         return BI_NONE;
+    }
+
+    // __ofs_text_<Strata>: texto de uma strata (ver wrap_text do typeck)
+    vein is_text_name_i(name: obsidian) -> bool {
+        return ofs_str_len(name) > 11 && ofs_str_eq(ofs_str_substr(name, 0, 11), "__ofs_text_");
     }
 
     vein builtin_code(name: obsidian) -> stone {
@@ -689,6 +983,9 @@ namespace interpreter {
         if (ofs_str_eq(name, "ofs_stone_to_obsidian")) { return BI_STONE_TO_OBS; }
         if (ofs_str_eq(name, "ofs_crystal_to_obsidian")) { return BI_CRYSTAL_TO_OBS; }
         if (ofs_str_eq(name, "ofs_obsidian_to_stone")) { return BI_OBS_TO_STONE; }
+        if (ofs_str_eq(name, "ofs_obsidian_to_crystal")) { return BI_OBS_TO_CRYSTAL; }
+        if (ofs_str_eq(name, "ofs_str_char_at_known")) { return BI_STR_CHAR_AT_KNOWN; }
+        if (ofs_str_eq(name, "plume")) { return BI_PLUME; }
         if (ofs_str_eq(name, "ofs_array_new")) { return BI_ARRAY_NEW; }
         if (ofs_str_eq(name, "ofs_array_len")) { return BI_ARRAY_LEN; }
         if (ofs_str_eq(name, "ofs_array_push")) { return BI_ARRAY_PUSH; }
@@ -698,11 +995,15 @@ namespace interpreter {
         if (ofs_str_eq(name, "ofs_pow")) { return BI_POW; }
         if (ofs_str_eq(name, "ofs_sqrt")) { return BI_SQRT; }
         if (ofs_str_eq(name, "__ofs_variant_name")) { return BI_VARIANT_NAME; }
+        if (is_text_name_i(name)) { return BI_VARIANT_NAME; }
+        if (ofs_str_eq(name, "__ofs_is")) { return BI_VARIANT_IS; }
+        if (ofs_str_eq(name, "__ofs_payload")) { return BI_VARIANT_PAYLOAD; }
         if (ofs_str_eq(name, "__ofs_bool_text")) { return BI_BOOL_TEXT; }
         if (ofs_str_eq(name, "__ofs_u64_text")) { return BI_U64_TEXT; }
         if (ofs_str_eq(name, "__ofs_vein_name")) { return BI_VEIN_NAME; }
         if (ofs_str_eq(name, "__ofs_contract_fail")) { return BI_CONTRACT_FAIL; }
         if (ofs_str_eq(name, "__bedrock_lift")) { return BI_BEDROCK_LIFT; }
+        if (ofs_str_eq(name, "__ofs_getenv")) { return BI_GETENV; }
         if (ofs_str_char_at(name, 0) == 102 && ofs_str_len(name) > 6) { return fault_code(name); }
         return BI_NONE;
     }
@@ -905,6 +1206,7 @@ namespace interpreter {
         if (ofs_str_eq(t, "variant")) { return MC_VARIANT; }
         if (c0 == 65 && n >= 5 && ofs_str_eq(ofs_str_substr(t, 0, 5), "Array")) { return MC_ARRAY; }
         if (mono_index(t) >= 0) { return MC_OBJ; }
+        if (is_habit_name(t)) { return MC_OBJ; }
         if (is_strata_type(t)) { return MC_VARIANT; }
         return MC_I64;
     }
@@ -940,6 +1242,32 @@ namespace interpreter {
     }
 
     // v (64 bits) truncado para a classe e na forma canonica dela
+    // float -> inteiro saturante, como llvm.fptosi.sat / fptoui.sat do llvmgen:
+    // NaN vira 0; fora da faixa vai para o limite da classe (u64: 0 ou 2^64-1)
+    vein mc_sat_float(c: stone, dt: obsidian, x: crystal) -> stone {
+        if (x != x) { return 0; }
+        if (ofs_str_eq(dt, "u64")) {
+            if (x <= 0.0) { return 0; }
+            if (x >= 18446744073709551615.0) { return 0 - 1; }
+            if (x >= 9223372036854775808.0) { return ((x - 9223372036854775808.0) as stone) + (0 - 9223372036854775807 - 1); }
+            return x as stone;
+        }
+        if (c == MC_I32) { return sat_clamp(x, 0 - 2147483648, 2147483647); }
+        if (c == MC_U32) { return sat_clamp(x, 0, 4294967295); }
+        if (c == MC_I16) { return sat_clamp(x, 0 - 32768, 32767); }
+        if (c == MC_U16) { return sat_clamp(x, 0, 65535); }
+        if (c == MC_I8) { return sat_clamp(x, 0 - 128, 127); }
+        if (c == MC_U8 || c == MC_BOOL) { return sat_clamp(x, 0, 255); }
+        return sat_clamp(x, 0 - 9223372036854775807 - 1, 9223372036854775807);
+    }
+
+    // x (ja sem NaN) limitado a [lo, hi]; hi e lo convertidos com parenteses
+    vein sat_clamp(x: crystal, lo: stone, hi: stone) -> stone {
+        if (x >= (hi as crystal)) { return hi; }
+        if (x <= (lo as crystal)) { return lo; }
+        return x as stone;
+    }
+
     vein mc_canon(c: stone, v: stone) -> stone {
         if (c == MC_I32) { return ((v & 4294967295) ^ 2147483648) - 2147483648; }
         if (c == MC_U32 || c == MC_BOOL) { return v & 4294967295; }
@@ -1066,7 +1394,7 @@ namespace interpreter {
         if (_rk == VAL_STRING) { return _rs as stone; }
         if (_rk == VAL_OBJECT) { return _rr; }
         if (_rk == VAL_ARRAY) { return arr_native_ptr(_rr); }
-        if (_rk == VAL_VARIANT) { return variant_index(_rt); }
+        if (_rk == VAL_VARIANT) { return variant_word(); }
         if (_rk == VAL_FN) { return fn_native_addr(); }
         return 0;
     }
@@ -1099,10 +1427,19 @@ namespace interpreter {
             return;
         }
         if (c == MC_VARIANT) {
-            forge nm = variant_name_at(v);
-            if (ofs_str_len(nm) == 0) { r_int(v); return; }
+            // A8 w2a: a palavra e a caixa (strata com payload) ou a etiqueta local
+            if (strata_boxed_i(t)) {
+                if (v < 0 || v >= ofs_array_len(_box_names)) { r_int(v); return; }
+                box_regs(v);
+                return;
+            }
+            forge nm = variant_name_of(t, v);
+            if (ofs_str_len(nm) == 0) {
+                nm = variant_name_at(v);
+                if (ofs_str_len(nm) == 0) { r_int(v); return; }
+            }
             r_null();
-            r_variant(nm);
+            r_variant_nullary(nm);
             return;
         }
         r_int(v);
@@ -1659,12 +1996,59 @@ namespace interpreter {
     // o comprimento e sincronizado (o C pode ter feito push/pop).
 
     vein arr_col_array(h: stone, col: stone) -> stone {
+        if (col == COL_KIND) { forge ck: Array<stone> = ofs_array_get(_arr_ck, h); return ck as stone; }
+        if (col == COL_TYPE) { forge ct: Array<obsidian> = ofs_array_get(_arr_ct, h); return ct as stone; }
         if (col == COL_F) { forge cf: Array<crystal> = ofs_array_get(_arr_cf, h); return cf as stone; }
         if (col == COL_S) { forge cs: Array<obsidian> = ofs_array_get(_arr_cs, h); return cs as stone; }
         if (col == COL_B) { forge cb: Array<bool> = ofs_array_get(_arr_cb, h); return cb as stone; }
         if (col == COL_REF) { forge cr: Array<stone> = ofs_array_get(_arr_cr, h); return cr as stone; }
         forge ci: Array<stone> = ofs_array_get(_arr_ci, h);
         return ci as stone;
+    }
+
+    // Como arr_native_ptr, mas usa o tipo estatico `Array<T>` quando o array
+    // ainda esta vazio (para OSR/hy_sync_in nao criar coluna i64 em Array<obsidian>)
+    vein arr_native_ptr_typed(h: stone, t: obsidian) -> stone {
+        if (!arr_valid(h)) { return 0; }
+        forge len: stone = ofs_array_get(_arr_len, h);
+        if (len > 0) { return arr_native_ptr(h); }
+        forge mask: stone = ofs_array_get(_arr_mask, h);
+        if ((mask & COL_F) != 0) { _arr_last_col = COL_F; return arr_col_array(h, COL_F); }
+        if ((mask & COL_S) != 0) { _arr_last_col = COL_S; return arr_col_array(h, COL_S); }
+        if ((mask & COL_B) != 0) { _arr_last_col = COL_B; return arr_col_array(h, COL_B); }
+        if ((mask & COL_REF) != 0) { _arr_last_col = COL_REF; return arr_col_array(h, COL_REF); }
+        if ((mask & COL_I) != 0) { _arr_last_col = COL_I; return arr_col_array(h, COL_I); }
+        forge col = -1;
+        if (ofs_str_eq(t, "Array<stone>") || ofs_str_eq(t, "Array<i64>") ||
+            ofs_str_eq(t, "Array<u64>") || ofs_str_eq(t, "Array<i32>") ||
+            ofs_str_eq(t, "Array<u32>") || ofs_str_eq(t, "Array<i16>") ||
+            ofs_str_eq(t, "Array<u16>") || ofs_str_eq(t, "Array<i8>") ||
+            ofs_str_eq(t, "Array<u8>") || ofs_str_eq(t, "Array")) {
+            col = COL_I;
+        } else if (ofs_str_eq(t, "Array<crystal>") || ofs_str_eq(t, "Array<f64>")) {
+            col = COL_F;
+        } else if (ofs_str_eq(t, "Array<obsidian>")) {
+            col = COL_S;
+        } else if (ofs_str_eq(t, "Array<bool>")) {
+            col = COL_B;
+        } else {
+            forge tl = ofs_str_len(t);
+            if (tl <= 7 || ofs_str_char_at(t, 5) != 60) { return arr_native_ptr(h); }
+            forge et = ofs_str_substr(t, 6, tl - 7);
+            forge c = mem_class(et);
+            if (ofs_str_len(et) > 0) { ofs_free(et); }
+            col = COL_I;
+            if (c == MC_F64) { col = COL_F; }
+            else if (c == MC_STR) { col = COL_S; }
+            else if (c == MC_BOOL) { col = COL_B; }
+            else if (c == MC_OBJ) { col = COL_REF; }
+        }
+        arr_materialize(h, col);
+        if (col != COL_I && (ofs_array_get(_arr_mask, h) & COL_KIND) == 0) {
+            arr_materialize(h, COL_KIND);
+        }
+        _arr_last_col = col;
+        return arr_col_array(h, col);
     }
 
     // endereco do ofs_array nativo equivalente ao array h (0 = invalido); a
@@ -1822,6 +2206,7 @@ namespace interpreter {
     // offsets, classes e tamanho de cada monolith (llvmgen.struct_layout:
     // o mesmo layout do codigo nativo); depois de collect_declarations
     vein compute_layouts() -> void {
+        llvmgen.mono_layout_reset();
         forge mi = 0;
         while (mi < ofs_array_len(_mono_names)) {
             forge first: stone = ofs_array_get(_mono_ffirst, mi);
@@ -1834,7 +2219,7 @@ namespace interpreter {
                 ofs_array_push(types, ft);
                 j++;
             }
-            forge size = llvmgen.struct_layout(types, offs);
+            forge size = llvmgen.struct_layout_mono(ofs_array_get(_mono_names, mi), types, offs);
             ofs_array_set(_mono_size, mi, size);
             j = 0;
             while (j < cnt) {
@@ -1915,9 +2300,23 @@ namespace interpreter {
     forge _ar_cur_sym: stone = -1;
 
     vein rf_obj_alloc(mi: stone, size: stone) -> stone {
-        if (!_rf_on || mi < 0) { return ofs_alloc(size) as stone; }
+        forge al = 0;
+        if (mi >= 0) { al = llvmgen.mono_align_req(ofs_array_get(_mono_names, mi)); }
+        if (!_rf_on || mi < 0) {
+            if (al > 1) {
+                forge raw0 = ofs_alloc(size + al - 1) as stone;
+                return (raw0 + al - 1) & (0 - al);
+            }
+            return ofs_alloc(size) as stone;
+        }
         forge cap = size + RF_OBJ_SLACK;
-        forge a = ofs_alloc(cap) as stone;
+        forge a = 0;
+        if (al > 1) {
+            forge raw1 = ofs_alloc(cap + al - 1) as stone;
+            a = (raw1 + al - 1) & (0 - al);
+        } else {
+            a = ofs_alloc(cap) as stone;
+        }
         rf_count_instance(mi);
         ofs_array_push(_rf_obj_addr, a);
         ofs_array_push(_rf_obj_mono, mi);
@@ -2061,7 +2460,7 @@ namespace interpreter {
                 if (ck == VAL_OBJECT) {
                     forge dst: stone = ofs_array_get(_env_ref, idx);
                     forge dt: obsidian = ofs_array_get(_env_type, idx);
-                    if (dst > 0 && ofs_str_eq(dt, _rt)) {
+                    if (!is_habit_name(dt) && dst > 0 && ofs_str_eq(dt, _rt)) {
                         if (dst != _rr) { memcpy(dst as *u8, _rr as *u8, obj_size(dt)); }
                         return;
                     }
@@ -2198,7 +2597,17 @@ namespace interpreter {
             forge action: stone = ofs_array_get(_anchor_nodes, len - 1);
             ofs_array_pop(_anchor_nodes);
             ofs_array_pop(_anchor_depths);
+            forge su = _try_unwind;
+            forge stp = _throw_pending;
+            forge stm: obsidian = _tremor_msg;
+            _try_unwind = false;
+            _throw_pending = false;
             execute_stmt(action);
+            if (!_throw_pending) {
+                _try_unwind = su;
+                _throw_pending = stp;
+                _tremor_msg = stm;
+            }
             len--;
         }
     }
@@ -2397,7 +2806,148 @@ namespace interpreter {
     }
 
     // resultado -> registradores
+    // ── threads (onda 4) ─────────────────────────────────────────────────
+    // plume(g) guarda o valor da vein (o mesmo inteiro de fn_raw_mem) e devolve o
+    // indice do handle. O corpo roda inteiro quando alguem chama join(), ou
+    // quando um conduit/clasp precisa de uma plume pendente (plume_run_next).
+    // Um throw da plume fica guardado no handle e e relancado no join.
+    vein plume_run(h: stone) -> void {
+        if (ofs_array_get(_pl_st, h) != 0) { return; }
+        ofs_array_set(_pl_st, h, 1);
+        fn_from_raw(ofs_array_get(_pl_raw, h), "vein()->void");
+        call_vein_value(0, 0);
+        if (_throw_pending) {
+            ofs_array_set(_pl_err, h, 1);
+            ofs_array_set(_pl_msg, h, _tremor_msg);
+            _throw_pending = false;
+            _try_unwind = false;
+        }
+        r_void();
+    }
+
+    // roda a primeira plume ainda nao rodada; false se nao ha nenhuma
+    vein plume_run_next() -> bool {
+        forge i: stone = 0;
+        while (i < ofs_array_len(_pl_st)) {
+            if (ofs_array_get(_pl_st, i) == 0) {
+                plume_run(i);
+                return true;
+            }
+            i++;
+        }
+        return false;
+    }
+
+    // mesma mensagem e rc 1 do nativo (plume.ofs)
+    vein plume_deadlock() -> void {
+        ffi_stderr("erro: deadlock: conduit sem valor e sem plume viva que o envie\n");
+        exit(1);
+    }
+
+    vein held_has(m: stone) -> bool {
+        forge i: stone = 0;
+        while (i < ofs_array_len(_pl_held)) {
+            if (ofs_array_get(_pl_held, i) == m) { return true; }
+            i++;
+        }
+        return false;
+    }
+
+    vein held_remove(m: stone) -> void {
+        forge i: stone = 0;
+        while (i < ofs_array_len(_pl_held)) {
+            if (ofs_array_get(_pl_held, i) == m) {
+                ofs_array_set(_pl_held, i, ofs_array_get(_pl_held, ofs_array_len(_pl_held) - 1));
+                ofs_array_pop(_pl_held);
+                return;
+            }
+            i++;
+        }
+    }
+
     vein call_builtin(code: stone, num_args: stone, arg_base: stone) -> void {
+        if (code == BI_PLUME) {
+            if (_rf_on) {
+                fault_runtime_error("plume (threads) ainda nao roda na Fault Refract: use ofs run ou ofs build");
+                return;
+            }
+            load_arg(arg_base);
+            forge praw = fn_raw_mem();
+            ofs_array_push(_pl_raw, praw);
+            ofs_array_push(_pl_st, 0);
+            ofs_array_push(_pl_err, 0);
+            ofs_array_push(_pl_msg, "");
+            r_int(ofs_array_len(_pl_raw) - 1);
+            return;
+        }
+        if (code == BI_PLUME_JOIN) {
+            forge jh = arg_i(arg_base);
+            plume_run(jh);
+            if (ofs_array_get(_pl_err, jh) != 0) {
+                _tremor_msg = ofs_array_get(_pl_msg, jh);
+                _throw_pending = true;
+                r_null();
+                _try_unwind = true;
+                return;
+            }
+            r_void();
+            return;
+        }
+        if (code == BI_PLUME_LOCK) {
+            forge lm = arg_i(arg_base);
+            while (held_has(lm)) {
+                if (!plume_run_next()) { plume_deadlock(); }
+            }
+            ofs_array_push(_pl_held, lm);
+            r_void();
+            return;
+        }
+        if (code == BI_PLUME_UNLOCK) {
+            held_remove(arg_i(arg_base));
+            r_void();
+            return;
+        }
+        if (code == BI_PLUME_SIGNAL) {
+            r_void();
+            return;
+        }
+        if (code == BI_PLUME_WAIT) {
+            // solta a trava, roda uma plume pendente (ela pode enviar) e pega de volta
+            forge wm = arg_i(arg_base);
+            held_remove(wm);
+            if (!plume_run_next()) { plume_deadlock(); }
+            while (held_has(wm)) {
+                if (!plume_run_next()) { plume_deadlock(); }
+            }
+            ofs_array_push(_pl_held, wm);
+            r_void();
+            return;
+        }
+        // atomicos: o interpretador e de uma thread so, entao e leitura/escrita normal
+        if (code == BI_ATOMIC_LOAD || code == BI_ATOMIC_STORE || code == BI_ATOMIC_ADD || code == BI_ATOMIC_CAS) {
+            fracture {
+                forge ap: stone = arg_i(arg_base);
+                forge aq: *stone = ap as *stone;
+                if (code == BI_ATOMIC_LOAD) {
+                    r_int(*aq);
+                } else if (code == BI_ATOMIC_STORE) {
+                    *aq = arg_i(arg_base + 1);
+                    r_void();
+                } else if (code == BI_ATOMIC_ADD) {
+                    forge aold: stone = *aq;
+                    *aq = aold + arg_i(arg_base + 1);
+                    r_int(aold);
+                } else {
+                    if (*aq == arg_i(arg_base + 1)) {
+                        *aq = arg_i(arg_base + 2);
+                        r_bool(true);
+                    } else {
+                        r_bool(false);
+                    }
+                }
+            }
+            return;
+        }
         if (code == BI_BEDROCK_LIFT) {
             // a mesma copia do nativo (ofs_arena_lift): so muda o texto que
             // esta numa arena viva (buffer de ofs_alloc do bloco)
@@ -2475,6 +3025,16 @@ namespace interpreter {
             r_bool(false);
             return;
         }
+        if (code == BI_GETENV) {
+            if (num_args > 0) {
+                forge gv = getenv(arg_s(arg_base));
+                if (gv == null) { r_string(""); return; }
+                r_string(gv);
+                return;
+            }
+            r_string("");
+            return;
+        }
         if (code == BI_STONE_TO_OBS) {
             if (num_args > 0) { r_string(ofs_stone_to_obsidian(arg_i(arg_base))); return; }
             r_string("0");
@@ -2492,6 +3052,16 @@ namespace interpreter {
         if (code == BI_OBS_TO_STONE) {
             if (num_args > 0) { r_int(parse_int(arg_s(arg_base))); return; }
             r_int(0);
+            return;
+        }
+        if (code == BI_OBS_TO_CRYSTAL) {
+            if (num_args > 0) { r_float(parse_float(arg_s(arg_base))); return; }
+            r_float(0.0);
+            return;
+        }
+        if (code == BI_STR_CHAR_AT_KNOWN) {
+            if (num_args >= 2) { r_int(ofs_str_char_at(arg_s(arg_base), arg_i(arg_base + 1))); return; }
+            r_int(-1);
             return;
         }
         if (code == BI_ARRAY_NEW) {
@@ -2571,10 +3141,29 @@ namespace interpreter {
             ffi_fault_step(num_args, arg_base);
             return;
         }
-        if (code == BI_VARIANT_NAME) {
-            // nome da variante; etiqueta fora da tabela sai como numero
+        if (code == BI_VARIANT_IS) {
+            // x is V: x e a variante V (pelo nome)
+            load_arg(arg_base + 1);
+            forge want: obsidian = "";
+            if (_rk == VAL_VARIANT) { want = _rt; }
             load_arg(arg_base);
-            if (_rk == VAL_VARIANT) { r_string(_rt); return; }
+            r_bool(_rk == VAL_VARIANT && ofs_str_eq(_rt, want));
+            return;
+        }
+        if (code == BI_VARIANT_PAYLOAD) {
+            // payload da variante x (so depois do teste de `is`)
+            load_arg(arg_base);
+            if (_rk == VAL_VARIANT && _rr == VAL_INT) { r_int(_ri); return; }
+            if (_rk == VAL_VARIANT && _rr == VAL_FLOAT) { r_float(_rf); return; }
+            if (_rk == VAL_VARIANT && _rr == VAL_BOOL) { r_bool(_rb); return; }
+            if (_rk == VAL_VARIANT && _rr == VAL_STRING) { r_string(_rs); return; }
+            r_null();
+            return;
+        }
+        if (code == BI_VARIANT_NAME) {
+            // nome da variante (com o payload); etiqueta fora da tabela sai como numero
+            load_arg(arg_base);
+            if (_rk == VAL_VARIANT) { r_string(variant_text()); return; }
             forge vn_tag = reg_as_int();
             forge vn = variant_name_at(vn_tag);
             if (ofs_str_eq(vn, "")) { vn = ofs_stone_to_obsidian(vn_tag); }
@@ -2825,6 +3414,7 @@ namespace interpreter {
         if (_ffi_ready) { return; }
         _ffi_ready = true;
         _ffi_buf = ofs_alloc(FFI_BUF_BYTES) as stone;
+        _ffi_gbuf = ofs_alloc(FFI_GBUF_BYTES) as stone;
         if (dlsym(0, "strlen") == 0 && dlsym(-2, "strlen") != 0) {
             _ffi_default = -2;
             _ffi_macos = true;
@@ -2849,6 +3439,9 @@ namespace interpreter {
             }
         }
         _ffi_disp = dlsym(ffi_rtld_default(), "__ofs_ffi_dispatch");
+        _ffi_gen = dlsym(ffi_rtld_default(), "__ofs_ffi_generic");
+        _ffi_agg = dlsym(ffi_rtld_default(), "__ofs_ffi_agg");
+        _ffi_sret = dlsym(ffi_rtld_default(), "__ofs_ffi_sret");
         _ffi_exports = dlsym(ffi_rtld_default(), "ofs_alloc") != 0;
     }
 
@@ -2898,6 +3491,7 @@ namespace interpreter {
         ofs_array_push(_ext_pcls, pcls);
         ofs_array_push(_ext_rcls, ffi_type_class(rt));
         ofs_array_push(_ext_rtype, rt);
+        ofs_array_push(_ext_cplan, "?");
         ofs_array_push(_ext_vref, false);
     }
 
@@ -2985,46 +3579,6 @@ namespace interpreter {
 
     // Toda chamada a extern (e todo fault_addr de extern) presente no
     // programa precisa do simbolo, como no link nativo.
-    vein ffi_check_symbols() -> void {
-        forge missing = 0;
-        forge seen: Array<stone> = [];
-        forge i = 0;
-        while (i < _n_count) {
-            forge k: stone = ofs_array_get(_nk, i);
-            if (k == NK_CALL) {
-                forge ck: stone = ofs_array_get(_nop, i);
-                forge ei = -1;
-                if (ck == CALL_EXTERN) {
-                    ei = ofs_array_get(_naux, i);
-                } else if (ck == CALL_BUILTIN) {
-                    forge aux: stone = ofs_array_get(_naux, i);
-                    if (aux == BI_FAULT_ADDR && nx_len(i) == 1) {
-                        forge an = nx_at(i, 0);
-                        if (find_function(nval(an)) < 0) { ei = find_extern(nval(an)); }
-                    }
-                }
-                if (ei >= 0) {
-                    if (ffi_resolve(ei) == 0) {
-                        forge dup = false;
-                        forge si = 0;
-                        while (si < ofs_array_len(seen)) {
-                            forge sv: stone = ofs_array_get(seen, si);
-                            if (ofs_str_eq(ext_sym(sv), ext_sym(ei))) { dup = true; }
-                            si++;
-                        }
-                        if (!dup) {
-                            ofs_array_push(seen, ei);
-                            ffi_stderr(ffi_undefined_msg(ext_sym(ei)));
-                            missing++;
-                        }
-                    }
-                }
-            }
-            i++;
-        }
-        if (missing > 0) { exit(1); }
-    }
-
     // ajusta v a largura/sinal da classe (o que o C espera no registrador)
     vein ffi_narrow(v: stone, cls: stone) -> stone {
         if (cls == TC_I32) { return ((v & 4294967295) ^ 2147483648) - 2147483648; }
@@ -3049,9 +3603,13 @@ namespace interpreter {
             if (arg_b(pos)) { v = 1; }
         }
         else if (k == VAL_FLOAT) { v = arg_f(pos) as stone; }
-        else if (k == VAL_STRING) { v = arg_s(pos) as stone; }
+        else if (k == VAL_STRING) {
+            forge sarg: obsidian = arg_s(pos);
+            __ofs_str_forget(sarg);
+            v = sarg as stone;
+        }
         else if (k == VAL_NULL || k == VAL_VOID) { v = 0; }
-        else if (k == VAL_VARIANT) { v = variant_index(arg_t(pos)); }
+        else if (k == VAL_VARIANT) { load_arg(pos); v = variant_word(); }
         else if (k == VAL_OBJECT) { v = arg_ref(pos); }
         else if (k == VAL_FN) {
             // vein interpretada vai ao C como trampolim de callback
@@ -3145,6 +3703,15 @@ namespace interpreter {
             exit(1);
             return;
         }
+        forge cpl: obsidian = ofs_array_get(_ext_cplan, ei);
+        if (ofs_str_eq(cpl, "?")) {
+            cpl = ffi_cabi_plan(ei);
+            ofs_array_set(_ext_cplan, ei, cpl);
+        }
+        if (ofs_str_len(cpl) > 0) {
+            ffi_call_cabi(addr, ei, cpl, num_args, arg_base, sym);
+            return;
+        }
         forge pcls: Array<stone> = ofs_array_get(_ext_pcls, ei);
         forge np = ofs_array_len(pcls);
         forge vfixed: stone = ofs_array_get(_ext_vfix, ei);
@@ -3179,8 +3746,20 @@ namespace interpreter {
         _fs_pol = 0;
         forge np = ofs_array_len(pcls);
         forge sync_base = ofs_array_len(_ffi_sync_h);
-        if (num_args > FFI_MAX_ARGS) {
-            fault_runtime_error(what + ": mais de 12 argumentos no FFI do interpretador");
+        if (num_args > FFI_GEN_MAX) {
+            fault_runtime_error(what + ": mais de 16 argumentos no FFI do interpretador");
+            return;
+        }
+        // assinatura que o `switch` do ofscc nao cobre (mais de 12 argumentos,
+        // variadica com mais de 4 extras, crystal alem do 6o): caminho generico
+        forge rc0 = 0;
+        if (rcls == TC_F64 || rcls == TC_F32) { rc0 = 1; }
+        if (num_args > FFI_MAX_ARGS || !llvmgen.ffi_sig_supported(num_args, ffi_fmask_of(pcls, np, num_args, arg_base), rc0, vfixed)) {
+            if (fsp != 0) {
+                fault_runtime_error(what + ": ofs fossil nao grava chamada com essa assinatura FFI (mais de 12 argumentos ou variadica acima de 4 extras)");
+                return;
+            }
+            ffi_call_generic(addr, pcls, np, vfixed, rcls, rtype, what, num_args, arg_base, sync_base);
             return;
         }
         forge fmask = 0;
@@ -3223,6 +3802,304 @@ namespace interpreter {
             r = fs_invoke(fsp, addr, num_args, fmask, retf, vfixed, what, rcls);
         } else {
             r = ffi_invoke(addr, num_args, fmask, retf, vfixed, what);
+        }
+        if (rcls == TC_AGG) {
+            ffi_set_agg_result(r, rtype, sync_base);
+        } else {
+            ffi_set_result(r, rcls, rtype);
+        }
+        ffi_sync_arrays(sync_base);
+    }
+
+    // ── struct por valor no FFI (item 1): mesma ABI do llvmgen (cabi_plan) ──
+    // Plano vazio = a extern nao tem monolith layout(c) por valor. Os bytes do
+    // monolith vao aos registradores pelo plano (um escalar por eightbyte ou
+    // membro da HFA); o resto vai pela pilha do __ofs_ffi_generic; o retorno em
+    // registradores volta pelo __ofs_ffi_agg e o retorno pela memoria (x86-64,
+    // sret) usa um objeto novo do tipo, passado como primeiro inteiro.
+    vein ffi_cabi_plan(ei: stone) -> obsidian {
+        forge node: stone = ofs_array_get(_ext_nodes, ei);
+        if (!llvmgen.cabi_has_c(node)) { return ""; }
+        return llvmgen.cabi_plan(node);
+    }
+
+    // le nb bytes (little-endian) de a+off
+    vein cabi_read(a: stone, off: stone, nb: stone) -> stone {
+        forge w: stone = 0;
+        forge k: stone = 0;
+        while (k < nb) {
+            w = w | (mem_rd(a + off + k, MC_U8) << (8 * k));
+            k++;
+        }
+        return w;
+    }
+
+    // grava nb bytes (little-endian) de w em a+off
+    vein cabi_write(a: stone, off: stone, nb: stone, w: stone) -> void {
+        forge k: stone = 0;
+        while (k < nb) {
+            mem_wr(a + off + k, MC_U8, (w >> (8 * k)) & 255);
+            k++;
+        }
+    }
+
+    // parte k de um struct: bytes em que ela comeca (HFA: membro de 4 ou 8)
+    vein cabi_part_off(arm: bool, sse: bool, part_t: obsidian, k: stone, off: stone) -> stone {
+        if (arm && sse) {
+            if (ofs_str_eq(part_t, "float")) { return off + 4; }
+            return off + 8;
+        }
+        return off + 8;
+    }
+
+    // chamada C com struct por valor: o plano diz a classe de cada argumento
+    vein ffi_call_cabi(addr: stone, ei: stone, plan: obsidian, num_args: stone, arg_base: stone, sym: obsidian) -> void {
+        ffi_init();
+        forge what = "extern '" + sym + "'";
+        if (_ffi_gen == 0 || _ffi_agg == 0) {
+            fault_runtime_error(what + ": struct por valor sem o trampolim do FFI (ofscc sem __ofs_ffi_agg: recompile o compilador)");
+            return;
+        }
+        forge node: stone = ofs_array_get(_ext_nodes, ei);
+        forge arm = llvmgen.cabi_arm();
+        forge pcls: Array<stone> = ofs_array_get(_ext_pcls, ei);
+        forge np = ofs_array_len(pcls);
+        forge sync_base = ofs_array_len(_ffi_sync_h);
+        forge rc = ofs_str_substr(plan, 0, 1);
+        forge rt: obsidian = llvmgen.cabi_ptype(node, -1);
+        forge gp: stone = 0;
+        forge xm: stone = 0;
+        forge st: stone = 0;
+        forge rblk: stone = 0;
+        if (ofs_str_eq(rc, "M")) {
+            // retorno pela memoria (sret): no x86-64 o ponteiro vai como 1o inteiro
+            // (rdi); no aarch64 vai em x8, pelo __ofs_ffi_sret, sem gastar x0
+            if (arm && _ffi_sret == 0) {
+                fault_runtime_error(what + ": retorno de struct pela memoria no aarch64 sem o trampolim (ofscc sem __ofs_ffi_sret: recompile o compilador)");
+                return;
+            }
+            rblk = obj_new(mono_index(rt), 0);
+            if (!arm) {
+                ffi_gput_i(0, rblk);
+                gp = 1;
+            }
+        }
+        forge j: stone = 0;
+        while (j < num_args) {
+            forge code = ofs_str_substr(plan, j + 1, 1);
+            if (ofs_str_eq(code, "S")) {
+                forge cls = ffi_arg_class(j, pcls, np, arg_base);
+                if (cls == TC_F64 || cls == TC_F32) {
+                    forge dv: crystal = arg_num(arg_base + j);
+                    forge bits: stone = 0;
+                    forge as_f32: bool = cls == TC_F32;
+                    if (as_f32) { bits = f32_bits(dv); }
+                    if (xm < 8) {
+                        if (as_f32) { ffi_gput_i(6 + xm, bits); } else { ffi_gput_f(6 + xm, dv); }
+                        xm++;
+                    } else {
+                        if (st >= 16) { fault_runtime_error(what + ": argumentos demais na pilha do FFI"); return; }
+                        if (as_f32) { ffi_gput_i(14 + st, bits); } else { ffi_gput_f(14 + st, dv); }
+                        st++;
+                    }
+                } else {
+                    forge iv: stone = 0;
+                    if (cls == TC_AGG) { iv = ffi_arg_int(arg_base + j, TC_PTR, what); }
+                    else { iv = ffi_arg_int(arg_base + j, cls, what); }
+                    if (gp < 6) { ffi_gput_i(gp, iv); gp++; }
+                    else {
+                        if (st >= 16) { fault_runtime_error(what + ": argumentos demais na pilha do FFI"); return; }
+                        ffi_gput_i(14 + st, iv);
+                        st++;
+                    }
+                }
+            } else if (ofs_str_eq(code, "R")) {
+                forge base: stone = ffi_arg_int(arg_base + j, TC_PTR, what);
+                forge pt: obsidian = llvmgen.cabi_ptype(node, j);
+                forge size: stone = ofs_array_get(_mono_size, mono_index(pt));
+                forge parts = llvmgen.cabi_parts(pt);
+                forge kk: stone = 0;
+                forge po: stone = 0;
+                while (kk < ofs_array_len(parts)) {
+                    forge ptn: obsidian = ofs_array_get(parts, kk);
+                    forge isf: bool = ofs_str_eq(ptn, "float") || ofs_str_eq(ptn, "double") || ofs_str_eq(ptn, "<2 x float>");
+                    forge nb: stone = size - po;
+                    if (nb > 8) { nb = 8; }
+                    forge w: stone = cabi_read(base, po, nb);
+                    if (isf) {
+                        if (xm < 8) { ffi_gput_i(6 + xm, w); xm++; }
+                        else { ffi_gput_i(14 + st, w); st++; }
+                    } else {
+                        if (gp < 6) { ffi_gput_i(gp, w); gp++; }
+                        else { ffi_gput_i(14 + st, w); st++; }
+                    }
+                    po = cabi_part_off(arm, isf, ptn, kk, po);
+                    kk++;
+                }
+            } else if (ofs_str_eq(code, "M")) {
+                forge base2: stone = ffi_arg_int(arg_base + j, TC_PTR, what);
+                forge pt2: obsidian = llvmgen.cabi_ptype(node, j);
+                forge size2: stone = ofs_array_get(_mono_size, mono_index(pt2));
+                forge wo: stone = 0;
+                while (wo < size2) {
+                    forge nb2: stone = size2 - wo;
+                    if (nb2 > 8) { nb2 = 8; }
+                    if (st >= 16) { fault_runtime_error(what + ": argumentos demais na pilha do FFI"); return; }
+                    ffi_gput_i(14 + st, cabi_read(base2, wo, nb2));
+                    st++;
+                    wo = wo + 8;
+                }
+            } else if (ofs_str_eq(code, "I")) {
+                // aarch64: o C recebe um ponteiro para uma copia do struct
+                forge base3: stone = ffi_arg_int(arg_base + j, TC_PTR, what);
+                forge pt3: obsidian = llvmgen.cabi_ptype(node, j);
+                forge copy: stone = obj_new(mono_index(pt3), 0);
+                forge size3: stone = ofs_array_get(_mono_size, mono_index(pt3));
+                forge ck: stone = 0;
+                while (ck < size3) {
+                    mem_wr(copy + ck, MC_U8, mem_rd(base3 + ck, MC_U8));
+                    ck++;
+                }
+                if (gp >= 6) { fault_runtime_error(what + ": struct por valor sem registrador no ofs run aarch64 ainda nao"); return; }
+                ffi_gput_i(gp, copy);
+                gp++;
+            }
+            j++;
+        }
+        forge r: stone = 0;
+        if (ofs_str_eq(rc, "R")) {
+            forge rparts = llvmgen.cabi_parts(rt);
+            forge rsize: stone = ofs_array_get(_mono_size, mono_index(rt));
+            forge kind: stone = 0;
+            forge p0sse: bool = cabi_is_sse_part(ofs_array_get(rparts, 0));
+            if (arm && p0sse) { kind = 4; }
+            else if (ofs_array_len(rparts) == 1) { if (p0sse) { kind = 3; } }
+            else {
+                forge p1sse: bool = cabi_is_sse_part(ofs_array_get(rparts, 1));
+                if (p0sse) { kind = 2; }
+                if (p1sse) { kind = kind + 1; }
+            }
+            r = fault_call(_ffi_agg, addr, kind, _ffi_gbuf);
+            rblk = obj_new(mono_index(rt), 0);
+            forge kq: stone = 0;
+            forge pq: stone = 0;
+            while (kq < ofs_array_len(rparts)) {
+                forge pqn: obsidian = ofs_array_get(rparts, kq);
+                forge nbq: stone = rsize - pq;
+                if (nbq > 8) { nbq = 8; }
+                if (arm && cabi_is_sse_part(pqn) && ofs_str_eq(pqn, "float")) { nbq = 4; }
+                cabi_write(rblk, pq, nbq, mem_rd(_ffi_gbuf + 8 * kq, MC_I64));
+                pq = cabi_part_off(arm, cabi_is_sse_part(pqn), pqn, kq, pq);
+                kq++;
+            }
+            ffi_set_agg_result(rblk, rt, sync_base);
+        } else if (ofs_str_eq(rc, "M")) {
+            if (arm) { fault_call(_ffi_sret, addr, rblk, _ffi_gbuf); }
+            else { fault_call(_ffi_gen, addr, 0, _ffi_gbuf); }
+            ffi_set_agg_result(rblk, rt, sync_base);
+        } else {
+            forge rcls: stone = ofs_array_get(_ext_rcls, ei);
+            forge retf: stone = 0;
+            if (rcls == TC_F64 || rcls == TC_F32) { retf = 1; }
+            r = fault_call(_ffi_gen, addr, retf, _ffi_gbuf);
+            if (retf != 0) {
+                ffi_put_i(FFI_SLOT_RET, r);
+                _ffi_ret_f = ffi_get_f(FFI_SLOT_RET);
+            }
+            ffi_set_result(r, rcls, ofs_array_get(_ext_rtype, ei));
+        }
+        ffi_sync_arrays(sync_base);
+    }
+
+    vein cabi_is_sse_part(t: obsidian) -> bool {
+        return ofs_str_eq(t, "float") || ofs_str_eq(t, "double") || ofs_str_eq(t, "<2 x float>");
+    }
+
+    // classe do argumento j (pcls = parametros declarados; os extras, pelo valor)
+    vein ffi_arg_class(j: stone, pcls: Array<stone>, np: stone, arg_base: stone) -> stone {
+        if (j < np) { return ofs_array_get(pcls, j); }
+        if (arg_kind(arg_base + j) == VAL_FLOAT) { return TC_F64; }
+        return TC_INT;
+    }
+
+    // mascara dos argumentos double/f32 (bit j), como o `switch` do ofscc
+    vein ffi_fmask_of(pcls: Array<stone>, np: stone, num_args: stone, arg_base: stone) -> stone {
+        forge fm = 0;
+        forge j = 0;
+        while (j < num_args) {
+            forge c = ffi_arg_class(j, pcls, np, arg_base);
+            if (c == TC_F64 || c == TC_F32) { fm = fm | (1 << j); }
+            j++;
+        }
+        return fm;
+    }
+
+    // escreve a palavra w do buffer generico (inteiro ou bits)
+    vein ffi_gput_i(w: stone, v: stone) -> void {
+        fracture {
+            forge p: *stone = (_ffi_gbuf + 8 * w) as *stone;
+            fracture { *p = v; }
+        }
+    }
+
+    vein ffi_gput_f(w: stone, v: crystal) -> void {
+        fracture {
+            forge p: *crystal = (_ffi_gbuf + 8 * w) as *crystal;
+            fracture { *p = v; }
+        }
+    }
+
+    // chamada generica (ate FFI_GEN_MAX argumentos, qualquer classe): 6 inteiros
+    // nos registradores, 8 double nos xmm e o resto na pilha, em ordem; o
+    // f32 vai nos 32 bits de baixo do registrador (como ffi_call_addr) e,
+    // variadico, promovido a double (como o C)
+    vein ffi_call_generic(addr: stone, pcls: Array<stone>, np: stone, vfixed: stone, rcls: stone, rtype: obsidian, what: obsidian, num_args: stone, arg_base: stone, sync_base: stone) -> void {
+        ffi_init();
+        if (_ffi_gen == 0) {
+            fault_runtime_error(what + ": assinatura FFI sem o caminho generico (ofscc sem __ofs_ffi_generic: recompile o compilador)");
+            return;
+        }
+        forge gp = 0;
+        forge xm = 0;
+        forge st = 0;
+        forge j = 0;
+        while (j < num_args) {
+            forge cls = ffi_arg_class(j, pcls, np, arg_base);
+            if (cls == TC_F64 || cls == TC_F32) {
+                forge dv: crystal = arg_num(arg_base + j);
+                forge bits: stone = 0;
+                forge as_f32: bool = cls == TC_F32 && !(vfixed > 0 && j >= vfixed);
+                if (as_f32) { bits = f32_bits(dv); }
+                if (xm < 8) {
+                    if (as_f32) { ffi_gput_i(6 + xm, bits); } else { ffi_gput_f(6 + xm, dv); }
+                    xm++;
+                } else {
+                    if (st >= 16) { fault_runtime_error(what + ": argumentos demais na pilha do FFI"); return; }
+                    if (as_f32) { ffi_gput_i(14 + st, bits); } else { ffi_gput_f(14 + st, dv); }
+                    st++;
+                }
+            } else {
+                forge iv = 0;
+                if (cls == TC_AGG) { iv = ffi_arg_int(arg_base + j, TC_PTR, what); }
+                else { iv = ffi_arg_int(arg_base + j, cls, what); }
+                if (gp < 6) {
+                    ffi_gput_i(gp, iv);
+                    gp++;
+                } else {
+                    if (st >= 16) { fault_runtime_error(what + ": argumentos demais na pilha do FFI"); return; }
+                    ffi_gput_i(14 + st, iv);
+                    st++;
+                }
+            }
+            j++;
+        }
+        forge retf = 0;
+        if (rcls == TC_F64 || rcls == TC_F32) { retf = 1; }
+        forge r = fault_call(_ffi_gen, addr, retf, _ffi_gbuf);
+        if (retf != 0) {
+            // bits do double (ou do f32 nos 32 de baixo) no slot de retorno, como ffi_invoke
+            ffi_put_i(FFI_SLOT_RET, r);
+            _ffi_ret_f = ffi_get_f(FFI_SLOT_RET);
         }
         if (rcls == TC_AGG) {
             ffi_set_agg_result(r, rtype, sync_base);
@@ -3363,7 +4240,10 @@ namespace interpreter {
         load_arg(arg_base);
         forge base = reg_as_int();
         forge pointee = pointee_of(t);
-        r_int(base + arg_i(arg_base + 1) * llvmgen.type_storage_size(pointee));
+        forge step_sz = llvmgen.type_storage_size(pointee);
+        forge pmi = mono_index(pointee);
+        if (pmi >= 0) { step_sz = ofs_array_get(_mono_size, pmi); }
+        r_int(base + arg_i(arg_base + 1) * step_sz);
         if (ofs_str_len(t) > 1 && ofs_str_char_at(t, 0) == 42) { _rt = t; }
     }
 
@@ -3622,6 +4502,7 @@ namespace interpreter {
     // A ponte passa escalares/ponteiros/agregados por endereco e f32/f64 em
     // registrador float (ate quatro parametros quando ha ponto flutuante).
     vein cr_supported(fid: stone) -> bool {
+        if (ofs_array_len(_hab_vt_habit) > 0) { return false; }
         if (ast_line_is_runtime(node_line_of(fid))) { return false; }
         forge params = nc0(fid);
         forge np = nx_len(params);
@@ -4231,7 +5112,7 @@ namespace interpreter {
                     ofs_array_set(_hy_garr, g, -1);
                     if (_rk == VAL_ARRAY) {
                         forge hh = _rr;
-                        p = arr_native_ptr(hh);
+                        p = arr_native_ptr_typed(hh, t);
                         ofs_array_set(_hy_garr, g, hh);
                         ofs_array_set(_hy_gcol, g, _arr_last_col);
                     }
@@ -4371,6 +5252,7 @@ namespace interpreter {
     // veins alcancadas pelo laco: sem geode/valor de vein (se o programa tem
     // geode) e com o runtime de arena quando usam bedrock
     vein osr_reach_ok(loop: stone) -> bool {
+        if (ofs_array_len(_hab_vt_habit) > 0) { return false; }
         cr_scan_geodes();
         forge todo: Array<stone> = [];
         forge seen: Array<stone> = [];
@@ -4611,7 +5493,7 @@ namespace interpreter {
                 if (c == MC_ARRAY) {
                     if (_rk == VAL_ARRAY) {
                         h = _rr;
-                        p = arr_native_ptr(h);
+                        p = arr_native_ptr_typed(h, t);
                         col = _arr_last_col;
                     } else if (_rk != VAL_NULL) { ok = false; }
                     mem_wr(slot, MC_I64, p);
@@ -5138,9 +6020,11 @@ namespace interpreter {
 
         if (kind == NK_INDEX) {
             eval_expr(nc0(id));
+            if (_try_unwind) { return; }
             forge ak = _rk;
             forge ar = _rr;
             eval_expr(nc1(id));
+            if (_try_unwind) { return; }
             if (ak == VAL_ARRAY) {
                 set_lvalue(LOC_ARRAY, -1, ar, _ri, "");
                 return;
@@ -5149,8 +6033,14 @@ namespace interpreter {
 
         if (kind == NK_FIELD) {
             eval_expr(nc0(id));
+            if (_try_unwind) { return; }
             if (_rk == VAL_OBJECT && _rr > 0) {
                 set_lvalue(LOC_FIELD, -1, _rr, field_cached(id, _rt), "");
+                return;
+            }
+            forge pin2: obsidian = mono_ptr_inner(_rt);
+            if (_rk == VAL_INT && ofs_str_len(pin2) > 0 && _ri != 0) {
+                set_lvalue(LOC_FIELD, -1, _ri, field_cached(id, pin2), "");
                 return;
             }
         }
@@ -5160,6 +6050,7 @@ namespace interpreter {
                 // `*p = v`: memoria crua no endereco p, na largura do tipo
                 // apontado (null = endereco 0: falha como no nativo)
                 eval_expr(nc0(id));
+                if (_try_unwind) { return; }
                 deref_type(id);
                 set_lvalue(LOC_MEM, -1, reg_as_int(), _dt_c, _dt_t);
                 return;
@@ -5177,7 +6068,12 @@ namespace interpreter {
             return ai == _ri;
         }
         if (ak == VAL_VARIANT && _rk == VAL_VARIANT) {
-            return ofs_str_eq(at, _rt);
+            if (!ofs_str_eq(at, _rt) || ar != _rr) { return false; }
+            if (ar == VAL_INT) { return ai == _ri; }
+            if (ar == VAL_FLOAT) { return af == _rf; }
+            if (ar == VAL_BOOL) { return ab == _rb; }
+            if (ar == VAL_STRING) { return ofs_str_eq(astr, _rs); }
+            return true;
         }
         if (ak == VAL_STRING && _rk == VAL_STRING) {
             return ofs_str_eq(astr, _rs);
@@ -5211,6 +6107,32 @@ namespace interpreter {
     }
 
     // left = a*, right = registradores; resultado -> registradores
+    // Linha (expandida) da operacao em curso, para a mensagem de divisao por zero
+    forge _calc_line: stone = 0;
+
+    // `/` ou `%` inteiro por zero: erro fatal, igual ao binario nativo
+    // (ofs_div_zero, magma.ofs): mensagem no stderr e rc 1
+    vein interp_div_zero() -> void {
+        forge loc = ast_src_file(_calc_line);
+        forge pos = ofs_stone_to_obsidian(ast_src_line(_calc_line));
+        if (ofs_str_len(loc) > 0) { pos = loc + ":" + pos; }
+        forge msg = "";
+        if (locale_is_pt()) { msg = "erro: divisao por zero ("; }
+        else if (locale_is_es()) { msg = "error: división por cero ("; }
+        else { msg = "error: division by zero ("; }
+        msg = msg + pos + ")\n";
+        write(2, msg, ofs_str_len(msg));
+        exit(1);
+    }
+
+    // contagem de shift mascarada pela largura de `t` (64 em i64/u64/stone)
+    vein shift_count(t: obsidian, n: stone) -> stone {
+        if (ofs_str_eq(t, "i32") || ofs_str_eq(t, "u32")) { return n & 31; }
+        if (ofs_str_eq(t, "i16") || ofs_str_eq(t, "u16")) { return n & 15; }
+        if (ofs_str_eq(t, "i8") || ofs_str_eq(t, "u8")) { return n & 7; }
+        return n & 63;
+    }
+
     vein eval_bin_calc(op: stone, ak: stone, at: obsidian, ai: stone, af: crystal, ab: bool, astr: obsidian) -> void {
         forge lf: crystal = 0.0;
         forge rf: crystal = 0.0;
@@ -5242,17 +6164,17 @@ namespace interpreter {
         }
         if (op == OP_DIV) {
             if (is_f) {
-                if (rf == 0.0) { r_float(0.0); return; }
+                // IEEE 754 como o nativo (fdiv): x/0.0 da inf ou nan, sem erro
                 r_float(lf / rf);
                 return;
             }
-            if (_ri == 0) { r_int(0); return; }
+            if (_ri == 0) { interp_div_zero(); }
             if (ofs_str_eq(at, "u64")) { r_int(u64_div(ai, _ri)); return; }
             r_int(ai / _ri);
             return;
         }
         if (op == OP_MOD) {
-            if (_ri == 0) { r_int(0); return; }
+            if (_ri == 0) { interp_div_zero(); }
             if (ofs_str_eq(at, "u64")) { r_int(ai - u64_div(ai, _ri) * _ri); return; }
             r_int(ai % _ri);
             return;
@@ -5260,15 +6182,16 @@ namespace interpreter {
         if (op == OP_BAND) { r_int(ai & _ri); return; }
         if (op == OP_BOR) { r_int(ai | _ri); return; }
         if (op == OP_BXOR) { r_int(ai ^ _ri); return; }
-        if (op == OP_SHL) { r_int(ai << _ri); return; }
+        // shift: a contagem e mascarada pela largura do tipo da esquerda (igual ao nativo)
+        if (op == OP_SHL) { r_int(ai << shift_count(at, _ri)); return; }
         if (op == OP_SHR) {
+            forge sc: stone = shift_count(at, _ri);
             // u64: deslocamento logico (o nativo emite lshr)
-            if (ofs_str_eq(at, "u64") && _ri > 0) {
-                if (_ri >= 64) { r_int(0); return; }
-                r_int((ai >> _ri) & ((1 << (64 - _ri)) - 1));
+            if (ofs_str_eq(at, "u64") && sc > 0) {
+                r_int((ai >> sc) & ((1 << (64 - sc)) - 1));
                 return;
             }
-            r_int(ai >> _ri);
+            r_int(ai >> sc);
             return;
         }
         r_int(0);
@@ -5371,6 +6294,7 @@ namespace interpreter {
         while (i < count) {
             elem_id = ofs_array_get(elems, i);
             eval_expr(elem_id);
+            if (_try_unwind) { return; }
             interp_array_push(h);
             i++;
         }
@@ -5380,13 +6304,18 @@ namespace interpreter {
     vein eval_ident(id: stone) -> void {
         forge vidx = 0;
         if (nop(id) != 0) {
-            r_null();
-            r_variant(nval(id));
+            r_variant_nullary(nval(id));
             return;
         }
         vidx = find_var(node_sym(id));
         if (vidx >= 0) {
             env_load(vidx);
+            return;
+        }
+        // A8 w2a: variante declarada com o tipo da strata (sem `op` marcado na
+        // montagem da tabela, que e antes de conhecer as variantes)
+        if (starts_upper(nval(id)) && variant_index(nval(id)) >= 0) {
+            r_variant_nullary(nval(id));
             return;
         }
         // F6: nome de vein (_naux = id+1) ou de extern (_naux = -(ei+1))
@@ -5412,23 +6341,51 @@ namespace interpreter {
         forge ak = 0;
         forge ar = 0;
         eval_expr(nc0(id));
+        if (_try_unwind) { return; }
         ak = _rk;
         ar = _rr;
         eval_expr(nc1(id));
+        if (_try_unwind) { return; }
         if (ak == VAL_ARRAY) {
             arr_check_index(ar, _ri);
             interp_array_get(ar, _ri);
             return;
         }
+        // array nulo: o nativo sai com a mesma mensagem (ofs_array_nil) e rc 1
+        if (ak == VAL_NULL) {
+            forge nil_msg = "ofs: acesso a array nulo\n";
+            write(2, nil_msg, ofs_str_len(nil_msg));
+            exit(1);
+        }
         r_null();
+    }
+
+    // `*P` com P monolith (o valor e o endereco em _ri): devolve "P", senao ""
+    vein mono_ptr_inner(t: obsidian) -> obsidian {
+        if (ofs_str_len(t) > 1 && ofs_str_char_at(t, 0) == 42) {
+            forge inner: obsidian = pointee_of(t);
+            if (mono_index(inner) >= 0) { return inner; }
+        }
+        return "";
     }
 
     vein eval_field(id: stone) -> void {
         eval_expr(nc0(id));
+        if (_try_unwind) { return; }
         if (_rk == VAL_OBJECT && _rr > 0) {
             forge fi = field_cached(id, _rt);
             if (fi < 0) { r_null(); return; }
             obj_load_field(_rr, fi);
+            return;
+        }
+        // p.campo com p: *P (o endereco de p e o da struct)
+        forge pin: obsidian = mono_ptr_inner(_rt);
+        if (_rk == VAL_INT && ofs_str_len(pin) > 0) {
+            if (_ri == 0) { fault_runtime_error("acesso a campo por ponteiro nulo"); return; }
+            forge pa: stone = _ri;
+            forge pfi = field_cached(id, pin);
+            if (pfi < 0) { r_null(); return; }
+            obj_load_field(pa, pfi);
             return;
         }
         r_null();
@@ -5457,24 +6414,23 @@ namespace interpreter {
         return false;
     }
 
-    // `x?` sobre variante (mesma semantica do nativo, ver llvmgen.emit_try):
-    //   Solid(v)? / Ore(v)? -> v
-    //   Crack(e)? / Barren? -> sai da vein atual (anchors rodam) devolvendo a
-    //     variante se o retorno declarado for um tipo `strata`; senao a
-    //     etiqueta numerica (stone; crystal/obsidian convertidos; void: nada)
+    // `x?` sobre variante (A8 w2a, igual ao nativo, ver llvmgen.emit_try):
+    //   sucesso com payload -> o payload (Solid(v)? = v)
+    //   sucesso sem payload -> a propria variante
+    //   Crack(e)? / Barren? -> sai da vein atual (anchors rodam): o valor, se o
+    //     retorno declarado for um tipo `strata`; senao a etiqueta local
+    //     (stone; crystal/obsidian convertidos; void: nada)
     vein eval_try(id: stone) -> void {
         eval_expr(nc0(id));
+        if (_try_unwind) { return; }
         if (_rk != VAL_VARIANT) { return; }
-        forge bt: obsidian = _rt;
-        forge bi = _ri;
-        forge bs: obsidian = _rs;
-        if (ofs_str_eq(bt, "Crack") || ofs_str_eq(bt, "Barren")) {
+        if (ofs_str_eq(_rt, "Crack") || ofs_str_eq(_rt, "Barren")) {
             forge rt: obsidian = "";
             if (_cur_fn_id >= 0 && nk(_cur_fn_id) == NK_FN_DECL && nc1(_cur_fn_id) >= 0) {
                 rt = nval(nc1(_cur_fn_id));
             }
             if (!is_strata_name(rt)) {
-                forge tag = variant_index(bt);
+                forge tag = variant_local(_rt);
                 if (ofs_str_eq(rt, "void")) { r_void(); }
                 else if (ofs_str_eq(rt, "crystal")) { r_float(tag as crystal); }
                 else if (ofs_str_eq(rt, "obsidian")) { r_string(ofs_stone_to_obsidian(tag)); }
@@ -5485,17 +6441,17 @@ namespace interpreter {
             r_null();
             return;
         }
-        if (!ofs_str_eq(bs, bt)) {
-            r_string(bs);
-            return;
-        }
-        r_int(bi);
+        if (_rr == VAL_INT) { r_int(_ri); return; }
+        if (_rr == VAL_FLOAT) { r_float(_rf); return; }
+        if (_rr == VAL_BOOL) { r_bool(_rb); return; }
+        if (_rr == VAL_STRING) { r_string(_rs); return; }
     }
 
     vein eval_post_op(id: stone) -> void {
         forge pcode = nop(id);
         if (pcode == OP_TRY) { eval_try(id); return; }
         eval_lvalue(nc0(id));
+        if (_try_unwind) { return; }
         forge plk = _lk;
         forge plv = _lvar;
         forge plh = _lh;
@@ -5526,9 +6482,17 @@ namespace interpreter {
             return;
         }
         eval_expr(nc0(id));
+        if (_try_unwind) { return; }
         if (uop == OP_DEREF) {
             // `*p`: le a memoria crua em p pela largura do tipo apontado
             deref_type(id);
+            if (_dt_c == MC_OBJ && mono_index(_dt_t) >= 0) {
+                // monolith: o valor e o proprio endereco (como uma variavel)
+                forge da: stone = reg_as_int();
+                if (da == 0) { r_null(); return; }
+                r_object(_dt_t, da);
+                return;
+            }
             mem_load(reg_as_int(), _dt_c, _dt_t);
             return;
         }
@@ -5592,7 +6556,14 @@ namespace interpreter {
         forge dc = naux(id);
         forge sstat = nop(id) - 1;
         eval_expr(nc0(id));
+        if (_try_unwind) { return; }
         forge k = _rk;
+        // A8 w2a: variante (com payload ou nao) -> etiqueta local da strata
+        if (k == VAL_VARIANT && dc != MC_STR && dc != MC_VARIANT) {
+            forge vtag = variant_local(_rt);
+            r_int(vtag);
+            return;
+        }
         if (dc == MC_FN) {
             // F6 (abyss): endereco cru ou outra vein -> vein do tipo dt
             if (k == VAL_NULL) { return; }
@@ -5664,7 +6635,7 @@ namespace interpreter {
         }
         // destino inteiro
         forge v = 0;
-        if (k == VAL_FLOAT) { v = _rf as stone; }
+        if (k == VAL_FLOAT) { v = mc_sat_float(dc, dt, _rf); }
         else if (k == VAL_INT) {
             forge sc2 = cast_src_class(sstat);
             v = _ri;
@@ -5688,12 +6659,14 @@ namespace interpreter {
     // `=` e `op=`; o resultado (valor atribuido) fica nos registradores
     vein eval_assign(id: stone, op: stone) -> void {
         eval_lvalue(nc0(id));
+        if (_try_unwind) { return; }
         forge alk = _lk;
         forge alv = _lvar;
         forge alh = _lh;
         forge ali = _lidx;
         forge alf: obsidian = _lfield;
         eval_expr(nc1(id));
+        if (_try_unwind) { return; }
         forge ac: stone = ofs_array_get(_naux, id);
         if (op == OP_ASSIGN) {
             if (ac != 0) { coerce_regs(ac); }
@@ -5717,6 +6690,7 @@ namespace interpreter {
         r_set(rk, rt, ri, rfv, rb, rs, rr);
         // `x >>= k` em u64 e logico (como o `>>`)
         if ((op == OP_SHR_ASSIGN || op == OP_DIV_ASSIGN || op == OP_MOD_ASSIGN) && ofs_str_eq(ntype(nc0(id)), "u64")) { ot2 = "u64"; }
+        _calc_line = node_line_of(id);
         eval_bin_calc(calc_op_of_assign(op), ok2, ot2, oi2, of2, ob2, os2);
         if (ac != 0) { coerce_regs(ac); }
         store_location(alk, alv, alh, ali, alf);
@@ -5724,12 +6698,14 @@ namespace interpreter {
 
     vein eval_logic(id: stone, op: stone) -> void {
         eval_expr(nc0(id));
+        if (_try_unwind) { return; }
         if (op == OP_LAND) {
             if (!r_truthy()) { r_bool(false); return; }
         } else {
             if (r_truthy()) { r_bool(true); return; }
         }
         eval_expr(nc1(id));
+        if (_try_unwind) { return; }
         if (r_truthy()) { r_bool(true); return; }
         r_bool(false);
     }
@@ -5747,6 +6723,7 @@ namespace interpreter {
         if (op == OP_LAND || op == OP_LOR) { eval_logic(id, op); return; }
 
         eval_expr(nc0(id));
+        if (_try_unwind) { return; }
         lk = _rk;
         lt = _rt;
         li = _ri;
@@ -5755,6 +6732,7 @@ namespace interpreter {
         ls = _rs;
         lr = _rr;
         eval_expr(nc1(id));
+        if (_try_unwind) { return; }
 
         if (op >= OP_LT && op <= OP_GE) {
             // u64: comparacao sem sinal (inverte o bit de sinal dos dois lados)
@@ -5778,6 +6756,7 @@ namespace interpreter {
         // com u64 de qualquer lado sao sem sinal
         if (op == OP_SHR && ofs_str_eq(ntype(nc0(id)), "u64")) { lt = "u64"; }
         if ((op == OP_DIV || op == OP_MOD) && (ofs_str_eq(ntype(nc0(id)), "u64") || ofs_str_eq(ntype(nc1(id)), "u64"))) { lt = "u64"; }
+        _calc_line = node_line_of(id);
         eval_bin_calc(op, lk, lt, li, lfv, lb, ls);
     }
 
@@ -5798,6 +6777,7 @@ namespace interpreter {
             forge arh = ar_lexical();
             if (arh != 0) {
                 eval_expr(ofs_array_get(args, 0));
+                if (_try_unwind) { return; }
                 forge asz = reg_as_int();
                 if (asz <= 0) { asz = 1; }
                 forge ap = ar_call2(_ar_alloc_fn, arh, asz);
@@ -5810,6 +6790,7 @@ namespace interpreter {
         if (ck == CALL_VEIN) {
             // F6: a vein (c0) e avaliada antes dos argumentos, como no nativo
             eval_expr(nc0(id));
+            if (_try_unwind) { return; }
             forge vk = _rk;
             forge vt: obsidian = _rt;
             forge vi = _ri;
@@ -5818,6 +6799,7 @@ namespace interpreter {
             while (ai < num_args) {
                 arg_id = ofs_array_get(args, ai);
                 eval_expr(arg_id);
+                if (_try_unwind) { args_pop_to(arg_base); return; }
                 arg_push_regs();
                 ai++;
             }
@@ -5827,9 +6809,69 @@ namespace interpreter {
             args_pop_to(arg_base);
             return;
         }
+        if (ck == CALL_HABIT_BOX) {
+            forge hspec = nval(nc2(id));
+            forge hhab = hab_split_colon(hspec, 0);
+            forge htyp = hab_split_colon(hspec, 1);
+            eval_expr(ofs_array_get(args, 0));
+            if (_try_unwind) { return; }
+            forge haddr = ofs_alloc(16) as stone;
+            forge hmc = mem_class(htyp);
+            if (hmc == MC_F64 || hmc == MC_F32) {
+                mem_wr_f(haddr, hmc, reg_as_f());
+            } else {
+                mem_wr(haddr, MC_I64, reg_as_int());
+            }
+            forge hvt = register_habit_vt(hhab, htyp);
+            mem_wr(haddr + 8, MC_I64, hvt);
+            r_object(hhab, haddr);
+            return;
+        }
+        if (ck == CALL_HABIT_CALL) {
+            forge cspec = nval(nc2(id));
+            forge cmeth = hab_split_colon(cspec, 1);
+            eval_expr(nc0(id));
+            if (_try_unwind) { return; }
+            if (_rk == VAL_NULL || _rr <= 0) {
+                ffi_stderr("ofs: chamada de vein nula (o valor de habit e null)\n");
+                exit(1);
+                return;
+            }
+            forge baddr = _rr;
+            forge cvt = mem_rd(baddr + 8, MC_I64);
+            if (cvt <= 0 || cvt > ofs_array_len(_hab_vt_type)) {
+                fault_runtime_error("vtable de habit invalida");
+                return;
+            }
+            forge rtyp: obsidian = ofs_array_get(_hab_vt_type, cvt - 1);
+            forge rmc = mem_class(rtyp);
+            if (rmc == MC_F64 || rmc == MC_F32) {
+                r_float(mem_rd_f(baddr, rmc));
+            } else {
+                regs_from_raw(mem_rd(baddr, MC_I64), rmc, rtyp);
+            }
+            arg_push_regs();
+            while (ai < num_args) {
+                arg_id = ofs_array_get(args, ai);
+                eval_expr(arg_id);
+                if (_try_unwind) { args_pop_to(arg_base); return; }
+                arg_push_regs();
+                ai++;
+            }
+            forge hfn_id = find_function(rtyp + "__" + cmeth);
+            if (hfn_id < 0) {
+                args_pop_to(arg_base);
+                fault_runtime_error("metodo de habit nao encontrado: " + rtyp + "__" + cmeth);
+                return;
+            }
+            call_function_by_id(hfn_id, num_args + 1, arg_base);
+            args_pop_to(arg_base);
+            return;
+        }
         while (ai < num_args) {
             arg_id = ofs_array_get(args, ai);
             eval_expr(arg_id);
+            if (_try_unwind) { args_pop_to(arg_base); return; }
             arg_push_regs();
             ai++;
         }
@@ -5851,11 +6893,13 @@ namespace interpreter {
 
     vein find_method_sep(name: obsidian) -> stone {
         forge len = ofs_str_len(name);
-        forge i = 0;
-        while (i + 1 < len) {
+        forge i = 1;
+        while (i + 2 < len) {
             if (ofs_str_char_at(name, i) == 95 && ofs_str_char_at(name, i + 1) == 95) {
-                _sep_len = 2;
-                return i;
+                if (sym_lookup(ofs_str_substr(name, 0, i)) >= 0) {
+                    _sep_len = 2;
+                    return i;
+                }
             }
             i++;
         }
@@ -5875,10 +6919,58 @@ namespace interpreter {
     // construtor de variante, vein registrada, metodo dinamico).
     forge _cls_aux: stone = 0;
 
+    vein is_habit_name(t: obsidian) -> bool {
+        forge i = 0;
+        while (i < ofs_array_len(_hab_names)) {
+            if (ofs_str_eq(ofs_array_get(_hab_names, i), t)) { return true; }
+            i++;
+        }
+        return false;
+    }
+
+    vein hab_split_colon(s: obsidian, idx: stone) -> obsidian {
+        forge len = ofs_str_len(s);
+        forge start = 0;
+        forge k = 0;
+        forge i = 0;
+        while (i <= len) {
+            forge c = 58;
+            if (i < len) { c = ofs_str_char_at(s, i); }
+            if (c == 58) {
+                if (k == idx) { return ofs_str_substr(s, start, i - start); }
+                k++;
+                start = i + 1;
+            }
+            i++;
+        }
+        return "";
+    }
+
+    vein register_habit_vt(hab: obsidian, typ: obsidian) -> stone {
+        forge i = 0;
+        while (i < ofs_array_len(_hab_vt_habit)) {
+            if (ofs_str_eq(ofs_array_get(_hab_vt_habit, i), hab) && ofs_str_eq(ofs_array_get(_hab_vt_type, i), typ)) {
+                return i + 1;
+            }
+            i++;
+        }
+        ofs_array_push(_hab_vt_habit, hab);
+        ofs_array_push(_hab_vt_type, typ);
+        return ofs_array_len(_hab_vt_habit);
+    }
+
     vein classify_call(name: obsidian) -> stone {
         if (ofs_str_eq(name, "__vein_call")) {
             _cls_aux = 0;
             return CALL_VEIN;
+        }
+        if (ofs_str_eq(name, "__habit_box")) {
+            _cls_aux = 0;
+            return CALL_HABIT_BOX;
+        }
+        if (ofs_str_eq(name, "__habit_call")) {
+            _cls_aux = 0;
+            return CALL_HABIT_CALL;
         }
         forge bi = builtin_code(name);
         if (bi != BI_NONE) {
@@ -5939,6 +7031,7 @@ namespace interpreter {
         ofs_array_push(_dyn_cache_fn, -1);
         ofs_array_push(_dyn_cache_ok, false);
         ofs_array_push(_dyn_errmsg, "");
+        ofs_array_push(_dyn_rtype, "");
         return ofs_array_len(_dyn_name) - 1;
     }
 
@@ -5956,6 +7049,7 @@ namespace interpreter {
                 forge ck = classify_call(name);
                 ofs_array_set(_nop, i, ck);
                 ofs_array_set(_naux, i, _cls_aux);
+                if (ck == CALL_DYN) { ofs_array_set(_dyn_rtype, _cls_aux, ofs_array_get(_ntype, i)); }
             } else if (k == NK_LAMBDA) {
                 // geode: a vein do corpo (__geode_<vein>_<k>)
                 ofs_array_set(_naux, i, find_function(ofs_array_get(_nval, i)) + 1);
@@ -6008,7 +7102,7 @@ namespace interpreter {
             } else {
                 r_null();
             }
-            r_variant(name);
+            r_variant_pl(name);
             return;
         }
         call_dynamic(aux, num_args, arg_base);
@@ -6020,6 +7114,28 @@ namespace interpreter {
     }
 
     // Check method call (e.g. obj__method or obj.method)
+    vein call_implicit_native(name: obsidian, rt: obsidian, num_args: stone, arg_base: stone) -> bool {
+        if (ofs_str_len(name) <= 4 || !ofs_str_eq(ofs_str_substr(name, 0, 4), "ofs_")) { return false; }
+        ffi_init();
+        forge addr: stone = dlsym(ffi_rtld_default(), name);
+        if (addr == 0) { return false; }
+        forge pcls: Array<stone> = [];
+        forge j = 0;
+        while (j < num_args) {
+            forge k = arg_kind(arg_base + j);
+            if (k == VAL_FLOAT) { ofs_array_push(pcls, TC_F64); }
+            else if (k == VAL_STRING) { ofs_array_push(pcls, TC_STR); }
+            else { ofs_array_push(pcls, TC_INT); }
+            j++;
+        }
+        forge rtt: obsidian = rt;
+        // tipo desconhecido no typeck: inteiro de 64 bits (o endereco de ofs_alloc)
+        if (ofs_str_len(rtt) == 0 || ofs_str_eq(rtt, "unknown")) { rtt = "stone"; }
+        forge rcls = ffi_type_class(rtt);
+        ffi_call_addr(addr, pcls, 0, rcls, rtt, name, num_args, arg_base);
+        return true;
+    }
+
     vein call_dynamic(di: stone, num_args: stone, arg_base: stone) -> void {
         forge name: obsidian = ofs_array_get(_dyn_name, di);
         forge has_sep: bool = ofs_array_get(_dyn_has_sep, di);
@@ -6064,6 +7180,10 @@ namespace interpreter {
                 }
             }
         }
+        // simbolo ofs_* do proprio binario (runtime do ofscc, como ofs_alloc e
+        // ofs_free no nativo, que sao builtins): chamada nativa com as classes
+        // dos argumentos da hora e o tipo de retorno do typeck
+        if (call_implicit_native(name, ofs_array_get(_dyn_rtype, di), num_args, arg_base)) { return; }
         // mensagem montada uma vez por chamada (um laco que repete o erro
         // nao aloca a cada volta)
         forge msg: obsidian = ofs_array_get(_dyn_errmsg, di);
@@ -6117,6 +7237,8 @@ namespace interpreter {
         forge saved_tremor = _tremor_depth;
         _tremor_depth = 0;
         forge st = EXEC_OK;
+        // fossil: a pilha de quadros do `onde` (quem chamou e de que statement)
+        if (_fs_on) { ofs_array_push(_fs_cs_fn, saved_fn_id); ofs_array_push(_fs_cs_site, _fs_cur_stmt); }
         _cur_fn_id = fn_id;
         if (_rf_on) { rf_frame(fn_id, 1); }
 
@@ -6144,8 +7266,34 @@ namespace interpreter {
         // a OSR da Refract pode ter trocado a versao em execucao
         if (_rf_on) { rf_frame(_cur_fn_id, -1); }
         _cur_fn_id = saved_fn_id;
+        if (_fs_on) {
+            forge fsn = ofs_array_len(_fs_cs_site);
+            if (fsn > 0) {
+                _fs_cur_stmt = ofs_array_get(_fs_cs_site, fsn - 1);
+                ofs_array_pop(_fs_cs_fn);
+                ofs_array_pop(_fs_cs_site);
+            }
+        }
         _tremor_depth = saved_tremor;
         _try_unwind = false;
+        // throw de uma vein chamada: com tremor aberto nesta vein, desenrola ate o
+        // catch (exec_tremor); senao propaga, ou sai se a chamadora for main
+        if (_throw_pending) {
+            if (saved_tremor > 0) {
+                _try_unwind = true;
+                r_null();
+                return;
+            }
+            if (saved_fn_id < 0 || ofs_str_eq(nval(saved_fn_id), "main")) {
+                _throw_pending = false;
+                // erro nao capturado: stderr, rc 1 (igual ao nativo)
+                ffi_stderr(_tremor_msg + "\n");
+                exit(1);
+            }
+            _try_unwind = true;
+            r_null();
+            return;
+        }
 
         if (st == EXEC_RETURN) {
             regs_from_return();
@@ -6223,6 +7371,8 @@ namespace interpreter {
         if (kind == NK_RETURN) { return exec_return(id); }
         if (kind == NK_IF) { return exec_if(id); }
         if (kind == NK_BLOCK) { return exec_block(id); }
+        // match (A8 w2a): o parser trocou por blocos e ifs (nc0)
+        if (kind == NK_MATCH) { return execute_stmt(nc0(id)); }
         if (kind == NK_VAR_DECL || kind == NK_CONST_DECL) { return exec_var_decl(id); }
         if (kind == NK_WHILE) { return exec_while(id); }
         if (kind == NK_CYCLE_C) { return exec_cycle_c(id); }
@@ -6250,7 +7400,16 @@ namespace interpreter {
 
         // Expression as statement
         eval_expr(id);
+        if (_try_unwind) { return EXEC_RETURN; }
         return EXEC_OK;
+    }
+
+    // `return` numa vein `-> i32/u8/...`: trunca para o tipo declarado (o nativo
+    // ja trunca no retorno; antes `return 3000000000` saia inteiro no ofs run)
+    vein coerce_return_regs() -> void {
+        if (_cur_fn_id < 0 || nc1(_cur_fn_id) < 0) { return; }
+        forge rc: stone = coerce_code(nval(nc1(_cur_fn_id)));
+        if (rc != 0) { coerce_regs(rc); }
     }
 
     vein exec_return(id: stone) -> stone {
@@ -6259,6 +7418,7 @@ namespace interpreter {
             eval_expr(rexpr);
             // `return x?` com falha: o valor de retorno ja foi gravado
             if (_try_unwind) { return EXEC_RETURN; }
+            coerce_return_regs();
         } else {
             r_void();
         }
@@ -6291,6 +7451,7 @@ namespace interpreter {
         forge init_id = nc1(id);
         if (init_id >= 0) {
             eval_expr(init_id);
+            if (_try_unwind) { return EXEC_RETURN; }
             forge dc: stone = ofs_array_get(_nop, id);
             if (dc != 0) { coerce_regs(dc); }
             declare_var(node_sym(id));
@@ -6303,12 +7464,14 @@ namespace interpreter {
 
     vein exec_assign_stmt(id: stone) -> stone {
         eval_lvalue(nc0(id));
+        if (_try_unwind) { return EXEC_RETURN; }
         forge alk = _lk;
         forge alv = _lvar;
         forge alh = _lh;
         forge ali = _lidx;
         forge alf: obsidian = _lfield;
         eval_expr(nc1(id));
+        if (_try_unwind) { return EXEC_RETURN; }
         forge ac: stone = ofs_array_get(_naux, id);
         if (ac != 0) { coerce_regs(ac); }
         store_location(alk, alv, alh, ali, alf);
@@ -6357,16 +7520,23 @@ namespace interpreter {
         forge c_body = nc3(id);
         forge st = EXEC_OK;
         push_scope();
-        if (c_init >= 0) { execute_stmt(c_init); }
+        if (c_init >= 0) {
+            st = execute_stmt(c_init);
+            if (st == EXEC_RETURN || st == EXEC_THROW) { pop_scope(); return st; }
+        }
         while (true) {
             if (c_cond >= 0) {
                 eval_expr(c_cond);
+                if (_try_unwind) { pop_scope(); return EXEC_RETURN; }
                 if (!r_truthy()) { break; }
             }
             st = execute_stmt(c_body);
             if (st == EXEC_RETURN || st == EXEC_THROW) { pop_scope(); return st; }
             if (st == EXEC_BREAK) { break; }
-            if (c_step >= 0) { execute_stmt(c_step); }
+            if (c_step >= 0) {
+                st = execute_stmt(c_step);
+                if (st == EXEC_RETURN || st == EXEC_THROW) { pop_scope(); return st; }
+            }
         }
         pop_scope();
         return EXEC_OK;
@@ -6381,6 +7551,7 @@ namespace interpreter {
         forge st = EXEC_OK;
         push_scope();
         eval_expr(nc0(id));
+        if (_try_unwind) { pop_scope(); return EXEC_RETURN; }
         if (_rk == VAL_ARRAY) {
             arr_h = _rr;
             alen = interp_array_len(arr_h);
@@ -6443,6 +7614,14 @@ namespace interpreter {
     // ultimo throw capturado
     forge _tremor_depth: stone = 0;
     forge _tremor_msg: obsidian = "";
+    // erro lancado por uma vein chamada e ainda nao tratado (ver exec_throw)
+    forge _throw_pending: bool = false;
+    // threads (onda 4): plumes por handle (raiz, estado 0/1, erro, mensagem) e travas
+    forge _pl_raw: Array<stone> = [];
+    forge _pl_st: Array<stone> = [];
+    forge _pl_err: Array<stone> = [];
+    forge _pl_msg: Array<obsidian> = [];
+    forge _pl_held: Array<stone> = [];
 
     // `tremor { } catch (e) { }`: um throw no corpo (no texto da mesma vein)
     // sai dos blocos rodando os anchor/seal deles e cai no catch, com a
@@ -6452,6 +7631,13 @@ namespace interpreter {
         forge st = EXEC_OK;
         if (nc0(id) >= 0) { st = execute_stmt(nc0(id)); }
         _tremor_depth--;
+        // throw de outra vein: a chamada deixou o erro pendente e desenrolou
+        // ate aqui (o wrapper de chamada so faz isso se este tremor estiver aberto)
+        if (st == EXEC_RETURN && _throw_pending) {
+            _throw_pending = false;
+            _try_unwind = false;
+            st = EXEC_THROW;
+        }
         if (st != EXEC_THROW) { return st; }
         if (nc2(id) < 0) { return EXEC_OK; }
         push_scope();
@@ -6475,15 +7661,30 @@ namespace interpreter {
             }
             return EXEC_THROW;
         }
+        // fora de tremor numa vein que nao e main: o erro fica pendente e a vein
+        // desenrola (anchors/seal); quem chamou trata (tremor ou propaga)
+        if (_cur_fn_id >= 0 && !ofs_str_eq(nval(_cur_fn_id), "main")) {
+            if (texpr >= 0) {
+                eval_expr(texpr);
+                _tremor_msg = r_to_string();
+            } else {
+                _tremor_msg = "";
+            }
+            _throw_pending = true;
+            r_null();
+            set_return_from_regs();
+            _try_unwind = true;
+            return EXEC_RETURN;
+        }
         if (texpr >= 0) {
             eval_expr(texpr);
             set_return_from_regs();
-            // so a mensagem, como o nativo (antes "Runtime throw: <msg>")
-            echo(r_to_string());
+            // so a mensagem, no stderr, como o nativo (antes "Runtime throw: <msg>")
+            ffi_stderr(r_to_string() + "\n");
         } else {
             r_void();
             set_return_from_regs();
-            echo("");
+            ffi_stderr("\n");
         }
         exit(1);
         return EXEC_THROW;
@@ -6525,7 +7726,14 @@ namespace interpreter {
                 }
             }
 
+            if (ck == NK_HABIT) {
+                if (!is_habit_name(cval)) { ofs_array_push(_hab_names, cval); }
+            }
+
             if (ck == NK_IMPL) {
+                if (nc1(child_id) >= 0) {
+                    register_habit_vt(nval(nc1(child_id)), cval);
+                }
                 forge mono_name = cval;
                 forge num_methods = nx_len(child_id);
                 forge mi = 0;
@@ -6563,6 +7771,22 @@ namespace interpreter {
                         forge nename: obsidian = nval(nc_id);
                         register_extern(nename, nc_id, "");
                         register_extern(ns_name + "__" + nename, nc_id, "");
+                    }
+                    if (nck == NK_HABIT && !is_habit_name(nval(nc_id))) {
+                        ofs_array_push(_hab_names, nval(nc_id));
+                    }
+                    if (nck == NK_IMPL) {
+                        forge im_type = nval(nc_id);
+                        if (nc1(nc_id) >= 0) { register_habit_vt(nval(nc1(nc_id)), im_type); }
+                        forge im_mc = nx_len(nc_id);
+                        forge im_mi = 0;
+                        while (im_mi < im_mc) {
+                            forge im_mid = nx_at(nc_id, im_mi);
+                            forge im_mn: obsidian = nval(im_mid);
+                            register_function(im_mn, im_mid);
+                            register_function(im_type + "__" + im_mn, im_mid);
+                            im_mi++;
+                        }
                     }
                     nsi++;
                 }
@@ -7560,7 +8784,7 @@ namespace interpreter {
             return "o monolith '" + mkey + "' tem " + rf_plural(rf_instances(mi), "instancia viva", "instancias vivas") + " e um campo mudou para um tipo que nao converte (" + bad + ")";
         }
         forge noffs: Array<stone> = [];
-        forge nsize = llvmgen.struct_layout(ntypes, noffs);
+        forge nsize = llvmgen.struct_layout_mono(mkey, ntypes, noffs);
         forge k = 0;
         forge mincap = -1;
         while (k < ofs_array_len(_rf_obj_addr)) {
@@ -8028,6 +9252,7 @@ namespace interpreter {
             if (!rf_has_name(_strata_names, sn)) { ofs_array_push(_strata_names, sn); }
             i++;
         }
+        rebuild_variant_info();
         // layout antigo dos monoliths que migram (antes da tabela nova)
         forge mig_mi: Array<stone> = [];
         forge mig_names: Array<Array> = [];
@@ -8308,6 +9533,10 @@ namespace interpreter {
     // saida. Cristalizacao/OSR ficam desligadas (hy_prepare).
     forge _fs_mode: stone = 0;
     forge _fs_on: bool = false;
+    // pilha do fossil (so com _fs_on): quem chamou cada vein e o statement onde estava
+    forge _fs_cs_fn: Array<stone> = [];
+    forge _fs_cs_site: Array<stone> = [];
+    forge _fs_cur_stmt: stone = -1;
     forge _fs_mute: bool = false;
     forge _fs_pol: stone = 0;
     forge _fs_cur_sym: obsidian = "";
@@ -8324,6 +9553,9 @@ namespace interpreter {
     forge _fs_code: stone = 0;
     forge _fs_to: obsidian = "";
     forge _fs_back: stone = 0;
+    // passo em que o `ir <alvo>` foi pedido: se o alvo nao aparece depois dele,
+    // o fossil volta a este passo com aviso (nao vai ao fim do programa)
+    forge _fs_origin: stone = -1;
     forge _fs_talk: bool = false;
     forge _fs_nav: bool = false;
     forge _fs_stop: stone = -1;
@@ -8547,6 +9779,7 @@ namespace interpreter {
     // principal), <arquivo>:<linha>, ou o nome de uma vein (primeiro
     // statement de cada entrada nela)
     vein fs_set_target(t: obsidian) -> bool {
+        _fs_origin = _fs_steps;
         if (fs_is_digits(t)) {
             _fs_stop = fs_int_of(t);
             if (_fs_stop <= _fs_steps) { _fs_stop = _fs_steps + 1; }
@@ -8590,6 +9823,7 @@ namespace interpreter {
 
     // gancho de execute_stmt
     vein fs_step(id: stone) -> void {
+        _fs_cur_stmt = id;
         _fs_steps++;
         if (_fs_mode != 2) { return; }
         if (_fs_nav && _fs_steps >= _fs_lay_next) { fs_layer_make(); }
@@ -8606,6 +9840,7 @@ namespace interpreter {
         _fs_stop = -1;
         _fs_wl = -1;
         _fs_wfirst = -1;
+        _fs_origin = -1;
         if (_fs_back > 0) {
             forge t = _fs_steps - _fs_back;
             _fs_back = 0;
@@ -8921,11 +10156,37 @@ namespace interpreter {
         forge ln = ast_src_line(el);
         forge vn = "(globais)";
         if (_cur_fn_id >= 0) { vn = vein_display_name(nval(_cur_fn_id)); }
-        fs_out("fossil: passo " + ofs_stone_to_obsidian(_fs_steps) + " | " + fs_base_name(f) + ":" + ofs_stone_to_obsidian(ln) + " | vein " + vn + "\n");
+        fs_out("fossil: passo " + ofs_stone_to_obsidian(_fs_steps) + " | " + f + ":" + ofs_stone_to_obsidian(ln) + " | vein " + vn + "\n");
         if (ofs_str_len(f) > 0) {
             forge src = fz_source_line(f, ln);
             fs_out("  " + ofs_stone_to_obsidian(ln) + " | " + src + "\n");
         }
+        // pilha real: quadro 0 = a vein atual; depois quem chamou, do topo ao fundo
+        fs_frame_line(0, _cur_fn_id, id);
+        forge q = 1;
+        forge j = ofs_array_len(_fs_cs_fn) - 1;
+        while (j >= 0) {
+            forge fnj: stone = ofs_array_get(_fs_cs_fn, j);
+            if (fnj >= 0) {
+                fs_frame_line(q, fnj, ofs_array_get(_fs_cs_site, j));
+                q++;
+            }
+            j--;
+        }
+    }
+
+    // um quadro da pilha do `onde`: "fossil: quadro N | arquivo:linha | vein nome"
+    vein fs_frame_line(q: stone, fn: stone, site: stone) -> void {
+        forge f = "";
+        forge ln: stone = 0;
+        if (site >= 0) {
+            forge el = node_line_of(site);
+            f = ast_src_file(el);
+            ln = ast_src_line(el);
+        }
+        forge vn = "(globais)";
+        if (fn >= 0) { vn = vein_display_name(nval(fn)); }
+        fs_out("fossil: quadro " + ofs_stone_to_obsidian(q) + " | " + f + ":" + ofs_stone_to_obsidian(ln) + " | vein " + vn + "\n");
     }
 
     // valor nos registradores como texto (arrays e monoliths por dentro)
@@ -8940,6 +10201,21 @@ namespace interpreter {
             forge h = _rr;
             forge n = interp_array_len(h);
             if (depth >= 2) { return "[" + ofs_stone_to_obsidian(n) + " itens]"; }
+            // F5 (estrato): no topo do `estrato` um Array com itens ocupa varias
+            // linhas: itens com 8 espacos, fechamento com 4 (o DAP le o bloco)
+            if (depth == 0 && n > 0) {
+                forge mo = "[\n";
+                forge mk = 0;
+                while (mk < n && mk < 16) {
+                    interp_array_get(h, mk);
+                    mo = mo + "        " + fs_val_text(depth + 1);
+                    if (mk + 1 < n && mk + 1 < 16) { mo = mo + ","; }
+                    mo = mo + "\n";
+                    mk++;
+                }
+                if (n > 16) { mo = mo + "        ... (" + ofs_stone_to_obsidian(n) + " itens)\n"; }
+                return mo + "    ]";
+            }
             forge out = "[";
             forge i = 0;
             while (i < n && i < 16) {
@@ -8959,6 +10235,20 @@ namespace interpreter {
             if (depth >= 2) { return t + " {...}"; }
             forge first: stone = ofs_array_get(_mono_ffirst, mi);
             forge cnt: stone = ofs_array_get(_mono_fcount, mi);
+            // F5 (estrato): no topo, campos um por linha (8 espacos) e `}` com 4
+            if (depth == 0 && cnt > 0) {
+                forge mo2 = t + " {\n";
+                forge mj = 0;
+                while (mj < cnt) {
+                    forge mfn: obsidian = ofs_array_get(_mono_field_names, first + mj);
+                    obj_load_field(a, first + mj);
+                    mo2 = mo2 + "        " + mfn + ": " + fs_val_text(depth + 1);
+                    if (mj + 1 < cnt) { mo2 = mo2 + ","; }
+                    mo2 = mo2 + "\n";
+                    mj++;
+                }
+                return mo2 + "    }";
+            }
             forge out = t + " { ";
             forge j = 0;
             while (j < cnt) {
@@ -9402,6 +10692,14 @@ namespace interpreter {
             return;
         }
         if (_fs_talk) {
+            // `ir <alvo>` sem ocorrencia depois do passo atual: volta ao passo do pedido
+            if (pending && _fs_origin >= 1 && _fs_origin < _fs_steps) {
+                forge og = _fs_origin;
+                _fs_origin = -1;
+                fs_out("fossil: o alvo nao aparece depois do passo " + ofs_stone_to_obsidian(og) + "; ficou no passo " + ofs_stone_to_obsidian(og) + "\n");
+                fs_travel(og);
+                return;
+            }
             if (pending) { fs_out("fossil: o alvo nao foi alcancado\n"); }
             fs_prompt(-1);
             fs_end(code);
@@ -9450,6 +10748,7 @@ namespace interpreter {
         _dyn_cache_fn = [];
         _dyn_cache_ok = [];
         _dyn_errmsg = [];
+        _dyn_rtype = [];
 
         _sym_names = [];
 
@@ -9533,6 +10832,7 @@ namespace interpreter {
         _ext_pcls = [];
         _ext_rcls = [];
         _ext_rtype = [];
+        _ext_cplan = [];
 
         _mono_names = [];
         _mono_ffirst = [];
@@ -9546,6 +10846,23 @@ namespace interpreter {
         _mono_field_cls = [];
         _variant_names = [];
         _strata_names = [];
+        _hab_names = [];
+        _hab_vt_habit = [];
+        _hab_vt_type = [];
+        _vi_strata = [];
+        _vi_local = [];
+        _vi_pl = [];
+        _box_names = [];
+        _box_gi = [];
+        _box_kind = [];
+        _box_i = [];
+        _box_f = [];
+        _box_b = [];
+        _box_s = [];
+        _box_nullary = [];
+        _box_ht = [];
+        _box_ht_cap = 0;
+        _box_ht_cnt = 0;
 
         _arg_kinds = [];
         _arg_types = [];
@@ -9566,10 +10883,12 @@ namespace interpreter {
         build_node_tables();
         collect_declarations(root_id);
         collect_strata();
+        rebuild_variant_info();
         compute_layouts();
         annotate_nodes();
         resolve_calls();
-        ffi_check_symbols();
+        // extern sem simbolo so erra quando e chamado (call_extern), como no nativo com a
+        // chamada alcancavel: um simbolo ausente que nunca roda nao derruba o ofs run
         hy_prepare(root_id);
         if (_fs_mode != 0) { fs_start(root_id); }
 
@@ -9621,6 +10940,11 @@ namespace interpreter {
         }
 
         call_function(nval(main_node_id), 0, 0);
+        // plume sem join(): roda no fim do programa (o nativo nao espera as
+        // threads que ficaram sem join; ver LANGUAGE_REFERENCE)
+        if (!_throw_pending) {
+            while (plume_run_next()) { }
+        }
         cr_finish();
 
         if (_rk == VAL_INT) {

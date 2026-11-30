@@ -124,7 +124,7 @@ El aviso va a stderr, así que no se mezcla con la salida del programa. Un archi
 | `default` | `KW_DEFAULT` | Rama de respaldo de match |
 | `basalt` / `bast` / `const` | `KW_CONST` | Constante (`basalt`: lava que se endureció; `bast` es la forma corta; `const` sigue valiendo) |
 | `strata` | `KW_STRATA` | Declaración de enum |
-| `tremor` | `KW_TREMOR` | Bloque de manejo de errores |
+| `tremor` / `seismic` | `KW_TREMOR` | Bloque de manejo de errores (`seismic`: la zona sísmica donde se espera el `quake`) |
 | `catch` | `KW_CATCH` | Manejador de errores |
 | `throw` / `quake` | `KW_THROW` | Lanzar valor de error (`quake`: el terremoto que captura el `tremor`) |
 | `tectonic` | `KW_TECTONIC` | Prefijo de directiva de modo |
@@ -140,7 +140,7 @@ El aviso va a stderr, así que no se mezcla con la salida del programa. Un archi
 | `erode` | `TOK_ERODE` | Sinónimo de `continue` |
 | `mine` | `TOK_MINE` | Bucle `mine (item in iterable)` |
 
-Ninguna sirve como nombre de vein, variable o parámetro: el parser responde `` `seal` e palavra reservada e nao pode ser usada como nome ``. Los sinónimos temáticos (`fog`, `basalt`, `bast`, `grotto`, `inlay`, `quake`) también son reservados. Las que más aparecen por error son `seal` (p. ej. `aead.seal`), `mine` (`forge mine: bool`), `layout`, `intent` y `default`.
+Ninguna sirve como nombre de vein, variable o parámetro: el parser responde `` `seal` e palavra reservada e nao pode ser usada como nome ``. Los sinónimos temáticos (`fog`, `basalt`, `bast`, `grotto`, `inlay`, `quake`, `seismic`) también son reservados. Las que más aparecen por error son `seal` (p. ej. `aead.seal`), `mine` (`forge mine: bool`), `layout`, `intent` y `default`.
 
 Palabras de contexto (no reservadas; valen como nombre fuera de ahí): `mineral`, `grain`, `bearing`, `settle`, `value` y `result` (contratos, sección 4) y `geode` (función que captura, sección 4: solo cuando viene `geode (...)` seguido de `->` o `{`).
 
@@ -150,13 +150,36 @@ Palabras de contexto (no reservadas; valen como nombre fuera de ahí): `mineral`
 
 ### Tipos primitivos
 
-| Tipo | Uso | Representación general |
-|---|---|---|
-| `stone` | entero principal | 64 bits |
-| `crystal` | punto flotante | 64 bits |
-| `obsidian` | cadena de texto | puntero |
-| `bool` | booleano | lógico |
-| `void` | sin retorno | retorno de función |
+| Tipo | También vale | Uso | Representación general |
+|---|---|---|---|
+| `stone` | `ingot` | entero principal | 64 bits |
+| `crystal` | — | punto flotante | 64 bits |
+| `f32` | `flux` | punto flotante corto | 32 bits |
+| `obsidian` | `rune` | cadena de texto | puntero |
+| `bool` | `molten` | booleano | lógico |
+| `u8` | `glyph` | carácter (byte) | 8 bits |
+| `void` | `dull` | sin retorno | retorno de función |
+
+**Nombres temáticos de los tipos.** Los nombres de la columna "también vale" son el mismo tipo, y ambos pueden usarse en el mismo archivo:
+
+- `ingot` es el lingote, la barra entera que sale de la forja (`fog`);
+- `flux` es el fundente, el valor que "fluye" con coma;
+- `molten` es fundido o sólido, verdadero o falso;
+- `glyph` es la letra grabada en la piedra;
+- `rune` es la runa, la inscripción hecha de `glyph`;
+- `dull` es lo opaco, sin brillo: la nada.
+
+El `crystal` conserva su nombre. Los nombres nuevos valen en toda posición de tipo: declaración, parámetro, retorno, campo de `monolith`, `as`, `Array<rune>`, tipo de función (`vein(ingot) -> dull`), `extern`/`rift vein` y `mineral`. Como solo valen en posición de tipo, **no son palabras reservadas**: una variable o vein puede llamarse `rune` o `glyph`. Los mensajes de error muestran el nombre antiguo (`stone`, `obsidian`).
+
+```ofs
+fog vida: ingot = 100;
+fog escala: flux = 0.5 as flux;
+fog altura: crystal = 1.75;
+fog vivo: molten = true;
+fog letra: glyph = 65 as glyph;
+fog nombre: rune = "Samuel";
+vein limpiar() -> dull { }
+```
 
 ### Tipos enteros pequeños
 
@@ -182,7 +205,7 @@ forge pixel: u32 = (r as u32 << 16) | (g as u32 << 8)
 Los tipos `uN` son realmente **sin signo**, en el intérprete y en nativo:
 
 - `>>` y `>>=` son desplazamiento lógico (entran ceros por la izquierda); en `stone`/`iN` siguen siendo aritméticos (`-16 >> 2` es `-4`).
-- En `u64`, las comparaciones (`<`, `<=`, `>`, `>=`), `/`, `%`, `/=` y `%=` son sin signo, y también el texto (`echo`, `"" + x`): `0xFFFFFFFFFFFFFFFF as u64` aparece como `18446744073709551615`.
+- En `u64`, las comparaciones (`<`, `<=`, `>`, `>=`), `/`, `%`, `/=` y `%=` son sin signo, y también el texto (`echo` con uno o varios argumentos, `"" + x`): `0xFFFFFFFFFFFFFFFF as u64` aparece como `18446744073709551615`.
 - `u8`/`u16`/`u32` se extienden con ceros a 64 bits en las cuentas; `u64` sigue siendo `u64` en `+ - * / %` y en los operadores de bits, para que `(a ^ b) >> k` siga siendo lógico.
 
 ### Tipos compuestos
@@ -237,6 +260,7 @@ El verificador de tipos (`typeck`) calcula el tipo final de cada expresión y es
 | `stone == null` | `null` → 0 | dirección guardada en `stone` |
 | `"texto" + v` | `stone`, `crystal`, `bool`, variante → `obsidian` | `"c=" + 1.5` da `c=1.5`; `"ok=" + true` da `ok=true`; una variante da su nombre |
 | `x op= v` | igual a `x = x op v` | `c += 1` con `c: crystal` suma `1.0` |
+| idem | entero → `obsidian` | `forge s: obsidian = 5` guarda `"5"`; pasar `7` a un parámetro `obsidian` recibe `"7"` |
 
 **Combinaciones sin sentido: error de compilación**
 
@@ -263,7 +287,50 @@ Salen como `[ERRO DE TIPO archivo:línea:columna]` con una pista, en los dos mod
 
 Cuando el `typeck` no conoce el tipo de un lado (una llamada sin firma conocida, por ejemplo), no convierte ni marca error.
 
-**Variantes en `echo`**: `echo(v)` de una variante (tipo `strata` o literal `Verde`) imprime el **nombre** en los dos modos. La etiqueta numérica sale con `v as stone`.
+**Variantes en `echo`**: `echo(v)` de una variante (tipo `strata` o literal `Verde`) imprime el **nombre** en los dos modos (`Verde`). Con payload, imprime `Nombre(valor)` (`Pronto(7)`). La etiqueta numérica sale con `v as stone`.
+
+---
+
+### Punteros tipados (F3)
+
+Cada puntero tiene el tipo de lo que apunta: `*u8`, `*stone`, `*Monolith`, `*Array<stone>`. Dos tipos de puntero distintos no se mezclan sin `as`:
+
+```
+fracture {
+    forge n: stone = 16
+    forge a: *u8 = n as *u8
+    forge b: *stone = a            // [AVISO DE PONTEIRO]: ponteiro *u8 guardado como *stone
+    forge c: *stone = a as *stone  // correcto: conversión explícita
+}
+```
+
+| Caso | Resultado |
+|---|---|
+| mismo tipo, o `null` | sin aviso |
+| `*u8` guardado como `*stone` (declaración, `=`, argumento, `return`, `push`, elemento de `Array`, `op=`) | `[AVISO DE PONTEIRO archivo:línea:columna]`; el programa compila y corre igual |
+| lo mismo, con `OFS_STRICT_FAULT=1` | `[ERRO DE PONTEIRO archivo:línea:columna]`; la compilación para con código 1 |
+| entero (`stone`, `i32`...) guardado como `*T` sin `as` (declaración, `=`, argumento, `return`) | `[AVISO DE PONTEIRO archivo:línea:columna]` con `inteiro stone guardado como *u8 (sem conversão)`; con `OFS_STRICT_FAULT=1`, `[ERRO DE PONTEIRO ...]`. Para usar el número como dirección, `(n as *T)` dentro de `fracture` |
+| `as` explícito (`a as *stone`) | permitido; fuera de bloque sigue exigiendo `fracture`/`bedrock`/`abyss` (sección 12) |
+| `*T` (cualquier puntero tipado) guardado, asignado o devuelto como `obsidian` (texto), sin `as` | `[AVISO DE PONTEIRO archivo:línea:columna]` con `ponteiro *stone usado como obsidian (texto) sem conversão`; con `OFS_STRICT_FAULT=1`, `[ERRO DE PONTEIRO ...]`. Igual en `ofs run` y `ofs build`, porque la comprobación la hace el verificador de tipos. Para tratar la dirección como texto real, use `as obsidian` dentro de `fracture` |
+| entero guardado como puntero | fuera de esta regla: use `as` (sección 12) |
+
+- La regla vale dentro y fuera de `fracture`, `bedrock` y `abyss`: el bloque permite el `as`, no la mezcla implícita de tipos.
+- Cuando el `typeck` no conoce el tipo de un lado (una llamada sin firma conocida), no comprueba.
+- Dos declaraciones `extern` del mismo símbolo C con tipos distintos (también punteros) son un error de compilación: vea "Declaraciones en conflicto" en la sección 11.
+
+**Migración (igual que la de F4).** Hasta el **2027-03-16** es solo un aviso en stderr, y el programa compila igual. A partir de esa fecha, el modo estricto pasa a ser el predeterminado. Con `OFS_STRICT_FAULT=1` (el modo de las pruebas del repositorio) ya es error. La stdlib, el runtime, el compilador, las herramientas y los ejemplos no tienen aviso de puntero. Pruebas: `ofs/tests/regress/ptr_*.ofs`.
+
+### Aritmética: división por cero, desbordamiento y literales
+
+- La **división entera por cero** (`/`, `%`, `/=` y `%=`) es un error fatal en ejecución: `erro: divisao por zero (archivo.ofs:linea)` en stderr (`error: division by zero` con `OFS_LANG=en`; por defecto `en`) y código de salida 1, igual en `ofs run` y `ofs build`. El mensaje sigue `OFS_LANG` (`pt`, `es` o `en`; por defecto `en`). Un divisor constante distinto de cero no se verifica (sin costo en los bucles).
+- En destinos **freestanding** (`*-none-*`, como el kernel de Migmatite) la verificación pasa a ser `llvm.trap`, sin mensaje.
+- El **desbordamiento** de entero **da la vuelta** (complemento a dos, 64 bits): `9223372036854775807 + 1` vale `-9223372036854775808`. No hay error de desbordamiento.
+- **Desplazamientos** (`<<`, `>>`, `<<=`, `>>=`): la cuenta se enmascara con el ancho del tipo del operando izquierdo (`& 63` en `stone` y `u64`, `& 31` en `i32` y `u32`, `& 15` en `i16` y `u16`, `& 7` en `i8` y `u8`). Por eso `1 << 64` vale `1` y `1 << 65` vale `2`, sin error. Lo mismo en `ofs run`, `ofs build` y `ofs build --debug`.
+- **INT_MIN dividido entre -1**: `/`, `%`, `/=` y `%=` dan `INT_MIN` y `0`, sin error y sin trampa de punto flotante. `(-9223372036854775807 - 1) / -1` vale `-9223372036854775808`, y el resto vale `0`. La división entre cero sigue siendo error.
+- **De punto flotante a entero** (`as stone`, `as i32`, `as u8`...) **satura**: `NaN` pasa a `0`; un valor por encima del máximo pasa al máximo; por debajo del mínimo, al mínimo (en un tipo sin signo, un negativo pasa a `0`). La parte fraccionaria se descarta (hacia cero). Antes, el valor fuera de rango era lo que devolvía x86 (por ejemplo `INT_MIN`).
+- El **punto flotante** (`crystal`) sigue IEEE 754: `1.0 / 0.0` vale `inf`, y `0.0 / 0.0` imprime `"nan"` (sin signo negativo), igual en los dos modos.
+- Los **literales con exponente** valen en los dos modos: `1e3`, `1.0e3`, `2.5E-3`, `1e20`.
+- **Escapes en texto**: `\n`, `\t`, `\r`, `\"`, `\\`, `\0`, `\xHH` (un byte) y `\uXXXX` (codepoint Unicode en UTF-8, `\u00e9` = `é`). `\x00` y `\u0000` son error de compilación, porque el texto `obsidian` termina en NUL.
 
 ---
 
@@ -326,6 +393,9 @@ core main() {
     echo("ok")
 }
 ```
+
+
+`echo(a, b, ...)` con varios argumentos imprime todos en secuencia, sin separador, y termina con un salto de línea. Cada argumento sale como saldría en un `echo` solo (`null` aparece como `null`, `bool` como `true`/`false`), y todos se evalúan antes de que salga cualquier texto. Igual en los dos modos (`ofs build` y `ofs run`).
 
 ### Intent
 
@@ -440,6 +510,51 @@ core main() {
 - Pruebas: `ofs/tests/regress/geode_*.ofs`, caso `geode` en `ofs/tests/refract/run.sh`.
 
 
+### `plume`: hilos (Onda 4)
+
+`plume(geode () -> void { ... })` crea un hilo y devuelve un manejador de tipo `plume`. `t.join()` espera al hilo; si lanzó un `throw`, el error reaparece en el `join` y un `tremor` alrededor lo atrapa.
+
+```
+forge r: Array<stone> = [0, 0]
+forge t0 = plume(geode () -> void { ofs_array_set(r, 0, 1) })
+forge t1 = plume(geode () -> void { ofs_array_set(r, 1, 2) })
+t0.join()
+t1.join()
+```
+
+- El geode no recibe parámetros ni devuelve valor. La captura es por valor, como en cualquier geode. Para compartir estado, use un `Array`, un `Map` o los tipos `conduit`/`clasp` de la biblioteca estándar.
+- **Nativo:** cada `plume` es un hilo pthread. El estado del runtime es por hilo (`thread_local`): la arena de `bedrock`, la caché de `char_at`, el error pendiente y el estado de ventana (`frame`/`impulse`). Por eso una plume empieza con el estado de ventana en cero y no ve el del hilo principal. El caché de `char_at` es por hilo, pero cada `free` (y cada realloc o cierre de arena) en un hilo invalida el caché de los demás: un contador atómico se verifica en cada acierto, y solo existe después de crear el primer hilo, así que un programa sin hilos no paga nada.
+- **`ofs run` (intérprete):** la plume va a una cola y se ejecuta entera en `join()`. Una espera de `conduit` con la cola vacía, o un `clasp` ocupado, ejecuta antes las plumes pendientes. Si nada cambia, el programa termina con `erro: deadlock: ...` y código 1; el mismo mensaje en los dos modos.
+- **Límite de `ofs run`:** como la plume se ejecuta sin intercalarse con el hilo que la llamó, una plume que llena un `conduit` lleno mientras `main` espera no puede terminar. El intérprete informa un deadlock. Use capacidad suficiente.
+- **Deadlock con plumes vivas:** el nativo cuenta los hilos bloqueados (`main` y las plumes en espera de un `conduit` o en `join()`). Si todos están bloqueados, el programa termina con `erro: deadlock: ...` y código 1, igual que en `ofs run`.
+- **Plume sin `join()`:** en `ofs run` se ejecuta al final del programa, después de `main`. En nativo el proceso puede terminar antes que el hilo, así que haga siempre `join()`.
+- Con `ofs refract`, `plume` da un error claro: Fault Refract todavía no ejecuta hilos.
+- Destino freestanding (`*-none-*`, kernel): sin TLS ni `plume`.
+- Windows: pthread viene de winpthreads (mingw), enlazado estáticamente (el `.exe` no necesita `libwinpthread-1.dll`). La validación se hace con wine (`ofs/tests/windows_wine/run.sh`) y en CI.
+
+### Contrato de la runtime en el destino `-none`
+
+En un destino `*-none-*` (kernel, sin libc ni sistema), el programa no enlaza por sí solo: el kernel debe proveer los símbolos de abajo. La lista es lo que el compilador deja indefinido en un programa que usa arrays (literal, lectura, escritura y `push`), cadenas (concatenación, igualdad y longitud), asignación y un `throw` sin captura. Es la misma con el `ofscc` instalado y con el nuevo, y `ofs/tests/none_contract/run.sh` la confronta con el `nm -u` de un programa sintético: si el contrato crece sin que esta sección se actualice, la prueba falla.
+
+Lo que el kernel tiene que implementar:
+
+<!-- contrato-none:inicio -->
+- `echo_err`: escribe una cadena en el descriptor 2 (lo usa un `throw` sin captura).
+- `exit`: termina el proceso con el código dado (un `throw` sin captura sale con 1).
+- `ofs_alloc`: asigna `n` bytes en cero (cadenas y arrays). Dentro de `bedrock`, sale de la arena.
+- `ofs_array_nil`: acceso a array nulo. No retorna.
+- `ofs_array_oob`: índice fuera del límite (índice y longitud). No retorna.
+- `ofs_array_push`: agrega un elemento al array, creciendo el bloque cuando hace falta.
+- `ofs_free`: libera un bloque de `ofs_alloc`.
+  La memoria de `ofs_alloc` tiene una cabecera de 16 bytes antes del puntero (pool del heap): libérela solo con `ofs_free`/`ofs_realloc`, nunca con el `free`/`realloc` de C. Para entregar memoria a una biblioteca C que la liberará con `free`, asigne con su `malloc`/`calloc` (por `extern`).
+- `ofs_str_concat`: concatena dos cadenas y devuelve una nueva.
+- `ofs_str_eq`: compara dos cadenas (1 si son iguales, 0 si no).
+- `ofs_str_len`: longitud de una cadena en bytes.
+- `ofs_str_release`: libera una cadena solo cuando el compilador probó que es exclusiva (`own` != 0).
+<!-- contrato-none:fim -->
+
+La prueba cubre solo ese programa sintético. Otras construcciones pueden traer más símbolos (por ejemplo `echo`, división por cero o funciones de `ofs/stdlib`): antes de usar una de ellas en un destino `-none`, ejecute `nm -u` sobre el objeto y agregue el símbolo a esta lista.
+
 ### Contratos y tipos con regla (`mineral`, `grain`, `bearing`, `settle`)
 
 Un **`mineral`** es un tipo con regla: un tipo base más una o más **`grain`** (en la regla, `value` es el valor comprobado). Una vein puede tener **`bearing`** (precondición: quien llama la garantiza) y **`settle`** (poscondición: vale para el retorno; `result` es el valor devuelto), tantos como quiera, entre la firma y el cuerpo.
@@ -502,6 +617,8 @@ monolith Rect {
 
 Un campo puede ser otro `monolith`. El campo guarda una **referencia** al subobjeto (8 bytes en el layout del sistema); `forge c: Corpo` ya crea el subobjeto a cero, así que `c.pos.x = 1` funciona directamente. `c.pos = v` hace que el campo apunte a `v`; `forge w: Vec3 = c.pos` copia. Igual en nativo y en `ofs run` (prueba: `ofs/tests/regress/monolith_nested.ofs`).
 
+Un campo que el monolith no declara (`r.z` con `r: Rect`, que solo tiene `w` y `h`) es `[ERRO DE TIPO archivo:línea:columna]` en los dos modos, con el nombre del monolith y la lista de sus campos en la pista (prueba: `ofs/tests/regress/type_err_field_missing.ofs`).
+
 ```ofs
 monolith Vec3 {
     x: stone
@@ -519,6 +636,23 @@ core main() {
     forge c: Corpo
     c.pos.z = 3
     echo(c.pos.z)   // 3
+}
+```
+
+### Paso a una `vein`
+
+Un `monolith` pasado como argumento va **por referencia**: la `vein` recibe el mismo objeto del llamador, así que `p.x = 5` dentro de ella cambia el objeto de quien llamó. Asignar el parámetro entero (`p = q`) también escribe en el objeto del llamador. Para trabajar con una copia, cree un `monolith` nuevo y copie los campos. Igual en nativo y en `ofs run` (prueba: `ofs/tests/regress/readonly_params.ofs`).
+
+```ofs
+vein zera(r: Rect) {
+    r.w = 0
+}
+
+core main() {
+    forge r: Rect
+    r.w = 7
+    zera(r)
+    echo(r.w)   // 0
 }
 ```
 
@@ -543,20 +677,74 @@ echo(r.area())
 
 ### Layout explícito
 
-> **Planificado:** `layout` es palabra reservada, pero el parser todavía no acepta `layout` en un `monolith` (da `expected '{' after monolith name`). Hoy todo `monolith` usa el layout nativo. La sintaxis de abajo es la prevista.
+Un `monolith` puede declarar su disposición en memoria entre paréntesis justo después del nombre:
 
 ```ofs
-monolith Header layout packed {
-    tag: stone
-    flags: stone
+monolith Paquete layout(packed) {
+    tipo: u8
+    valor: stone
+}
+
+monolith Cabecera layout(c) {
+    tag: u8
+    tamano: stone
+}
+
+monolith Pagina layout(align 64) {
+    cabeza: u8
 }
 ```
 
-Layouts soportados:
+Layouts soportados en ambos modos (`ofs run` y `ofs build`):
 
-- `native`
-- `packed`
-- `c`
+- `layout(c)`: alineación natural de C (predeterminado; cada campo alineado a su tamaño hasta 8 bytes).
+- `layout(packed)`: sin relleno entre campos (`<{...}>` en LLVM IR; tamaño = suma de los campos). Los offsets, lecturas crudas por puntero, `fault_step` y FFI siguen el layout empaquetado.
+- **aarch64 en `ofs run`:** un struct mayor que 16 bytes devuelto por memoria (sret) pasa por el trampolín `__ofs_ffi_sret`, con el puntero del resultado en `x8`, como en el nativo. Comprobado en el dispositivo (aarch64, Android) con `ofs/tests/abi/struct_c.ofs`: la salida coincide con `.expected`. qemu no sirve aquí: el binario estático no tiene `dlsym` del propio runtime.
+- **Struct por valor en la ABI de C:** un `monolith layout(c)` puede pasarse y devolverse por valor a un `extern`/`rift vein` (con `abi c`), en `ofs run` y en la compilación nativa. La clasificación es la de clang: x86-64 SysV clasifica cada eightbyte (INTEGER o SSE) y usa hasta 16 bytes en registros (si se agotan los registros enteros, el struct entero va a la pila); más de 16 bytes pasan por memoria (`byval`, y `sret` en el retorno). AAPCS64 (Linux y Android): HFA de 1 a 4 miembros `crystal` o `flux` en `v0`..`v3`, hasta 16 bytes en `x0`..`x7`, el resto por puntero. **No soportado:** Windows (`[ERRO DE ABI]`, la ABI de Microsoft es otra), un `monolith` con un campo que es otro `monolith` y structs en callbacks de C. Prueba: `ofs/tests/abi`. En Apple arm64 (`arm64-apple-macosx`) usa el mismo plan AAPCS64 (como hace clang), y los `i8`/`i16` de argumento y retorno de `extern`/`rift` salen con `zeroext`/`signext`, como hace clang en ese destino (no en Linux). Comprobado solo por IR (`ofs/tests/abi/apple_arm.sh`): aquí no hay Mac.
+- `layout(align N)`: exige que `N` sea una potencia de 2 positiva; eleva la alineación de la instancia (pila y heap) y redondea el tamaño de la estructura a múltiplo de `N` (acompañado por `fault_step` y FFI). Una alineación inválida produce un error de compilación.
+
+Pruebas: `ofs/tests/regress/layout_packed.ofs`, `ofs/tests/regress/layout_align_err.ofs`.
+
+### Genéricos (`<T>`)
+
+`monolith`, `vein` e `impl` admiten parámetros de tipo (`<T>`, `<K, V>`), monomorfizados en compilación (mangling `Nombre__Tipo`, límite de 64 instancias por genérico con error claro si se supera):
+
+```ofs
+monolith Caja<T> { val: T }
+impl Caja<T> {
+    vein get(self) -> T { return self.val; }
+}
+vein id<T>(x: T) -> T { return x; }
+
+core main() {
+    forge b: Caja<stone>;
+    b.val = 7;
+    forge n = id<ingot>(b.get());
+    echo(n);
+}
+```
+
+Los alias temáticos (`ingot`, `rune`, `molten`, etc.) se resuelven a su tipo canónico antes de la monomorfización (`Caja<ingot>` es idéntico a `Caja<stone>`). Las restricciones `<T: Habit>` verifican en compilación que `T` implemente `Habit`. La stdlib ofrece `Map<K, V>` en `map.ofs`.
+
+### Interfaces `habit` (despacho estático y dinámico)
+
+`habit` declara una interfaz de métodos que `monolith` o tipos primitivos implementan mediante `impl Habit for Objetivo`:
+
+```ofs
+habit Forma {
+    vein area(self) -> stone;
+    vein nombre(self) -> obsidian;
+}
+
+impl Forma for Rect {
+    vein area(self) -> stone { return self.w * self.h; }
+    vein nombre(self) -> obsidian { return "rect"; }
+}
+```
+
+Una variable o elemento de tipo `Forma` envuelve valores en una referencia `{datos, vtable}`, permitiendo colecciones heterogéneas (`Array<Forma>`) y despacho virtual idéntico en binario nativo e intérprete; las implementaciones incompletas son errores de compilación. En genéricos acotados (`vein f<T: Forma>(x: T)`), el despacho es estático.
+
+Pruebas: `ofs/tests/regress/w3_generics.ofs`, `ofs/tests/regress/w3_habit.ofs`, `ofs/tests/regress/w3_map.ofs`.
 
 ---
 
@@ -615,6 +803,8 @@ ofs: indice 7 fora do limite do array (tamanho 5)
 
 La comprobación vale en `ofs run`, en el `ofs build` predeterminado y en `ofs build --release`: el camino rápido en línea de los arrays (A6) ya compara el índice con el tamaño antes del acceso directo y cae en el runtime cuando está fuera de límites. Costo medido (A5.4, `bench/`): ninguna diferencia perceptible en los 6 programas del benchmark (sort 14 × 13 ms); en un bucle que solo lee y escribe `a[k]` (100 millones de accesos) 137 × 126 ms (~9%). Por eso el release mantiene la comprobación (el IR del release no cambia).
 
+**Elementos `monolith` en `Array<T>`:** `forge x: T = a[i]` u `ofs_array_get(a, i)` devuelve una **copia superficial** del `monolith` (igual que `forge y: T = x`): los campos escalares se copian y los campos de referencia (`Array`, otro `monolith`) siguen compartidos. Para guardar cambios en los campos escalares de vuelta en el array, use `a[i] = x` u `ofs_array_set(a, i, x)` (prueba: `ofs/tests/regress/w2c_array_monolith_copy.ofs`).
+
 ---
 
 ## 8. Control de flujo
@@ -669,19 +859,46 @@ if (code == 200) {
 }
 ```
 
-O con `match` (sinónimo: `assay`), que compara el valor con cada caso usando `==`; `_` es el caso por defecto:
+O con `match` (sinónimo: `assay`). El valor se compara con cada rama en orden; la primera que casa se ejecuta, y `_` es el caso por defecto:
 
 ```ofs
-match (code) {
-    200 => { echo("ok") }
-    404 => { echo("nao encontrado") }
-    _ => { echo("erro") }
+core main() {
+    forge code: stone = 404;
+    match (code) {
+        200 => { echo("ok") }
+        404 => { echo("nao encontrado") }
+        _ => { echo("erro") }
+    }
 }
 ```
 
+Patrones de una rama:
+
+- **literal** (`stone`, `obsidian`, `bool`): se compara con `==`;
+- **variante** de `strata`: `Nombre` (sin payload) o `Nombre(v)`, que enlaza `v` al payload de la rama;
+- **monolith**: `Ponto { x: 0, y }` prueba los campos con un valor literal y enlaza la variable `y` al campo `y`;
+- **`_`**: cualquier valor.
+
+Una rama puede tener una **guarda** (`if`): `Solid(v) if v > 3 => ...`. La guarda ve el `v` de la rama; si falla, el `match` pasa a la siguiente rama.
+
+```ofs
+strata Resposta { Pronto(stone), Falhou }
+
+core main() {
+    forge r = Pronto(42);
+    match (r) {
+        Pronto(v) if v > 40 => { echo("muito pronto " + v) }
+        Pronto(v) => { echo("pronto " + v) }
+        Falhou => { echo("falhou") }
+    }
+}
+```
+
+El discriminante se evalúa una vez. Un `break`/`continue` dentro de una rama vale para el bucle que lo contiene. `match` es una instrucción (no produce valor). Si un `match` sobre una `strata` no cubre todas las variantes y no tiene `_`, el compilador da una **advertencia** (`[AVISO DE MATCH ...]` en stderr), no un error.
+
 ### Manejo de errores e interrupción (`throw`)
 
-La instrucción `throw` muestra un mensaje de diagnóstico y termina la ejecución con código de salida 1:
+La instrucción `throw` termina la ejecución con código de salida 1. Cuando ningún `tremor` la captura, el mensaje va a la **salida de error** (stderr), y no a la salida estándar, en los dos modos (`ofs build` y `ofs run`). Lo que el programa imprimió antes sigue en la salida estándar:
 
 ```ofs
 vein dividir(dividendo: stone, divisor: stone) -> stone {
@@ -697,6 +914,18 @@ core main() {
 ```
 
 ### Capturar errores con `tremor` / `catch`
+
+`seismic` es el mismo bloque que `tremor` (la zona sísmica donde se espera el `quake`); los dos nombres valen:
+
+```ofs
+core main() {
+    seismic {
+        quake "falhou";
+    } catch (e: obsidian) {
+        echo(e);
+    }
+}
+```
 
 Dentro de un `tremor`, el `throw` (o `quake`) no termina el programa: sale de los bloques en los que está, ejecutando sus `seal`/`anchor`, y cae en el `catch` con el mensaje en la variable (siempre `obsidian`; el tipo anotado es opcional):
 
@@ -716,32 +945,40 @@ vein dividir(a: stone, b: stone) -> stone {
 
 - El `catch` solo se ejecuta si hubo `throw`. Sin `catch`, el error se descarta y el programa sigue después del `tremor`.
 - `return`, `break` y `continue` atraviesan el `tremor` normalmente.
-- La captura vale para el `throw` que está **en el texto del bloque**, incluso dentro de bucles y bloques anidados. Un `throw` de otra vein llamada dentro del `tremor` no se captura: termina el programa con código 1, como fuera de él. Es igual en el intérprete y en nativo.
-- Antes de esta versión, el bloque `tremor` entero se ignoraba en silencio: ni siquiera se ejecutaba su cuerpo.
+- Un `throw`/`quake` lanzado en otra `vein` llamada dentro del `tremor` (incluso por valor de `vein` o `geode`) **sube** hasta el `tremor`/`seismic` más cercano en la pila de llamadas, ejecutando los `seal`/`anchor` de cada `vein` en el camino. Si llega a `core main` sin ningún `tremor`, imprime el mensaje y termina el programa con código 1, en los dos modos (`ofs run` y `ofs build`).
+- `catch (e: T)` solo acepta `obsidian` (o su sinónimo `rune`); cualquier otro tipo es un error de compilación.
+- Pruebas: `ofs/tests/regress/tremor_catch.ofs`, `tremor_cross_vein.ofs`, `tremor_uncaught.ofs`, `tremor_catch_type_err.ofs`.
 
 ### `strata` (enumeraciones de variantes)
 
 ```ofs
-strata Status { Idle, Running, Failed }
+strata Status { Idle, Running, Failed(stone) }
 ```
 
-> **Nota**: una variante vale una etiqueta numérica (`v as stone`) y se puede guardar en un tipo `strata` (`forge c: Status = Idle`, parámetros, retorno, `Array<Status>`). `echo(c)` imprime el nombre (`Idle`) en los dos modos. El payload de `Ok(7)` todavía no se guarda en el nativo (ver propagación `?`).
+Cada variante tiene una **etiqueta**: su posición dentro de su propia `strata` (`Idle` = 0, `Running` = 1, `Failed` = 2; `v as stone` da la etiqueta). Los nombres de variante son únicos en el programa. Una variante puede llevar **un** valor (payload), declarado en el tipo: `Failed(stone)`, `Texto(obsidian)`, `Peso(crystal)` o `Ativo(bool)`. Por ahora los tipos de payload son `stone`, `crystal`, `bool` y `obsidian`. Dar un valor a una variante sin tipo declarado es un error de compilación: con `strata X { Solid }`, `Solid(7)` no compila; declare `Solid(stone)`.
+
+- `Failed(7)` comprueba el tipo del valor. `Failed` sin valor, en una variante con payload, es un error.
+- `echo(v)` imprime `Idle` (sin payload) o `Failed(7)` (con payload), igual en los dos modos; la concatenación usa el mismo texto.
+- `==` compara la variante y, si hay payload, el valor (`obsidian` por contenido).
+- Un valor de la strata, con o sin payload, puede ir a variable, parámetro, retorno, `Array<Status>` y campo de `monolith` sin perder el payload.
+
+> **Nota (nativo)**: una `strata` sin ninguna variante con payload sigue siendo un entero (la etiqueta). Una `strata` con payload es una **caja**: el valor es la dirección de 16 bytes con la etiqueta y el payload. En `extern`/`rift`, esa strata pasa al C como esa dirección (`i64`), no como etiqueta. Sin payload, nada cambia.
 
 ### Propagación `?`
 
 `expr?` desenvuelve una variante de resultado:
 
-- `Solid(v)?` y `Ore(v)?` valen `v`.
-- `Crack(e)?` y `Barren?` salen de la `vein` actual de inmediato (los `anchor` pendientes se ejecutan), propagando el fallo. Las variantes de fallo son las llamadas `Crack` y `Barren`; cualquier otra cuenta como éxito.
+- Variante de éxito con payload: `Solid(v)?` vale `v`. En `f()?`, la `strata` que devuelve `f` decide: todas las variantes de éxito deben tener el mismo tipo de payload; si no, es un error de compilación (use `match`).
+- Variante de éxito sin payload: `expr?` vale la propia variante.
+- `Crack(e)?` y `Barren?` salen de la `vein` actual al instante (los `anchor` pendientes se ejecutan), propagando el fallo. Las variantes de fallo son las de nombre `Crack` y `Barren`; cualquier otra cuenta como éxito.
 
 El valor propagado es igual en los dos modos:
 
-- En la compilación nativa las variantes son etiquetas `i64` sin payload: la etiqueta es la posición de la variante en el orden de declaración de todas las `strata` del programa (con `strata Outcome { Solid, Crack }` declarada primero, `Crack` = 1). Una `vein ... -> stone` que propaga `Crack` devuelve esa etiqueta, y `echo` imprime `1` en los dos modos. Con retorno `obsidian` se obtiene el texto de la etiqueta; con `crystal`, el número; en `core main` se convierte en el código de salida.
-- En el intérprete, si el tipo de retorno declarado es el propio tipo `strata` (`-> Outcome`), se devuelve la variante entera (con payload).
-- Como el código nativo no guarda payload, `x?` sobre una expresión que no es un constructor directo (p. ej. `f()?`) vale la etiqueta de la variante de éxito, no su payload.
+- Si el retorno declarado es el propio tipo `strata` (`-> Outcome`), se devuelve la variante entera, con payload: `echo` muestra `Crack(boom)`.
+- Con otro retorno, vuelve la **etiqueta** de la variante de fallo (su posición en su `strata`: con `strata Outcome { Solid(stone), Crack(obsidian) }`, `Crack` = 1), convertida al tipo de retorno: `echo` imprime `1` en un `-> stone`; con `obsidian`, el texto de la etiqueta; con `crystal`, el número; en `core main`, se convierte en el código de salida.
 
 ```ofs
-strata Outcome { Solid, Crack }
+strata Outcome { Solid(stone), Crack(obsidian) }
 
 vein ok() -> stone {
     forge v = Solid(7)?      // 7
@@ -759,7 +996,7 @@ core main() {
 }
 ```
 
-Prueba: `ofs/tests/regress/question_propagation.ofs`.
+Pruebas: `ofs/tests/regress/question_propagation.ofs`, `question_payload.ofs`, `strata_payload.ofs`, `strata_echo.ofs`, `match_patterns.ofs`, `match_guard.ofs`.
 
 ### `break` y `continue`
 
@@ -900,6 +1137,12 @@ Gana la primera opción que exista:
 
 En `attach {modulo}`, el guion se vuelve guion bajo (`terminal-colors` → `terminal_colors.ofs`). Un módulo que no existe en ninguno de esos lugares es **error de compilación**, con la lista de las rutas probadas:
 
+**Windows:** en un destino Windows (`OFSCC_TARGET` con `windows`, `mingw` o `msvc`), `attach {modulo}` (y `#attach`/`$attach`) usa el `modulo_windows.ofs` de la stdlib si existe, si no `modulo.ofs`. `chrono`, `random` y `net` toman su versión Win32 solos; los `attach {F:...}` no cambian.
+
+**Variantes por plataforma:** `attach {modulo}` (y `#attach`/`$attach`) elige el archivo según `OFSCC_TARGET`, en este orden: `windows`, `mingw` o `msvc` -> `modulo_windows.ofs`; `android` (antes del `linux` del triple) -> `modulo_android.ofs`; `apple`, `darwin` o `macos` -> `modulo_macos.ofs` y luego `modulo_darwin.ofs`; `none` (freestanding, como `x86_64-unknown-none-elf`) -> `modulo_none.ofs`. Sin variante, vale `modulo.ofs`; sin `OFSCC_TARGET`, vale el archivo base. La búsqueda es en la stdlib (`OFS_STDLIB_PATH`). Sin `OFSCC_TARGET` decide el host: en un Mac (`OFS_HOST_OS=Darwin`, que el launcher fija con `uname -s`; sin él, la existencia de `/System/Library/CoreServices/SystemVersion.plist`) se usa `_macos` y luego `_darwin`; en Linux no cambia nada. `attach {F:archivo.ofs}` también elige la variante junto al archivo (`archivo_none.ofs` en el destino `-none`), y nunca apunta al propio archivo. Por eso el runtime, que anexa `F:../net.ofs`, toma `net_none.ofs` en `-none` (sin red: las conexiones devuelven error).
+
+**Variantes por arquitectura (L1):** además de la plataforma, el archivo puede llevar la arquitectura en el nombre: `modulo_x86_64.ofs`, `modulo_aarch64.ofs` y las combinaciones `modulo_linux_x86_64.ofs` o `modulo_android_aarch64.ofs`. El orden de elección, del primero que exista al último, es: (1) `<plataforma>_<arquitectura>`; (2) `<plataforma>`; (3) `_<arquitectura>`; (4) el archivo base. La arquitectura sale de `OFSCC_TARGET` (`x86_64`, `amd64` y `x86-64` pasan a `x86_64`; `aarch64` y `arm64` pasan a `aarch64`; `android` sin otro nombre es `aarch64`) o, con el destino vacío, del host (`OFS_HOST_ARCH`, que el lanzador pone con `uname -m`; en Windows, `PROCESSOR_ARCHITECTURE`). La plataforma `linux` vale para Linux y para Android (que es el kernel Linux): `android` prueba `_android_<arq>`, `_android`, luego `_linux_<arq>` y `_linux`. Por eso un archivo `_linux_x86_64` nunca se toma en Windows ni en `-none`, y `_x86_64` solo entra cuando no existe ningún archivo de plataforma. Con el destino vacío en Linux, `_linux` y `_linux_<arq>` ya valen (antes, solo el archivo base); en Windows no hay sufijo de plataforma, como antes.
+
 ```
 [ERRO DE ATTACH app.ofs:2]: modulo 'graficos' nao encontrado
   procurado em (nesta ordem):
@@ -911,6 +1154,103 @@ En `attach {modulo}`, el guion se vuelve guion bajo (`terminal-colors` → `term
 (Antes, `attach {x}` de un módulo inexistente se ignoraba en silencio.)
 
 Un error de sintaxis dentro de un archivo adjunto indica el archivo y su propia línea: `[ERRO SINTATICO lib/util.ofs:4:11]: expected ')'` (antes salía solo `4:11`, la línea del fuente ya expandido).
+
+### Sistema sin libc: reserva de syscalls, vía directa y Metamorfosis (L0 y L1)
+
+`xen_sys` es la única parte del runtime que habla con el sistema. Tiene dos vías para las mismas funciones: la **libc** (la de siempre, con los wrappers POSIX) y la **directa** (la syscall del kernel por `quartz`, sin libc), solo en Linux (x86-64 y aarch64).
+
+- **Reserva de syscalls (L0).** Los números vienen de las cabeceras del sistema, no de una tabla escrita a mano. `ofs/tools/xenolith_sys.ofs` ejecuta `clang -dM -E` sobre `<sys/syscall.h>` (el host para x86-64; el sysroot del NDK para aarch64) y escribe `ofs/stdlib/xenolith_reserva/sys_linux_<arq>.ofs`, con una `const SYS_<nombre>: stone = <número>;` por syscall. La generación es reproducible (`ofs/tests/xenolith_sys/run.sh` genera de nuevo y compara, y comprueba los números con el clang y con los 30 que usa `xen_sys`). Sin cabeceras, la reserva del repositorio se queda como está. La herramienta es un programa OFS (`OFSCC_MODE=run OFSCC_INPUT=ofs/tools/xenolith_sys.ofs`), no un modo del compilador: el despacho de `OFSCC_MODE` es grande, y así no se toca el bootstrap.
+- **Vía directa (L1).** `xen_sys_direta_linux_<arq>.ofs` tiene `_sd_sc6`, la syscall con hasta 6 argumentos: en x86-64, `syscall` con el número en `rax`, los argumentos en `rdi`, `rsi`, `rdx`, `r10`, `r8`, `r9`, y `rcx`/`r11` destruidos; en aarch64, `svc #0` con el número en `x8` y los argumentos en `x0`..`x5`. Encima, `xen_sys_direta_wrap.ofs` tiene una función por syscall (`read`, `write`, `openat`, `close`, `lseek`, `mmap`, `munmap`, `clock_gettime`, `nanosleep`, `exit_group`, `getrandom`, `socket`, `connect`, `bind`, `listen`, `accept4`, `sendto`, `recvfrom`, `setsockopt`, `getsockname`, `futex`, `wait4`, `execve`, `pipe2`, `dup3`, `fcntl`, `ioctl`, `getpid`). `clone` tiene solo el número (`SYS_clone`); crear hilos es L3. Fuera de Linux, `xen_sys_direta.ofs` tiene las mismas funciones como stubs que devuelven `-38` (ENOSYS), y `xen_sys` queda en la libc. El error de la syscall es `-errno`; las funciones públicas `xen_*` lo convierten en `-1`, como antes.
+- **Metamorfosis.** `OFS_METAMORFOSE` elige la vía, leída **una sola vez** por proceso: `libc` (por defecto), `direta` (la syscall en todas las funciones con vía directa) o `sombra`. En la sombra, las dos vías se ejecutan en las primeras `OFS_METAMORFOSE_N` llamadas (por defecto 16) de cada función **sin efecto colateral** (el reloj; la posición del archivo, solo en la consulta con desplazamiento 0 y `SEEK_CUR`), el resultado se compara (reloj: diferencia menor que 1 s; posición: igual), y la sombra devuelve el de la libc. Nada va a la salida estándar: los eventos van al archivo de `OFS_METAMORFOSE_RELATORIO`, una línea por evento (`uso <función> <modo>` en el primer uso, `sombra <función> ok` o `sombra <función> difere ...`). `ofs metamorfose relatorio [-o archivo]` resume el archivo: las funciones que usaron la vía directa, las comparaciones de la sombra y las divergencias. La sombra nunca ejecuta `write`, `read`, `open`, `close`, `socket` ni `exit_group`, porque repetir esas llamadas cambia algo. Para el reloj de la vía directa, el vDSO de Linux va antes que la syscall (`OFS_VDSO=off` lo desactiva; ver PERFORMANCE, vDSO).
+- **Lo que aún usa la libc:** `connect`, `bind` y las búsquedas de dirección (`getaddrinfo`, el DNS de la libc hasta L5), los hilos (pthread, hasta L3) y `time`. La meta de L1 sigue incompleta, y el informe lo dice.
+
+Medición (L1, Linux x86-64, mediana de 5 ejecuciones con `taskset -c 2`, 1 millón de llamadas o 50 MB en bloques de 64 KB, archivo en la caché de páginas): `getpid` 257 ns por la directa contra 262 ns por la libc (empata); lectura de 50 MB 4,34 ms contra 4,64 ms (empata); `clock_gettime` 336 ns por la directa contra 25 ns por la libc (la libc usa el vDSO, la syscall no). La meta de la sección 6 ("empatar o ganar") vale para `getpid` y la lectura, y no vale para el reloj: por eso el reloj se queda en la libc. La tabla completa está en `docs/PERFORMANCE.md`.
+
+### Cabecera de C: `attach {xenolith:...}` (X1)
+
+OFS consume la cabecera de C directamente, sin `extern` escritos a mano:
+
+```ofs
+#attach {xenolith:stdio.h}
+#attach {xenolith:string.h}
+#attach {xenolith:math.h}
+#attach {xenolith:./mi.h}       // relativo a la carpeta del archivo que hace el attach
+
+core main() {
+    puts("hola");
+    echo(strlen("abc"));
+    echo(sqrt(16.0));
+    echo(EOF);
+}
+```
+
+El compilador lee la cabecera con su **lector propio** (`ofs/ofscc/cread.ofs`, escrito en OFS, sin necesidad de clang) y, cuando no logra leer algo, con **clang** (`-Xclang -ast-dump=json` para funciones y enums; `-dM -E` para los `#define`). La elección está en `OFS_XENOLITH_READER` (`auto`, por defecto; `own`; `clang`; ver `TOOLS.md`). Se convierten en `extern vein` (con la convención de C) y en `const`. Solo entran las declaraciones cuyo nombre aparece en el programa, así que el IR no recibe declaraciones sin uso. El resultado se guarda en caché (ver `TOOLS.md`). Funciona igual en `ofs build`, `ofs run` y `ofs check`.
+
+Un `attach {xenolith:...}` cuenta como `claim rift` (es código C), así que aplican las mismas reglas de permisos que en `extern`.
+
+#### Lector propio (X4)
+
+- **Preprocesador:** `#include <...>` y `"..."`, con `#include_next`, `#pragma once` y guardas de inclusión; `#define` y `#undef` de objeto y de función (con `#` y `##`); `#if`, `#ifdef`, `#ifndef`, `#elif`, `#else` y `#endif` con `defined()` y expresiones enteras con la precedencia de C; `__has_include`, `__has_include_next`, `__has_attribute` y `__has_builtin`.
+- **Declaraciones:** `typedef`, `struct`/`union`/`enum` (anidados y anónimos), prototipos (incluidos los variádicos) y `extern` de variables (que no generan nada). `__attribute__`, `__asm__`, `__extension__`, `restrict`, `__inline` y `_Noreturn` se ignoran. Los punteros a función quedan fuera del mapeo, como con clang.
+- **Predefinidos y hosts:** el lector propio lee tres hosts, cada uno con las macros de su destino (de clang 22, con sus valores de ABI): Linux x86_64 (LP64), Linux aarch64 (AAPCS64, `char` sin signo) y Android aarch64 (Termux y otros, bionic: `__ANDROID__`, `__BIONIC__` y `__ANDROID_API__` 26). Android se detecta por `/system/build.prop`, por el `$PREFIX` de Termux o por `uname -o` = Android. Windows, macOS y el destino `none` no los lee el lector propio: en `auto` van a clang; en `own` dan error. Linux aarch64 sigue el camino de Android (macros propias y `/usr/include/aarch64-linux-gnu`), pero sus cabeceras no se han comprobado: esta máquina no tiene sysroot de glibc aarch64.
+- **Rutas:** empiezan con `./`, `../` o `/`, o existen junto al archivo que hace el attach. Cualquier otro nombre con `/` (`sys/stat.h`) es una cabecera de sistema.
+
+Verificado: en 15 cabeceras de la libc (`stdio`, `stdlib`, `string`, `unistd`, `dlfcn`, `time`, `fcntl`, `errno`, `ctype`, `stdint`, `signal`, `sys/stat`, `sys/socket`, `pthread`, `math`), el lector propio da el mismo conjunto de funciones y constantes que clang. La única diferencia es el orden de las constantes de `#define`, que clang no publica en orden de definición.
+
+Verificado en Android aarch64 (`OFS_XENOLITH_HOST=android-aarch64`, carpetas del sysroot del NDK, destino `aarch64-linux-android26`): `stdio.h`, `unistd.h`, `sys/wait.h`, `fcntl.h`, `errno.h`, `sys/socket.h` y `dlfcn.h` dan la misma caché que el clang del NDK. En `string.h`, `stdlib.h`, `time.h` y `pthread.h` la única diferencia es el retorno `size_t` (ver Límites). Todas las declaraciones que usa la stdlib coinciden.
+
+Límites: las expresiones de `#if` con punto flotante no se evalúan (en `auto` caen a clang); `__VA_OPT__` no es compatible (se lee como un identificador común). Las funciones de la libc que clang conoce como builtin (por ejemplo `strlen`) salen con el tipo del builtin cuando la cabecera las redeclara con otro tipo; el lector propio usa el tipo escrito, así que, para el mismo IR, declárelas con el tipo del builtin (`size_t`). La caché comprueba la fecha y el tamaño de la cabecera pedida, como la de clang: tras cambiar una cabecera incluida por otra, borre la carpeta de caché.
+
+En Android (bionic) clang imprime el retorno `size_t` como `unsigned long` en `strlen`, `fread`, `strcspn`, `strlcat` y otras, y como `size_t` en `strftime`, `strnlen`, `mbstowcs`, `wcstombs`, `malloc_usable_size` y `strxfrm_l`. El lector propio da u64 a todo retorno `size_t` en Android, así que esos últimos salen distintos (ninguno lo usa la stdlib). En glibc el retorno `__size_t` sigue a clang (stone).
+
+#### Reserva de cabecera (X4)
+
+Cuando ni el lector propio ni clang pueden leer una cabecera de sistema, el archivo que hace el `attach` puede tener una **reserva**: `xenolith_reserva/<cabecera>.ofs` en la carpeta de ese archivo, con `/` cambiado por `_` (`sys/wait.h` pasa a `sys_wait.h.ofs`). Con la reserva, el error del lector se convierte en el aviso `AVISO DE XENOLITH` (en stderr) y las declaraciones de la reserva ocupan su lugar. Sin reserva, el `attach` sigue con `ERRO DE XENOLITH`, como antes. La reserva tiene el formato de la caché (`extern vein` y `const`) y solo necesita los nombres que usa el módulo; el filtro por uso también vale para ella. La stdlib tiene reserva para `time.h`, `unistd.h`, `sys/wait.h`, `stdio.h`, `stdlib.h`, `string.h` y `dlfcn.h` en `ofs/stdlib/xenolith_reserva/`, generadas del clang del NDK y comprobadas contra el lector propio. Para probar el fallo: `OFS_XENOLITH_READER=clang OFS_XENOLITH_CLANG=/nao/existe/clang` (ver `ofs/tests/xenolith/run.sh`, secciones 13 y 14).
+
+#### Android, host y la stdlib (X2 y migración)
+
+- **Android:** con `OFSCC_TARGET=android`, la cabecera sale del **sysroot del NDK** (nunca de las cabeceras del host). El NDK se encuentra con `OFS_XENOLITH_NDK`, `ANDROID_NDK_HOME`, `ANDROID_NDK` o con el NDK más nuevo bajo `ANDROID_SDK`/`ANDROID_HOME`/`ANDROID_SDK_ROOT`/`~/Android/Sdk`, y el clang es el del propio NDK (salvo `OFS_XENOLITH_CLANG`). Sin NDK, el `attach` se detiene con `ERRO DE XENOLITH`. Cada destino tiene su propia clave de caché.
+- **Lector propio:** lee las cabeceras de Linux x86_64, Linux aarch64 y Android aarch64 (ver Predefinidos). En otro host (macOS, Windows) lee el clang, con las cabeceras de ese host.
+- **Tipos opacos y repeticiones:** un puntero a un tipo con nombre que el mapeador no conoce (como `FILE *` sin la forma desugarizada) pasa a `*stone`. Un parámetro de puntero a función (callback, como `ALooper_callbackFunc`) pasa a `stone` (la dirección, que se pasa con `fault_addr`); el retorno de puntero a función no entra. Una función declarada con `()` sin prototipo entra con cero parámetros, como en clang. La misma cabecera pedida por más de un `attach` del programa entra una sola vez, y las constantes que dos cabeceras traen (como `SOCK_STREAM`, de `sys/socket.h` y de `netdb.h`) también entran una sola vez.
+- **Stdlib:** `tls` (`dlfcn.h`, `string.h`), `chrono` (`time.h`, `unistd.h`; el reloj de pared viene de `xen_wall_ns`, en la capa `xen_sys`), `random` (`unistd.h`, `time.h`), `process` (`unistd.h`, `sys/wait.h`, `stdio.h`, `stdlib.h`, `string.h`, `dlfcn.h`, `spawn.h`; en Android la variante `process_android.ofs` usa `fork` + `execvp` con `fcntl.h`, porque `posix_spawn` solo existe en bionic desde la API 28), `net` (`sys/socket.h`, `netinet/in.h`, `arpa/inet.h`, `netdb.h`, `unistd.h`, con `int` → `i32`; `htons` queda en OFS como `port_be`, porque es inline en bionic) y los módulos Android `android` (`android/native_activity.h`, `android/input.h`, `android/native_window.h`, `android/asset_manager.h`, `android/looper.h`, `android/choreographer.h`, `android/log.h`), `oal_android` (`android/configuration.h`, `sys/system_properties.h`), `audio_android` (`aaudio/AAudio.h`, `time.h`) y `android_http` (`stdio.h`), con el sysroot del NDK cuando `OFSCC_TARGET=android`. Ya no quedan a mano (el callback y los nombres `__` se leen ahora): `ALooper_*`, `AChoreographer_*`, `AInputQueue_attachLooper`, `AConfiguration_*`, `AAudioStreamBuilder_setDataCallback`, `__android_log_write` y `__system_property_get`; los envoltorios `_nombre` de la stdlib solo reenvían a ellas. `posix_spawn*` y `posix_spawn_file_actions_*` vienen de `spawn.h`. `inet_addr` sigue en xenolith (retorno `i32`, enmascarado en el uso). Fuera de xenolith: los módulos compartidos sin variante `_windows` (fs, json, sort, zip, png, wav, avi, gpu, sqlite...), porque Windows los compila hoy y el host no tiene cabeceras de Windows; X11, Wayland, EGL/GLES/Vulkan (por `dlopen`), Win32 y AppKit; y el runtime `-none`, que usa `net_none.ofs` (sin cabeceras). Con la reserva (arriba), `chrono`, `random`, `process`, `tls`, `net` y los módulos Android también compilan cuando no se puede leer ningún cabecero.
+
+### Módulo C completo: `attach {xenolith:c:...}` (X3)
+
+`attach {xenolith:c:lib.c}` traduce el archivo C en el momento de compilar, con la misma caché que X1 (la clave incluye el contenido y la fecha del `.c` y la versión del traductor). Las funciones del `.c` pasan a ser funciones OFS y se llaman como las demás. El `main` del `.c` no entra. La ruta es relativa a la carpeta del archivo que hace el attach.
+
+```ofs
+attach {xenolith:c:lib.c}
+
+core main() {
+    echo(fat(5))
+}
+```
+
+Si el programa usa una función que el traductor no cubrió, la compilación se detiene con `ERRO DE XENOLITH` y el motivo. Las demás funciones siguen disponibles. Subconjunto y límites: `ofs translate` en `docs/es/TOOLS.md`.
+
+**Mapeo de tipos** (C → OFS):
+
+| C | OFS |
+|---|---|
+| `int`, `unsigned` | `i32`, `u32` (un retorno negativo sigue negativo) |
+| `long`, `long long`, `size_t`, `ssize_t`, `ptrdiff_t`, `time_t`, `off_t`, `int64_t` | `stone` (`unsigned long` → `u64`) |
+| `short`, `unsigned short`, `signed char`, `unsigned char` | `i16`, `u16`, `i8`, `u8` |
+| `_Bool` | `u8` (C solo escribe el byte `al`; `bool` pasa a `u8`) |
+| `float`, `double` | `flux` (f32), `crystal` (f64) |
+| `char *`, `const char *` | `obsidian` |
+| `void *` | `*stone` |
+| puntero a función (parámetro) | `stone` (la dirección; pásala con `fault_addr`) |
+| `FILE *`, puntero a `struct`/`union` | `*stone` (opaco, como los manejadores de la stdlib) |
+| otro `T *` | `*T` (por ejemplo `int *` → `*i32`) |
+| `uint8_t`…`uint64_t`, `int8_t`…`int32_t` | `u8`…`u64`, `i8`…`i32` |
+| `enum` (tipo) | `i32` |
+| enumeradores y `#define` numéricos (enteros y reales, con `( )`, `-`, hexadecimal, `<<` y nombres de otras macros) | `const NOMBRE: stone` o `const NOMBRE: crystal` |
+
+En Windows (LLP64) `long` y `unsigned long` son `i32` y `u32`.
+
+**No se mapea** (se omite; `OFS_VERBOSE=1` muestra el recuento): punteros a función en el **retorno**, `struct`/`union` por valor, `va_list`, `long double`, `char` como valor, funciones `static` o `inline`, nombres `__builtin...` y `__ofs...`, y nombres que son palabras del lenguaje (un nombre con `__` que es una función declarada, como `__errno_location`, sí entra). Las **variádicas** solo entran si están en la tabla del compilador (`printf`, `sprintf`, `snprintf`, `sscanf` y otras pocas), con la aridad fija de la tabla; `printf("%d", n)` funciona.
+
+Aún no cubierto: `struct` por valor (un `monolith` con `layout(c)` en una fase posterior), y destinos cruzados que necesitan sysroot fuera de Android (pase las opciones con `OFS_XENOLITH_CFLAGS`; Android usa el sysroot del NDK por sí solo).
 
 ### Nombres indefinidos
 
@@ -956,6 +1296,8 @@ rift vein text_size(s: obsidian) -> stone bind "strlen" abi c
 ```
 
 ### Dirección de función y llamada indirecta (`fault_addr`, `fault_call`)
+
+**Nombres que LLVM conoce (`memcmp`, `memcpy`, `strlen`...).** Una `vein` del usuario con uno de estos nombres puede convertirse en llamada a biblioteca o en código en línea, incluso con `-fno-builtin` (LLVM reconoce el nombre). Por eso, de `memcmp` solo se garantiza el **signo** del resultado, como en C: la magnitud puede diferir entre la compilación nativa y `ofs run` (`ofs twin`). Ejemplo: con `a = 0x80` y `b = 0x01` y tamaño constante `1`, nativo da `127` y el intérprete da `1`; ambos son positivos.
 
 La forma tipada de pasar una vein a C es el tipo de función (sección 4): declare el parámetro de la `rift vein` con la firma y pase el nombre de la vein, sin `abyss`:
 
@@ -1009,10 +1351,11 @@ Campos importantes:
 
 `ofs run` llama a las mismas funciones nativas de las bibliotecas del sistema que enlazaría la compilación nativa, sin código C y sin libffi:
 
-- **Resolución al cargar.** Cada `extern vein`/`rift vein` llamada por el programa (o pasada a `fault_addr`) se convierte en una dirección con `dlsym(RTLD_DEFAULT, "símbolo")`, usando el `bind` cuando existe. Antes, el intérprete abre `libm` (la compilación enlaza `-lm`) y las bibliotecas de `OFS_FFI_LIBS` (`libfoo.so:/ruta/libbar.so`); si falta algún símbolo, prueba también `libX11`/`libXft` (`ofs build` enlaza ambas cuando existen). Un símbolo ausente da el mismo error del enlazador (`undefined reference to 'x'`) antes de ejecutar, con código de salida 1. Una `extern` declarada y nunca llamada no necesita existir (como en el enlace).
+- **Resolución al cargar.** Cada `extern vein`/`rift vein` llamada por el programa (o pasada a `fault_addr`) se convierte en una dirección con `dlsym(RTLD_DEFAULT, "símbolo")`, usando el `bind` cuando existe. Antes, el intérprete abre `libm` (la compilación enlaza `-lm`) y las bibliotecas de `OFS_FFI_LIBS` (`libfoo.so:/ruta/libbar.so`); si falta algún símbolo, prueba también `libX11`/`libXft` (`ofs build` enlaza ambas cuando existen). Un símbolo ausente da el mismo error del enlazador (`undefined reference to 'x'`) antes de ejecutar, con código de salida 1. Un símbolo ausente solo da error cuando se alcanza la llamada: el mismo `undefined reference to 'x'` del enlazador, con código de salida 1 (una rama que nunca se ejecuta no detiene el programa). Los símbolos `ofs_*` del propio runtime (como `ofs_alloc` y `ofs_free`) se pueden llamar sin `extern`, por el `dlsym` del binario.
 - **Runtime OFS.** `ofscc` se enlaza con `-rdynamic`, así que `ofs_alloc`, `ofs_echo_color` etc. también se encuentran. Las veins definidas en `stdlib/runtime/*.ofs` (incluidas con `attach`) ejecutan la versión nativa enlazada en `ofscc`, como los builtins, cuando la firma cabe en el Rift; `OFS_RUN_RUNTIME=interp` lo desactiva.
+- **Parámetro estrecho de extern.** Un entero pasado a un parámetro `u8`, `i8`, `i16`, `i32` o `u32` de `extern`/`rift` se convierte al tipo declarado (truncamiento o extensión), también literal y expresión (`su(200, -3)` con `i16`). Antes, la llamada salía con `i64` frente a la declaración.
 - **Conversión.** `stone`, `bool`, enteros (`i8`..`u64`, ajustados al ancho y al signo), punteros y `obsidian` (el `char*` del propio valor) van como `i64`; `crystal` va en registro FP. El retorno sigue el tipo declarado: `char*` pasa a `obsidian` sin copia (como en nativo, donde `obsidian` es el puntero; `NULL` pasa a `null`), `*T` pasa a la dirección (puede volver a la función nativa, compararse con `null`, convertirse con `as` y desreferenciarse), `monolith` al bloque y `Array` al propio `ofs_array`.
-- **Trampolines.** La llamada pasa por `__ofs_ffi_dispatch`, generada por `llvmgen` dentro de `ofscc`: un caso con el tipo LLVM exacto por clase de firma (hasta 4 argumentos con cualquier mezcla `stone`/`crystal` y retorno entero o `crystal`; hasta 12 solo enteros; variádicas con 1 a 3 fijos y hasta 4 extras). Otra clase es un error claro.
+- **Trampolines.** La llamada pasa por `__ofs_ffi_dispatch`, generada por `llvmgen` dentro de `ofscc`: un caso con el tipo LLVM exacto por clase de firma (hasta 4 argumentos con cualquier mezcla `stone`/`crystal` y retorno entero o `crystal`; hasta 12 solo enteros; variádicas con 1 a 3 fijos y hasta 4 extras). Fuera de eso, el camino genérico `__ofs_ffi_generic` acepta hasta 16 argumentos de cualquier clase: 6 enteros en los registros, 8 `crystal` en los registros de punto flotante y el resto en la pila, en orden; así cabe `printf` con más extras.
 - **Variádicas** (`printf`, `snprintf`, `open`...): las que `llvmgen` conoce por nombre; los extras van en el tipo declarado (o en el del valor), con la convención correcta (`%al` en x86-64).
 - `fault_addr(extern)` devuelve la dirección nativa y `fault_call(direccion, ...)` llama con los argumentos en el tipo del valor (como en nativo). `fault_step` suma sobre un puntero nativo.
 - **Memoria cruda (F2).** El intérprete corre nativo, así que un puntero es una dirección real. `*p` y `*p = v` leen y escriben con el ancho del tipo apuntado (`u8`/`i8`/`u16`/`i16`/`u32`/`i32`/`u64`/`i64`/`stone`/`f32`/`f64`/`crystal`/`bool` (4 bytes)/`obsidian`/`*T`), con el tipo estático del `typeck` (el mismo que usa el `llvmgen`); los enteros estrechos quedan con signo extendido (`iN`) o ceros (`uN`), como en el nativo. Un `p` nulo falla como en el nativo (dirección 0). `fault_memcpy`/`fault_memset` usan `memcpy`/`memset` reales, de cualquier tamaño; `fault_step(p, i)` suma `i * sizeof(*p)` con el tipo estático de `p`.
@@ -1039,6 +1382,18 @@ Es válido y recomendable mezclar alto y bajo nivel en el mismo archivo:
 - almacenamiento explícito con `bedrock.ofs`.
 
 ---
+
+### Declaraciones en conflicto
+
+Dos declaraciones del **mismo símbolo C** (el `bind`, o el nombre cuando no hay `bind`) con firmas distintas son un error de compilación: el resultado sería indefinido, porque la tabla de externs es global. La firma es el tipo de cada parámetro y el retorno (después de los nombres temáticos). Las declaraciones idénticas repetidas siguen permitidas. En una función tipo `printf` solo se compara la parte fija de la firma.
+
+```
+[ERRO DE EXTERN app.ofs:4]: 'labs' declarada de novo com outra assinatura: (i32) -> stone aqui, (stone) -> stone em app.ofs:3:17
+```
+
+Un `attach {xenolith:...}` cuenta como declaración: si el programa también declara `puts` a mano con otro tipo, el mensaje apunta a la línea del `attach`.
+
+**Migración (igual a la de los punteros).** Hasta **2027-03-16** es solo un aviso (`[AVISO DE EXTERN]`), y el programa compila. Con `OFS_STRICT_FAULT=1` ya es un error.
 
 ## 12. Bloques de bajo nivel
 
@@ -1208,6 +1563,17 @@ Semántica exacta (igual en el build nativo y en el intérprete `ofs run`):
 - Prueba: `ofs/tests/regress/fault_intrinsics.ofs`.
 
 Estos intrínsecos cubren operaciones que el ensamblador ya tiene y le dan a OFS un vocabulario propio, orientado a la máquina.
+
+### Atómicos (`fault_atomic_*`)
+
+Dentro de `fracture` (o `abyss`), sobre un puntero a `stone` (64 bits), con orden `seq_cst`:
+
+- `fault_atomic_load(p)`: lee el valor.
+- `fault_atomic_store(p, v)`: escribe el valor.
+- `fault_atomic_add(p, v)`: suma y devuelve el valor anterior.
+- `fault_atomic_cas(p, esperado, nuevo)`: intercambia si el valor es `esperado`; devuelve `true` si lo intercambió.
+
+En `ofs run` son lecturas y escrituras normales, porque el intérprete ejecuta un solo hilo.
 
 ### `quartz`: ensamblador en línea
 

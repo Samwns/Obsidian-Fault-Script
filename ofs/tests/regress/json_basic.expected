@@ -1,0 +1,64 @@
+{"nome":"Ana","idade":31,"tags":["a","b"],"ok":true,"nada":null}
+Ana
+31
+2
+b
+true
+true
+false
+-1
+5
+nada
+"a\tb\\c\"d/eAé😀"
+"�x"
+"linha\n\"q\"\u0001"
+[0,0,123,-45,1.5,1e3,2.5E-3,-1.25e+2,12345678901234567890]
+1000.0
+-7
+3
+0.1
+-2.5
+-1
+fim inesperado na posicao 3
+-1
+esperava ':' na posicao 5
+-1
+valor invalido na posicao 0
+-1
+lixo depois do valor na posicao 1
+-1
+valor invalido na posicao 3
+-1
+esperava chave na posicao 7
+-1
+string sem fim na posicao 4
+-1
+escape invalido na string na posicao 3
+-1
+\u sem 4 digitos hex na posicao 5
+-1
+fim inesperado na posicao 0
+-1
+esperava ',' ou ']' na posicao 3
+-1
+numero invalido na posicao 1
+-1
+numero invalido na posicao 2
+true
+{
+  "a": [
+    1,
+    {
+      "b": []
+    }
+  ],
+  "c": {}
+}
+{"x":2,"y":"s"}
+{"y":"s"}
+[1.5,false,null]
+2000
+1999
+true
+0
+[1,"x"]

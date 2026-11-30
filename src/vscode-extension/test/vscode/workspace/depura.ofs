@@ -1,0 +1,13 @@
+// Laco e vein recursiva: o depurador para dentro de fat().
+vein fat(n: stone) -> stone {
+    if (n < 2) { return 1 }
+    return n * fat(n - 1)
+}
+
+core main() {
+    forge total: stone = 0
+    cycle (forge i: stone = 1; i < 4; i++) {
+        total = total + fat(i)
+    }
+    echo(total)
+}

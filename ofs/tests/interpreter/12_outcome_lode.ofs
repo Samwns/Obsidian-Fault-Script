@@ -9,19 +9,19 @@ strata Lode {
 }
 
 core main() {
-    forge solid = Solid
-    forge crack = Crack
-    forge barren = Barren
+    forge solid = Solid;
+    forge crack = Crack;
+    forge barren = Barren;
 
     assay (solid) {
-        Solid => { echo(7) }
-        Crack => { echo(8) }
-        _ => { echo(9) }
+        Solid => { echo(7); }
+        Crack => { echo(8); }
+        _ => { echo(9); }
     }
 
     assay (barren) {
-        Ore => { echo(1) }
-        Barren => { echo(2) }
-        _ => { echo(3) }
+        Ore => { echo(1); }
+        Barren => { echo(2); }
+        _ => { echo(3); }
     }
 }

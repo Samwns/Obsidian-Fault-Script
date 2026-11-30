@@ -160,6 +160,50 @@ O botão voltar é entregue como `EV_BACK` e **não** fecha o app sozinho: chame
 
 `ainput.open(título, texto, multilinha)` abre um `android.app.Dialog` com um `EditText` criado por JNI (sem Java próprio): teclado padrão (Gboard), cursor, colar e autocompletar. Sem listeners: os botões são `ToggleButton` (alternam ao toque; `ainput.poll()` lê `isChecked()`), e voltar/tocar fora fecha o Dialog (`isShowing()`). `poll()` devolve 0 aberto, 1 OK, 2 cancelado; `ainput.text()` lê o texto. A OAL expõe isso como `oal.edit_open`.
 
+## Desenho pela GPU (fase G3)
+
+No Android o caminho padrão é a GPU. A `oal_android` abre uma superfície EGL sobre o `ANativeWindow` (`gpu.open_native`), envia o canvas da OAL para uma textura (`gpu.canvas_texture`) e desenha um retângulo cheio (`gpu.sprite_rect`), com um `eglSwapBuffers` por quadro alterado. A ampliação do `oal.render_scale` é feita pela GPU, e não pelo compositor.
+
+- **Escolha do caminho:** GPU quando EGL/GLES abre no aparelho; senão (ou se a GPU falhar ao desenhar, no meio do uso), o caminho antigo: `ANativeWindow_lock` e cópia por linha (`android.blit`).
+- **Forçar o caminho cpu:** `adb shell setprop debug.ofs.gpu cpu` e reabrir o app (sem root, não apaga dados), ou a variável de ambiente `OFS_GPU=cpu`, ou em tempo de execução `oal_android.set_gpu(false)`. `oal_android.set_gpu(true)` volta para a GPU; as duas devolvem se o caminho GPU ficou ativo. `oal_android.backend()` diz o caminho em uso (`"gpu"` ou `"cpu"`).
+- **Medição:** `adb shell setprop debug.ofs.perf 1` faz o `oal` escrever uma linha por segundo na tag `oal`: `perf gpu quadros=... int_avg_us=... int_p99_us=... int_max_us=... >16.7ms=... >33ms=... desenho_avg_us=...`. Uma segunda linha (`perf fases`) traz os picos e médias de cada etapa: `render` (`oal.render`, layout e canvas em software), `up` (upload da textura), `dr`, `fim` (lote + swap), `lat` (do vsync até o quadro) e `moves` (toques MOVE por quadro); e uma terceira, `perf toque ate_quadro_us`, o tempo do toque (DOWN) até o fim do primeiro quadro apresentado. O intervalo é medido só entre quadros seguidos (até 100 ms), para pausas ociosas não entrarem no p99.
+- **Ritmo de quadros:** o laço é o `AChoreographer` (um quadro por vsync), sem `sleep`. O laço fica contínuo enquanto a OAL anima ou há um dedo na tela; fora disso não há quadros ociosos. Só há desenho quando o canvas mudou. O próximo `postFrameCallback` é marcado **antes** do trabalho do quadro (e de novo no fim, sem duplicar): marcar só no fim fazia o quadro perder o vsync seguinte e cair para ~30 Hz. Com isso o scroll ficou em ~60 Hz (intervalo médio 16,66 ms).
+- **Cache do conteúdo (`oal.content_cache`, ligado por padrão no Android):** os nós da camada 0 são desenhados uma vez num buffer da altura do layout; a rolagem só copia as linhas visíveis (memcpy) e a parte fora do conteúdo recebe o fundo. Toque que só aperta/solta um nó redesenha só o retângulo dele (com clip). Qualquer outra mudança (`redraw`, `refresh`, nova build, campo de texto) refaz o buffer. Canvas de app (`oal.canvas`) e conteúdo maior que ~6 M pixels caem no caminho direto. `adb shell setprop debug.ofs.cc 0` desliga (para comparar); mede-se com `debug.ofs.perf=1`, que também loga `perf render_lento` (tempo por tipo de nó) nos quadros acima de 8 ms.
+- **Ciclo de vida:** a superfície é presa em `EV_WINDOW_CREATED` e solta antes de `EV_WINDOW_DESTROYED` (pausa, sair do app). Rotação ou troca de tamanho refaz a superfície no tamanho novo. O contexto EGL e a textura do canvas continuam vivos; a textura é atualizada no lugar.
+- **Entrada:** a fila de toques é drenada no início de cada quadro. Em `MOVE`, as amostras históricas (`AMotionEvent_getHistoricalX/Y/EventTime`) são entregues antes da atual.
+- **Memória:** o caminho GPU não aloca por quadro (textura, buffers e o `Gpu` são reaproveitados).
+- **Escala:** com `oal.render_scale` abaixo de 100 a textura usa filtro linear (imagem suavizada); em 100 usa o nearest, que é exato no tamanho nativo.
+
+### Fluidez: como medir e resultados (G3)
+
+- **Rolagem de teste (`debug.ofs.autoscroll`):** `1` gera um gesto de 250 ms a cada 1 s (mesmo ritmo do `input swipe`); `2` gera gestos seguidos. Os gestos saem do próprio app pelo mesmo caminho de toque (DOWN/MOVE/UP), sem processo externo. Lido na criação da janela; com `2` o laço de quadros fica sempre ativo. Use `setprop debug.ofs.autoscroll 0` para voltar ao normal. Serve para separar o custo do driver de toque (`input swipe` abre um `app_process` por gesto) do custo do app.
+- **Métrica:** a meta "99% dos quadros abaixo de 16,7 ms" não é atingível medindo o intervalo entre vsyncs: no painel de 60 Hz, cerca de metade dos intervalos passa de 16,7 ms por oscilação do vsync, mesmo sem travada. Meça o trabalho do quadro (`perf fases`, campo `tot`), os vsyncs perdidos (intervalo acima de ~25 ms) e os quadros acima de 33 ms.
+
+Resultados medidos num moto g(8) power (Adreno 610, Android 11), com o Moon 0.4.1 na aba Configurações, `debug.ofs.perf=1` e 5 minutos:
+
+| Cenário | Quadros | Quadros > 33 ms | Toque até o quadro (p50 / p95) |
+|---|---|---|---|
+| `input swipe` (linha de base anterior) | 4780 | 15 | 30,1 / 37,5 ms |
+| `input swipe`, mesmo build do autoscroll | 4776 | 0 | 27,9 / 36,0 ms |
+| autoscroll `1` (um gesto por segundo) | 18032 (com quadros ociosos) | 0 | 16,8 / 19,5 ms |
+| autoscroll `2` (contínuo) | 18194 | 2 | 11,7 / 13,5 ms |
+
+- O toque cai pela metade ao sair do `input swipe`: a diferença é o caminho de injeção, não o app.
+- Os picos acima de 33 ms do `input swipe` não se repetiram no segundo run, então a causa não foi confirmada. No atrace de 30 s do autoscroll `2`, a thread principal nunca esperou mais de 4 ms pronta para rodar, e o maior tempo fora da CPU foi de 9,9 ms (sono, à espera do vsync). Os dois quadros de 33 ms ficaram fora dessa janela.
+- O trabalho do quadro (`tot`) ficou com p99 de cerca de 13 ms por segundo no autoscroll `2`.
+- **Medição final (29/11, 5 min, sem carga, Moon):** p99 da janela de 256 quadros de 10,1 ms (mediana; 10,3 no pior), 0 quadros acima de 16,7 ms, 0 acima de 33 ms e 0 vsync perdido. Com quatro processos de CPU de fundo no aparelho (`yes`), o p99 sobe para ~16,4 ms e 0,4% dos quadros passam de 16,7 ms: a cauda vem do escalonamento (a thread perde o núcleo para outros processos), não do trabalho do quadro. Tirar o upload da textura só para medir não reduziu a cauda, e o caminho `debug.ofs.gpu=cpu` a piorou (~19,7 ms).
+
+## 3D no celular (fase G5)
+
+O `gpu3d` roda na superfície EGL do `ANativeWindow` (`gpu.open_native`), como o 2D. Medido num moto g(8) (Adreno, Android 11) com um APK de teste próprio (`com.ofs.teste.g5`, gerado com `ofs build --target android --manifest`): uma esfera de 51 200 triângulos (`gpu3d.mesh_sphere(160, 160)`) com textura xadrez, girando.
+
+- 59 a 60 FPS, uma linha por segundo no log (tag `g5`, 60 quadros por linha).
+- Tempo médio de quadro de ~10,8 ms (CPU, inclui o `eglSwapBuffers`); o maior quadro de cada segundo ficou em ~12 a 14 ms.
+
+Fonte: `ofs/examples/gpu/gltf_viewer.ofs` para o modelo glTF; o teste de cena é o mesmo laço do `ofs/examples/gpu/cena.ofs`, trocado para `android_event`.
+
+**Backend Vulkan (`OFS_GPU=vulkan`).** O 3D também roda pelo Vulkan (`gpu3d_vulkan.ofs`), com passagem de profundidade D32, buffers de vértice e índice do host, pipeline com depth test, 128 bytes de constantes de empurrão (matriz, normal, cor e luz) e a textura base pelo conjunto de descritores. Num moto g(8) (Adreno), a esfera de 51 200 triângulos fica em 59–60 FPS. A apresentação usa MAILBOX quando o aparelho o oferece (senão FIFO), então o `acquire` não espera o vsync: o tempo de quadro medido cai de ~10,9 ms (FIFO) para ~1,6 ms. Esse é tempo de parede da CPU, não custo de GPU; o GLES continua em ~10,6 ms porque espera a fila de buffers do compositor, então os dois números não medem a mesma coisa.
+
 ## Limites atuais
 
 - Só `arm64-v8a` (aarch64) e API 26+. Sem x86/armv7.
@@ -187,3 +231,40 @@ Para rodar um motor de jogo (SDL, Godot) **dentro** do app, sem instalar APK e s
 - `jni_take_error()`: se há exceção Java pendente, guarda o `toString()` em `jni_error`, imprime a pilha no logcat (`System.err`) e limpa.
 - `intent_extra(chave)`: `getIntent().getStringExtra(chave)` ("" se não houver).
 - `self_intent(chaves, valores)` / `restart_process(chaves, valores)`: `Intent` para esta mesma activity com extras `String` e `FLAG_ACTIVITY_NEW_TASK|CLEAR_TASK`; `restart_process` faz `startActivity` e encerra o processo (`Process.killProcess(myPid)`): o sistema abre a activity num processo novo (~60 ms no Moto G8). Usado pelo M.O.O.N para entrar e sair do "modo motor" (um motor por processo).
+
+## Xenolith e NDK (29/11)
+
+Os módulos `android.ofs`, `audio_android.ofs` e `android_http.ofs` leem os cabeçalhos do NDK pelo `attach {xenolith:...}` com o sysroot do próprio NDK (`OFSCC_TARGET=android`), sem `extern` escrito à mão para as funções de `native_activity.h`, `input.h`, `native_window.h`, `asset_manager.h`, `aaudio/AAudio.h` e `stdio.h`. Os wrappers `_nome` mantêm a assinatura antiga, então quem usa o módulo não muda. Ficam à mão, com motivo: `ALooper_*`, `AChoreographer_*` (tipo opaco e callback), `AConfiguration_new` (retorno opaco), `AAudioStreamBuilder_setDataCallback` (callback), `__android_log_write` e `__system_property_get` (nomes com `__`). Sem o NDK ou clang, o `attach` usa `xenolith_reserva/`.
+
+`process` no Android não usa `posix_spawn` (só existe no bionic a partir da API 28, e o minSdk 26 não pode referenciá-lo): `process_android.ofs` faz `fork` + `execvp` com um pipe de erro. O teste em aparelho (moto g8, Android 11) rodou `ls`, `sh -c "...; exit 3"`, um comando inexistente (-1) e `cat` com entrada por pipe, com o binário nativo aarch64 do NDK; `llvm-nm` confirma que não há símbolo `posix_spawn`.
+
+## Xenolith no Android e Termux sem libc (30/11)
+
+**Módulos Android migrados para `attach {xenolith:...}`** (com o sysroot do NDK; os wrappers `_nome` mantêm a assinatura de antes):
+- `android.ofs`: `memcpy` e `strdup` pelo `string.h` (o wrapper `_android_strdup` continua igual para quem chama).
+- `oal_android.ofs`: `strdup` (`_prop_strdup`) pelo `string.h`.
+- `audio_android.ofs`: `memset` pelo `string.h`.
+- `android_http.ofs`: `memcpy` pelo `string.h`.
+- `geophone.ofs` (só com `--refract`): `socket`, `listen`, `getsockopt`, `read`, `write`, `close`, `getpid`, `getuid`, `usleep`, `clock_gettime`, `strdup`, `strndup`, `dlopen`, `dlsym`, `dlerror`, `ALooper_forThread`, `ALooper_addFd` e `ALooper_removeFd`.
+
+**Ficou à mão, e por quê:**
+- `open` (`geophone`): é variádica (`mode`); o xenolith geraria só os parâmetros fixos.
+- `mkdir` (`geophone`): o `zip.ofs` o declara com `(obsidian, stone)`; o xenolith daria `(obsidian, u32)`, e no mesmo programa as duas assinaturas não podem coexistir (regress `extern_xen_todos_modulos`).
+- `bind` (`geophone`): o `ofs fmt` trata `bind` como palavra-chave e quebra a chamada em comando (o `net.ofs` tem o mesmo problema com o formatador, um defeito de `ofs/tools/ofsfmt.ofs` a corrigir).
+- `accept4` e `dladdr` (`geophone`): a leitura do host (glibc sem `_GNU_SOURCE`) não os vê, e o check do host passava com eles à mão. No NDK existem.
+- `oal_runtime.ofs`: `clock_gettime` e `memcpy`. O módulo também é usado por `oal_macos` e `oal_x11`; sem cabeçalhos do macOS aqui, trocar quebraria o build do macOS.
+- `process_android.ofs` (fora desta leva): `read`, `write` e `close` ainda à mão.
+- `ofs_*`, `android_event` e `oal_*` são o runtime e o contrato do OFS, não libc.
+
+**Reserva sem NDK** (`ofs/stdlib/xenolith_reserva/`): acrescentadas as assinaturas copiadas do clang do NDK: `memset`, `strdup`, `strndup` (`string.h.ofs`), `getuid` (`unistd.h.ofs`), `accept4` e `getsockopt` (`sys_socket.h.ofs`), `dladdr` e `dlerror` (`dlfcn.h.ofs`).
+
+**Conferido:** check estrito dos 8 módulos Android no host, no alvo android com NDK e no alvo android sem NDK (reserva), tudo com rc 0; `ofs fmt --check` limpo nos módulos alterados; regress 449 ok. O APK do Moon foi montado de uma cópia e instalado com `adb install -r` (versão 0.4.1, código 401, sem perder dados): abre na biblioteca, rola e toca no card (tela de detalhes) sem erro no logcat. O IR do app é igual ao de antes, exceto deslocamento de linhas e numeração e dois wrappers que viraram funções com o mesmo comportamento (`_android_strdup`, `_prop_strdup`).
+
+### Termux sem libc (`OFS_LIBC=auto`)
+
+- O `ofs build` no Termux agora tenta a via sem libc. Se o programa usa `getaddrinfo`, `freeaddrinfo`, `getnameinfo`, `gethostbyname*`, `gethostbyaddr`, `localtime*`, `mktime`, `timegm`, `strftime` ou `tzset`, segue com a libc do bionic (o `OFS_VIA` diz `com libc: usa ...`).
+- O motivo: no Android não existem `/etc/resolv.conf`, `/etc/localtime` nem `zoneinfo`. Medido no moto g(8) (por adb): `localtime_r(1800000000)` deu hora 8, que é UTC (o aparelho está em America/Fortaleza, 5 h), e `getaddrinfo("example.com")` deu `-3` (sem servidor DNS). `localhost` resolveu pelo `/etc/hosts`.
+- O runtime é procurado também em `$PREFIX/lib/ofs/`.
+- Executáveis de linha de comando sem libc (hello, argv, alloc, arquivo, plume) rodaram no aparelho com a saída igual ao `.expected`.
+- `ofs build --target android` gera só APK (NativeActivity), não executável de linha de comando; no app as bibliotecas do sistema continuam por `dlopen`, sem mudança.
+- **Só você pode testar:** rodar `ofs build` dentro do app Termux (o Termux não está instalado no aparelho e não instalei app novo), conferir `ofs build --relatorio` e executar o binário lá. O aparelho só testa o binário no shell do adb, que não tem o mesmo SELinux do app Termux.

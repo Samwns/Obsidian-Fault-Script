@@ -1,0 +1,89 @@
+// Arquivos e diretorios sem libc (L5): mkdir, stat, access, rename, opendir/readdir/closedir,
+// unlink, rmdir, getcwd, pelas syscalls (fs_libc.ofs, base_libc, libc_extra). O diretorio de
+// trabalho vem em argv[1] (run.sh). So campos independentes da arquitetura (tamanho, existencia).
+claim rift
+
+extern vein mkdir(path: obsidian, mode: u32) -> i32
+extern vein rmdir(path: obsidian) -> i32
+extern vein unlink(path: obsidian) -> i32
+extern vein rename(antes: obsidian, depois: obsidian) -> i32
+extern vein stat(path: obsidian, buf: *stone) -> i32
+extern vein access(path: obsidian, modo: i32) -> i32
+extern vein opendir(path: obsidian) -> *stone
+extern vein readdir(dir: *stone) -> *stone
+extern vein closedir(dir: *stone) -> i32
+extern vein getcwd(buf: *stone, size: stone) -> obsidian
+extern vein fopen(path: obsidian, mode: obsidian) -> *stone
+extern vein fwrite(p: *stone, size: stone, n: stone, f: *stone) -> stone
+extern vein fclose(f: *stone) -> stone
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_nolibc_argv(i: stone) -> obsidian
+extern vein ofs_stone_to_obsidian(n: stone) -> obsidian
+
+// stone <-> ponteiro (o `as` de ponteiro so vale dentro de fracture)
+vein endereco(p: *stone) -> stone {
+    forge x: stone = 0;
+    fracture { x = p as stone; }
+    return x;
+}
+
+vein ponteiro(x: stone) -> *stone {
+    forge p: *stone = null;
+    fracture { p = x as *stone; }
+    return p;
+}
+
+// tamanho (st_size, deslocamento 48 nos dois alvos) do caminho, ou -1
+vein tamanho(caminho: obsidian) -> stone {
+    forge st: stone = endereco(ofs_alloc(144));
+    if (stat(caminho, ponteiro(st)) != 0) { return -1; }
+    forge v: stone = 0;
+    fracture { v = *((st + 48) as *stone); }
+    return v;
+}
+
+// nome do item do diretorio, em texto (copiado para fora do buffer do readdir)
+vein nome_de(ent: stone) -> obsidian {
+    forge o: obsidian = "";
+    fracture { o = (ent + 19) as obsidian; }
+    return o;
+}
+
+core main() {
+    forge dir = ofs_nolibc_argv(1);
+    forge d = dir + "/pasta";
+    forge a = d + "/a.txt";
+    forge b = d + "/b.txt";
+    echo("mkdir1 ", mkdir(d, 511 as u32));
+    echo("mkdir2 ", mkdir(d, 511 as u32));
+    forge f = fopen(a, "w");
+    forge texto: stone = endereco(ofs_alloc(4));
+    fracture {
+        *((texto) as *u8) = 97 as u8;
+        *((texto + 1) as *u8) = 98 as u8;
+        *((texto + 2) as *u8) = 99 as u8;
+    }
+    fwrite(ponteiro(texto), 1, 3, f);
+    fclose(f);
+    echo("size ", tamanho(a));
+    echo("stat_missing ", tamanho(d + "/nao_existe"));
+    echo("access ", access(a, 0), " ", access(d + "/nao_existe", 0));
+    echo("rename ", rename(a, b));
+    forge dd = opendir(d);
+    echo("opendir ", dd != null);
+    forge ent: stone = endereco(readdir(dd));
+    forge n = 0;
+    while (ent != 0) {
+        forge e0: stone = 0;
+        fracture { e0 = *((ent + 19) as *u8) as stone; }
+        if (e0 != 46) { echo("entry ", nome_de(ent)); }
+        n = n + 1;
+        ent = endereco(readdir(dd));
+    }
+    echo("total ", n);
+    echo("closedir ", closedir(dd));
+    echo("unlink ", unlink(b));
+    echo("rmdir ", rmdir(d));
+    echo("stat_dir_after ", tamanho(d));
+    echo("cwd ", getcwd(null, 0) != null);
+}

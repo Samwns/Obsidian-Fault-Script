@@ -1,73 +1,102 @@
 claim rift
 
-extern vein fopen(path: obsidian, mode: obsidian) -> obsidian
-extern vein fclose(f: obsidian) -> stone
-extern vein fread(buf: obsidian, sz: stone, n: stone, f: obsidian) -> stone
-extern vein fwrite(buf: obsidian, sz: stone, n: stone, f: obsidian) -> stone
-extern vein fputs(s: obsidian, f: obsidian) -> stone
-extern vein fseek(f: obsidian, offset: stone, whence: stone) -> stone
-extern vein ftell(f: obsidian) -> stone
-extern vein ofs_alloc(size: stone) -> obsidian
+// fs sobre a camada de sistema do xenolith (xen_open, xen_read, xen_write,
+// xen_seek e xen_size: runtime/xen_sys.ofs, POSIX ou Windows). Medido em 50 MB
+// (mediana de 5, taskset -c 2): neutro contra o fopen/fread/fwrite de antes
+// (leitura 32,8 -> 33,0 ms; gravacao 21,5 -> 21,7 ms). Migrado pela camada comum.
+// append continua em fopen: xen_open nao tem O_APPEND (a constante muda entre
+// as plataformas).
+attach {xenolith}
+
+extern vein fopen(path: obsidian, mode: obsidian) -> *stone
+extern vein fclose(f: *stone) -> i32
+extern vein fwrite(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
 extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_alloc(size: stone) -> *stone
 
 namespace fs {
+    // ponteiro + deslocamento (o `as` de ponteiro so vale dentro de fracture)
+    vein _off(p: *stone, off: stone) -> *stone {
+        fracture { return ((p as stone) + off) as *stone; }
+        return p;
+    }
+
     vein exists(path: obsidian) -> bool {
-        forge f = fopen(path, "rb")
-        if (f == null) {
-            return false
+        forge fd = xen_open(path, 0);
+        if (fd < 0) {
+            return false;
         }
-        fclose(f)
-        return true
+        xen_close(fd);
+        return true;
     }
 
     vein size(path: obsidian) -> stone {
-        forge f = fopen(path, "rb")
-        if (f == null) {
-            return 0
+        forge n = xen_size(path);
+        if (n < 0) {
+            return 0;
         }
-        fseek(f, 0, 2)
-        forge sz = ftell(f)
-        fclose(f)
-        return sz
+        return n;
     }
 
     vein read(path: obsidian) -> obsidian {
-        forge f = fopen(path, "rb")
-        if (f == null) {
-            return ""
+        forge fd = xen_open(path, 0);
+        if (fd < 0) {
+            return "";
         }
-        fseek(f, 0, 2)
-        forge sz = ftell(f)
-        fseek(f, 0, 0)
+        forge sz = xen_seek(fd, 0, 2);
+        xen_seek(fd, 0, 0);
         if (sz <= 0) {
-            fclose(f)
-            return ""
+            xen_close(fd);
+            return "";
         }
-        forge buf = ofs_alloc(sz + 1)
-        fread(buf, 1, sz, f)
-        fclose(f)
-        return buf
+        forge buf: *stone = ofs_alloc(sz + 1);
+        forge got: stone = 0;
+        while (got < sz) {
+            forge r = xen_read(fd, _off(buf, got), sz - got);
+            if (r <= 0) {
+                break;
+            }
+            got = got + r;
+        }
+        xen_close(fd);
+        // terminador do texto (o ofs_alloc nao zera); `as` explicito: sem ele o
+        // `ofs run` devolvia o endereco como texto (o typeck converte inteiro em obsidian)
+        fracture {
+            *(((buf as stone) + got) as *u8) = 0 as u8;
+            return buf as obsidian;
+        }
     }
 
     vein write(path: obsidian, content: obsidian) -> bool {
-        forge f = fopen(path, "wb")
-        if (f == null) {
-            return false
+        forge fd = xen_open(path, 1);
+        if (fd < 0) {
+            return false;
         }
-        forge len = ofs_str_len(content)
-        fwrite(content, 1, len, f)
-        fclose(f)
-        return true
+        forge len = ofs_str_len(content);
+        forge src: *stone = null;
+        fracture { src = content as *stone; }
+        forge put: stone = 0;
+        while (put < len) {
+            forge w = xen_write(fd, _off(src, put), len - put);
+            if (w <= 0) {
+                break;
+            }
+            put = put + w;
+        }
+        xen_close(fd);
+        return true;
     }
 
     vein append(path: obsidian, content: obsidian) -> bool {
-        forge f = fopen(path, "ab")
+        forge f = fopen(path, "ab");
         if (f == null) {
-            return false
+            return false;
         }
-        forge len = ofs_str_len(content)
-        fwrite(content, 1, len, f)
-        fclose(f)
-        return true
+        forge len = ofs_str_len(content);
+        forge src: *stone = null;
+        fracture { src = content as *stone; }
+        fwrite(src, 1, len, f);
+        fclose(f);
+        return true;
     }
 }

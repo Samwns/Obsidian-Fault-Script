@@ -1,0 +1,46 @@
+// audio_desktop: mistura deterministica de um som triangular (2000 quadros
+// estereo) em 30 pumps (1/60 s cada). Os numeros sao iguais em todos os
+// backends: o checksum soma so o PCM mixado.
+claim abyss
+attach {audio_desktop}
+
+vein tri(p: stone, frames: stone) -> void {
+    forge i: stone = 0;
+    while (i < frames) {
+        forge t = i % 100;
+        forge v = (t - 50) * 160;
+        fracture {
+            forge a: *i16 = (p + i * 4) as *i16;
+            forge b: *i16 = (p + i * 4 + 2) as *i16;
+            *a = v as i16;
+            *b = (0 - v) as i16;
+        }
+        i++;
+    }
+}
+
+core main() {
+    abyss {
+    forge n: stone = 2000;
+    forge p: stone = ofs_alloc(n * 4) as stone;
+    tri(p, n);
+    forge s = wav.from_pcm(p as *stone, n, 2, 44100);
+    if (!audio.open()) {
+        echo("open falhou: ", audio.last_error);
+        return;
+    }
+    audio.set_volume(audio.CH_MUSIC, 50);
+    audio.play(audio.CH_MUSIC, s, false);
+    forge k: stone = 0;
+    while (k < 30) {
+        audio.pump();
+        k++;
+    }
+    echo("backend ", audio.backend());
+    echo("quadros ", audio.frames_mixed());
+    echo("posicao ", audio.position(audio.CH_MUSIC));
+    echo("tocando ", audio.playing(audio.CH_MUSIC));
+    echo("checksum ", audio.checksum());
+    audio.close();
+    }
+}

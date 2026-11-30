@@ -345,26 +345,26 @@ vein _emit_json(e: Event) -> void {
     }
     if (e.kind == EV_DIAGNOSTIC) {
         line = line + ",\"level\":\"" + level_name(e.level) + "\"";
-        line = line + ",\"code\":\"" + e.code + "\"";
+        line = line + ",\"code\":\"" + json_esc(e.code) + "\"";
         line = line + ",\"line\":" + ofs_stone_to_obsidian(e.line);
         line = line + ",\"col\":" + ofs_stone_to_obsidian(e.col);
         // `msg_key` permanece canônico; consumer localiza via `msg_key`.
-        if (ofs_str_len(e.msg_key) > 0) { line = line + ",\"msg_key\":\"" + e.msg_key + "\""; }
-        if (ofs_str_len(e.msg_key) > 0) { line = line + ",\"msg\":\"" + tr_msg(e.msg_key) + "\""; }
+        if (ofs_str_len(e.msg_key) > 0) { line = line + ",\"msg_key\":\"" + json_esc(e.msg_key) + "\""; }
+        if (ofs_str_len(e.msg_key) > 0) { line = line + ",\"msg\":\"" + json_esc(tr_msg(e.msg_key)) + "\""; }
         // args agora é array, compatível com spec Fase 5.
         forge args_part = ",\"args\":[";
         forge has_args = false;
-        if (ofs_str_len(e.arg1) > 0) { args_part = args_part + "\"" + e.arg1 + "\""; has_args = true; }
+        if (ofs_str_len(e.arg1) > 0) { args_part = args_part + "\"" + json_esc(e.arg1) + "\""; has_args = true; }
         if (ofs_str_len(e.arg2) > 0) {
             if (has_args) { args_part = args_part + ","; }
-            args_part = args_part + "\"" + e.arg2 + "\"";
+            args_part = args_part + "\"" + json_esc(e.arg2) + "\"";
             has_args = true;
         }
         args_part = args_part + "]";
         if (has_args) { line = line + args_part; }
     }
-    if (ofs_str_len(e.target) > 0) { line = line + ",\"target\":\"" + e.target + "\""; }
-    if (ofs_str_len(e.info) > 0)   { line = line + ",\"info\":\"" + e.info + "\""; }
+    if (ofs_str_len(e.target) > 0) { line = line + ",\"target\":\"" + json_esc(e.target) + "\""; }
+    if (ofs_str_len(e.info) > 0)   { line = line + ",\"info\":\"" + json_esc(e.info) + "\""; }
     if (e.ms != 0.0)               { line = line + ",\"ms\":" + ofs_crystal_to_obsidian(e.ms); }
     if (e.kind == EV_FINISHED) {
         line = line + ",\"duration_ms_total\":" + ofs_crystal_to_obsidian(_json_total_ms);
@@ -408,6 +408,114 @@ vein _emit_plain(e: Event) -> void {
         _emit_line(e.info);
         return;
     }
+}
+
+// ── Diagnosticos (Onda 5) ─────────────────────────────────────────────
+// Todo erro/aviso de compilacao (parser, typeck, attach, estrato, permissao)
+// passa por diag_emit. Em texto (plain/fancy) sai exatamente o que saia antes
+// (echo na saida padrao, ou write no stderr quando to_err). Com
+// OFS_PROGRESS=json sai UMA linha JSON por diagnostico, na hora (um erro de
+// parse sai antes do reporter_flush). Ver docs/TOOLS.md, "Diagnosticos JSON".
+
+// Escapa um texto para dentro de aspas JSON, byte a byte: aspas, barra,
+// controles (\n \r \t e \u00XX); bytes >= 0x80 (UTF-8) passam intactos.
+vein json_esc(s: obsidian) -> obsidian {
+    forge out = "";
+    forge n = ofs_str_len(s);
+    forge run = 0;
+    forge i = 0;
+    while (i < n) {
+        forge c = ofs_str_char_at(s, i);
+        forge rep = "";
+        if (c == 34)      { rep = "\\\""; }
+        else if (c == 92) { rep = "\\\\"; }
+        else if (c == 10) { rep = "\\n"; }
+        else if (c == 13) { rep = "\\r"; }
+        else if (c == 9)  { rep = "\\t"; }
+        else if (c < 32)  {
+            rep = "\\u00" + ofs_str_substr("0123456789abcdef", c / 16, 1)
+                + ofs_str_substr("0123456789abcdef", c % 16, 1);
+        }
+        if (ofs_str_len(rep) > 0) {
+            out = out + ofs_str_substr(s, run, i - run) + rep;
+            run = i + 1;
+        }
+        i++;
+    }
+    return out + ofs_str_substr(s, run, n - run);
+}
+
+vein diag_is_json() -> bool { return _reporter_kind == REPORTER_JSON; }
+
+// Modo de coleta (OFSCC_MODE=symbols): os diagnosticos JSON viram itens de
+// uma lista, que o indice de simbolos imprime dentro do proprio documento.
+forge _diag_collect: bool = false;
+forge _diag_list: Array<obsidian> = [];
+
+vein reporter_symbols_mode() -> void {
+    _reporter_kind = REPORTER_JSON;
+    _diag_collect = true;
+}
+
+vein diag_emit_collected(title: obsidian) -> void {
+    echo(" \"" + title + "\": [");
+    forge i = 0;
+    while (i < ofs_array_len(_diag_list)) {
+        forge sep = ",";
+        if (i == ofs_array_len(_diag_list) - 1) { sep = ""; }
+        echo("  " + ofs_array_get(_diag_list, i) + sep);
+        i++;
+    }
+    echo(" ]");
+}
+
+// Uma linha JSON por diagnostico. `file` vazio = sem arquivo; `line` 0 = sem linha.
+vein diag_json(cat: obsidian, file: obsidian, line: stone, col: stone, sev: stone, msg: obsidian, ctx: obsidian, hint: obsidian) -> void {
+    forge lvl = "fault";
+    if (sev == LEVEL_WARN) { lvl = "warn"; }
+    if (sev == LEVEL_NOTE) { lvl = "note"; }
+    forge s = "{\"kind\":\"diagnostic\",\"level\":\"" + lvl + "\",\"category\":\"" + json_esc(cat) + "\"";
+    s = s + ",\"file\":\"" + json_esc(file) + "\"";
+    s = s + ",\"line\":" + ofs_stone_to_obsidian(line) + ",\"col\":" + ofs_stone_to_obsidian(col);
+    s = s + ",\"msg\":\"" + json_esc(msg) + "\"";
+    if (ofs_str_len(hint) > 0) { s = s + ",\"hint\":\"" + json_esc(hint) + "\""; }
+    if (ofs_str_len(ctx) > 0)  { s = s + ",\"context\":\"" + json_esc(ctx) + "\""; }
+    if (_diag_collect) {
+        ofs_array_push(_diag_list, s + "}");
+        return;
+    }
+    echo(s + "}");
+}
+
+// loc: o trecho "arquivo:linha:coluna" (ou "linha:coluna") que o texto mostra.
+// ctx: linhas extras que o texto mostra antes da dica (ja com indentacao).
+// hint: dica, sem o prefixo "  dica: " (o texto plain o acrescenta).
+vein diag_emit(cat: obsidian, loc: obsidian, file: obsidian, line: stone, col: stone, sev: stone, msg: obsidian, ctx: obsidian, hint: obsidian, to_err: bool) -> void {
+    if (_reporter_kind == REPORTER_JSON) {
+        diag_json(cat, file, line, col, sev, msg, ctx, hint);
+        return;
+    }
+    forge txt = "[" + cat + " " + loc + "]: " + msg;
+    if (ofs_str_len(ctx) > 0)  { txt = txt + "\n" + ctx; }
+    if (ofs_str_len(hint) > 0) { txt = txt + "\n  dica: " + hint; }
+    if (to_err) { write(2, txt + "\n", ofs_str_len(txt) + 1); }
+    else        { echo(txt); }
+}
+
+// Diagnostico com texto plain dado pelo chamador (formatos fora do padrao):
+// em json sai o mesmo diagnostico estruturado; em texto, `plain` como esta.
+vein diag_plain(plain: obsidian, cat: obsidian, file: obsidian, line: stone, col: stone, sev: stone, msg: obsidian, to_err: bool) -> void {
+    if (_reporter_kind == REPORTER_JSON) {
+        diag_json(cat, file, line, col, sev, msg, "", "");
+        return;
+    }
+    if (to_err) { write(2, plain + "\n", ofs_str_len(plain) + 1); }
+    else        { echo(plain); }
+}
+
+// Diagnostico de uma posicao da linha expandida (com o mapa do attach).
+vein diag_at(cat: obsidian, exp_line: stone, col: stone, sev: stone, msg: obsidian, ctx: obsidian, hint: obsidian, to_err: bool) -> void {
+    diag_emit(cat, ast_src_loc(exp_line, col), ast_src_file(exp_line), ast_src_line(exp_line), col, sev, msg, ctx, hint, to_err);
 }
 
 vein reporter_flush() -> void {

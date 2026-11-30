@@ -1,0 +1,30 @@
+// Os nomes tematicos de tipo so valem na posicao de tipo: como nomes de
+// variavel, parametro, campo e vein continuam livres (nao sao reservados)
+monolith Ficha {
+    rune: rune
+    glyph: glyph
+}
+
+vein glyph() -> glyph {
+    return 66 as glyph;
+}
+
+vein molten(ingot: ingot) -> molten {
+    return ingot > 0;
+}
+
+core main() {
+    fog rune: rune = "x";
+    fog flux: flux = 1.5 as flux;
+    fog dull: ingot = 3;
+    echo(rune);
+    echo(flux as crystal);
+    echo(dull);
+    echo(glyph() as stone);
+    echo(molten(dull));
+    fog f: Ficha;
+    f.rune = "y";
+    f.glyph = 67 as glyph;
+    echo(f.rune);
+    echo(f.glyph as ingot);
+}

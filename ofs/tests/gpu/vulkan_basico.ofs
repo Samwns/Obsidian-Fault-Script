@@ -1,0 +1,255 @@
+// Teste da fase G4 (gpu_vulkan): as mesmas cenas do gpu_basico.ofs, desenhadas
+// direto com o backend Vulkan (sem o modulo gpu). Headless (offscreen), para o
+// dispositivo escolhido por OFS_VK_DEVICE (llvmpipe = lavapipe, determinista).
+// A saida e igual a gpu_basico.gles.expected, exceto a primeira linha
+// (backend=vulkan). Sem libvulkan ou sem dispositivo, imprime SKIP e sai com 0.
+// Os helpers (textura de PNG, textura de canvas, leitura de pixels) sao os do
+// gpu.ofs, copiados aqui para testar so o backend.
+
+claim rift, abyss
+
+attach {gpu_vulkan}
+attach {canvas}
+attach {png}
+
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_free(ptr: *stone) -> void
+extern vein ofs_array_get(a: Array, index: stone) -> stone
+
+namespace vteste {
+    // checksum estavel: polinomio mod primo, sobre os 0xRRGGBB de cada pixel
+    vein hash_canvas(cv: Canvas) -> stone {
+        forge h: stone = 7;
+        forge y = 0;
+        while (y < cv.height) {
+            forge x = 0;
+            while (x < cv.width) {
+                h = (h * 31 + canvas.get_pixel(cv, x, y)) % 1000000007;
+                x = x + 1;
+            }
+            y = y + 1;
+        }
+        return h;
+    }
+
+    // 4x4 xadrez em 0xAARRGGBB (linha 0 = topo)
+    vein xadrez() -> stone {
+        forge px = ofs_alloc(4 * 4 * 4);
+        forge endereco: stone = 0;
+        abyss {
+            endereco = px as stone;
+            forge i = 0;
+            while (i < 16) {
+                forge cor: stone = 0;
+                if (((i / 4) + (i % 4)) % 2 == 0) { cor = 4294901760; } else { cor = 4278255615; }
+                forge p: *u32 = fault_step(px as *u32, i);
+                *p = cor as u32;
+                i = i + 1;
+            }
+        }
+        return endereco;
+    }
+
+    vein vs_padrao() -> obsidian {
+        return "#version 300 es\nlayout(location = 0) in vec2 a_pos;\nlayout(location = 1) in vec2 a_uv;\nlayout(location = 2) in vec4 a_col;\nout vec2 v_uv;\nout vec4 v_col;\nvoid main() {\n    gl_Position = vec4(a_pos, 0.0, 1.0);\n    v_uv = a_uv;\n    v_col = a_col;\n}\n";
+    }
+
+    vein fs_verde() -> obsidian {
+        return "#version 300 es\nprecision mediump float;\nout vec4 o_cor;\nvoid main() {\n    o_cor = vec4(0.0, 1.0, 0.0, 1.0);\n}\n";
+    }
+
+    fracture vein _addr(p: *stone) -> stone {
+        return p as stone;
+    }
+
+    // Textura a partir de um PNG (como gpu.texture_png): 0xAARRGGBB, linha 0 = topo
+    vein textura_png(path: obsidian) -> stone {
+        forge id = png.load(path);
+        if (id < 0) { return 0; }
+        forge w = png.width(id);
+        forge h = png.height(id);
+        forge buf = ofs_alloc(w * h * 4);
+        forge px = ofs_array_get(png.img_px, id);
+        fracture {
+            forge out: *u32 = buf as *u32;
+            forge i = 0;
+            while (i < w * h) {
+                forge v: stone = 0;
+                v = *(fault_step(px as *stone, i));
+                forge q: *u32 = fault_step(out, i);
+                *q = v as u32;
+                i = i + 1;
+            }
+        }
+        forge t = gpu_vulkan.texture_pixels(w, h, _addr(buf));
+        ofs_free(buf);
+        return t;
+    }
+
+    // Textura de canvas (como gpu.canvas_texture): tex = 0 cria, mesmo tamanho atualiza,
+    // outro tamanho refaz a mesma textura (texture_respec)
+    vein textura_canvas(cv: Canvas, tex: stone) -> stone {
+        forge swap = canvas.rgba_order();
+        if (tex > 0 && gpu_vulkan.tex_width(tex) == cv.width && gpu_vulkan.tex_height(tex) == cv.height) {
+            gpu_vulkan.texture_update(tex, _addr(cv.buffer));
+            return tex;
+        }
+        if (tex > 0 && gpu_vulkan.tex_width(tex) > 0) {
+            gpu_vulkan.texture_respec(tex, cv.width, cv.height, _addr(cv.buffer), swap);
+            return tex;
+        }
+        return gpu_vulkan.texture_canvas(cv.width, cv.height, _addr(cv.buffer), swap);
+    }
+
+    // Le o render target como Canvas (linha 0 = topo), como gpu.read_pixels
+    vein ler(w: stone, h: stone) -> Canvas {
+        forge out = canvas.create(w, h);
+        forge buf = ofs_alloc(w * h * 4);
+        gpu_vulkan.read_rgba(_addr(buf));
+        fracture {
+            forge src: *u8 = buf as *u8;
+            forge y = 0;
+            while (y < h) {
+                forge x = 0;
+                while (x < w) {
+                    forge p = ((h - 1 - y) * w + x) * 4;
+                    forge pr: *u8 = fault_step(src, p);
+                    forge pg: *u8 = fault_step(src, p + 1);
+                    forge pb: *u8 = fault_step(src, p + 2);
+                    forge r = *pr as stone;
+                    forge gg = *pg as stone;
+                    forge b = *pb as stone;
+                    canvas.set_pixel(out, x, y, (r << 16) | (gg << 8) | b);
+                    x = x + 1;
+                }
+                y = y + 1;
+            }
+        }
+        ofs_free(buf);
+        return out;
+    }
+}
+
+core main() {
+    if (!gpu_vulkan.open_headless(128, 96)) {
+        echo("SKIP: " + gpu_vulkan.crack());
+        return;
+    }
+    echo("backend=vulkan");
+
+    forge tex = gpu_vulkan.texture_pixels(4, 4, vteste.xadrez());
+    forge png = vteste.textura_png("sprite.png");
+    if (png > 0) { echo("png=ok"); }
+
+    // cena 1 (com hash): fundo, dois triangulos, sprites sem rotacao
+    gpu_vulkan.begin();
+    gpu_vulkan.clear(1059360);
+    gpu_vulkan.triangle(4.0, 4.0, 60.0, 4.0, 4.0, 50.0, 16711680);
+    gpu_vulkan.triangle(70.0, 10.0, 120.0, 40.0, 80.0, 60.0, 65280);
+    gpu_vulkan.sprite(tex, 10.0, 60.0, 4.0, 0.0);
+    gpu_vulkan.sprite(png, 50.0, 62.0, 2.0, 0.0);
+    gpu_vulkan.end();
+    forge cv1 = vteste.ler(128, 96);
+    echo("cena1=" + ofs_stone_to_obsidian(vteste.hash_canvas(cv1)));
+    echo("px_triangulo=" + ofs_stone_to_obsidian(canvas.get_pixel(cv1, 6, 6)));
+    echo("px_fundo=" + ofs_stone_to_obsidian(canvas.get_pixel(cv1, 3, 3)));
+    echo("px_sprite_0_0=" + ofs_stone_to_obsidian(canvas.get_pixel(cv1, 12, 62)));
+    echo("px_sprite_1_0=" + ofs_stone_to_obsidian(canvas.get_pixel(cv1, 17, 62)));
+
+    // quadro rotacionado (so o centro)
+    gpu_vulkan.begin();
+    gpu_vulkan.clear(1059360);
+    gpu_vulkan.sprite(png, 90.0, 60.0, 4.0, 30.0);
+    gpu_vulkan.end();
+    forge cvr = vteste.ler(128, 96);
+    echo("rotacionado_desenhou=" + ofs_stone_to_obsidian(canvas.get_pixel(cvr, 98, 68) != 1059360));
+
+    // cena 2: lote grande (200 sprites da mesma textura: uma chamada de desenho)
+    gpu_vulkan.begin();
+    gpu_vulkan.clear(0);
+    forge i = 0;
+    while (i < 200) {
+        gpu_vulkan.sprite(tex, ((i % 16) as crystal) * 8.0, ((i / 16) as crystal) * 8.0, 2.0, 0.0);
+        i = i + 1;
+    }
+    forge chamadas = gpu_vulkan.end();
+    forge cv2 = vteste.ler(128, 96);
+    echo("cena2=" + ofs_stone_to_obsidian(vteste.hash_canvas(cv2)));
+    echo("cena2_chamadas=" + ofs_stone_to_obsidian(chamadas));
+
+    // cena 3: textura de canvas, atualizada no segundo quadro
+    forge cv = canvas.create(8, 8);
+    canvas.clear(cv, 255);
+    canvas.fill_rect(cv, 0, 0, 4, 4, 65535);
+    forge tc = vteste.textura_canvas(cv, 0);
+    gpu_vulkan.begin();
+    gpu_vulkan.clear(0);
+    gpu_vulkan.sprite(tc, 20.0, 20.0, 6.0, 0.0);
+    gpu_vulkan.end();
+    canvas.fill_rect(cv, 4, 4, 4, 4, 16711680);
+    tc = vteste.textura_canvas(cv, tc);
+    gpu_vulkan.begin();
+    gpu_vulkan.clear(0);
+    gpu_vulkan.sprite(tc, 20.0, 20.0, 6.0, 0.0);
+    gpu_vulkan.end();
+    forge cv3 = vteste.ler(128, 96);
+    echo("cena3=" + ofs_stone_to_obsidian(vteste.hash_canvas(cv3)));
+
+    // cena 4: shader proprio (verde) num triangulo; depois volta ao padrao
+    forge sh = gpu_vulkan.shader(vteste.vs_padrao(), vteste.fs_verde());
+    gpu_vulkan.begin();
+    gpu_vulkan.clear(0);
+    gpu_vulkan.use_shader(sh);
+    gpu_vulkan.triangle(10.0, 10.0, 60.0, 10.0, 10.0, 60.0, 65280);
+    gpu_vulkan.use_shader(0);
+    gpu_vulkan.end();
+    forge cv4 = vteste.ler(128, 96);
+    echo("px_shader=" + ofs_stone_to_obsidian(canvas.get_pixel(cv4, 15, 15)));
+
+    // shader com erro: devolve 0 e preenche crack()
+    forge ruim = gpu_vulkan.shader("isto nao e glsl", vteste.fs_verde());
+    echo("shader_ruim_zero=" + ofs_stone_to_obsidian(ruim == 0));
+    echo("shader_ruim_motivo=" + ofs_stone_to_obsidian(gpu_vulkan.crack() != ""));
+
+    echo("quadros=6");
+
+    // Depois das 15 linhas do gpu_basico (que ja conferem o backend), as cenas extras:
+    // (a) vertice vermelho com o shader verde: so o shader explica o pixel verde;
+    gpu_vulkan.begin();
+    gpu_vulkan.clear(0);
+    gpu_vulkan.use_shader(sh);
+    gpu_vulkan.triangle(10.0, 10.0, 60.0, 10.0, 10.0, 60.0, 16711680);
+    gpu_vulkan.use_shader(0);
+    gpu_vulkan.end();
+    forge cv5 = vteste.ler(128, 96);
+    echo("px_shader_vertice_vermelho=" + ofs_stone_to_obsidian(canvas.get_pixel(cv5, 15, 15)));
+
+    // (b) filtro linear e sprite_rect (esticar a textura inteira no retangulo)
+    gpu_vulkan.begin();
+    gpu_vulkan.clear(0);
+    gpu_vulkan.texture_filter(tex, true);
+    gpu_vulkan.sprite_rect(tex, 0.0, 0.0, 16.0, 16.0);
+    gpu_vulkan.texture_filter(tex, false);
+    gpu_vulkan.sprite_rect(tex, 20.0, 0.0, 16.0, 16.0);
+    gpu_vulkan.end();
+    forge cv6 = vteste.ler(128, 96);
+    echo("cena6_hash=" + ofs_stone_to_obsidian(vteste.hash_canvas(cv6)));
+    echo("cena6_px_linear=" + ofs_stone_to_obsidian(canvas.get_pixel(cv6, 3, 3)));
+    echo("cena6_px_nearest=" + ofs_stone_to_obsidian(canvas.get_pixel(cv6, 23, 3)));
+
+    // (c) troca de tamanho da textura de canvas (texture_respec): 8x8 vira 4x4 vermelho
+    forge cv8 = canvas.create(8, 8);
+    canvas.clear(cv8, 255);
+    forge tr = vteste.textura_canvas(cv8, 0);
+    forge cv4 = canvas.create(4, 4);
+    canvas.clear(cv4, 16711680);
+    tr = vteste.textura_canvas(cv4, tr);
+    gpu_vulkan.begin();
+    gpu_vulkan.clear(0);
+    gpu_vulkan.sprite(tr, 0.0, 40.0, 4.0, 0.0);
+    gpu_vulkan.end();
+    forge cv7 = vteste.ler(128, 96);
+    echo("cena7_hash=" + ofs_stone_to_obsidian(vteste.hash_canvas(cv7)));
+    echo("cena7_px=" + ofs_stone_to_obsidian(canvas.get_pixel(cv7, 2, 42)));
+    gpu_vulkan.close();
+}

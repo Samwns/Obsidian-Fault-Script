@@ -555,6 +555,26 @@ caso_lava_remote() {
     ok "--remote (parte do PC): o wrapper escolhe a lava e o ofscc le o rascunho"
 }
 
+# 18. plume: o refract nao roda threads; a recusa tem que ser clara e o processo sair sozinho
+caso_plume() {
+    local d="$T/plume"; mkdir -p "$d"
+    cat > "$d/app.ofs" <<'EOF2'
+core main() {
+    forge t = plume(geode () -> void { echo("na thread") })
+    t.join()
+    echo("fim")
+}
+EOF2
+    local rc=0
+    ( cd "$d" && OFS_REFRACT=1 OFSCC_MODE=run OFSCC_INPUT=app.ofs timeout 60 "$CC" >out.txt 2>err.txt </dev/null ) || rc=$?
+    if [ "$rc" -eq 124 ]; then falha plume "o refract travou com plume" "$d"; return; fi
+    if [ "$rc" -eq 0 ]; then falha plume "plume rodou no refract (deveria recusar)" "$d"; return; fi
+    if ! cat "$d/out.txt" "$d/err.txt" | grep -q 'plume (threads) ainda nao roda na Fault Refract: use ofs run ou ofs build'; then
+        falha plume "mensagem de recusa ausente" "$d"; return
+    fi
+    ok "plume no refract: recusa clara (use ofs run ou ofs build), codigo $rc, sem travar"
+}
+
 echo "== Fault Refract (ofs/tests/refract) =="
 caso_interpretada
 caso_cristalizada
@@ -573,5 +593,6 @@ caso_lava
 caso_lava_erro
 caso_lava_desligada
 caso_lava_remote
+caso_plume
 echo "refract: $PASS ok, $FAIL falha(s)"
 [ "$FAIL" -eq 0 ]

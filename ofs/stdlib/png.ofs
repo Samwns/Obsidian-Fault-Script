@@ -14,9 +14,9 @@ claim rift
 attach {canvas}
 
 extern vein fopen(path: obsidian, mode: obsidian) -> *stone
-extern vein fclose(f: *stone) -> stone
+extern vein fclose(f: *stone) -> i32
 extern vein fread(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
-extern vein fseek(f: *stone, offset: stone, whence: stone) -> stone
+extern vein fseek(f: *stone, offset: stone, whence: i32) -> i32
 extern vein ftell(f: *stone) -> stone
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
@@ -766,6 +766,13 @@ namespace png {
 
     vein height(id: stone) -> stone {
         return ofs_array_get(img_h, id);
+    }
+
+    // Endereco dos pixels da imagem: u32 por pixel, 0xAARRGGBB, linha 0 = topo.
+    // 0 se o id nao existe. Valido enquanto a imagem nao for descartada.
+    vein pixels(id: stone) -> stone {
+        if (id < 0 || id >= ofs_array_len(img_px)) { return 0; }
+        return ofs_array_get(img_px, id);
     }
 
     // Desenha a regiao (sx, sy, sw, sh) da imagem em (x, y, w, h) (vizinho mais proximo).

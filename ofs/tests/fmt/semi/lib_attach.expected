@@ -1,0 +1,10 @@
+// biblioteca com attach relativo que nao existe aqui: nao compila sozinha,
+// mas o `;` que falta e posto do mesmo jeito (so os tokens importam)
+attach {F:base_que_nao_existe.ofs}
+#attach {F:outra_que_nao_existe.ofs}
+
+forge limite = 10;
+vein dobro(x: stone) -> stone {
+    forge r = x * 2;   // comentario no fim
+    return r;
+}

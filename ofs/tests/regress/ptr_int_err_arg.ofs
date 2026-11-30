@@ -1,0 +1,11 @@
+// F3 (a): inteiro passado como argumento de `*T` sem `as` (erro no modo estrito)
+vein usa(p: *u8) -> stone {
+    return 1;
+}
+core main() {
+    fracture {
+        forge n: stone = 16;
+        echo(usa(n));
+        echo("nao chega aqui");
+    }
+}

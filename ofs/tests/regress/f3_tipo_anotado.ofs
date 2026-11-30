@@ -1,0 +1,33 @@
+// F3 (llvmgen le as anotacoes do typeck): campo acessado por ponteiro (`p.campo`
+// com p: *P) tem o tipo do campo, atribuicao a ele e u64 sem sinal no resultado
+// de `+`, `-`, `*` e `>>`; `echo` com varios argumentos e void. Iguais nos dois modos.
+monolith P {
+    x: stone
+    y: u64
+}
+
+vein bump(p: *P) -> void {
+    p.x = p.x + 1;
+    p.y = p.y + (1 as u64);
+}
+
+core main() {
+    forge s: P;
+    s.x = 41;
+    s.y = 0xFFFFFFFFFFFFFFF0 as u64;
+    fracture {
+        forge p: *P = &s;
+        bump(p);
+        echo(p.x, "|", p.y);
+        p.y = p.y + (7 as u64);
+        echo(s.y);
+    }
+    forge big: u64 = 0xFFFFFFFFFFFFFFFF as u64;
+    forge half: u64 = 0x8000000000000000 as u64;
+    echo(big + (0 as u64));
+    echo("d=" + (half - (1 as u64)));
+    echo((big - (1 as u64)) > (half - (0 as u64)));
+    echo(((big - (1 as u64)) / (2 as u64)));
+    echo((half + (0 as u64)) >> 3);
+    echo(s.x, " ", big * (1 as u64) == big);
+}

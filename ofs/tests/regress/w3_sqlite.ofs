@@ -1,0 +1,28 @@
+// Teste do sqlite.ofs via dlopen na libsqlite3 (pula se ausente)
+attach {sqlite}
+
+core main() {
+    if (!sqlite.available()) {
+        echo("SKIP sqlite indisponivel");
+        return;
+    }
+    forge db = sqlite.open(":memory:");
+    echo(db != null);
+    echo(sqlite.exec(db, "CREATE TABLE rochas (id INTEGER PRIMARY KEY, nome TEXT, peso REAL);"));
+    forge ins = sqlite.prepare(db, "INSERT INTO rochas (id, nome, peso) VALUES (?, ?, ?);");
+    echo(sqlite.bind_int(ins, 1, 10));
+    echo(sqlite.bind_text(ins, 2, "obsidiana"));
+    echo(sqlite.bind_double(ins, 3, 2.5));
+    echo(sqlite.step(ins) == sqlite.DONE);
+    sqlite.finalize(ins);
+
+    forge q = sqlite.prepare(db, "SELECT id, nome, peso FROM rochas WHERE id = ?;");
+    sqlite.bind_int(q, 1, 10);
+    if (sqlite.step(q) == sqlite.ROW) {
+        echo(sqlite.col_int(q, 0));
+        echo(sqlite.col_text(q, 1));
+        echo(sqlite.col_double(q, 2));
+    }
+    sqlite.finalize(q);
+    sqlite.close(db);
+}

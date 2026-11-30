@@ -4,53 +4,53 @@ attach {sort}
 monolith Par { k: stone  id: stone }
 
 vein por_len(a: obsidian, b: obsidian) -> stone {
-    return ofs_str_len(a) - ofs_str_len(b)
+    return ofs_str_len(a) - ofs_str_len(b);
 }
-vein desc(a: stone, b: stone) -> stone { return b - a }
+vein desc(a: stone, b: stone) -> stone { return b - a; }
 
 vein linha(v: Array<stone>) -> obsidian {
-    forge s = ""
-    cycle (x in v) { s = s + ofs_stone_to_obsidian(x) + " " }
-    return s
+    forge s = "";
+    cycle (x in v) { s = s + ofs_stone_to_obsidian(x) + " "; }
+    return s;
 }
 
 core main() {
-    forge v: Array<stone> = [42, 7, 19, 3, 88, 1, 56, -5, 7]
-    sort.stones(v)
-    echo(linha(v))
-    echo(sort.is_sorted_stones(v))
-    echo(sort.search_stones(v, 19))
-    echo(sort.search_stones(v, 20))
-    echo(sort.lower_bound_stones(v, 20))
-    sort.stones_by(v, desc)
-    echo(linha(v))
+    forge v: Array<stone> = [42, 7, 19, 3, 88, 1, 56, -5, 7];
+    sort.stones(v);
+    echo(linha(v));
+    echo(sort.is_sorted_stones(v));
+    echo(sort.search_stones(v, 19));
+    echo(sort.search_stones(v, 20));
+    echo(sort.lower_bound_stones(v, 20));
+    sort.stones_by(v, desc);
+    echo(linha(v));
 
     // grande: pseudoaleatorio, confere ordem e estabilidade por chave
-    forge g: Array<stone> = []
-    forge x = 12345
-    forge i = 0
+    forge g: Array<stone> = [];
+    forge x = 12345;
+    forge i = 0;
     while (i < 5000) {
-        x = (x * 1103515245 + 12345) & 2147483647
-        ofs_array_push(g, x % 1000)
-        i++
+        x = (x * 1103515245 + 12345) & 2147483647;
+        ofs_array_push(g, x % 1000);
+        i++;
     }
-    sort.stones(g)
-    echo(sort.is_sorted_stones(g))
-    echo(ofs_array_len(g))
+    sort.stones(g);
+    echo(sort.is_sorted_stones(g));
+    echo(ofs_array_len(g));
 
-    forge c: Array<crystal> = [3.5, -1.25, 9.0, 0.5, 2.0]
-    sort.crystals(c)
-    echo(ofs_array_get(c, 0))
-    echo(ofs_array_get(c, 4))
-    echo(sort.search_crystals(c, 2.0))
+    forge c: Array<crystal> = [3.5, -1.25, 9.0, 0.5, 2.0];
+    sort.crystals(c);
+    echo(ofs_array_get(c, 0));
+    echo(ofs_array_get(c, 4));
+    echo(sort.search_crystals(c, 2.0));
 
-    forge n: Array<obsidian> = ["pedra", "ardosia", "basalto", "xisto", "mica", "gnaisse"]
-    sort.obsidians(n)
-    cycle (s in n) { echo(s) }
-    echo(sort.search_obsidians(n, "mica"))
-    echo(sort.search_obsidians(n, "zzz"))
+    forge n: Array<obsidian> = ["pedra", "ardosia", "basalto", "xisto", "mica", "gnaisse"];
+    sort.obsidians(n);
+    cycle (s in n) { echo(s); }
+    echo(sort.search_obsidians(n, "mica"));
+    echo(sort.search_obsidians(n, "zzz"));
     // estavel: "mica","pedra","xisto" tem tamanhos 4,5,5 e "ardosia"=7,"basalto"=7
-    forge m: Array<obsidian> = ["pedra", "ardosia", "xisto", "mica", "basalto", "gnaisse"]
-    sort.obsidians_by(m, por_len)
-    cycle (s in m) { echo(s) }
+    forge m: Array<obsidian> = ["pedra", "ardosia", "xisto", "mica", "basalto", "gnaisse"];
+    sort.obsidians_by(m, por_len);
+    cycle (s in m) { echo(s); }
 }

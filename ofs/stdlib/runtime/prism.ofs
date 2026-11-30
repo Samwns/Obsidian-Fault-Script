@@ -4,8 +4,8 @@ attach {F:reservoir.ofs}
 attach {F:facet.ofs}
 
 extern vein fopen(path: obsidian, mode: obsidian) -> *stone
-extern vein fclose(f: *stone) -> stone
-extern vein fputs(s: obsidian, f: *stone) -> stone
+extern vein fclose(f: *stone) -> i32
+extern vein fputs(s: obsidian, f: *stone) -> i32
 extern vein fputc(c: stone, f: *stone) -> stone
 
 monolith Surface {

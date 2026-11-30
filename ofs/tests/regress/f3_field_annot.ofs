@@ -1,0 +1,43 @@
+// F3: tipos dos campos de monolith (stone, bool, texto e monolith aninhado)
+// vindos da anotacao do typeck: leitura direta, por cadeia, como argumento
+// e em expressao. A saida nao pode depender de quem deu o tipo.
+monolith Ponto {
+    x: stone
+    y: stone
+    ativo: bool
+    rotulo: obsidian
+}
+
+monolith Figura {
+    p: Ponto
+    cor: stone
+    nome: obsidian
+}
+
+vein soma_xy(p: Ponto) -> stone {
+    return p.x + p.y;
+}
+
+vein rotulo_de(f: Figura) -> obsidian {
+    return f.p.rotulo;
+}
+
+core main() {
+    forge pt: Ponto;
+    pt.x = 3;
+    pt.y = 4;
+    pt.ativo = true;
+    pt.rotulo = "A";
+    forge f: Figura;
+    f.p = pt;
+    f.cor = 7;
+    f.nome = "forma";
+    echo(f.p.x * 10 + f.p.y);
+    echo(soma_xy(f.p) + f.cor);
+    echo(rotulo_de(f));
+    echo(f.nome);
+    if (f.p.ativo) { echo("ativo"); }
+    if (!f.p.ativo) { echo("inativo"); } else { echo("ok"); }
+    forge r: obsidian = f.p.rotulo;
+    echo(r);
+}

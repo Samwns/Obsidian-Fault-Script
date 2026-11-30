@@ -152,6 +152,34 @@ else
     bad "--dig (rc=$rc, acumulado: $acum, esperado: $dois 0 0, pesos: $pesos)" "$(cat "$T/dig.out" "$T/dig.err")"
 fi
 
+# ── 5b. `ir` a linha sem ocorrencia depois do passo: fica no passo do pedido ──
+printf 'segue 3\nir L999\nonde\nsai\n' > "$T/cmds2.txt"
+env OFSCC_MODE=run OFS_FOSSIL=replay OFS_FOSSIL_FILE="$T/m.fossil" OFS_FOSSIL_DIG=1 OFS_FOSSIL_LAYER=5 \
+    timeout 60 "$CC" < "$T/cmds2.txt" > "$T/dig2.out" 2> "$T/dig2.err"
+rc=$?
+if [ "$rc" = 0 ] && grep -q "o alvo nao aparece depois do passo 4; ficou no passo 4" "$T/dig2.out" \
+    && grep -q "(fossil) fossil: passo 4 | .*mundo.ofs:29 | vein main" "$T/dig2.out" && ! grep -q "terminou" "$T/dig2.out"; then
+    ok "ir sem ocorrencia a frente: fica no passo 4 com aviso (nao vai ao fim)"
+else
+    bad "ir sem ocorrencia (rc=$rc)" "$(cat "$T/dig2.out" "$T/dig2.err")"
+fi
+
+# ── 5c. estrato com Array e monolith de varias linhas (o DAP le o bloco) ──
+cp "$R/ofs/tests/fossil/valores.ofs" "$T/valores.ofs"
+: > "$T/vazio.txt"
+grava "$T/valores.ofs" "$T/v.fossil" "$T/vazio.txt" "$T/v.out"
+printf 'ir L14\nestrato\nsai\n' > "$T/cmds3.txt"
+env OFSCC_MODE=run OFS_FOSSIL=replay OFS_FOSSIL_FILE="$T/v.fossil" OFS_FOSSIL_DIG=1 OFS_FOSSIL_LAYER=5 \
+    timeout 60 "$CC" < "$T/cmds3.txt" > "$T/dig3.out" 2> "$T/dig3.err"
+rc=$?
+if [ "$rc" = 0 ] && grep -q "^    lista: Array = \[$" "$T/dig3.out" && grep -q "^        20,$" "$T/dig3.out" \
+    && grep -q "^        30$" "$T/dig3.out" && grep -q "^    ponto: Ponto = Ponto {$" "$T/dig3.out" \
+    && grep -q "^        x: 1,$" "$T/dig3.out" && grep -q "^    }$" "$T/dig3.out"; then
+    ok "estrato: Array e monolith de varias linhas (itens com 8 espacos, fecha com 4)"
+else
+    bad "estrato de varias linhas (rc=$rc)" "$(cat "$T/dig3.out" "$T/dig3.err")"
+fi
+
 # ── 6. programa alterado ──────────────────────────────────────────────
 cp "$SRC" "$T/copia.ofs"
 grava "$T/copia.ofs" "$T/c.fossil" "$T/entrada.txt" "$T/c.out" \
@@ -178,6 +206,50 @@ if [ "$sobra" = 0 ]; then
     ok "camadas encerradas (nenhum processo sobrando)"
 else
     bad "processos sobrando: $sobra"
+fi
+
+# ── vários alvos pelo wrapper (Onda 5): um replay por alvo, na ordem ─────
+# `--to a,b` e `--to a --to b` dao o mesmo resultado; alvo unico nao muda
+OFSCC="$CC" timeout 120 "$WRAP" fossil replay "$T/m.fossil" --to "L22,pesar" < /dev/null > "$T/multi.out" 2> "$T/multi.err"
+if grep -q "^== --to L22$" "$T/multi.out" && grep -q "^== --to pesar$" "$T/multi.out" \
+    && grep -q "mundo.ofs:22 " "$T/multi.out" && grep -q "| vein pesar$" "$T/multi.out" \
+    && [ "$(grep -n "^== --to L22$" "$T/multi.out" | cut -d: -f1)" -lt "$(grep -n "^== --to pesar$" "$T/multi.out" | cut -d: -f1)" ]; then
+    ok "--to a,b: um replay por alvo, com cabecalho, na ordem dada"
+else
+    bad "--to a,b" "$(cat "$T/multi.out" "$T/multi.err")"
+fi
+OFSCC="$CC" timeout 120 "$WRAP" fossil replay "$T/m.fossil" --to L22 --to pesar < /dev/null > "$T/multi2.out" 2>/dev/null
+cmp -s "$T/multi.out" "$T/multi2.out" && ok "--to repetido: o mesmo resultado de --to a,b" || bad "--to repetido" "$(diff "$T/multi.out" "$T/multi2.out")"
+OFSCC="$CC" timeout 60 "$WRAP" fossil replay "$T/m.fossil" --to L22 < /dev/null > "$T/unico.out" 2>/dev/null
+if ! grep -q "^== --to" "$T/unico.out" && cmp -s "$T/unico.out" "$T/to_line.out"; then
+    ok "--to unico: saida igual a de antes (sem cabecalho)"
+else
+    bad "--to unico" "$(diff "$T/unico.out" "$T/to_line.out")"
+fi
+
+# ── 6. onde: caminho completo e a pilha real (quadros com profundidade) ──
+# fat(3) chama fat(2) e fat(1): no 6o passo (cinco `segue`) a pilha tem quatro quadros
+# (fat, fat, fat, main), cada um com o arquivo e a linha da chamada.
+cat > "$T/rec.ofs" <<'EOF_REC'
+vein fat(n: stone) -> stone {
+    if (n <= 1) { return 1; }
+    return n * fat(n - 1);
+}
+core main() {
+    echo(fat(3));
+}
+EOF_REC
+OFSCC="$CC" timeout 60 "$WRAP" fossil "$T/rec.ofs" -o "$T/rec.fossil" > /dev/null 2>&1
+printf 'segue 1\nsegue 1\nsegue 1\nsegue 1\nsegue 1\nonde\nsai\n' > "$T/rec.cmds"
+OFSCC="$CC" timeout 60 "$WRAP" fossil replay "$T/rec.fossil" --dig < "$T/rec.cmds" > "$T/rec.out" 2> "$T/rec.err"
+if grep -q "fossil: passo 6 | $T/rec.ofs:2 | vein fat$" "$T/rec.out" \
+   && grep -q "^fossil: quadro 0 | $T/rec.ofs:2 | vein fat$" "$T/rec.out" \
+   && grep -q "^fossil: quadro 1 | $T/rec.ofs:3 | vein fat$" "$T/rec.out" \
+   && grep -q "^fossil: quadro 2 | $T/rec.ofs:3 | vein fat$" "$T/rec.out" \
+   && grep -q "^fossil: quadro 3 | $T/rec.ofs:6 | vein main$" "$T/rec.out"; then
+    ok "onde: caminho completo e pilha de 4 quadros (fat, fat, fat, main) na recursao"
+else
+    bad "onde: pilha da recursao" "$(cat "$T/rec.out" "$T/rec.err")"
 fi
 
 echo "fossil: $PASS ok, $FAIL falha(s)"

@@ -1,0 +1,128 @@
+//! claim rift
+// xenolith nativo (X2): memcpy/memmove/memset/memcmp em OFS, com alinhamento
+// diferente, tamanho 0, cauda, sobreposicao nos dois sentidos e bytes > 127.
+attach {xenolith}
+
+// ponteiro somado de k bytes, e distancia em bytes (aritmetica so em fracture)
+vein addr(p: *stone, k: stone) -> *stone {
+    fracture {
+        return ((p as stone) + k) as *stone;
+    }
+    return null;
+}
+
+vein dist(a: *stone, b: *stone) -> stone {
+    fracture {
+        return (a as stone) - (b as stone);
+    }
+    return 0;
+}
+
+vein put8(p: *stone, i: stone, v: stone) -> void {
+    fracture {
+        forge b: *u8 = ((p as stone) + i) as *u8;
+        *b = v as u8;
+    }
+}
+
+vein get8(p: *stone, i: stone) -> stone {
+    fracture {
+        forge b: *u8 = ((p as stone) + i) as *u8;
+        return (*b) as stone;
+    }
+    return 0;
+}
+
+// padrao que muda a cada byte e tem bytes > 127
+vein pat(i: stone) -> stone {
+    return (i * 37 + 11) % 256;
+}
+
+vein fill(p: *stone, n: stone) -> void {
+    forge i: stone = 0;
+    while (i < n) {
+        put8(p, i, pat(i));
+        i++;
+    }
+}
+
+// soma ponderada de n bytes (checksum deterministico)
+vein sum(p: *stone, n: stone) -> stone {
+    forge s: stone = 0;
+    forge i: stone = 0;
+    while (i < n) {
+        s = (s + get8(p, i) * (i + 1)) % 1000000007;
+        i++;
+    }
+    return s;
+}
+
+core main() {
+    // 1. memcpy com tamanhos de borda e alinhamentos 0..7 (origem e destino)
+    forge tams = [0, 1, 2, 7, 8, 9, 15, 16, 17, 31, 64, 100, 257];
+    forge k: stone = 0;
+    while (k < ofs_array_len(tams)) {
+        forge n: stone = ofs_array_get(tams, k);
+        forge off: stone = 0;
+        while (off < 8) {
+            forge src: *stone = xen_alloc(400);
+            forge dst: *stone = xen_alloc(400);
+            fill(src, 400);
+            xen_memset(dst, 90, 400);
+            forge r: *stone = xen_memcpy(addr(dst, off), addr(src, 7 - off), n);
+            echo("cpy " + ofs_stone_to_obsidian(n) + " " + ofs_stone_to_obsidian(off) + " " + ofs_stone_to_obsidian(sum(dst, 400)) + " " + ofs_stone_to_obsidian(dist(r, dst) - off));
+            xen_free(src);
+            xen_free(dst);
+            off++;
+        }
+        k++;
+    }
+
+    // 2. memmove com sobreposicao: para tras e para frente, varios deslocamentos
+    forge pares = [10, 13, 13, 10, 0, 5, 5, 0, 8, 8, 3, 40, 40, 3, 1, 2, 2, 1, 9, 17];
+    forge p: stone = 0;
+    while (p < ofs_array_len(pares) / 2) {
+        forge s0: stone = ofs_array_get(pares, p * 2);
+        forge d0: stone = ofs_array_get(pares, p * 2 + 1);
+        forge buf: *stone = xen_alloc(300);
+        fill(buf, 300);
+        xen_memmove(addr(buf, d0), addr(buf, s0), 61);
+        echo("mov " + ofs_stone_to_obsidian(s0) + " " + ofs_stone_to_obsidian(d0) + " " + ofs_stone_to_obsidian(sum(buf, 300)));
+        xen_free(buf);
+        p++;
+    }
+
+    // 3. memset: c e um byte (300 vira 44), tamanhos sem alinhamento
+    forge sz: stone = 0;
+    while (sz < 3) {
+        forge bb: *stone = xen_alloc(64);
+        fill(bb, 64);
+        forge c: i32 = 300 as i32;
+        if (sz == 1) { c = 0 as i32; }
+        if (sz == 2) { c = 255 as i32; }
+        xen_memset(addr(bb, 3), c, 37);
+        echo("set " + ofs_stone_to_obsidian(sz) + " " + ofs_stone_to_obsidian(sum(bb, 64)));
+        xen_free(bb);
+        sz++;
+    }
+
+    // 4. memcmp: iguais, n = 0, diferenca numa cauda e bytes > 127 (200 > 100)
+    forge a: *stone = xen_alloc(64);
+    forge b: *stone = xen_alloc(64);
+    fill(a, 64);
+    fill(b, 64);
+    echo("cmp iguais " + ofs_stone_to_obsidian(xen_memcmp(a, b, 64)));
+    echo("cmp n0 " + ofs_stone_to_obsidian(xen_memcmp(a, b, 0)));
+    put8(a, 61, 200);
+    put8(b, 61, 100);
+    forge r1: stone = xen_memcmp(a, b, 64);
+    echo("cmp alto>baixo " + ofs_stone_to_obsidian(r1 > 0));
+    echo("cmp baixo<alto " + ofs_stone_to_obsidian(xen_memcmp(b, a, 64) < 0));
+    echo("cmp so ate n " + ofs_stone_to_obsidian(xen_memcmp(a, b, 61)));
+    put8(a, 5, 255);
+    put8(b, 5, 0);
+    echo("cmp 255>0 " + ofs_stone_to_obsidian(xen_memcmp(a, b, 8) > 0));
+    xen_free(a);
+    xen_free(b);
+    echo("fim");
+}

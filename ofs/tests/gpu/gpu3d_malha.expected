@@ -1,0 +1,9 @@
+cubo v=24 t=12
+esfera v=153 t=256
+plano v=25 t=32
+hash_cubo=777978072
+hash_esfera=900321353
+salvo=1
+lido_v=153 lido_t=256
+lido_hash_igual=1
+inexistente=-1

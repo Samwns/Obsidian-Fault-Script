@@ -35,12 +35,36 @@ vein __ofs_arr_num(n: stone) -> void {
     __ofs_oom_num(n);
 }
 
+// acesso a array nulo (o codegen chama direto, noreturn: ver arr_emit_guard)
+vein ofs_array_nil() -> void {
+    ofs_array_fail("acesso a array nulo", 19);
+}
+
 vein ofs_array_oob(idx: stone, len: stone) -> void {
     write(2, "ofs: indice ", 12);
     __ofs_arr_num(idx);
     write(2, " fora do limite do array (tamanho ", 34);
     __ofs_arr_num(len);
     write(2, ")\n", 2);
+    exit(1);
+}
+
+// `/` ou `%` inteiro por zero (o codegen chama com "arquivo:linha"). A lingua
+// segue OFS_LANG (senao LANG), como no compilador: pt, es ou en (padrao).
+vein ofs_div_zero(loc: obsidian) -> void {
+    forge l = getenv("OFS_LANG");
+    if (l == null || ofs_str_eq(l, "")) { l = getenv("LANG"); }
+    forge lang = "en";
+    if (l != null && ofs_str_len(l) >= 2) {
+        forge pre = ofs_str_substr(l, 0, 2);
+        if (ofs_str_eq(pre, "pt")) { lang = "pt"; }
+        if (ofs_str_eq(pre, "es")) { lang = "es"; }
+    }
+    forge msg = "error: division by zero (";
+    if (ofs_str_eq(lang, "pt")) { msg = "erro: divisao por zero ("; }
+    if (ofs_str_eq(lang, "es")) { msg = "error: división por cero ("; }
+    msg = msg + loc + ")\n";
+    write(2, msg, ofs_str_len(msg));
     exit(1);
 }
 
@@ -142,11 +166,20 @@ vein ofs_array_push(arr: *stone, elem: *stone) -> void {
         if (cur_len >= cur_cap) {
             forge new_cap = cur_cap * 2;
             if (new_cap < 4) { new_cap = 4; }
-            forge new_data: *stone = __ofs_alloc_like(arr, new_cap * esz);
-            if (cur_len > 0 && cur_data != 0) {
-                memcpy(new_data, cur_data as *stone, cur_len * esz);
+            // bloco de heap (ou de arena) cresce no lugar pelo ofs_realloc: a libc usa mremap
+            // para blocos grandes, sem copiar nem tocar as paginas antigas (crescimento
+            // geometrico com memcpy custa ~0,5 ms em 100 mil elementos; com realloc, ~0,15 ms).
+            // O bloco inline do proprio cabecalho (arr + 32) e o primeiro alocamento seguem
+            // o caminho de copia.
+            forge new_data: *stone = null;
+            if (cur_data != 0 && cur_data != arr as stone + 32) {
+                new_data = ofs_realloc(cur_data as *stone, new_cap * esz);
+            } else {
+                new_data = __ofs_alloc_like(arr, new_cap * esz);
+                if (cur_len > 0 && cur_data != 0) {
+                    memcpy(new_data, cur_data as *stone, cur_len * esz);
+                }
             }
-            if (cur_data != 0 && cur_data != arr as stone + 32) { ofs_free(cur_data as *stone); }
             cur_data = new_data as stone;
             fracture {
                 *arr = cur_data;

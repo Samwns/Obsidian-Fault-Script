@@ -33,7 +33,7 @@ jobs:
           LLVM_IR_FLAGS=()
           clang --version | grep -Eq 'version 14\.|clang-1400\.' && LLVM_IR_FLAGS=(-mllvm -opaque-pointers)
           cp ofs/dist/magma.ll selfhost/magma.ll
-          clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -c selfhost/magma.ll -o selfhost/magma.o
+          clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -O2 -c selfhost/magma.ll -o selfhost/magma.o
           clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -Wl,--allow-multiple-definition -no-pie -rdynamic -O2 ofs/dist/ofscc.ll selfhost/magma.o -lm -o selfhost/ofscc
           sed 's/__OFS_VERSION__/ci/g' src/packaging/linux/ofs > selfhost/ofs
           cp src/packaging/linux/ir_hoist.awk selfhost/ir_hoist.awk
@@ -99,7 +99,7 @@ jobs:
           LLVM_IR_FLAGS=()
           clang --version | grep -Eq 'version 14\.|clang-1400\.' && LLVM_IR_FLAGS=(-mllvm -opaque-pointers)
           cp ofs/dist/magma.ll selfhost/magma.ll
-          clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -c selfhost/magma.ll -o selfhost/magma.o
+          clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -O2 -c selfhost/magma.ll -o selfhost/magma.o
           clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -Wl,--allow-multiple-definition -no-pie -rdynamic -O2 ofs/dist/ofscc.ll selfhost/magma.o -lm -o selfhost/ofscc
           chmod +x selfhost/ofscc
 
@@ -130,7 +130,7 @@ jobs:
           cp ofs/dist/magma.ll selfhost/magma.ll
           LLVM_IR_FLAGS=()
           clang --version | grep -Eq 'version 14\.|clang-1400\.' && LLVM_IR_FLAGS=(-mllvm -opaque-pointers)
-          clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -c selfhost/magma.ll -o selfhost/magma.o
+          clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -O2 -c selfhost/magma.ll -o selfhost/magma.o
           clang -Wno-override-module "${LLVM_IR_FLAGS[@]}" -Wl,-multiply_defined,suppress -Wl,-no_pie -rdynamic -O2 ofs/dist/ofscc.ll selfhost/magma.o -lm -o selfhost/ofscc
           sed 's/__OFS_VERSION__/ci/g' src/packaging/linux/ofs > selfhost/ofs
           cp src/packaging/linux/ir_hoist.awk selfhost/ir_hoist.awk
@@ -167,6 +167,48 @@ jobs:
           chmod +x ofs/tests/interpreter/test_differential.sh
           ofs/tests/interpreter/test_differential.sh
 
+      # Leitor do dyld shared cache (ofs/stdlib/xenolith_macho.ofs, roadmap L0). SO O CI DO macOS VALIDA
+      # ISTO: a cache real da Apple nao existe no Linux de desenvolvimento. Passo opcional
+      # (continue-on-error): falha aqui nao derruba o build; o resultado aparece no log.
+      - name: Leitor do dyld shared cache (libsystem_kernel, opcional)
+        continue-on-error: true
+        env:
+          OFS_STDLIB: ${{ github.workspace }}/ofs/stdlib
+        run: |
+          selfhost/ofs build ofs/tools/xenolith_macho.ofs -o selfhost/xmo || exit 1
+          ARQ=""
+          for d in /System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld /System/Library/dyld; do
+            for c in "$d/dyld_shared_cache_arm64e" "$d/dyld_shared_cache_x86_64h" "$d/dyld_shared_cache_x86_64"; do
+              if [ -f "$c" ] && [ -z "$ARQ" ]; then ARQ="$c"; fi
+            done
+          done
+          if [ -z "$ARQ" ]; then echo "nenhuma dyld shared cache encontrada: passo pulado"; exit 0; fi
+          echo "cache: $ARQ"
+          XMO_DSC="$ARQ" XMO_IMAGEM=libsystem_kernel.dylib XMO_MODO=exports selfhost/xmo > selfhost/exports.txt 2>&1
+          XMO_DSC="$ARQ" XMO_IMAGEM=libsystem_kernel.dylib XMO_MODO=stubs selfhost/xmo > selfhost/stubs.txt 2>&1
+          echo "exports: $(grep -c '^E ' selfhost/exports.txt) simbolos; stubs: $(grep -c '^S ' selfhost/stubs.txt) simbolos"
+          head -3 selfhost/stubs.txt
+          # Nomes BSD diretos. Se o wrapper real chamar outro stub, a falha mostra o que cada nome recebeu.
+          python3 - <<'PY'
+          import sys
+          casos = {"exit": (1, ["_exit", "__exit"]), "read": (3, ["_read"]),
+                   "write": (4, ["_write"]), "open": (5, ["_open"]),
+                   "close": (6, ["_close"]), "getpid": (20, ["_getpid"])}
+          achados = {}
+          for linha in open("selfhost/stubs.txt"):
+              p = linha.split()
+              if len(p) == 3 and p[0] == "S":
+                  achados[p[1]] = int(p[2])
+          falhas = []
+          for nome, (esperado, cand) in casos.items():
+              ok = [c for c in cand if achados.get(c) == esperado]
+              # em falha, mostra o numero que cada candidato recebeu (None = nao achado como stub)
+              print(("ok " if ok else "FALHA ") + nome + " -> " + (ok[0] if ok else "esperado " + str(esperado) + ", recebido " + str({c: achados.get(c) for c in cand})))
+              if not ok:
+                  falhas.append(nome)
+          sys.exit(1 if falhas else 0)
+          PY
+
   build-windows:
     name: Build & Test (Windows)
     runs-on: windows-2022
@@ -190,7 +232,7 @@ jobs:
             Write-Error "magma_windows.ll referencia @sprintf (ausente no UCRT). Use snprintf."
             exit 1
           }
-          & clang -Wno-override-module -c "ofs\dist\magma_windows.ll" -o "selfhost\magma.o"
+          & clang -Wno-override-module -O2 -c "ofs\dist\magma_windows.ll" -o "selfhost\magma.o"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $llvmIrFlags = @()
           $clangVersion = (& clang --version | Out-String)
@@ -235,7 +277,7 @@ jobs:
         run: |
           $env:PATH = "C:\Program Files\LLVM\bin;$env:PATH"
           New-Item -ItemType Directory -Path selfhost -Force | Out-Null
-          & clang -Wno-override-module -c "ofs\dist\magma_windows.ll" -o "selfhost\magma.o"
+          & clang -Wno-override-module -O2 -c "ofs\dist\magma_windows.ll" -o "selfhost\magma.o"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $llvmIrFlags = @()
           $clangVersion = (& clang --version | Out-String)

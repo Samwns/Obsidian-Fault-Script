@@ -1,0 +1,14 @@
+ntdll: ok
+kernel32: ok
+NtClose = 15
+NtReadFile = 6
+NtWriteFile = 8
+NtCreateFile = 85
+NtAllocateVirtualMemory = 24
+GetProcAddress resolvido: ok
+GetProcAddress(kernel32, WriteFile) == resolver: ok
+forwarder HeapAlloc -> ntdll.RtlAllocateHeap: ok
+LoadLibraryA(user32.dll): ok
+GetProcAddress(user32, MessageBoxA): ok
+funcao inexistente da 0: ok
+fim

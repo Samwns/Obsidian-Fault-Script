@@ -1,0 +1,47 @@
+// Teste da fase G5 (3D): vecmath, sem GPU. Imprime valores arredondados para
+// 1e-6 (inteiros), para que o interpretador e o nativo deem a mesma saida.
+// Confere produtos de matrizes, inversa, determinante, perspectiva, look_at,
+// rotacao e a matriz das normais. Compara com gpu3d_vecmath.expected.
+
+claim rift, abyss
+
+attach {vecmath}
+
+namespace vt {
+    // x arredondado para inteiro de 1e-6 (meio para longe de zero)
+    vein r6(x: crystal) -> obsidian {
+        forge v: crystal = x * 1000000.0;
+        if (v < 0.0) { return ofs_stone_to_obsidian((v - 0.5) as stone); }
+        return ofs_stone_to_obsidian((v + 0.5) as stone);
+    }
+}
+
+core main() {
+    forge m = vecmath.mat4_mul(vecmath.mat4_translate(1.0, 2.0, 3.0), vecmath.mat4_scale(2.0, 2.0, 2.0));
+    echo("tr_sc=" + vt.r6(m[0]) + " " + vt.r6(m[12]) + " " + vt.r6(m[14]));
+    forge r = vecmath.mat4_rotate(0.0, 0.0, 1.0, vecmath.PI / 2.0);
+    echo("rot_z90=" + vt.r6(r[0]) + " " + vt.r6(r[1]) + " " + vt.r6(r[4]) + " " + vt.r6(r[5]));
+    forge inv = vecmath.mat4_inverse(m);
+    echo("inv=" + vt.r6(inv[0]) + " " + vt.r6(inv[12]) + " " + vt.r6(inv[14]));
+    forge id = vecmath.mat4_mul(m, inv);
+    echo("m_x_inv=" + vt.r6(id[0]) + " " + vt.r6(id[5]) + " " + vt.r6(id[10]) + " " + vt.r6(id[12]) + " " + vt.r6(id[14]));
+    echo("det=" + vt.r6(vecmath.mat4_det(m)));
+    forge p = vecmath.mat4_perspective(1.0, 2.0, 1.0, 10.0);
+    echo("persp=" + vt.r6(p[0]) + " " + vt.r6(p[5]) + " " + vt.r6(p[10]) + " " + vt.r6(p[11]) + " " + vt.r6(p[14]));
+    forge la = vecmath.mat4_look_at(vecmath.v3(0.0, 0.0, 5.0), vecmath.v3(0.0, 0.0, 0.0), vecmath.v3(0.0, 1.0, 0.0));
+    forge q = vecmath.mat4_point(la, 1.0, 0.0, 0.0);
+    echo("look=" + vt.r6(q[0]) + " " + vt.r6(q[1]) + " " + vt.r6(q[2]));
+    forge sc = vecmath.mat4_scale(2.0, 1.0, 1.0);
+    forge nm = vecmath.mat4_normal(sc);
+    echo("normal_scale=" + vt.r6(nm[0]) + " " + vt.r6(nm[5]));
+    echo("cross=" + vt.r6(vecmath.v3_cross(vecmath.v3(1.0, 0.0, 0.0), vecmath.v3(0.0, 1.0, 0.0))[2]));
+    echo("len=" + vt.r6(vecmath.v3_len(vecmath.v3(3.0, 4.0, 0.0))));
+    forge n = vecmath.v3_norm(vecmath.v3(0.0, 3.0, 4.0));
+    echo("norm=" + vt.r6(n[1]) + " " + vt.r6(n[2]));
+    forge sing = vecmath.mat4_inverse(vecmath.mat4_scale(0.0, 1.0, 1.0));
+    echo("singular_identidade=" + vt.r6(sing[0]) + " " + vt.r6(sing[5]) + " " + vt.r6(sing[12]));
+    forge tt = vecmath.mat4_transpose(m);
+    echo("transposta=" + vt.r6(tt[12]) + " " + vt.r6(tt[3]));
+    forge v = vecmath.mat4_mul_v4(m, vecmath.v4(1.0, 1.0, 1.0, 1.0));
+    echo("mul_v4=" + vt.r6(v[0]) + " " + vt.r6(v[1]) + " " + vt.r6(v[2]) + " " + vt.r6(v[3]));
+}

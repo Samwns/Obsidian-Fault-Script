@@ -1,0 +1,23 @@
+// Item 2 das pendencias: `(f()) as T;` como instrucao tem de executar a
+// chamada no nativo (antes o cast fazia a instrucao sumir; o ofs run ja rodava).
+
+claim rift
+rift vein c_calloc(n: stone, m: stone) -> *u8 bind "calloc" abi c
+rift vein c_strcpy(d: *u8, s: *u8) -> *u8 bind "strcpy" abi c
+rift vein c_printf(f: *u8, a: obsidian) -> i32 bind "printf" abi c
+
+vein muda(x: stone) -> stone {
+    echo(x);
+    return x;
+}
+
+core main() {
+    fracture {
+        forge buf: *i8 = c_calloc(16, 1) as *i8;
+        (c_strcpy(buf as *u8, "abc" as *u8)) as *i8;
+        c_printf("C %s\n", buf as obsidian);
+    }
+    (muda(5)) as stone;
+    muda(6) as stone;
+    muda(7);
+}

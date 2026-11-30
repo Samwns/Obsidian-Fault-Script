@@ -1,0 +1,15 @@
+// deadlock com plume viva: o main espera a plume (join), e a plume espera um
+// conduit que so o main enviaria. As duas threads ficam paradas: rc 1 nos dois
+// modos, com a mesma mensagem do recv sem produtor.
+attach {conduit}
+
+core main() {
+    forge c = conduit.new<stone>(2)
+    forge t = plume(geode () -> void {
+        forge v = c.recv()
+        echo("nao deveria " + v)
+    })
+    echo("antes")
+    t.join()
+    echo("depois")
+}

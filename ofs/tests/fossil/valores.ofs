@@ -1,0 +1,16 @@
+// ofs fossil (estrato com valores de varias linhas): Array e monolith no `estrato`
+claim rift
+
+monolith Ponto {
+    x: stone
+    y: stone
+}
+
+forge lista: Array<stone> = [10, 20, 30];
+forge ponto: Ponto;
+
+core main() {
+    ponto.x = 1;
+    ponto.y = 2;
+    echo(lista[1] + ponto.x);
+}

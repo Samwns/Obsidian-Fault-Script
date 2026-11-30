@@ -1,0 +1,18 @@
+// Processos no Windows sem C runtime (L6, item 2): process.run por CreateProcessW com pipes
+// (CreatePipe e STARTUPINFO), WaitForSingleObject e GetExitCodeProcess (kernel32). Comandos
+// do proprio Windows: cmd.exe e findstr.exe (o teste do Linux usa echo/cat/sh).
+attach {process}
+
+core main() {
+    forge r = process.run("cmd", ["/c", "echo", "ola"], "");
+    echo("out=" + r.stdout);
+    echo("rc=" + ofs_stone_to_obsidian(r.exit_code));
+    forge r2 = process.run("findstr", ["^"], "entrada\n");
+    echo("findstr=" + r2.stdout);
+    forge r3 = process.run("cmd", ["/c", "exit", "3"], "");
+    echo("saida=" + ofs_stone_to_obsidian(r3.exit_code));
+    env.set("OFS_NL_PROC", "valor-win");
+    echo("env=" + env.get("OFS_NL_PROC"));
+    env.unset("OFS_NL_PROC");
+    echo("vazio=" + env.get("OFS_NL_PROC"));
+}

@@ -1,0 +1,30 @@
+// echo com varios argumentos: concatena (como o ofs run) nos dois modos.
+// Cada argumento sai como o echo de um argumento; uma quebra de linha no fim.
+vein lado() -> stone {
+    echo("S");
+    return 7;
+}
+
+core main() {
+    forge s: obsidian = null;
+    forge n: stone = 5;
+    forge c: crystal = 1.5;
+    forge nan: crystal = 0.0 / 0.0;
+    forge inf: crystal = 1.0 / 0.0;
+    forge big: crystal = 1e300;
+    forge t: bool = true;
+    forge u: u8 = 200;
+    forge w: i32 = -7;
+    forge f: flux = 2.5;
+    echo("a", n, "|");
+    echo(s, "|", s);
+    echo(c, " ", nan, " ", inf, " ", big);
+    echo(t, "|", t);
+    echo(u, "|", w, "|", f);
+    echo("x");
+    echo(n);
+    echo(f);
+    echo(f, "|", 2.25, "|", 0.5 + 0.25);
+    echo("v=", f);
+    echo("a", lado());
+}

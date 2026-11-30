@@ -1,0 +1,41 @@
+// cache de ofs_str_char_at entre threads: a thread principal le um texto de 40 bytes
+// (fica no cache), uma plume libera o bloco, e o mesmo endereco e reaproveitado com um
+// texto de 20 bytes. O char_at do texto novo fora do tamanho tem que dar -1, e nao o
+// byte do texto antigo que sobrou depois do terminador.
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_free(ptr: *stone) -> void
+
+fracture vein poe(buf: *stone, i: stone, v: stone) -> void {
+    forge q: *u8 = (buf as stone + i) as *u8;
+    *q = v as u8;
+}
+
+core main() {
+    forge a: *stone = ofs_alloc(48);
+    forge i: stone = 0;
+    while (i < 40) {
+        poe(a, i, 97);
+        i++;
+    }
+    fracture {
+        echo("a0=" + ofs_str_char_at(a as obsidian, 0));
+    }
+    forge t = plume(geode () -> void { ofs_free(a) });
+    t.join();
+    forge b: *stone = ofs_alloc(48);
+    i = 0;
+    while (i < 20) {
+        poe(b, i, 98);
+        i++;
+    }
+    i = 20;
+    while (i < 39) {
+        poe(b, i, 0);
+        i++;
+    }
+    poe(b, 39, 99);
+    fracture {
+        echo("b0=" + ofs_str_char_at(b as obsidian, 0));
+        echo("b30=" + ofs_str_char_at(b as obsidian, 30));
+    }
+}

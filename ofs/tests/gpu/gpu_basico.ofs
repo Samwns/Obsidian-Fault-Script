@@ -1,0 +1,142 @@
+// Teste da fase G1 (gpu): triangulo, lote de sprites, textura de PNG, textura de
+// canvas, leitura de pixels, shader proprio e estatisticas, sem tela (headless).
+// Saida: checksums (cenas sem rotacao, iguais entre drivers) e amostras de pixel.
+// Roda igual no `ofs build` e no `ofs run`, e nos backends gles e cpu
+// (OFS_GPU=cpu), cada um com o seu .expected. Sem EGL/GLES e com OFS_GPU=gles,
+// imprime SKIP e sai com 0.
+
+claim rift, abyss
+
+attach {gpu}
+
+extern vein ofs_alloc(size: stone) -> *stone
+
+namespace teste {
+    // checksum estavel: polinomio mod primo, sobre os 0xRRGGBB de cada pixel
+    vein hash_canvas(cv: Canvas) -> stone {
+        forge h: stone = 7;
+        forge y = 0;
+        while (y < cv.height) {
+            forge x = 0;
+            while (x < cv.width) {
+                h = (h * 31 + canvas.get_pixel(cv, x, y)) % 1000000007;
+                x = x + 1;
+            }
+            y = y + 1;
+        }
+        return h;
+    }
+
+    // 4x4 xadrez em 0xAARRGGBB (linha 0 = topo)
+    vein xadrez() -> stone {
+        forge px = ofs_alloc(4 * 4 * 4);
+        forge endereco: stone = 0;
+        abyss {
+            endereco = px as stone;
+            forge i = 0;
+            while (i < 16) {
+                forge cor: stone = 0;
+                if (((i / 4) + (i % 4)) % 2 == 0) { cor = 4294901760; } else { cor = 4278255615; }
+                forge p: *u32 = fault_step(px as *u32, i);
+                *p = cor as u32;
+                i = i + 1;
+            }
+        }
+        return endereco;
+    }
+
+    vein vs_padrao() -> obsidian {
+        return "#version 300 es\nlayout(location = 0) in vec2 a_pos;\nlayout(location = 1) in vec2 a_uv;\nlayout(location = 2) in vec4 a_col;\nout vec2 v_uv;\nout vec4 v_col;\nvoid main() {\n    gl_Position = vec4(a_pos, 0.0, 1.0);\n    v_uv = a_uv;\n    v_col = a_col;\n}\n";
+    }
+
+    vein fs_verde() -> obsidian {
+        return "#version 300 es\nprecision mediump float;\nout vec4 o_cor;\nvoid main() {\n    o_cor = vec4(0.0, 1.0, 0.0, 1.0);\n}\n";
+    }
+}
+
+core main() {
+    forge g = gpu.open_headless(128, 96);
+    if (!gpu.ok(g)) {
+        if (gpu.exige_gles()) { echo("SKIP: " + gpu.crack()); return; }
+    }
+    echo("backend=" + gpu.backend(g));
+
+    forge tex = gpu.texture_rgba(g, 4, 4, teste.xadrez());
+    forge png = gpu.texture_png(g, "sprite.png");
+    if (png > 0) { echo("png=ok"); }
+
+    // cena 1 (com hash): fundo, dois triangulos, sprites sem rotacao
+    gpu.frame_begin(g);
+    gpu.clear(g, 1059360);
+    gpu.triangle(g, 4.0, 4.0, 60.0, 4.0, 4.0, 50.0, 16711680);
+    gpu.triangle(g, 70.0, 10.0, 120.0, 40.0, 80.0, 60.0, 65280);
+    gpu.sprite(g, tex, 10.0, 60.0, 4.0, 0.0);
+    gpu.sprite(g, png, 50.0, 62.0, 2.0, 0.0);
+    gpu.frame_end(g);
+    forge cv1 = gpu.read_pixels(g);
+    echo("cena1=" + ofs_stone_to_obsidian(teste.hash_canvas(cv1)));
+    // amostras: triangulo (6,6) vermelho; fundo (3,3); texel (0,0) da textura 4x4 (vermelho) e (1,0) (ciano)
+    echo("px_triangulo=" + ofs_stone_to_obsidian(canvas.get_pixel(cv1, 6, 6)));
+    echo("px_fundo=" + ofs_stone_to_obsidian(canvas.get_pixel(cv1, 3, 3)));
+    echo("px_sprite_0_0=" + ofs_stone_to_obsidian(canvas.get_pixel(cv1, 12, 62)));
+    echo("px_sprite_1_0=" + ofs_stone_to_obsidian(canvas.get_pixel(cv1, 17, 62)));
+
+    // quadro rotacionado (sem hash: so o centro, que nao depende da precisao do driver)
+    gpu.frame_begin(g);
+    gpu.clear(g, 1059360);
+    gpu.sprite(g, png, 90.0, 60.0, 4.0, 30.0);
+    gpu.frame_end(g);
+    forge cvr = gpu.read_pixels(g);
+    echo("rotacionado_desenhou=" + ofs_stone_to_obsidian(canvas.get_pixel(cvr, 98, 68) != 1059360));
+
+    // cena 2: lote grande (200 sprites da mesma textura: uma chamada de desenho)
+    gpu.frame_begin(g);
+    gpu.clear(g, 0);
+    forge i = 0;
+    while (i < 200) {
+        gpu.sprite(g, tex, ((i % 16) as crystal) * 8.0, ((i / 16) as crystal) * 8.0, 2.0, 0.0);
+        i = i + 1;
+    }
+    gpu.frame_end(g);
+    forge cv2 = gpu.read_pixels(g);
+    echo("cena2=" + ofs_stone_to_obsidian(teste.hash_canvas(cv2)));
+    echo("cena2_chamadas=" + ofs_stone_to_obsidian(gpu.stats(g).draws));
+
+    // cena 3: textura de canvas, atualizada com glTexSubImage2D no segundo quadro
+    forge cv = canvas.create(8, 8);
+    canvas.clear(cv, 255);
+    canvas.fill_rect(cv, 0, 0, 4, 4, 65535);
+    forge tc = gpu.canvas_texture(g, cv, 0);
+    gpu.frame_begin(g);
+    gpu.clear(g, 0);
+    gpu.sprite(g, tc, 20.0, 20.0, 6.0, 0.0);
+    gpu.frame_end(g);
+    canvas.fill_rect(cv, 4, 4, 4, 4, 16711680);
+    tc = gpu.canvas_texture(g, cv, tc);
+    gpu.frame_begin(g);
+    gpu.clear(g, 0);
+    gpu.sprite(g, tc, 20.0, 20.0, 6.0, 0.0);
+    gpu.frame_end(g);
+    forge cv3 = gpu.read_pixels(g);
+    echo("cena3=" + ofs_stone_to_obsidian(teste.hash_canvas(cv3)));
+
+    // cena 4: shader proprio (verde) num triangulo; depois volta ao padrao
+    forge sh = gpu.shader(g, teste.vs_padrao(), teste.fs_verde());
+    gpu.frame_begin(g);
+    gpu.clear(g, 0);
+    gpu.use_shader(g, sh);
+    gpu.triangle(g, 10.0, 10.0, 60.0, 10.0, 10.0, 60.0, 65280);
+    gpu.use_shader(g, 0);
+    gpu.frame_end(g);
+    forge cv4 = gpu.read_pixels(g);
+    echo("px_shader=" + ofs_stone_to_obsidian(canvas.get_pixel(cv4, 15, 15)));
+
+    // shader com erro: devolve 0 e preenche crack()
+    forge ruim = gpu.shader(g, "isto nao e glsl", teste.fs_verde());
+    echo("shader_ruim_zero=" + ofs_stone_to_obsidian(ruim == 0));
+    echo("shader_ruim_motivo=" + ofs_stone_to_obsidian(gpu.crack() != ""));
+
+    forge st = gpu.stats(g);
+    echo("quadros=" + ofs_stone_to_obsidian(st.frames));
+    gpu.close(g);
+}

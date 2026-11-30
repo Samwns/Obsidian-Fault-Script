@@ -524,5 +524,88 @@
       "}"
     ],
     "description": "Assembly inline no alvo atual (AT&T; exige abyss)"
+  },
+  "Habit (interface)": {
+    "prefix": "habit",
+    "description": "Interface habit: conjunto de métodos que um tipo implementa com impl",
+    "body": [
+      "habit ${1:Forma} {",
+      "\tvein ${2:area}(self) -> ${3:stone};",
+      "}"
+    ]
+  },
+  "Impl Habit For": {
+    "prefix": "impl-habit",
+    "description": "Implementa um habit para um tipo (impl Habit for T)",
+    "body": [
+      "impl ${1:Forma} for ${2:Retangulo} {",
+      "\tvein ${3:area}(self) -> ${4:stone} {",
+      "\t\treturn ${5:0};",
+      "\t}",
+      "}"
+    ]
+  },
+  "Plume + Join": {
+    "prefix": "plume",
+    "description": "Thread com plume(geode) e espera com join (um throw dentro aparece no join)",
+    "body": [
+      "forge ${1:t} = plume(geode () -> void {",
+      "\t${2:// trabalho}",
+      "});",
+      "${1:t}.join();"
+    ]
+  },
+  "Seismic Catch": {
+    "prefix": "seismic",
+    "description": "Bloco seismic (sinônimo de tremor) com catch do erro",
+    "body": [
+      "seismic {",
+      "\t${1:// código que pode lançar quake}",
+      "} catch (${2:e}: obsidian) {",
+      "\techo(${2:e});",
+      "}"
+    ]
+  },
+  "Monolith Layout": {
+    "prefix": "monolith-layout",
+    "description": "monolith com layout(packed), layout(c) ou layout(align N)",
+    "body": [
+      "monolith ${1:Nome} layout(${2|packed,c,align 64|}) {",
+      "\t${3:campo}: ${4:stone}",
+      "}"
+    ]
+  },
+  "Conduit (canal)": {
+    "prefix": "conduit",
+    "description": "Canal tipado entre plumes (precisa de attach {conduit})",
+    "body": [
+      "forge ${1:c} = conduit.new<${2:stone}>(${3:4});"
+    ]
+  },
+  "Clasp (trava)": {
+    "prefix": "clasp",
+    "description": "Trava para dados compartilhados entre plumes (precisa de attach {conduit})",
+    "body": [
+      "forge ${1:t} = clasp.new();",
+      "${1:t}.lock();",
+      "${2:// seção crítica}",
+      "${1:t}.unlock();"
+    ]
+  },
+  "Vein generica": {
+    "prefix": "vein-generic",
+    "description": "Vein com parâmetro de tipo <T>, monomorfizada na compilação",
+    "body": [
+      "vein ${1:nome}<${2:T}>(${3:x}: ${2:T}) -> ${2:T} {",
+      "\treturn ${3:x};",
+      "}"
+    ]
+  },
+  "Monolith generico": {
+    "prefix": "monolith-generic",
+    "description": "monolith com parâmetro de tipo <T>",
+    "body": [
+      "monolith ${1:Caixa}<${2:T}> { ${3:valor}: ${2:T} }"
+    ]
   }
 }

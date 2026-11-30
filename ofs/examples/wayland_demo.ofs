@@ -1,0 +1,57 @@
+// Demo de janela (ofswin: Wayland ou X11): canvas animado e log de eventos.
+//   Esc ou o botao de fechar encerram.
+//   1 / 2 / 3   muda o cursor (seta / mao / texto).
+//   Cada evento (tecla, botao, roda, movimento, redimensionamento) sai numa linha,
+//   para comparar a mesma sessao com OFS_WINDOW=wayland e OFS_WINDOW=x11.
+//   ofs run ofs/examples/wayland_demo.ofs
+//   OFS_WINDOW=x11 ofs run ofs/examples/wayland_demo.ofs
+attach {F:../stdlib/ofswin.ofs}
+
+vein draw(cv: Canvas, t: stone) -> void {
+    canvas.clear(cv, 0x14141E);
+    forge i = 0;
+    while (i < 8) {
+        forge x = 60 + i * 70 + (t * (i + 1)) % 40;
+        forge y = 200 + ((t * (i + 3)) % 120) - 60;
+        canvas.fill_circle_aa(cv, x, y, 18, 0x2E8BFF + i * 1024);
+        i++;
+    }
+    canvas.draw_text(cv, 12, 12, "ofswin - Esc sai; 1 2 3 mudam o cursor", 0xFFFFFF);
+}
+
+// uma linha por evento (tipo, posicao, botao, tecla, texto, modificadores)
+vein log_event(ev: stone) -> void {
+    echo("ev=" + ev + " x=" + ofswin.ev_x + " y=" + ofswin.ev_y + " b=" + ofswin.ev_button + " k=" + ofswin.ev_key + " mods=" + ofswin.ev_mods + " t=" + ofswin.ev_text);
+}
+
+core main() {
+    if (!ofswin.open("OFS window demo", 640, 400)) {
+        echo("Nenhum backend grafico (WAYLAND_DISPLAY ou DISPLAY)");
+        return;
+    }
+    echo("backend=" + ofswin.backend() + " decor=" + ofswin.decor());
+    forge cv = canvas.create(ofswin.width(), ofswin.height());
+    forge t = 0;
+    forge running = true;
+    while (running && ofswin.is_open()) {
+        forge ev = ofswin.poll();
+        while (ev != 0) {
+            log_event(ev);
+            if (ev == ofswin.EV_CLOSE) { running = false; }
+            if (ev == ofswin.EV_KEY && ofswin.ev_key == 65307) { running = false; }
+            if (ev == ofswin.EV_KEY && ofswin.ev_key == 49) { ofswin.set_cursor(ofswin.CURSOR_ARROW); }
+            if (ev == ofswin.EV_KEY && ofswin.ev_key == 50) { ofswin.set_cursor(ofswin.CURSOR_HAND); }
+            if (ev == ofswin.EV_KEY && ofswin.ev_key == 51) { ofswin.set_cursor(ofswin.CURSOR_TEXT); }
+            if (ev == ofswin.EV_RESIZE) {
+                canvas.destroy(cv);
+                cv = canvas.create(ofswin.width(), ofswin.height());
+            }
+            ev = ofswin.poll();
+        }
+        draw(cv, t);
+        ofswin.present(cv);
+        ofswin.sleep_ms(8);
+        t++;
+    }
+    ofswin.close();
+}

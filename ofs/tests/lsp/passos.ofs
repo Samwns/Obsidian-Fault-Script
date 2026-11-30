@@ -1,0 +1,15 @@
+// Programa pequeno para o depurador (DAP) e o teste ofs/tests/lsp/run.sh.
+// O laco chama `pesar` 3 vezes: os breakpoints e o voltar no tempo caem aqui.
+vein pesar(peso: stone) -> stone {
+    forge acumulado: stone = 0;
+    acumulado = acumulado + peso;
+    return acumulado;
+}
+
+core main() {
+    forge total: stone = 0;
+    cycle (forge i: stone = 0; i < 3; i++) {
+        total = total + pesar(i);
+    }
+    echo(total);
+}

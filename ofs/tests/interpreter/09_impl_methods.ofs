@@ -5,18 +5,18 @@ monolith Rect {
 
 impl Rect {
     vein area(self: Rect) -> stone {
-        return self.w * self.h
+        return self.w * self.h;
     }
 
     vein perimeter(self: Rect) -> stone {
-        return (self.w + self.h) * 2
+        return (self.w + self.h) * 2;
     }
 }
 
 core main() {
-    forge r: Rect
-    r.w = 10
-    r.h = 5
-    echo(r.area())
-    echo(r.perimeter())
+    forge r: Rect;
+    r.w = 10;
+    r.h = 5;
+    echo(r.area());
+    echo(r.perimeter());
 }

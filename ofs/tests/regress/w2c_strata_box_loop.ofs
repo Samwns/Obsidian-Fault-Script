@@ -1,0 +1,27 @@
+// Onda 2c: boxes de strata com payload em laco sao internadas no
+// interpretador e nao crescem a memoria sem limite.
+strata Item {
+    Nulo,
+    Num(stone),
+    Texto(obsidian)
+}
+
+core main() {
+    forge arr: Array<Item> = [];
+    ofs_array_push(arr, Nulo);
+    ofs_array_push(arr, Num(7));
+    ofs_array_push(arr, Texto("ok"));
+    forge i = 0;
+    while (i < 50000) {
+        arr[0] = Nulo;
+        arr[1] = Num(i % 10);
+        arr[2] = Texto("ok");
+        i++;
+    }
+    echo(arr[0]);
+    echo(arr[1]);
+    echo(arr[2]);
+    echo(arr[0] == Nulo);
+    echo(arr[1] == Num(9));
+    echo(arr[2] == Texto("ok"));
+}

@@ -3,5 +3,5 @@
 attach {pedra-extra}
 
 core main() {
-    echo(pedra_extra_valor())
+    echo(pedra_extra_valor());
 }

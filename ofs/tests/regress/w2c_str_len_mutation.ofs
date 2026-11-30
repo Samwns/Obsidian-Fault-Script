@@ -1,0 +1,20 @@
+claim rift
+// Um buffer encolhido no lugar pela FFI (strcpy no mesmo endereco) nao pode
+// devolver o comprimento antigo: ofs_str_len e substr nao usam o cache.
+extern vein strcpy(d: obsidian, s: obsidian) -> obsidian
+
+vein main() -> stone {
+    forge b: obsidian = "0123456789" + "0123456789" + "0123456789" + "0123456789";
+    echo(ofs_str_len(b));
+    echo(ofs_str_char_at(b, 39));
+    strcpy(b, "abc");
+    echo(ofs_str_len(b));
+    echo(b);
+    forge t: obsidian = ofs_str_substr(b, 0, 10);
+    echo(t);
+    echo(ofs_str_len(t));
+    forge u: obsidian = ofs_str_substr(b, 1, 100);
+    echo(u);
+    echo(ofs_str_len(u));
+    return 0;
+}

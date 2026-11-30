@@ -1,0 +1,5 @@
+// plume espera um geode (ou vein) sem parametros e sem retorno
+core main() {
+    forge t = plume(5)
+    t.join()
+}

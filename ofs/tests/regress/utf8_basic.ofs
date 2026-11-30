@@ -1,0 +1,57 @@
+// utf8 (ofs/stdlib/utf8.ofs): contagem, recorte, codificacao, maiusculas e
+// minusculas em texto acentuado; bytes invalidos montados com strbuf (as
+// sequencias \x nao geram byte cru nesta linguagem).
+attach {utf8}
+attach {strbuf}
+
+// texto com bytes soltos: "a" + 0xFF + "b" + 0xE9 + "cd"
+vein invalid_text() -> obsidian {
+    forge b: StrBuf = strbuf.create(8);
+    strbuf.append_char(b, 97);
+    strbuf.append_char(b, 255);
+    strbuf.append_char(b, 98);
+    strbuf.append_char(b, 233);
+    strbuf.append(b, "cd");
+    forge out = strbuf.to_obsidian(b);
+    strbuf.release(b);
+    return out;
+}
+
+core main() {
+    echo(utf8.len("João ação"));
+    echo(utf8.len(""));
+    echo(utf8.len("€😀"));
+    echo(utf8.sub("João", 1, 2));
+    echo(utf8.sub("ação", 0, 10));
+    echo(utf8.sub("ação", 2, 1));
+    echo(utf8.sub("ação", 9, 1) == "");
+    echo(utf8.upper("ação coração ã é ñ ő çà ÿ ß"));
+    echo(utf8.lower("ÇÃO ÉÑ Ő ÀÚ Ÿ"));
+    echo(utf8.upper("ő ı µ ŉ ſ") == "Ő ı µ ŉ ſ");
+    echo(utf8.lower("ABC xyz 123"));
+    echo(utf8.valid("João ação"));
+    echo(utf8.valid(invalid_text()));
+    echo(utf8.valid(""));
+    echo(utf8.cp_at("é", 0));
+    echo(utf8.cp_at("€", 0));
+    echo(utf8.cp_at("😀", 0));
+    echo(utf8.cp_at("abc", 5));
+    echo(utf8.next("é!", 0));
+    echo(utf8.next("é!", 2));
+    echo(utf8.encode(233));
+    echo(utf8.encode(8364));
+    echo(utf8.encode(128512));
+    echo(ofs_str_len(utf8.encode(128512)));
+    echo(utf8.encode(65));
+    forge c = utf8.chars("aé€");
+    echo(ofs_array_len(c));
+    echo(ofs_array_get(c, 1));
+    echo(utf8.len(invalid_text()));
+    forge up = utf8.upper(invalid_text());
+    echo(ofs_str_len(up) == 6 && ofs_str_char_at(up, 0) == 65 && ofs_str_char_at(up, 1) == 255);
+    forge ic = utf8.chars(invalid_text());
+    echo(ofs_array_len(ic));
+    echo(ofs_str_len(ofs_array_get(ic, 1)));
+    echo(utf8.upper("ação") == "AÇÃO");
+    echo(utf8.lower("AÇÃO") == "ação");
+}

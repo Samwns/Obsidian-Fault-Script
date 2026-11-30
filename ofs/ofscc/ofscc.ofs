@@ -8,8 +8,10 @@ attach {F:tokens.ofs}
 attach {F:nodes.ofs}
 attach {F:ast.ofs}
 attach {F:symbols.ofs}
+attach {F:symindex.ofs}
 attach {F:lexer.ofs}
 attach {F:parser.ofs}
+attach {F:mono.ofs}
 attach {F:contracts.ofs}
 attach {F:typeck.ofs}
 attach {F:sediment.ofs}
@@ -18,10 +20,13 @@ attach {F:llvmgen.ofs}
 attach {F:interpreter.ofs}
 attach {F:events.ofs}
 attach {F:reporter.ofs}
+attach {F:xenolith.ofs}
+attach {F:cread.ofs}
+attach {F:xlate.ofs}
 
 extern vein getenv(name: obsidian) -> obsidian
 extern vein clock() -> stone
-extern vein memcpy(dst: *u8, src: *u8, count: stone) -> *u8
+extern vein memcpy(dst: *stone, src: *stone, count: stone) -> *stone
 
 forge _expanded_paths: Array<obsidian> = [];
 // erros de attach e de cabecalho (stratum/claim/caprock) da expansao
@@ -47,7 +52,7 @@ vein join_parts(parts: Array<obsidian>) -> obsidian {
                 // A libc bulk copy avoids per-character local declarations. The
                 // LLVM backend currently lowers such declarations to `alloca`,
                 // which otherwise grows the stack for the entire source file.
-                memcpy((result as stone + offset) as *u8, part as *u8, part_len);
+                memcpy((result as stone + offset) as *stone, part as *stone, part_len);
             }
             offset = offset + part_len;
             i++;
@@ -256,8 +261,7 @@ vein hdr_claim_bit(w: obsidian) -> stone {
 
 vein hdr_error(path: obsidian, file_line: stone, msg: obsidian, hint: obsidian) -> void {
     _attach_errors++;
-    echo("[ERRO DE ESTRATO " + path + ":" + ofs_stone_to_obsidian(file_line) + "]: " + msg);
-    if (ofs_str_len(hint) > 0) { echo("  dica: " + hint); }
+    diag_emit("ERRO DE ESTRATO", path + ":" + ofs_stone_to_obsidian(file_line), path, file_line, 0, LEVEL_FAULT, msg, "", hint, false);
 }
 
 // aplica a diretiva `t` (de hdr_directive) ao modulo `m`
@@ -460,7 +464,7 @@ vein expand_attaches(path_in: obsidian, src: obsidian) -> obsidian {
 // interpretador desvia para o stderr durante a chamada).
 vein refract_reload(path: obsidian) -> stone {
     if (!file_exists(path)) {
-        echo("[ERRO DE ATTACH " + path + "]: arquivo nao encontrado");
+        diag_emit("ERRO DE ATTACH", path, path, 0, 0, LEVEL_FAULT, "arquivo nao encontrado", "", "", false);
         return -1;
     }
     _expanded_paths = [];
@@ -468,11 +472,13 @@ vein refract_reload(path: obsidian) -> stone {
     _attach_errors = 0;
     ast_srcmap_reset();
     forge src: obsidian = lava_read(path);
-    src = expand_attaches(path, src);
+    src = expand_program(path, src);
     if (_attach_errors > 0) { return -1; }
     forge tokens: Array<Token> = lexer.lex(src);
     forge root_id = parser.parse(tokens);
     if (parser.error_count() > 0) { return -1; }
+    mono.process(root_id);
+    if (mono.error_count() > 0) { return -1; }
     // contratos: um bearing/settle/grain alterado muda o corpo checado da
     // vein (e a grain entra na assinatura), entao conta como edicao dela
     contracts.process(root_id);
@@ -606,6 +612,14 @@ vein host_is_windows() -> bool {
     return ofs_str_eq(_env("OS"), "Windows_NT");
 }
 
+// O host e macOS? OFS_HOST_OS (o launcher põe `uname -s`: Darwin); sem ele,
+// o arquivo do sistema que so existe no macOS. No Linux isso e sempre falso.
+vein host_is_macos() -> bool {
+    forge h = _env("OFS_HOST_OS");
+    if (ofs_str_len(h) > 0) { return ofs_str_eq(h, "Darwin") || ofs_str_eq(h, "macos"); }
+    return file_exists("/System/Library/CoreServices/SystemVersion.plist");
+}
+
 // separador das listas de pastas (OFS_LIB_PATH): ';' no Windows, ':' no resto
 vein lib_path_sep() -> obsidian {
     if (host_is_windows()) { return ";"; }
@@ -638,6 +652,40 @@ vein attach_lib_dirs() -> Array<obsidian> {
 }
 
 // candidatos, na ordem de busca, para `rel` pedido a partir da pasta `base`
+// ./.ofs/libs do projeto (Onda 5): a pasta do arquivo que faz o attach e as de
+// cima, da mais perto para a mais longe. Vem antes das bibliotecas globais
+// (OFS_LIB_PATH e ~/.ofs/libs), e a stdlib continua na frente de tudo.
+vein attach_project_dirs(base: obsidian, rel: obsidian, c: Array<obsidian>) -> void {
+    forge d = base;
+    // base relativa (arquivo dado sem pasta): sobe a partir do diretorio atual
+    if (!_is_abs_path(d)) {
+        forge pwd = _env("PWD");
+        if (ofs_str_len(pwd) > 0) {
+            if (ofs_str_len(d) == 0) { d = pwd; } else { d = pwd + "/" + d; }
+        }
+    }
+    forge k = 0;
+    while (k < 32) {
+        forge dl = ofs_str_len(d);
+        while (dl > 0 && ofs_str_char_at(d, dl - 1) == 47) { dl--; }
+        d = ofs_str_substr(d, 0, dl);
+        if (ofs_str_len(d) == 0) {
+            ofs_array_push(c, ".ofs/libs/" + rel);
+            return;
+        }
+        ofs_array_push(c, d + "/.ofs/libs/" + rel);
+        forge idx = ofs_str_len(d) - 1;
+        while (idx >= 0 && ofs_str_char_at(d, idx) != 47) { idx--; }
+        if (idx < 0) {
+            ofs_array_push(c, ".ofs/libs/" + rel);
+            return;
+        }
+        if (idx == 0) { return; }
+        d = ofs_str_substr(d, 0, idx);
+        k++;
+    }
+}
+
 vein attach_candidates(base: obsidian, rel: obsidian, short_form: bool) -> Array<obsidian> {
     forge c: Array<obsidian> = [];
     forge std = _env("OFS_STDLIB_PATH");
@@ -653,6 +701,7 @@ vein attach_candidates(base: obsidian, rel: obsidian, short_form: bool) -> Array
         if (!ofs_str_eq(std, "")) { ofs_array_push(c, _dir_join(std, rel)); }
     }
     if (!_is_abs_path(rel)) {
+        attach_project_dirs(base, rel, c);
         forge dirs = attach_lib_dirs();
         forge i = 0;
         while (i < ofs_array_len(dirs)) {
@@ -663,24 +712,153 @@ vein attach_candidates(base: obsidian, rel: obsidian, short_form: bool) -> Array
     return c;
 }
 
+// alvo Windows (OFSCC_TARGET com windows/mingw/msvc)?
+vein windows_target() -> bool {
+    forge t = _env("OFSCC_TARGET");
+    return ofs_str_contains(t, "windows") || ofs_str_contains(t, "mingw") || ofs_str_contains(t, "msvc");
+}
+
+// arquitetura do alvo, pelo nome (x86_64/amd64/x86-64 -> x86_64; aarch64/arm64 ->
+// aarch64; android sem outro nome -> aarch64). "" se nao reconhece.
+vein arch_of_name(t: obsidian) -> obsidian {
+    if (ofs_str_contains(t, "x86_64") || ofs_str_contains(t, "amd64") || ofs_str_contains(t, "x86-64") || ofs_str_contains(t, "AMD64")) { return "x86_64"; }
+    if (ofs_str_contains(t, "aarch64") || ofs_str_contains(t, "arm64") || ofs_str_contains(t, "ARM64")) { return "aarch64"; }
+    if (ofs_str_contains(t, "android")) { return "aarch64"; }
+    return "";
+}
+
+// arquitetura do host (memo por processo): OFS_HOST_ARCH (o launcher poe `uname -m`);
+// sem ele, PROCESSOR_ARCHITECTURE (Windows) e os arquivos do ld.so do Linux.
+forge _host_arch_feito: bool = false;
+forge _host_arch_val: obsidian = "";
+vein host_arch() -> obsidian {
+    if (_host_arch_feito) { return _host_arch_val; }
+    _host_arch_feito = true;
+    forge h = _env("OFS_HOST_ARCH");
+    if (ofs_str_len(h) == 0) { h = _env("PROCESSOR_ARCHITECTURE"); }
+    forge a = arch_of_name(h);
+    if (ofs_str_len(a) == 0) {
+        if (file_exists("/lib64/ld-linux-x86-64.so.2")) { a = "x86_64"; }
+        else if (file_exists("/lib/ld-linux-aarch64.so.1") || file_exists("/lib64/ld-linux-aarch64.so.1")) { a = "aarch64"; }
+    }
+    _host_arch_val = a;
+    return a;
+}
+
+// arquitetura da compilacao: a do OFSCC_TARGET; alvo vazio (ou "host") e a do host
+vein target_arch() -> obsidian {
+    forge t = _env("OFSCC_TARGET");
+    if (ofs_str_len(t) == 0 || ofs_str_eq(t, "host")) { return host_arch(); }
+    return arch_of_name(t);
+}
+
+// sufixos de variante para o alvo, na ordem de escolha (o primeiro arquivo que
+// existir ganha; o arquivo base x.ofs vem por ultimo, ver resolve_attach):
+//   1. <plataforma>_<arquitetura>   ex.: _linux_x86_64, _android_aarch64
+//   2. <plataforma>                  ex.: _linux, _windows, _android, _macos, _darwin, _none
+//   3. _<arquitetura>                ex.: _x86_64, _aarch64
+// Plataforma pelo alvo: windows/mingw/msvc -> windows; android -> android e depois linux
+// (o Android e o kernel Linux); apple/darwin/macos -> macos e depois darwin;
+// none (freestanding) -> none; linux -> linux. Alvo vazio: num Mac, macos e darwin;
+// num Linux (OFS_HOST_OS=Linux ou /proc/self/status), linux; no Windows, nenhuma
+// (como antes). Os nomes de arquitetura so entram como sufixo do arquivo, nunca no
+// lugar da plataforma: um _linux_x86_64 nao e pego por windows nem pelo Migmatite.
+vein target_variant_suffixes() -> Array<obsidian> {
+    forge out: Array<obsidian> = [];
+    forge plats: Array<obsidian> = [];
+    forge t = _env("OFSCC_TARGET");
+    if (ofs_str_len(t) == 0 || ofs_str_eq(t, "host")) {
+        if (host_is_macos()) {
+            ofs_array_push(plats, "macos");
+            ofs_array_push(plats, "darwin");
+        } else if (host_is_linux()) {
+            ofs_array_push(plats, "linux");
+        }
+    } else if (ofs_str_contains(t, "windows") || ofs_str_contains(t, "mingw") || ofs_str_contains(t, "msvc")) {
+        ofs_array_push(plats, "windows");
+    } else if (ofs_str_contains(t, "android")) {
+        ofs_array_push(plats, "android");
+        ofs_array_push(plats, "linux");
+    } else if (ofs_str_contains(t, "apple") || ofs_str_contains(t, "darwin") || ofs_str_contains(t, "macos")) {
+        ofs_array_push(plats, "macos");
+        ofs_array_push(plats, "darwin");
+    } else if (ofs_str_contains(t, "none")) {
+        ofs_array_push(plats, "none");
+    } else if (ofs_str_contains(t, "linux")) {
+        ofs_array_push(plats, "linux");
+    }
+    forge a = target_arch();
+    forge i = 0;
+    if (ofs_str_len(a) > 0) {
+        while (i < ofs_array_len(plats)) {
+            ofs_array_push(out, "_" + ofs_array_get(plats, i) + "_" + a);
+            i++;
+        }
+    }
+    i = 0;
+    while (i < ofs_array_len(plats)) {
+        ofs_array_push(out, "_" + ofs_array_get(plats, i));
+        i++;
+    }
+    if (ofs_str_len(a) > 0) { ofs_array_push(out, "_" + a); }
+    return out;
+}
+
+// Linux do host: OFS_HOST_OS=Linux (o launcher), ou o /proc do Linux sem ele
+vein host_is_linux() -> bool {
+    if (host_is_windows()) { return false; }
+    forge h = _env("OFS_HOST_OS");
+    if (ofs_str_len(h) > 0) { return ofs_str_eq(h, "Linux"); }
+    return file_exists("/proc/self/status");
+}
+
 // caminho do modulo, ou "" (com erro impresso) se nao existir
 vein resolve_attach(path: obsidian, file_line: stone, base: obsidian, rel: obsidian, short_form: bool, shown: obsidian) -> obsidian {
+    // `attach {x}` (e #attach/$attach) pega x_<plataforma>.ofs da stdlib se existir
+    // (ver target_variant_suffixes); senao x.ofs. Os F: relativos nao mudam.
+    if (short_form && ofs_str_len(rel) > 4) {
+        forge std_w = _env("OFS_STDLIB_PATH");
+        if (!ofs_str_eq(std_w, "")) {
+            forge sufixos = target_variant_suffixes();
+            forge si = 0;
+            while (si < ofs_array_len(sufixos)) {
+                forge suf: obsidian = ofs_array_get(sufixos, si);
+                forge wrel = ofs_str_substr(rel, 0, ofs_str_len(rel) - 4) + suf + ".ofs";
+                forge wcand = _dir_join(std_w, wrel);
+                if (file_exists(wcand)) { return wcand; }
+                si++;
+            }
+        }
+    }
     forge c = attach_candidates(base, rel, short_form);
     forge i = 0;
     while (i < ofs_array_len(c)) {
         forge cand: obsidian = ofs_array_get(c, i);
-        if (file_exists(cand)) { return cand; }
+        if (file_exists(cand)) {
+            // `attach {F:x.ofs}` tambem pega x_<plataforma>.ofs ao lado (item 3 da rodada
+            // do compilador): so se a variante existir e nao for o proprio arquivo
+            if (!short_form) {
+                forge fsuf = target_variant_suffixes();
+                forge fi = 0;
+                while (fi < ofs_array_len(fsuf) && ofs_str_len(cand) > 4) {
+                    forge fvar = ofs_str_substr(cand, 0, ofs_str_len(cand) - 4) + ofs_array_get(fsuf, fi) + ".ofs";
+                    if (file_exists(fvar) && !ofs_str_eq(normalize_path(fvar), normalize_path(path))) { return fvar; }
+                    fi++;
+                }
+            }
+            return cand;
+        }
         i++;
     }
     _attach_errors++;
-    echo("[ERRO DE ATTACH " + path + ":" + ofs_stone_to_obsidian(file_line) + "]: modulo '" + shown + "' nao encontrado");
-    echo("  procurado em (nesta ordem):");
+    // as pastas procuradas vao como contexto (linhas extras do texto plain)
+    forge procurados = "  procurado em (nesta ordem):";
     i = 0;
     while (i < ofs_array_len(c)) {
-        echo("    " + ofs_array_get(c, i));
+        procurados = procurados + "\n    " + ofs_array_get(c, i);
         i++;
     }
-    echo("  dica: confira o nome, defina OFS_STDLIB_PATH ou acrescente a pasta da biblioteca em OFS_LIB_PATH (separada por '" + lib_path_sep() + "').");
+    diag_emit("ERRO DE ATTACH", path + ":" + ofs_stone_to_obsidian(file_line), path, file_line, 0, LEVEL_FAULT, "modulo '" + shown + "' nao encontrado", procurados, "confira o nome, defina OFS_STDLIB_PATH ou acrescente a pasta da biblioteca em OFS_LIB_PATH (separada por '" + lib_path_sep() + "').", false);
     return "";
 }
 
@@ -711,7 +889,7 @@ vein expand_attaches_body(path: obsidian, src: obsidian) -> obsidian {
                 } else if (hmod >= 0) {
                     hdr_apply(hmod, path, file_line, dir);
                 }
-            } else if (is_short_attach_line(line) || is_attach_line(line)) {
+            } else if (is_short_attach_line(line) || is_attach_line(line) || is_xeno_attach_line(line)) {
                 // attach no topo mantem o cabecalho aberto
             } else if (in_header && !in_block && fc != 0 && fc != 47) {
                 in_header = false;
@@ -740,6 +918,15 @@ vein expand_attaches_body(path: obsidian, src: obsidian) -> obsidian {
                     forge child_src = lava_read(child_path);
                     ofs_array_push(out_parts, expand_attaches(child_path, child_src));
                 }
+            } else if (is_xeno_attach_line(line) && xt_is_c_spec(xeno_spec_of(line))) {
+                // attach {xenolith:c:lib.c}: traduz o .c na hora e o texto entra aqui (o cache e o do X1)
+                forge c_path = xt_attach_c(xeno_spec_of(line), path, file_line);
+                if (ofs_str_len(c_path) > 0) {
+                    ofs_array_push(out_parts, expand_attaches(c_path, lava_read(c_path)));
+                }
+            } else if (is_xeno_attach_line(line)) {
+                // attach {xenolith:...}: o pedido vai para o fim do programa (expand_program)
+                xeno_request(path, file_line, xeno_spec_of(line));
             } else {
                 if (i < len || ofs_str_len(line) > 0) {
                     ast_srcmap_add(_expanded_lines + 1, path, file_line);
@@ -1086,8 +1273,7 @@ vein magma_manifest(root_id: stone) -> obsidian {
         forge did = node_get_extra(root_id, i);
         forge n: Node = node_get(did);
         if (n.kind == NK_CORE_DECL || (n.kind == NK_FN_DECL && ofs_str_eq(n.val, "main"))) {
-            echo("[ERRO DE MAGMA " + ast_src_loc(n.line, n.col) + "]: um mod (magma.cast) nao tem 'core main'");
-            echo("  dica: o programa que carrega o mod e quem tem o main; o mod so declara veins");
+            diag_at("ERRO DE MAGMA", n.line, n.col, LEVEL_FAULT, "um mod (magma.cast) nao tem 'core main'", "", "o programa que carrega o mod e quem tem o main; o mod so declara veins", false);
             return "-";
         }
         if (n.kind == NK_FN_DECL) { out = magma_manifest_add(out, did); }
@@ -1598,6 +1784,8 @@ core main() {
     // borda das veins com contrato (contracts.assay_source)
     forge is_assay = ofs_str_eq(compile_mode, "assay");
     forge is_run = ofs_str_eq(compile_mode, "run") || is_assay;
+    // Onda 5: OFSCC_MODE=symbols imprime o indice de definicoes e referencias (JSON)
+    forge is_symbols = ofs_str_eq(compile_mode, "symbols");
     forge verbose = ofs_str_eq(getenv("OFS_VERBOSE"), "1");
     // ofs fossil (Ideia 2): OFS_FOSSIL=record|replay, OFS_FOSSIL_FILE=arq.fossil
     // (modo run). No replay sem OFSCC_INPUT, o programa e o do cabecalho.
@@ -1627,10 +1815,20 @@ core main() {
         else            { reporter_set_kind(REPORTER_PLAIN); }
     }
     reporter_set_verbose(verbose);
+    if (is_symbols) { reporter_symbols_mode(); }
     event_reset();
+    // OFS_PROGRESS=json: os estagios saem como JSON tambem em run/tokens/ast (no
+    // run, antes do programa; a saida do programa nao muda)
+    forge show_prog = !is_run || diag_is_json();
 
     if (ofs_str_eq(input_file, "") || ofs_str_eq(input_file, "--help")) {
         usage();
+        return;
+    }
+
+    // ofs translate arquivo.c (X3): C -> OFS pelo AST do clang; sai antes do compilador
+    if (ofs_str_eq(compile_mode, "translate")) {
+        if (xt_standalone(input_file, output_file) != 0) { exit(1); }
         return;
     }
 
@@ -1657,7 +1855,7 @@ core main() {
 
     // Phase 1: Read source
     forge t_total0: crystal = 0.0;
-    if (!is_run) { event_stage_start(STAGE_READ, input_file); }
+    if (show_prog) { event_stage_start(STAGE_READ, input_file); }
     forge t0 = clock();
     forge src: obsidian = "";
     // Fault Refract L3 (`ofs refract --remote`): o remendo le a lava (rascunho
@@ -1668,7 +1866,7 @@ core main() {
     // Fault Refract L3: o build com celulas (e o remendo) leva o agente
     forge rf3_on = !is_run && (ofs_str_eq(rf3, "cells") || ofs_str_eq(rf3, "patch"));
     if (rf3_on) { src = src + "\nattach {geophone}\n"; }
-    src = expand_attaches(input_file, src);
+    src = expand_program(input_file, src);
     // Ideia 5: teto do programa que carrega o mod (magma.caprock), que vale
     // para o mod inteiro (inclusive o arquivo dele); com o caprock do proprio
     // mod, vale a intersecao
@@ -1679,7 +1877,8 @@ core main() {
         if (own_cap >= 0 && ast_mod_caprock() >= 0) { ast_mod_set_caprock(own_cap & ast_mod_caprock(), 0); }
         ast_mod_set_cast_ceiling(true);
     }
-    if (_attach_errors > 0) {
+    // no modo symbols o erro de attach vai para o indice, e o resto segue
+    if (_attach_errors > 0 && !is_symbols) {
         reporter_flush();
         exit(1);
     }
@@ -1688,24 +1887,26 @@ core main() {
         return;
     }
     forge t1 = clock();
-    if (!is_run) {
+    if (show_prog) {
         forge ms: crystal = (t1 - t0) as crystal;
         event_stage_end(STAGE_READ, ms / 1000.0, ofs_stone_to_obsidian(ofs_str_len(src)));
     }
     t_total0 = (t1 - t0) as crystal;
     
     // Phase 2: Lexical analysis
-    if (!is_run) { event_stage_start(STAGE_LEX, ""); }
+    if (show_prog) { event_stage_start(STAGE_LEX, ""); }
     t0 = clock();
     forge tokens: Array<Token> = lexer.lex(src);
     forge token_count = ofs_array_len(tokens);
     t1 = clock();
-    if (!is_run) {
+    if (show_prog) {
         forge ms: crystal = (t1 - t0) as crystal;
         event_stage_end(STAGE_LEX, ms / 1000.0, ofs_stone_to_obsidian(token_count));
     }
 
     if (print_tokens) {
+        // os eventos saem antes da lista de tokens (so em JSON; em texto ficam de fora)
+        if (diag_is_json()) { reporter_flush(); } else { event_reset(); }
         forge ti = 0;
         while (ti < token_count) {
             forge tk: Token = ofs_array_get(tokens, ti);
@@ -1716,22 +1917,36 @@ core main() {
     }
     
     // Phase 3: Parsing
-    if (!is_run) { event_stage_start(STAGE_PARSE, ""); }
+    if (show_prog) { event_stage_start(STAGE_PARSE, ""); }
     t0 = clock();
     forge root_id = parser.parse(tokens);
     forge node_count = node_pool_len();
     t1 = clock();
-    if (!is_run) {
+    if (show_prog) {
         forge ms: crystal = (t1 - t0) as crystal;
         event_stage_end(STAGE_PARSE, ms / 1000.0, ofs_stone_to_obsidian(node_count));
+    }
+    if (is_symbols) {
+        // item 13: com o mono e o typeck, a chamada de metodo (`r.m()`) e as
+        // instancias de genericos entram no indice; erros viram diagnosticos
+        mono.process(root_id);
+        typeck.check(root_id);
+        symbols_dump(root_id, src);
+        return;
     }
     if (parser.error_count() > 0) {
         reporter_flush();
         exit(1);
     }
     semi_fix();
+    mono.process(root_id);
+    if (mono.error_count() > 0) {
+        reporter_flush();
+        exit(1);
+    }
 
     if (print_ast) {
+        if (diag_is_json()) { reporter_flush(); } else { event_reset(); }
         forge root_node: Node = node_get(root_id);
         echo("AST root kind: " + node_kind_name(root_node.kind));
         return;
@@ -1757,11 +1972,11 @@ core main() {
     }
     
     // Phase 4: Type checking
-    if (!is_run) { event_stage_start(STAGE_CHECK, ""); }
+    if (show_prog) { event_stage_start(STAGE_CHECK, ""); }
     t0 = clock();
     typeck.check(root_id);
     t1 = clock();
-    if (!is_run) {
+    if (show_prog) {
         forge ms: crystal = (t1 - t0) as crystal;
         event_stage_end(STAGE_CHECK, ms / 1000.0, "");
     }
@@ -1878,9 +2093,19 @@ core main() {
     if (ofs_str_eq(compile_mode, "c")) {
         compile_cmd = "gcc " + c_opt + " -o " + output_file + " " + c_output + " " + rt + " 2>&1";
     } else {
-        compile_cmd = "llc -filetype=obj " + c_output + " -o " + obj_file + " && (ld -dynamic-linker /lib64/ld-linux-x86-64.so.2 /usr/lib64/crt1.o /usr/lib64/crti.o " + obj_file + " " + rt + " -lc -lm /usr/lib64/crtn.o -o " + output_file + " 2>&1 || ld -dynamic-linker /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 /usr/lib/x86_64-linux-gnu/crt1.o /usr/lib/x86_64-linux-gnu/crti.o " + obj_file + " " + rt + " -lc -lm /usr/lib/x86_64-linux-gnu/crtn.o -o " + output_file + " 2>&1)";
+        // Mesma escolha do launcher (ir_to_obj_O): OFS_OPT=0 vai direto ao llc; 1, 2, 3 ou s
+        // passam pelo clang -O<n> (ou opt + llc, sem clang). Vazio ou invalido = 2.
+        forge opt_lvl: obsidian = getenv("OFS_OPT");
+        if (!ofs_str_eq(opt_lvl, "0") && !ofs_str_eq(opt_lvl, "1") && !ofs_str_eq(opt_lvl, "2") && !ofs_str_eq(opt_lvl, "3") && !ofs_str_eq(opt_lvl, "s")) {
+            opt_lvl = "2";
+        }
+        forge obj_cmd: obsidian = "llc -filetype=obj " + c_output + " -o " + obj_file;
+        if (!ofs_str_eq(opt_lvl, "0")) {
+            obj_cmd = "if command -v clang >/dev/null 2>&1; then clang -Wno-override-module -c -O" + opt_lvl + " " + c_output + " -o " + obj_file + "; else ( opt -passes='default<O" + opt_lvl + ">' " + c_output + " -o " + obj_file + ".opt.bc && llc -filetype=obj " + obj_file + ".opt.bc -o " + obj_file + "; rc=$?; rm -f " + obj_file + ".opt.bc; exit $rc ); fi";
+        }
+        compile_cmd = obj_cmd + " && (ld -dynamic-linker /lib64/ld-linux-x86-64.so.2 /usr/lib64/crt1.o /usr/lib64/crti.o " + obj_file + " " + rt + " -lc -lm /usr/lib64/crtn.o -o " + output_file + " 2>&1 || ld -dynamic-linker /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 /usr/lib/x86_64-linux-gnu/crt1.o /usr/lib/x86_64-linux-gnu/crti.o " + obj_file + " " + rt + " -lc -lm /usr/lib/x86_64-linux-gnu/crtn.o -o " + output_file + " 2>&1)";
     }
-    forge compile_result = system(compile_cmd);
+    forge compile_result: stone = system(compile_cmd);
     t1 = clock();
     
     if (compile_result == 0) {

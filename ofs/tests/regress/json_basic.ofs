@@ -1,0 +1,98 @@
+// json.ofs: leitura/escrita, escapes, \u com par substituto, numeros,
+// erros de entrada malformada, saida indentada e mutacao do pool.
+attach {json}
+attach {strbuf}
+
+core main() {
+    // round trip compacto e acesso aos valores
+    forge v = json.parse("{\"nome\": \"Ana\", \"idade\": 31, \"tags\": [\"a\", \"b\"], \"ok\": true, \"nada\": null}");
+    echo(json.stringify(v));
+    echo(json.as_str(json.get(v, "nome")));
+    echo(json.as_int(json.get(v, "idade")));
+    echo(json.len(json.get(v, "tags")));
+    echo(json.as_str(json.at(json.get(v, "tags"), 1)));
+    echo(json.as_bool(json.get(v, "ok")));
+    echo(json.kind(json.get(v, "nada")) == json.K_NULL);
+    echo(json.has(v, "zz"));
+    echo(json.get(v, "zz"));
+    forge ks = json.keys(v);
+    echo(ofs_array_len(ks));
+    echo(ofs_array_get(ks, 4));
+
+    // escapes na leitura e na escrita
+    echo(json.stringify(json.parse("\"a\\tb\\\\c\\\"d\\/e\\u0041\\u00e9\\ud83d\\ude00\"")));
+    echo(json.stringify(json.parse("\"\\ud800x\"")));
+    forge ctl: StrBuf = strbuf.create(8);
+    strbuf.append(ctl, "linha\n\"q\"");
+    strbuf.append_char(ctl, 1);
+    echo(json.stringify(json.str(strbuf.to_obsidian(ctl))));
+
+    // numeros
+    echo(json.stringify(json.parse("[0, -0, 123, -45, 1.5, 1e3, 2.5E-3, -1.25e+2, 12345678901234567890]")));
+    echo(json.as_num(json.parse("1e3")));
+    echo(json.as_int(json.parse("-7")));
+    echo(json.stringify(json.num(3.0)));
+    echo(json.stringify(json.num(0.1)));
+    echo(json.stringify(json.num(-2.5)));
+
+    // entradas malformadas: -1 e a mensagem com a posicao (em bytes)
+    forge bad = [
+        "[1,",
+        "{\"a\" 1}",
+        "tru",
+        "01",
+        "[1,]",
+        "{\"a\":1,}",
+        "\"abc",
+        "\"\\x\"",
+        "\"\\u12G4\"",
+        "",
+        "[1 2]",
+        "-",
+        "1."
+    ];
+    forge i = 0;
+    while (i < ofs_array_len(bad)) {
+        forge r = json.parse(ofs_array_get(bad, i));
+        echo(r);
+        echo(json.last_error());
+        i++;
+    }
+    echo(json.parse("[1] x") < 0);
+
+    // saida indentada
+    forge w = json.parse("{\"a\":[1,{\"b\":[]}],\"c\":{}}");
+    echo(json.stringify_indent(w, "  "));
+
+    // mutacao: put troca no lugar, remove, push
+    forge o = json.obj();
+    json.put(o, "x", json.int(1));
+    json.put(o, "y", json.str("s"));
+    json.put(o, "x", json.int(2));
+    echo(json.stringify(o));
+    json.remove(o, "x");
+    echo(json.stringify(o));
+    forge a = json.arr();
+    json.push(a, json.num(1.5));
+    json.push(a, json.boolean(false));
+    json.push(a, json.nul());
+    echo(json.stringify(a));
+
+    // arrays grandes: ida e volta
+    forge big = json.arr();
+    forge k = 0;
+    while (k < 2000) {
+        json.push(big, json.int(k));
+        k++;
+    }
+    forge s = json.stringify(big);
+    forge back = json.parse(s);
+    echo(json.len(back));
+    echo(json.as_int(json.at(back, 1999)));
+    echo(ofs_str_eq(json.stringify(back), s));
+
+    // reset libera o pool; o pool volta a funcionar
+    json.reset();
+    echo(json.node_count());
+    echo(json.stringify(json.parse("[1, \"x\"]")));
+}

@@ -1,0 +1,3 @@
+soma=55
+try_recv=false
+fechado: recv em conduit fechado e vazio

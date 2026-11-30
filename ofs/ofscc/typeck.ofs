@@ -20,6 +20,8 @@ namespace typeck {
     forge _abyss_depth: stone = 0;
     forge _fault_strict: stone = -1;
     forge _fault_warnings: stone = 0;
+    // F3 (onda 6): ponteiros tipados guardados noutro tipo de ponteiro
+    forge _ptr_warnings: stone = 0;
     // A5.4: usos de baixo nivel sem `claim` (avisos) e os pares
     // modulo*8+bit ja avisados (uma mensagem por modulo e permissao);
     // pilha dos blocos de baixo nivel (1 = conta na profundidade, 0 = nao:
@@ -31,6 +33,12 @@ namespace typeck {
     forge _check_visits: stone = 0;
     // F3: tipos nomeados conhecidos e o retorno da vein em verificacao
     forge _strata_types: Array<obsidian> = [];
+    // variantes (A8 w2a): nome, strata, etiqueta local (posicao na strata) e
+    // tipo do payload ("" = sem payload)
+    forge _vi_names: Array<obsidian> = [];
+    forge _vi_strata: Array<obsidian> = [];
+    forge _vi_tag: Array<stone> = [];
+    forge _vi_ptype: Array<obsidian> = [];
     forge _mono_types: Array<obsidian> = [];
     forge _cur_ret: obsidian = "unknown";
 
@@ -50,6 +58,16 @@ namespace typeck {
     forge TY_VOID: stone = 10;
     // F6: valor de vein, tipo `vein(T1,T2)->R` (texto canonico, ast.ofs)
     forge TY_FN: stone = 11;
+    forge TY_HABIT: stone = 12;
+    // Onda 3 (`habit`): nome, assinaturas (owner, nome, params sem self, ret, slot) e impls declarados
+    forge _habit_names: Array<obsidian> = [];
+    forge _hab_m_owner: Array<obsidian> = [];
+    forge _hab_m_name: Array<obsidian> = [];
+    forge _hab_m_params: Array<obsidian> = [];
+    forge _hab_m_ret: Array<obsidian> = [];
+    forge _hab_m_slot: Array<stone> = [];
+    forge _hab_impl_h: Array<obsidian> = [];
+    forge _hab_impl_t: Array<obsidian> = [];
     // `extern`/`rift` de simbolo C variadico (printf...): nao vira valor
     forge _variadic_fns: Array<obsidian> = [];
     // veins com parametros de valor padrao (onda 4): nome -> declaracao
@@ -93,6 +111,7 @@ namespace typeck {
     
     vein declare(sym: Symbol) -> void {
         if (sym.param_types == null) { sym.param_types = ""; }
+        if (sym.type_params == null) { sym.type_params = ""; }
         ofs_array_push(_symbols, sym);
         ofs_array_push(_symbol_depths, _scope_depth);
     }
@@ -113,6 +132,7 @@ namespace typeck {
         dummy.type_str = "unknown";
         dummy.kind = SYM_UNKNOWN;
         dummy.param_types = "";
+        dummy.type_params = "";
         return dummy;
     }
 
@@ -130,8 +150,7 @@ namespace typeck {
     // ── geode (closures) ─────────────────────────────────────────────
     vein geode_error(n: Node, msg: obsidian, hint: obsidian) -> void {
         _semantic_errors++;
-        echo("[ERRO DE GEODE " + ast_src_loc(n.line, n.col) + "]: " + msg);
-        if (!ofs_str_eq(hint, "")) { echo("  dica: " + hint); }
+        diag_at("ERRO DE GEODE", n.line, n.col, LEVEL_FAULT, msg, "", hint, false);
     }
 
     // profundidade de um simbolo local da vein em verificacao (-1 se nao e
@@ -174,6 +193,67 @@ namespace typeck {
     }
 
     // atribuir a uma captura dentro do geode: erro (a captura e uma copia)
+    // ABI C de struct por valor (monolith layout(c) em extern/rift): o llvmgen
+    // so implementa SysV x86-64 e AAPCS64; Windows e campo que e outro monolith
+    // sao [ERRO DE ABI] (o erro e do typeck, que e quem reporta)
+    vein abi_mono_is_c(name: obsidian) -> bool {
+        forge pi = 0;
+        while (pi < node_pool_len()) {
+            if (node_kind_of(pi) == NK_MONOLITH && ofs_str_eq(node_val_of(pi), name)) {
+                forge lc = node_child(pi, 3);
+                return lc >= 0 && ofs_str_eq(node_val_of(lc), "c");
+            }
+            pi++;
+        }
+        return false;
+    }
+
+    vein abi_mono_exists(name: obsidian) -> bool {
+        forge pi = 0;
+        while (pi < node_pool_len()) {
+            if (node_kind_of(pi) == NK_MONOLITH && ofs_str_eq(node_val_of(pi), name)) { return true; }
+            pi++;
+        }
+        return false;
+    }
+
+    vein abi_check_value_type(decl_id: stone, t: obsidian) -> void {
+        if (t == "" || !abi_mono_is_c(t)) { return; }
+        forge n: Node = node_get(decl_id);
+        if (windows_target()) {
+            diag_at("ERRO DE ABI", n.line, n.col, LEVEL_FAULT, "'" + t + "' (monolith layout(c)) passado ou devolvido por valor a '" + n.val + "': a ABI de struct por valor do Windows ainda nao e suportada", "", "passe um ponteiro (&s) ou compile para Linux ou Android", false);
+            return;
+        }
+        forge pi = 0;
+        while (pi < node_pool_len()) {
+            if (node_kind_of(pi) == NK_MONOLITH && ofs_str_eq(node_val_of(pi), t)) {
+                forge i = 0;
+                while (i < node_extra_len(pi)) {
+                    forge f: Node = node_get(node_get_extra(pi, i));
+                    if (abi_mono_exists(type_node_name(f.c0))) {
+                        diag_at("ERRO DE ABI", n.line, n.col, LEVEL_FAULT, "'" + t + "' tem o campo '" + f.val + "' que e outro monolith: struct aninhada por valor no C ainda nao e suportada", "", "use campos escalares ou ponteiros", false);
+                        return;
+                    }
+                    i++;
+                }
+                return;
+            }
+            pi++;
+        }
+    }
+
+    vein abi_check_decl(decl_id: stone) -> void {
+        forge n: Node = node_get(decl_id);
+        if (n.c1 >= 0) { abi_check_value_type(decl_id, type_node_name(n.c1)); }
+        if (n.c0 < 0) { return; }
+        forge j = 0;
+        while (j < node_extra_len(n.c0)) {
+            forge p: Node = node_get(node_get_extra(n.c0, j));
+            abi_check_value_type(decl_id, type_node_name(p.c0));
+            j++;
+        }
+    }
+
     vein check_capture_store(target_id: stone, what: obsidian) -> void {
         forge g = ofs_array_len(_gd_base) - 1;
         if (g < 0 || target_id < 0) { return; }
@@ -215,6 +295,12 @@ namespace typeck {
     // para a vein `__geode_<vein>_<k>(capturas..., params...)` no fim do
     // programa e deixa no NK_LAMBDA: val = nome dessa vein, extra = as
     // capturas (NK_IDENT, na ordem), c0..c3 = -1. Tipo: vein(params)->R.
+    // builtins com tipagem propria (Array<T> e conversao de bool): o typeck tipa
+    // pelo proprio builtin (ver check_call)
+    vein is_generic_builtin_name(name: obsidian) -> bool {
+        return ofs_str_eq(name, "ofs_array_get") || ofs_str_eq(name, "ofs_array_set") || ofs_str_eq(name, "ofs_array_len") || ofs_str_eq(name, "ofs_array_push") || ofs_str_eq(name, "ofs_stone_to_obsidian");
+    }
+
     vein check_geode(id: stone) -> obsidian {
         forge n: Node = node_get(id);
         forge gi = ofs_array_len(_gd_base);
@@ -336,10 +422,32 @@ namespace typeck {
         return t.val;
     }
 
+    // idempotente: o pre-passo do programa e a checagem do monolith podem
+    // registrar o mesmo campo
     vein register_field(owner: obsidian, name: obsidian, type_str: obsidian) -> void {
+        forge k = 0;
+        forge kn = ofs_array_len(_field_owners);
+        while (k < kn) {
+            if (ofs_str_eq(ofs_array_get(_field_owners, k), owner) && ofs_str_eq(ofs_array_get(_field_names, k), name)) { return; }
+            k++;
+        }
         ofs_array_push(_field_owners, owner);
         ofs_array_push(_field_names, name);
         ofs_array_push(_field_types, type_str);
+    }
+
+    // F3: os campos de um monolith entram no registro ja no pre-passo do
+    // programa. Sem isso, um corpo checado antes do `monolith` (outro arquivo
+    // do `attach`) via `p.campo` como `unknown`, e o llvmgen reinferia o tipo.
+    vein predeclare_mono_fields(id: stone) -> void {
+        forge fi = 0;
+        forge fieldc = node_extra_len(id);
+        while (fi < fieldc) {
+            forge fdecl = node_extra_at(id, fi);
+            forge fdt = node_child(fdecl, 0);
+            if (fdt >= 0) { register_field(node_val_of(id), node_val_of(fdecl), type_node_name(fdt)); }
+            fi++;
+        }
     }
 
     vein field_type(owner: obsidian, name: obsidian) -> obsidian {
@@ -375,7 +483,127 @@ namespace typeck {
         if (ofs_str_eq(type_str, "u64")) { return true; }
         if (ofs_str_eq(type_str, "i8")) { return true; }
         if (ofs_str_eq(type_str, "i32")) { return true; }
+        if (is_habit(type_str)) { return true; }
         return false;
+    }
+
+    vein is_habit(name: obsidian) -> bool {
+        return list_has(_habit_names, name);
+    }
+
+    vein habit_is_implemented(hab: obsidian, typ: obsidian) -> bool {
+        forge i = 0;
+        while (i < ofs_array_len(_hab_impl_h)) {
+            if (ofs_str_eq(ofs_array_get(_hab_impl_h, i), hab) && ofs_str_eq(ofs_array_get(_hab_impl_t, i), typ)) {
+                return true;
+            }
+            i++;
+        }
+        return false;
+    }
+
+    vein register_habit_impl_pair(hab: obsidian, typ: obsidian) -> void {
+        if (!habit_is_implemented(hab, typ)) {
+            ofs_array_push(_hab_impl_h, hab);
+            ofs_array_push(_hab_impl_t, typ);
+        }
+    }
+
+    vein param_types_non_self(fn_id: stone) -> obsidian {
+        forge pblk = node_child(fn_id, 0);
+        if (pblk < 0) { return ""; }
+        forge res = "";
+        forge cnt = node_extra_len(pblk);
+        forge k = 0;
+        forge i = 1; // pula parametro 0 (self)
+        while (i < cnt) {
+            forge pid = node_extra_at(pblk, i);
+            forge pt = "unknown";
+            if (node_child(pid, 0) >= 0) { pt = type_node_name(node_child(pid, 0)); }
+            if (k > 0) { res = res + ","; }
+            res = res + pt;
+            k++;
+            i++;
+        }
+        return res;
+    }
+
+    vein declare_habit(id: stone) -> void {
+        forge hname = node_val_of(id);
+        if (is_habit(hname)) { return; }
+        ofs_array_push(_habit_names, hname);
+        forge cnt = node_extra_len(id);
+        forge i = 0;
+        while (i < cnt) {
+            forge mid = node_extra_at(id, i);
+            forge mname = node_val_of(mid);
+            forge ret_t = "void";
+            if (node_child(mid, 1) >= 0) { ret_t = type_node_name(node_child(mid, 1)); }
+            ofs_array_push(_hab_m_owner, hname);
+            ofs_array_push(_hab_m_name, mname);
+            ofs_array_push(_hab_m_params, param_types_non_self(mid));
+            ofs_array_push(_hab_m_ret, ret_t);
+            ofs_array_push(_hab_m_slot, i);
+            i++;
+        }
+    }
+
+    vein find_habit_method(hab: obsidian, meth: obsidian) -> stone {
+        forge i = 0;
+        while (i < ofs_array_len(_hab_m_owner)) {
+            if (ofs_str_eq(ofs_array_get(_hab_m_owner, i), hab) && ofs_str_eq(ofs_array_get(_hab_m_name, i), meth)) {
+                return i;
+            }
+            i++;
+        }
+        return -1;
+    }
+
+    vein check_habit_impl(imp_id: stone) -> void {
+        forge c1 = node_child(imp_id, 1);
+        if (c1 < 0) { return; }
+        forge imp_n: Node = node_get(imp_id);
+        forge hab = node_val_of(c1);
+        forge typ = imp_n.val;
+        if (!is_habit(hab)) {
+            _semantic_errors++;
+            diag_at("ERRO DE HABIT", imp_n.line, imp_n.col, LEVEL_FAULT, "habit '" + hab + "' nao foi declarado", "", "", false);
+            return;
+        }
+        register_habit_impl_pair(hab, typ);
+        forge mc = node_extra_len(imp_id);
+        forge mi = 0;
+        while (mi < ofs_array_len(_hab_m_owner)) {
+            if (ofs_str_eq(ofs_array_get(_hab_m_owner, mi), hab)) {
+                forge mname: obsidian = ofs_array_get(_hab_m_name, mi);
+                forge exp_params: obsidian = ofs_array_get(_hab_m_params, mi);
+                forge exp_ret: obsidian = ofs_array_get(_hab_m_ret, mi);
+                forge expected_fn = typ + "__" + mname;
+                forge found = -1;
+                forge k = 0;
+                while (k < mc) {
+                    forge cand = node_extra_at(imp_id, k);
+                    if (ofs_str_eq(node_val_of(cand), expected_fn)) { found = cand; break; }
+                    k++;
+                }
+                if (found < 0) {
+                    _semantic_errors++;
+                    diag_at("ERRO DE HABIT", imp_n.line, imp_n.col, LEVEL_FAULT, "'impl " + hab + " for " + typ + "' nao implementa o metodo '" + mname + "'", "", "", false);
+                } else {
+                    forge got_ret = "void";
+                    if (node_child(found, 1) >= 0) { got_ret = type_node_name(node_child(found, 1)); }
+                    forge got_params = param_types_non_self(found);
+                    forge pblk = node_child(found, 0);
+                    forge has_self = pblk >= 0 && node_extra_len(pblk) >= 1;
+                    if (!has_self || !ofs_str_eq(got_params, exp_params) || !ofs_str_eq(got_ret, exp_ret)) {
+                        forge fn_n: Node = node_get(found);
+                        _semantic_errors++;
+                        diag_at("ERRO DE HABIT", fn_n.line, fn_n.col, LEVEL_FAULT, "assinatura de '" + mname + "' em 'impl " + hab + " for " + typ + "' difere do habit '" + hab + "' (esperado (" + exp_params + ")->" + exp_ret + ", obtido (" + got_params + ")->" + got_ret + ")", "", "", false);
+                    }
+                }
+            }
+            mi++;
+        }
     }
 
     vein is_int_type(t: obsidian) -> bool {
@@ -402,6 +630,71 @@ namespace typeck {
             i++;
         }
         return has_lower;
+    }
+
+    // A8 w2a: aviso (nao erro) de `match` sobre strata que nao cobre todas as
+    // variantes e nao tem `_`. Os NK_CASE trazem "V:Nome" (sem guard), "G:Nome"
+    // (com guard), "D" (padrao) ou "X".
+    vein check_match_coverage(id: stone) -> void {
+        forge mn: Node = node_get(id);
+        if (mn.c0 < 0 || node_extra_len(mn.c0) == 0) { return; }
+        forge scrut_decl = node_extra_at(mn.c0, 0);
+        if (node_kind_of(scrut_decl) != NK_VAR_DECL || node_child(scrut_decl, 1) < 0) { return; }
+        forge st = node_type_of(node_child(scrut_decl, 1));
+        if (!list_has(_strata_types, st)) { return; }
+        forge ci = 0;
+        while (ci < node_extra_len(id)) {
+            if (ofs_str_eq(node_val_of(node_extra_at(id, ci)), "D")) { return; }
+            ci++;
+        }
+        forge vi = 0;
+        while (vi < ofs_array_len(_vi_names)) {
+            if (ofs_str_eq(ofs_array_get(_vi_strata, vi), st)) {
+                forge vn = ofs_array_get(_vi_names, vi);
+                forge covered = false;
+                ci = 0;
+                while (ci < node_extra_len(id)) {
+                    if (ofs_str_eq(node_val_of(node_extra_at(id, ci)), "V:" + vn)) { covered = true; }
+                    ci++;
+                }
+                if (!covered) {
+                    // stderr (como AVISO DE FALHA): o stdout e o do programa
+                    diag_at("AVISO DE MATCH", mn.line, mn.col, LEVEL_WARN, "match sobre '" + st + "' nao cobre a variante '" + vn + "'",
+                        "  (use um braco para ela, ou `_` para o resto)", "", true);
+                }
+            }
+            vi++;
+        }
+    }
+
+    // tipo de `x?` para a strata `st`: o payload comum das variantes de sucesso
+    // (sem `Crack`/`Barren`); sem payload nas de sucesso, a propria strata
+    vein strata_success_type(id: stone, st: obsidian) -> obsidian {
+        forge any_pl = false;
+        forge any_nopl = false;
+        forge pt = "";
+        forge i = 0;
+        while (i < ofs_array_len(_vi_names)) {
+            forge vn = ofs_array_get(_vi_names, i);
+            if (ofs_str_eq(ofs_array_get(_vi_strata, i), st) && !ofs_str_eq(vn, "Crack") && !ofs_str_eq(vn, "Barren")) {
+                forge vp = ofs_array_get(_vi_ptype, i);
+                if (ofs_str_eq(vp, "")) { any_nopl = true; }
+                else {
+                    if (any_pl && !ofs_str_eq(pt, vp)) {
+                        type_error(node_get(id), "'?' sobre '" + st + "': variantes de sucesso com payloads diferentes (" + pt + " e " + vp + ")",
+                            "use match para tratar cada variante");
+                    }
+                    any_pl = true;
+                    pt = vp;
+                }
+            }
+            i++;
+        }
+        if (any_pl && any_nopl) {
+            type_error(node_get(id), "'?' sobre '" + st + "': variantes de sucesso com e sem payload", "use match para tratar cada variante");
+        }
+        if (any_pl) { return pt; }
+        return st;
     }
 
     // ── Tipos e conversoes implicitas (F3) ────────────────────────────
@@ -443,6 +736,7 @@ namespace typeck {
         if (tl > 7 && ofs_str_eq(ofs_str_substr(t, 0, 6), "Array<")) { return TY_ARR; }
         if (list_has(_strata_types, t)) { return TY_VAR; }
         if (list_has(_mono_types, t)) { return TY_OBJ; }
+        if (is_habit(t)) { return TY_HABIT; }
         return TY_UNK;
     }
 
@@ -476,8 +770,35 @@ namespace typeck {
 
     vein type_error(n: Node, msg: obsidian, hint: obsidian) -> void {
         _semantic_errors++;
-        echo("[ERRO DE TIPO " + ast_src_loc(n.line, n.col) + "]: " + msg);
-        if (!ofs_str_eq(hint, "")) { echo("  dica: " + hint); }
+        diag_at("ERRO DE TIPO", n.line, n.col, LEVEL_FAULT, msg, "", hint, false);
+    }
+
+    // Campo que o monolith nao declara: `[ERRO DE TIPO arquivo:linha:col]` com
+    // o nome do monolith e os campos que ele tem (pt/es/en, como os demais erros).
+    vein field_missing_error(n: Node, owner: obsidian, name: obsidian) -> void {
+        forge names = "";
+        forge k = 0;
+        forge kn = ofs_array_len(_field_owners);
+        while (k < kn) {
+            if (ofs_str_eq(ofs_array_get(_field_owners, k), owner)) {
+                if (ofs_str_len(names) > 0) { names = names + ", "; }
+                names = names + ofs_array_get(_field_names, k);
+            }
+            k++;
+        }
+        if (locale_is_pt()) {
+            forge hp = "campos de '" + owner + "': " + names;
+            if (ofs_str_len(names) == 0) { hp = "'" + owner + "' nao declara nenhum campo"; }
+            type_error(n, "monolith '" + owner + "' nao tem o campo '" + name + "'", hp);
+        } else if (locale_is_es()) {
+            forge he = "campos de '" + owner + "': " + names;
+            if (ofs_str_len(names) == 0) { he = "'" + owner + "' no declara ningun campo"; }
+            type_error(n, "el monolith '" + owner + "' no tiene el campo '" + name + "'", he);
+        } else {
+            forge hn = "fields of '" + owner + "': " + names;
+            if (ofs_str_len(names) == 0) { hn = "'" + owner + "' declares no fields"; }
+            type_error(n, "monolith '" + owner + "' has no field '" + name + "'", hn);
+        }
     }
 
     // tipos dos parametros de uma vein/extern, separados por ','
@@ -510,7 +831,7 @@ namespace typeck {
                 any = true;
                 if (!default_is_literal(d)) {
                     _semantic_errors++;
-                    echo("[ERRO SEMANTICO " + ofs_stone_to_obsidian(pn.line) + ":" + ofs_stone_to_obsidian(pn.col) + "]: o valor padrao do parametro '" + pn.val + "' precisa ser um literal (numero, texto, bool ou null)");
+                    diag_emit("ERRO SEMANTICO", ofs_stone_to_obsidian(pn.line) + ":" + ofs_stone_to_obsidian(pn.col), ast_src_file(pn.line), ast_src_line(pn.line), pn.col, LEVEL_FAULT, "o valor padrao do parametro '" + pn.val + "' precisa ser um literal (numero, texto, bool ou null)", "", "", false);
                 } else {
                     forge pt = "unknown";
                     if (node_child(pid, 0) >= 0) { pt = type_node_name(node_child(pid, 0)); }
@@ -519,7 +840,7 @@ namespace typeck {
                 }
             } else if (any) {
                 _semantic_errors++;
-                echo("[ERRO SEMANTICO " + ofs_stone_to_obsidian(pn.line) + ":" + ofs_stone_to_obsidian(pn.col) + "]: o parametro '" + pn.val + "' vem depois de um parametro com valor padrao e tambem precisa de um");
+                diag_emit("ERRO SEMANTICO", ofs_stone_to_obsidian(pn.line) + ":" + ofs_stone_to_obsidian(pn.col), ast_src_file(pn.line), ast_src_line(pn.line), pn.col, LEVEL_FAULT, "o parametro '" + pn.val + "' vem depois de um parametro com valor padrao e tambem precisa de um", "", "", false);
             }
             i++;
         }
@@ -662,6 +983,7 @@ namespace typeck {
         if (cls == TY_FN) { fname = "__ofs_vein_name"; }
         if (ofs_str_eq(fname, "")) { return child_id; }
         forge cn: Node = node_get(child_id);
+        if (cls == TY_VAR && list_has(_strata_types, cn.type_str)) { fname = "__ofs_text_" + cn.type_str; }
         // u64: texto sem sinal (18446744073709551615, nao -1), nos dois modos
         if (cls == TY_INT && ofs_str_eq(cn.type_str, "u64")) {
             forge uid = node_new(NK_CALL, "__ofs_u64_text", cn.line, cn.col);
@@ -711,6 +1033,24 @@ namespace typeck {
     // estende no store, igual nos dois modos).
     vein coerce_value(child_id: stone, to_t: obsidian) -> stone {
         if (child_id < 0) { return child_id; }
+        if (is_habit(to_t)) {
+            forge ft_h = node_type_of(child_id);
+            if (ofs_str_eq(ft_h, to_t) || ofs_str_eq(ft_h, "null") || ofs_str_eq(ft_h, "unknown") || ofs_str_eq(ft_h, "")) {
+                return child_id;
+            }
+            if (habit_is_implemented(to_t, ft_h)) {
+                forge hn: Node = node_get(child_id);
+                forge box = node_new(NK_CALL, "__habit_box", hn.line, hn.col);
+                node_set_child(box, 2, node_new(NK_IDENT, to_t + ":" + ft_h, hn.line, hn.col));
+                node_add_extra(box, child_id);
+                node_set_type(box, to_t);
+                return box;
+            }
+            forge wn_h: Node = node_get(child_id);
+            _semantic_errors++;
+            diag_at("ERRO DE HABIT", wn_h.line, wn_h.col, LEVEL_FAULT, "tipo '" + ft_h + "' nao implementa o habit '" + to_t + "'", "", "", false);
+            return child_id;
+        }
         forge tc = ty_class(to_t);
         if (tc == TY_UNK) { return child_id; }
         if (tc == TY_FN && is_magma_vent(child_id)) { return magma_vent_seat(child_id, to_t); }
@@ -721,18 +1061,100 @@ namespace typeck {
             fn_store_check(child_id, ft, to_t);
             return child_id;
         }
+        if (tc == TY_PTR && fc == TY_PTR && ptr_mismatch(ft, to_t)) {
+            ptr_store_check(child_id, ft, to_t);
+            return child_id;
+        }
+        // F3 (a): inteiro guardado em `*T` sem `as` (o nativo grava o numero como
+        // endereco; o ofs run o trata como inteiro). Mesma migracao da F3: aviso
+        // ate 2027-03-16, erro com OFS_STRICT_FAULT=1. `null` e TY_NULL, livre.
+        if (tc == TY_PTR && fc == TY_INT) {
+            int_ptr_store_check(child_id, ft, to_t);
+            return child_id;
+        }
+        // X2 (Revisao do X1): `*T` guardado como `obsidian` (texto) sem `as`.
+        // No nativo o endereco vira o texto; no `ofs run` o interpretador
+        // trataria o valor como inteiro e o converteria em digitos. Mesmo
+        // esquema da F3: aviso, e erro em OFS_STRICT_FAULT=1.
+        if (tc == TY_STR && fc == TY_PTR && ptr_text_mismatch(ft)) {
+            ptr_text_check(child_id, ft);
+            return child_id;
+        }
         if (tc == TY_FLT && fc == TY_INT) { return wrap_cast(child_id, to_t); }
         if (tc == TY_INT && (fc == TY_FLT || fc == TY_BOOL)) { return wrap_cast(child_id, to_t); }
-        if (tc == TY_STR && (fc == TY_FLT || fc == TY_BOOL || fc == TY_VAR)) { return wrap_text(child_id, fc); }
+        if (tc == TY_STR && (fc == TY_INT || fc == TY_FLT || fc == TY_BOOL || fc == TY_VAR)) { return wrap_text(child_id, fc); }
         if (store_suspicious(fc, tc)) {
             // So aviso: os dois modos ja divergem aqui (o nativo reinterpreta
             // os bits/o endereco, o interpretador guarda o valor como esta),
             // mas codigo de baixo nivel pode querer exatamente isso.
             forge wn: Node = node_get(child_id);
-            echo("[AVISO DE TIPO " + ast_src_loc(wn.line, wn.col) + "]: valor " + ft + " guardado como " + to_t +
-                " (converta com 'as " + to_t + "' se for intencional)");
+            diag_at("AVISO DE TIPO", wn.line, wn.col, LEVEL_WARN, "valor " + ft + " guardado como " + to_t +
+                " (converta com 'as " + to_t + "' se for intencional)", "", "", false);
         }
         return child_id;
+    }
+
+    // F3 (onda 6): ponteiro tipado guardado em outro tipo de ponteiro
+    // (`*u8` em `*stone`, `*Monolith` em `*u8`). Nao e conversao: a troca
+    // exige `as` explicito (que segue permitido). Tipo que o typeck nao
+    // sabe (`*unknown`) nao acusa. `null` ja e TY_NULL e fica livre.
+    vein ptr_mismatch(ft: obsidian, to_t: obsidian) -> bool {
+        if (ofs_str_eq(ft, to_t)) { return false; }
+        if (ofs_str_contains(ft, "unknown") || ofs_str_contains(to_t, "unknown")) { return false; }
+        return true;
+    }
+
+    // Migracao igual a da F4 (`require_fault`): ate 2027-03-16 e so aviso
+    // no stderr e o programa compila; OFS_STRICT_FAULT=1 ja trata como erro.
+    // Vale dentro e fora de fracture/bedrock/abyss: o bloco libera o `as`,
+    // nao a mistura implicita de tipos.
+    vein ptr_store_check(child_id: stone, ft: obsidian, to_t: obsidian) -> void {
+        forge wn: Node = node_get(child_id);
+        forge loc = ast_src_loc(wn.line, wn.col);
+        forge msg = "ponteiro " + ft + " guardado como " + to_t + " (sem conversao)";
+        forge hint = "converta com '(p as " + to_t + ")' dentro de fracture { } se a troca for intencional";
+        if (fault_strict()) {
+            _semantic_errors++;
+            diag_emit("ERRO DE PONTEIRO", loc, ast_src_file(wn.line), ast_src_line(wn.line), wn.col, LEVEL_FAULT, msg, "", hint, false);
+        } else {
+            _ptr_warnings++;
+            diag_emit("AVISO DE PONTEIRO", loc, ast_src_file(wn.line), ast_src_line(wn.line), wn.col, LEVEL_WARN, msg, "", hint, true);
+        }
+    }
+
+    vein int_ptr_store_check(child_id: stone, ft: obsidian, to_t: obsidian) -> void {
+        forge wn: Node = node_get(child_id);
+        forge loc = ast_src_loc(wn.line, wn.col);
+        forge msg = "inteiro " + ft + " guardado como " + to_t + " (sem conversao)";
+        forge hint = "converta com '(n as " + to_t + ")' dentro de fracture { } se o endereco for intencional";
+        if (fault_strict()) {
+            _semantic_errors++;
+            diag_emit("ERRO DE PONTEIRO", loc, ast_src_file(wn.line), ast_src_line(wn.line), wn.col, LEVEL_FAULT, msg, "", hint, false);
+        } else {
+            _ptr_warnings++;
+            diag_emit("AVISO DE PONTEIRO", loc, ast_src_file(wn.line), ast_src_line(wn.line), wn.col, LEVEL_WARN, msg, "", hint, true);
+        }
+    }
+
+    // X2: ponteiro tipado usado como texto (`obsidian`). Tipo que o typeck
+    // nao sabe (`*unknown`) nao acusa.
+    vein ptr_text_mismatch(ft: obsidian) -> bool {
+        if (ofs_str_contains(ft, "unknown")) { return false; }
+        return true;
+    }
+
+    vein ptr_text_check(child_id: stone, ft: obsidian) -> void {
+        forge wn: Node = node_get(child_id);
+        forge loc = ast_src_loc(wn.line, wn.col);
+        forge msg = "ponteiro " + ft + " usado como obsidian (texto) sem conversao";
+        forge hint = "converta com '(p as obsidian)' dentro de fracture { } se o endereco for texto de verdade";
+        if (fault_strict()) {
+            _semantic_errors++;
+            diag_emit("ERRO DE PONTEIRO", loc, ast_src_file(wn.line), ast_src_line(wn.line), wn.col, LEVEL_FAULT, msg, "", hint, false);
+        } else {
+            _ptr_warnings++;
+            diag_emit("AVISO DE PONTEIRO", loc, ast_src_file(wn.line), ast_src_line(wn.line), wn.col, LEVEL_WARN, msg, "", hint, true);
+        }
     }
 
     // guardar um valor da classe `fc` num lugar da classe `tc` sem conversao
@@ -1133,8 +1555,7 @@ namespace typeck {
     // OFS_STRICT_FAULT=1 ja e [ERRO DE PERMISSAO] (mesma chave da F4).
     vein stratum_error(n: Node, op: obsidian) -> void {
         _semantic_errors++;
-        echo("[ERRO DE ESTRATO " + ast_src_loc(n.line, n.col) + "]: " + op + " num arquivo 'stratum crust' (sem baixo nivel)");
-        echo("  dica: leve o codigo para um modulo 'stratum fault' (com o claim que ele pede) e anexe-o, ou mude o estrato deste arquivo");
+        diag_at("ERRO DE ESTRATO", n.line, n.col, LEVEL_FAULT, op + " num arquivo 'stratum crust' (sem baixo nivel)", "", "leve o codigo para um modulo 'stratum fault' (com o claim que ele pede) e anexe-o, ou mude o estrato deste arquivo", false);
     }
 
     vein claim_name(bit: stone) -> obsidian {
@@ -1167,15 +1588,13 @@ namespace typeck {
         forge loc = ast_src_loc(n.line, n.col);
         forge cn = claim_name(bit);
         forge msg = what + " sem 'claim " + cn + "' no topo do arquivo";
-        forge hint = "  dica: acrescente a linha 'claim " + cn + "' no topo de " + ast_mod_path(m) + " (quem anexa o modulo ve o que ele pede no ofs check)";
+        forge hint = "acrescente a linha 'claim " + cn + "' no topo de " + ast_mod_path(m) + " (quem anexa o modulo ve o que ele pede no ofs check)";
         // magma (Ideia 5) nasceu com a onda 5: sem migracao, sempre erro
         if (fault_strict() || bit == CLAIM_MAGMA) {
             _semantic_errors++;
-            echo("[ERRO DE PERMISSAO " + loc + "]: " + msg);
-            echo(hint);
+            diag_emit("ERRO DE PERMISSAO", loc, ast_src_file(n.line), ast_src_line(n.line), n.col, LEVEL_FAULT, msg, "", hint, false);
         } else {
-            fault_note("[AVISO DE PERMISSAO " + loc + "]: " + msg);
-            fault_note(hint);
+            diag_emit("AVISO DE PERMISSAO", loc, ast_src_file(n.line), ast_src_line(n.line), n.col, LEVEL_WARN, msg, "", hint, true);
         }
     }
 
@@ -1225,8 +1644,7 @@ namespace typeck {
         while (m < nm) {
             if (ast_mod_stratum(m) == STRATUM_CRUST && ast_mod_claims(m) != 0) {
                 _semantic_errors++;
-                echo("[ERRO DE ESTRATO " + ast_mod_path(m) + "]: 'claim " + ast_claims_text(ast_mod_claims(m)) + "' num arquivo 'stratum crust' (sem baixo nivel)");
-                echo("  dica: tire o claim ou use 'stratum fault'");
+                diag_emit("ERRO DE ESTRATO", ast_mod_path(m), ast_mod_path(m), 0, 0, LEVEL_FAULT, "'claim " + ast_claims_text(ast_mod_claims(m)) + "' num arquivo 'stratum crust' (sem baixo nivel)", "", "tire o claim ou use 'stratum fault'", false);
             }
             m++;
         }
@@ -1247,13 +1665,11 @@ namespace typeck {
                         forge how = "pede";
                         if (ast_mod_stratum(m) == STRATUM_ABYSS) { how = "e 'stratum abyss' (pede tudo):"; }
                         if (ast_mod_cast_ceiling()) {
-                            echo("[ERRO DE PERMISSAO " + ast_mod_path(m) + "]: o mod " + how + " '" + ast_claims_text(extra) +
-                                "', mas o magma.caprock do programa que o carrega libera so: " + lib);
-                            echo("  dica: tire o baixo nivel do mod, ou o programa que carrega libera mais com magma.caprock(\"...\")");
+                            diag_emit("ERRO DE PERMISSAO", ast_mod_path(m), ast_mod_path(m), 0, 0, LEVEL_FAULT, "o mod " + how + " '" + ast_claims_text(extra) +
+                                "', mas o magma.caprock do programa que o carrega libera so: " + lib, "", "tire o baixo nivel do mod, ou o programa que carrega libera mais com magma.caprock(\"...\")", false);
                         } else {
-                        echo("[ERRO DE PERMISSAO " + ast_mod_path(0) + ":" + ofs_stone_to_obsidian(ast_mod_caprock_line()) + "]: o modulo " +
-                            ast_mod_path(m) + " " + how + " '" + ast_claims_text(extra) + "', mas o caprock do programa principal libera so: " + lib);
-                        echo("  dica: acrescente a permissao ao 'caprock' do principal, ou troque o modulo por um que nao a peca");
+                        diag_emit("ERRO DE PERMISSAO", ast_mod_path(0) + ":" + ofs_stone_to_obsidian(ast_mod_caprock_line()), ast_mod_path(0), ast_mod_caprock_line(), 0, LEVEL_FAULT, "o modulo " +
+                            ast_mod_path(m) + " " + how + " '" + ast_claims_text(extra) + "', mas o caprock do programa principal libera so: " + lib, "", "acrescente a permissao ao 'caprock' do principal, ou troque o modulo por um que nao a peca", false);
                         }
                     }
                 }
@@ -1261,8 +1677,10 @@ namespace typeck {
             }
         }
         if (_perm_uses > 0 && !fault_strict()) {
-            fault_note("[AVISO DE PERMISSAO] " + ofs_stone_to_obsidian(_perm_uses) +
-                " uso(s) de baixo nivel sem 'claim' no topo do modulo: viram erro em 2027-03-16; OFS_STRICT_FAULT=1 ja trata como erro");
+            diag_plain("[AVISO DE PERMISSAO] " + ofs_stone_to_obsidian(_perm_uses) +
+                " uso(s) de baixo nivel sem 'claim' no topo do modulo: viram erro em 2027-03-16; OFS_STRICT_FAULT=1 ja trata como erro",
+                "AVISO DE PERMISSAO", "", 0, 0, LEVEL_WARN, ofs_stone_to_obsidian(_perm_uses) +
+                " uso(s) de baixo nivel sem 'claim' no topo do modulo: viram erro em 2027-03-16; OFS_STRICT_FAULT=1 ja trata como erro", true);
         }
     }
 
@@ -1292,24 +1710,21 @@ namespace typeck {
             vein_mark = "abyss vein";
         }
         forge loc = ast_src_loc(n.line, n.col);
-        forge hint = "  dica: " + example + "  ou marque a vein: '" + vein_mark + " f(...)'";
+        forge hint = example + "  ou marque a vein: '" + vein_mark + " f(...)'";
         if (fault_strict()) {
             _semantic_errors++;
-            echo("[ERRO DE FALHA " + loc + "]: " + op + " fora de bloco de baixo nivel (libera: " + blocks + ")");
-            echo(hint);
+            diag_emit("ERRO DE FALHA", loc, ast_src_file(n.line), ast_src_line(n.line), n.col, LEVEL_FAULT, op + " fora de bloco de baixo nivel (libera: " + blocks + ")", "", hint, false);
         } else {
             // aviso no stderr: no `ofs run` o stdout e do programa
             _fault_warnings++;
-            fault_note("[AVISO DE FALHA " + loc + "]: " + op + " fora de bloco de baixo nivel (libera: " + blocks + ")");
-            fault_note(hint);
+            diag_emit("AVISO DE FALHA", loc, ast_src_file(n.line), ast_src_line(n.line), n.col, LEVEL_WARN, op + " fora de bloco de baixo nivel (libera: " + blocks + ")", "", hint, true);
         }
     }
 
     // ── quartz (F5): assembly inline ─────────────────────────────────
     vein quartz_error(n: Node, msg: obsidian, hint: obsidian) -> void {
         _semantic_errors++;
-        echo("[ERRO DE QUARTZO " + ast_src_loc(n.line, n.col) + "]: " + msg);
-        if (!ofs_str_eq(hint, "")) { echo("  dica: " + hint); }
+        diag_at("ERRO DE QUARTZO", n.line, n.col, LEVEL_FAULT, msg, "", hint, false);
     }
 
     // tipos que cabem num registrador e podem ser destino de quartz
@@ -1438,8 +1853,9 @@ namespace typeck {
 
     vein report_anchor_control(n: Node, control: obsidian) -> void {
         _semantic_errors++;
-        echo("[fault E0042] " + ofs_stone_to_obsidian(n.line) + ":" + ofs_stone_to_obsidian(n.col) +
-            ": '" + control + "' is not allowed inside anchor/seal");
+        diag_plain("[fault E0042] " + ofs_stone_to_obsidian(n.line) + ":" + ofs_stone_to_obsidian(n.col) +
+            ": '" + control + "' is not allowed inside anchor/seal", "ERRO E0042", ast_src_file(n.line), ast_src_line(n.line), n.col, LEVEL_FAULT,
+            "'" + control + "' is not allowed inside anchor/seal", false);
     }
     
     // Distancia de edicao (Levenshtein) com teto: devolve `cap + 1` assim
@@ -1518,13 +1934,11 @@ namespace typeck {
     // (antes era aviso e o nome chegava ao `llc` como `%nome`).
     vein report_undefined(n: Node) -> void {
         _semantic_errors++;
-        echo("[ERRO SEMANTICO " + ast_src_loc(n.line, n.col) + "]: identificador indefinido '" + n.val + "'");
         forge sug = suggest_name(n.val);
-        if (!ofs_str_eq(sug, "")) {
-            echo("  voce quis dizer '" + sug + "'?");
-        }
-        echo("  dica: declare com 'forge' antes de usar, ou anexe o modulo que o define com 'attach'");
-        echo("        (um modulo verificado sozinho nao enxerga os nomes de quem o anexa).");
+        forge sug_ctx = "";
+        if (!ofs_str_eq(sug, "")) { sug_ctx = "  voce quis dizer '" + sug + "'?"; }
+        diag_at("ERRO SEMANTICO", n.line, n.col, LEVEL_FAULT, "identificador indefinido '" + n.val + "'", sug_ctx,
+            "declare com 'forge' antes de usar, ou anexe o modulo que o define com 'attach'\n        (um modulo verificado sozinho nao enxerga os nomes de quem o anexa).", false);
     }
 
     // Chamada sem declaracao que o llvmgen/interpretador ainda resolvem:
@@ -1559,7 +1973,6 @@ namespace typeck {
     vein report_undefined_call(n: Node) -> void {
         _semantic_errors++;
         forge shown = shown_call_name(n.val);
-        echo("[ERRO SEMANTICO " + ast_src_loc(n.line, n.col) + "]: funcao '" + shown + "' nao existe");
         // `ns.f` com `f` declarada no nivel do arquivo (ex.: `rift vein`,
         // que nao pode ficar dentro de namespace): o nome certo e `f`
         forge nl = ofs_str_len(n.val);
@@ -1573,16 +1986,15 @@ namespace typeck {
         }
         forge top: Symbol = resolve(base);
         if (!ofs_str_eq(base, "") && !ofs_str_eq(top.name, "")) {
-            echo("  '" + base + "' esta declarada fora do namespace: chame '" + base + "(...)' sem o prefixo,");
-            echo("  ou crie um wrapper publico dentro do namespace.");
+            diag_at("ERRO SEMANTICO", n.line, n.col, LEVEL_FAULT, "funcao '" + shown + "' nao existe",
+                "  '" + base + "' esta declarada fora do namespace: chame '" + base + "(...)' sem o prefixo,\n  ou crie um wrapper publico dentro do namespace.", "", false);
             return;
         }
         forge sug = suggest_name(n.val);
-        if (!ofs_str_eq(sug, "")) {
-            echo("  voce quis dizer '" + sug + "'?");
-        }
-        echo("  dica: declare a vein, ou anexe o modulo que a define com 'attach'");
-        echo("        (um modulo verificado sozinho nao enxerga os nomes de quem o anexa).");
+        forge sug_ctx = "";
+        if (!ofs_str_eq(sug, "")) { sug_ctx = "  voce quis dizer '" + sug + "'?"; }
+        diag_at("ERRO SEMANTICO", n.line, n.col, LEVEL_FAULT, "funcao '" + shown + "' nao existe", sug_ctx,
+            "declare a vein, ou anexe o modulo que a define com 'attach'\n        (um modulo verificado sozinho nao enxerga os nomes de quem o anexa).", false);
     }
 
     // Reescreve `recv__metodo(args)` (chamada `recv.metodo(args)`) para
@@ -1591,10 +2003,16 @@ namespace typeck {
     vein check_method_call(id: stone, name: obsidian, argc: stone) -> obsidian {
         forge nlen = ofs_str_len(name);
         forge sep = -1;
-        forge k = nlen - 2;
-        while (k > 0 && sep < 0) {
-            if (ofs_str_char_at(name, k) == 95 && ofs_str_char_at(name, k + 1) == 95) { sep = k; }
-            k--;
+        forge k = 1;
+        while (k + 2 < nlen && sep < 0) {
+            if (ofs_str_char_at(name, k) == 95 && ofs_str_char_at(name, k + 1) == 95) {
+                forge cand = ofs_str_substr(name, 0, k);
+                forge csym: Symbol = resolve(cand);
+                if (!ofs_str_eq(csym.name, "") && csym.kind != SYM_FN && csym.kind != SYM_MONOLITH) {
+                    sep = k;
+                }
+            }
+            k++;
         }
         if (sep <= 0 || sep + 2 >= nlen) { return ""; }
         forge recv_name = ofs_str_substr(name, 0, sep);
@@ -1605,6 +2023,45 @@ namespace typeck {
         forge rt = recv_sym.type_str;
         if (ofs_str_char_at(rt, 0) == 42) { rt = ofs_str_substr(rt, 1, ofs_str_len(rt) - 1); }
         if (ofs_str_eq(rt, "") || ofs_str_eq(rt, "unknown")) { return ""; }
+        // Onda 4: `t.join()` de uma plume vira o builtin fault_plume_join(t)
+        if (ofs_str_eq(rt, "plume") && ofs_str_eq(meth, "join")) {
+            forge pj_n: Node = node_get(id);
+            if (argc != 0) {
+                type_error(pj_n, "join() de plume nao recebe argumentos", "use t.join()");
+            }
+            forge pj_x: Array<stone> = [];
+            ofs_array_push(pj_x, node_new(NK_IDENT, recv_name, pj_n.line, pj_n.col));
+            pj_n.val = "fault_plume_join";
+            pj_n.extra = pj_x;
+            node_set(id, pj_n);
+            return check_node(id);
+        }
+        if (is_habit(rt)) {
+            forge hmi = find_habit_method(rt, meth);
+            if (hmi < 0) {
+                forge hcn: Node = node_get(id);
+                _semantic_errors++;
+                diag_at("ERRO DE HABIT", hcn.line, hcn.col, LEVEL_FAULT, "habit '" + rt + "' nao tem metodo '" + meth + "'", "", "", false);
+                return "";
+            }
+            forge h_params: obsidian = ofs_array_get(_hab_m_params, hmi);
+            forge h_ret: obsidian = ofs_array_get(_hab_m_ret, hmi);
+            forge h_slot: stone = ofs_array_get(_hab_m_slot, hmi);
+            forge h_exp_argc = type_list_len(h_params);
+            forge hcn2: Node = node_get(id);
+            if (argc != h_exp_argc) {
+                _semantic_errors++;
+                diag_at("ERRO DE HABIT", hcn2.line, hcn2.col, LEVEL_FAULT, "'" + rt + "." + meth + "' espera " + ofs_stone_to_obsidian(h_exp_argc) + " argumento(s), recebeu " + ofs_stone_to_obsidian(argc), "", "", false);
+            }
+            forge hrecv = node_new(NK_IDENT, recv_name, hcn2.line, hcn2.col);
+            check_node(hrecv);
+            hcn2.val = "__habit_call";
+            hcn2.c0 = hrecv;
+            hcn2.c2 = node_new(NK_IDENT, rt + ":" + meth + ":" + ofs_stone_to_obsidian(h_slot), hcn2.line, hcn2.col);
+            node_set(id, hcn2);
+            coerce_args(id, h_params);
+            return h_ret;
+        }
         forge mname = rt + "__" + meth;
         forge m_sym: Symbol = resolve(mname);
         if (ofs_str_eq(m_sym.name, "") || m_sym.kind != SYM_FN) { return ""; }
@@ -1647,24 +2104,76 @@ namespace typeck {
     // globais `stone` no llvmgen; nomes PascalCase ja passam por
     // is_variant_name, os outros, ex. `RED`, precisam estar declarados)
     vein declare_strata(id: stone) -> void {
-        if (!list_has(_strata_types, node_val_of(id))) { ofs_array_push(_strata_types, node_val_of(id)); }
+        forge sname = node_val_of(id);
+        forge first_time = !list_has(_strata_types, sname);
+        if (first_time) { ofs_array_push(_strata_types, sname); }
         forge type_sym: Symbol;
-        type_sym.name = node_val_of(id);
-        type_sym.type_str = node_val_of(id);
+        type_sym.name = sname;
+        type_sym.type_str = sname;
         type_sym.kind = SYM_MONOLITH;
         declare(type_sym);
         forge vi = 0;
+        forge tag = 0;
         while (vi < node_extra_len(id)) {
             forge var_id = node_extra_at(id, vi);
             if (node_kind_of(var_id) == NK_VARIANT) {
+                forge vname = node_val_of(var_id);
+                forge pty = "";
+                if (node_child(var_id, 0) >= 0) { pty = type_node_name(node_child(var_id, 0)); }
+                if (!ofs_str_eq(pty, "") && !ofs_str_eq(pty, "stone") && !ofs_str_eq(pty, "crystal") &&
+                    !ofs_str_eq(pty, "bool") && !ofs_str_eq(pty, "obsidian")) {
+                    type_error(node_get(var_id), "payload de '" + vname + "' do tipo " + pty + " nao e suportado",
+                        "payload de variante: stone, crystal, bool ou obsidian");
+                }
+                if (first_time) {
+                    forge dup = variant_info_index(vname);
+                    if (dup >= 0) {
+                        type_error(node_get(var_id), "variante '" + vname + "' ja existe na strata '" + ofs_array_get(_vi_strata, dup) + "'",
+                            "cada nome de variante e unico no programa; renomeie uma delas");
+                    }
+                    ofs_array_push(_vi_names, vname);
+                    ofs_array_push(_vi_strata, sname);
+                    ofs_array_push(_vi_tag, tag);
+                    ofs_array_push(_vi_ptype, pty);
+                }
                 forge vs: Symbol;
-                vs.name = node_val_of(var_id);
-                vs.type_str = "variant";
+                vs.name = vname;
+                vs.type_str = sname;
                 vs.kind = SYM_CONST;
+                vs.param_types = pty;
+                vs.fn_arity = 0;
+                if (!ofs_str_eq(pty, "")) { vs.fn_arity = 1; }
                 declare(vs);
+                tag++;
             }
             vi++;
         }
+    }
+
+    // o valor de classe fc entra num payload de classe tc: igual, ou uma das
+    // conversoes implicitas de coerce_value (inteiro <-> crystal, bool e
+    // crystal -> inteiro, bool/crystal/variante -> texto)
+    vein payload_value_ok(fc: stone, tc: stone) -> bool {
+        if (fc == tc) { return true; }
+        if (tc == TY_FLT && fc == TY_INT) { return true; }
+        if (tc == TY_INT && (fc == TY_FLT || fc == TY_BOOL)) { return true; }
+        if (tc == TY_STR && (fc == TY_FLT || fc == TY_BOOL || fc == TY_VAR)) { return true; }
+        return fc == TY_UNK || tc == TY_UNK;
+    }
+
+    // indice da variante `name` na tabela (-1 se nao e variante declarada)
+    vein variant_info_index(name: obsidian) -> stone {
+        forge i = 0;
+        while (i < ofs_array_len(_vi_names)) {
+            if (ofs_str_eq(ofs_array_get(_vi_names, i), name)) { return i; }
+            i++;
+        }
+        return -1;
+    }
+
+    // nome de funcao de conversao de strata para texto (ver wrap_text)
+    vein is_text_call(name: obsidian) -> bool {
+        return ofs_str_len(name) > 11 && ofs_str_eq(ofs_str_substr(name, 0, 11), "__ofs_text_");
     }
 
     // global (forge/const de topo ou de namespace) pre-declarado: o tipo vem
@@ -1687,6 +2196,101 @@ namespace typeck {
         }
         gv_sym.kind = SYM_VAR;
         declare(gv_sym);
+    }
+
+    // ── Externs conflitantes ─────────────────────────────────────────────
+    // A tabela de externs e global e a ultima declaracao vence: duas
+    // declaracoes do MESMO simbolo nativo (bind, ou o nome) com assinaturas
+    // diferentes dao resultado indefinido (ex.: `ofs_alloc -> obsidian` num
+    // arquivo e `-> *stone` noutro: o fs.read devolvia "" em silencio).
+    // Identicas repetidas sao permitidas. Migracao igual a dos ponteiros: ate
+    // 2027-03-16 e so aviso; OFS_STRICT_FAULT=1 ja trata como erro.
+    forge _ext_names: Array<obsidian> = [];
+    forge _ext_syms: Array<obsidian> = [];
+    forge _ext_sigs: Array<obsidian> = [];
+    forge _ext_ids: Array<stone> = [];
+    forge _ext_warnings: stone = 0;
+
+    // assinatura normalizada: parametros e retorno (sem retorno = void). Numa
+    // variadica (printf, snprintf...), so os `nfixed` primeiros entram: o
+    // resto e o que cada chamada passa (o C nao fixa esses tipos).
+    vein extern_sig(decl_id: stone, nfixed: stone) -> obsidian {
+        forge ret_t = "void";
+        forge ret_id = node_child(decl_id, 1);
+        if (ret_id >= 0) { ret_t = type_node_name(ret_id); }
+        forge out = "(";
+        forge params_id = node_child(decl_id, 0);
+        if (params_id >= 0) {
+            forge pc = node_extra_len(params_id);
+            forge lim = pc;
+            if (nfixed >= 0 && nfixed < pc) { lim = nfixed; }
+            forge i = 0;
+            while (i < lim) {
+                forge pid = node_extra_at(params_id, i);
+                forge ptid = node_child(pid, 0);
+                forge pt = "unknown";
+                if (ptid >= 0) { pt = type_node_name(ptid); }
+                if (i > 0) { out = out + ","; }
+                out = out + pt;
+                i++;
+            }
+            if (nfixed >= 0 && nfixed < pc) { out = out + ",..."; }
+        }
+        return out + ") -> " + ret_t;
+    }
+
+    // posicao de uma declaracao para a mensagem: a do attach, se veio do xenolith
+    vein extern_where(line: stone, col: stone) -> obsidian {
+        forge f = ast_src_file(line);
+        forge o = xeno_origin_text(f);
+        if (ofs_str_len(o) > 0) { return o; }
+        return ast_src_loc(line, col);
+    }
+
+    vein report_extern_conflict(a_id: stone, b_id: stone, nm: obsidian, sa: obsidian, sb: obsidian) -> void {
+        forge an: Node = node_get(a_id);
+        forge bn: Node = node_get(b_id);
+        forge bfile = ast_src_file(bn.line);
+        forge loc = ast_src_loc(bn.line, bn.col);
+        forge file = xeno_origin_file(bfile);
+        forge line = xeno_origin_line(bfile, ast_src_line(bn.line));
+        if (ofs_str_len(xeno_origin_text(bfile)) > 0) { loc = file + ":" + ofs_stone_to_obsidian(line); }
+        forge msg = "'" + nm + "' declarada de novo com outra assinatura: " + sb + " aqui, " + sa + " em " +
+            extern_where(an.line, an.col);
+        forge hint = "use uma so assinatura para o mesmo simbolo C (ou um 'bind' com outro nome para a outra)";
+        if (fault_strict()) {
+            _semantic_errors++;
+            diag_emit("ERRO DE EXTERN", loc, file, line, bn.col, LEVEL_FAULT, msg, "", hint, false);
+        } else {
+            _ext_warnings++;
+            diag_emit("AVISO DE EXTERN", loc, file, line, bn.col, LEVEL_WARN, msg +
+                " (viram erro em 2027-03-16; OFS_STRICT_FAULT=1 ja trata como erro)", "", hint, true);
+        }
+    }
+
+    // registra o extern e confere com os anteriores do mesmo simbolo ou nome
+    vein check_extern_conflict(decl_id: stone) -> void {
+        forge nm = node_val_of(decl_id);
+        if (is_generic_builtin_name(nm)) { return; }
+        forge sy = node_type_of(decl_id);
+        if (ofs_str_eq(sy, "")) { sy = nm; }
+        forge nfixed = variadic_c_fixed(sy);
+        forge sig = extern_sig(decl_id, nfixed);
+        forge i = 0;
+        while (i < ofs_array_len(_ext_ids)) {
+            forge other_id: stone = ofs_array_get(_ext_ids, i);
+            forge on: obsidian = ofs_array_get(_ext_names, i);
+            forge ys: obsidian = ofs_array_get(_ext_syms, i);
+            if (other_id != decl_id && (ofs_str_eq(on, nm) || ofs_str_eq(ys, sy))) {
+                forge os: obsidian = ofs_array_get(_ext_sigs, i);
+                if (!ofs_str_eq(os, sig)) { report_extern_conflict(other_id, decl_id, nm, os, sig); }
+            }
+            i++;
+        }
+        ofs_array_push(_ext_ids, decl_id);
+        ofs_array_push(_ext_names, nm);
+        ofs_array_push(_ext_syms, sy);
+        ofs_array_push(_ext_sigs, sig);
     }
 
     // extern/rift cujo simbolo C e variadico (llvmgen.variadic_fixed_count)
@@ -1713,7 +2317,8 @@ namespace typeck {
         _check_visits++;
         if (_check_visits > node_pool_len() * 4 + 256) {
             _semantic_errors++;
-            echo("[fault E9001] typechecker traversal limit exceeded at node " + ofs_stone_to_obsidian(id));
+            diag_plain("[fault E9001] typechecker traversal limit exceeded at node " + ofs_stone_to_obsidian(id), "ERRO E9001", "", 0, 0, LEVEL_FAULT,
+                "typechecker traversal limit exceeded at node " + ofs_stone_to_obsidian(id), false);
             return "unknown";
         }
         // traco de depuracao so com OFSCC_TRACE=1 (antes saia sempre no
@@ -1759,6 +2364,10 @@ namespace typeck {
                 report_undefined(n);
                 node_set_type(id, "unknown");
                 return "unknown";
+            }
+            if (sym.kind == SYM_CONST && !ofs_str_eq(sym.param_types, "")) {
+                type_error(n, "variante '" + n.val + "' tem payload (" + sym.param_types + "): falta o valor",
+                    "escreva " + n.val + "(valor) com um valor do tipo " + sym.param_types);
             }
             // F6: nome de vein/extern como valor (tipo vein(...)), sem abyss
             if (sym.kind == SYM_FN) { return fn_value_ident(id, sym); }
@@ -1827,7 +2436,17 @@ namespace typeck {
                 }
             }
             forge base_type = check_node(n.c0);
-            forge ft = field_type(base_type, n.val);
+            // F3: `p.campo` com p: *P acessa o campo de P (o llvmgen ja desreferencia)
+            forge field_owner = base_type;
+            if (ofs_str_len(base_type) > 1 && ofs_str_char_at(base_type, 0) == 42) {
+                field_owner = ofs_str_substr(base_type, 1, ofs_str_len(base_type) - 1);
+            }
+            forge ft = field_type(field_owner, n.val);
+            // campo inexistente de um monolith conhecido: erro (antes o llvmgen
+            // derivava stone em silencio e o programa lia lixo)
+            if (ofs_str_eq(ft, "unknown") && list_has(_mono_types, field_owner)) {
+                field_missing_error(node_get(id), field_owner, n.val);
+            }
             node_set_type(id, ft);
             return ft;
         }
@@ -1860,14 +2479,11 @@ namespace typeck {
             forge operand_type = check_node(n.c0);
             if (!ofs_str_eq(n.val, "?")) { check_capture_store(n.c0, "'" + n.val + "'"); }
             if (ofs_str_eq(n.val, "?")) {
-                // `Solid(v)?` vale v (tipo do payload); qualquer outro `x?`
-                // vale a etiqueta da variante (stone). Ver llvmgen.emit_try.
+                // A8 w2a: `x?` de uma strata vale o payload da variante de sucesso
+                // (Solid(v)? = v); se as de sucesso nao tem payload, vale a propria
+                // variante. Ver llvmgen.emit_try.
                 forge try_t = "stone";
-                forge top: Node = node_get(n.c0);
-                if (top.kind == NK_CALL && is_variant_name(top.val) && node_extra_len(n.c0) > 0 &&
-                    !ofs_str_eq(top.val, "Crack") && !ofs_str_eq(top.val, "Barren")) {
-                    try_t = node_type_of(node_extra_at(n.c0, 0));
-                }
+                if (list_has(_strata_types, operand_type)) { try_t = strata_success_type(id, operand_type); }
                 node_set_type(id, try_t);
                 return try_t;
             }
@@ -1944,6 +2560,22 @@ namespace typeck {
         }
         
         if (n.kind == NK_CALL) {
+            // A8 w2a: `__ofs_is(x, V)` (x e a variante V?) e `__ofs_payload(x, V)`
+            // (payload de V; so depois do teste). O 2o argumento e so o nome.
+            if (ofs_str_eq(n.val, "__ofs_is") && node_extra_len(id) == 2) {
+                check_node(node_extra_at(id, 0));
+                node_set_type(id, "bool");
+                return "bool";
+            }
+            if (ofs_str_eq(n.val, "__ofs_payload") && node_extra_len(id) == 2) {
+                check_node(node_extra_at(id, 0));
+                forge pv_node: Node = node_get(node_extra_at(id, 1));
+                forge pv_i = variant_info_index(pv_node.val);
+                forge pv_t = "unknown";
+                if (pv_i >= 0) { pv_t = ofs_array_get(_vi_ptype, pv_i); }
+                node_set_type(id, pv_t);
+                return pv_t;
+            }
             // fault_vload(p) = `*p` e fault_vstore(p, v) = `*p = v`, volateis
             // (MMIO: o otimizador nao funde nem elimina o acesso). Viram os nos
             // de sempre, com as mesmas regras de bloco e de tipo do `*p`.
@@ -1976,7 +2608,63 @@ namespace typeck {
                 check_node(n.c0);
                 return check_vein_call(id, n.c0, false);
             }
+            if (ofs_str_eq(n.val, "__habit_box") || ofs_str_eq(n.val, "__habit_call")) {
+                return n.type_str;
+            }
             if (n.c0 >= 0 && node_kind_of(n.c0) == NK_FIELD) {
+                forge ch_base = node_child(n.c0, 0);
+                forge ch_meth = node_val_of(n.c0);
+                forge ch_rt = check_node(ch_base);
+                if (ofs_str_len(ch_rt) > 1 && ofs_str_char_at(ch_rt, 0) == 42) {
+                    ch_rt = ofs_str_substr(ch_rt, 1, ofs_str_len(ch_rt) - 1);
+                }
+                if (is_habit(ch_rt)) {
+                    forge ch_mi = find_habit_method(ch_rt, ch_meth);
+                    if (ch_mi >= 0) {
+                        forge ch_p: obsidian = ofs_array_get(_hab_m_params, ch_mi);
+                        forge ch_r: obsidian = ofs_array_get(_hab_m_ret, ch_mi);
+                        forge ch_s: stone = ofs_array_get(_hab_m_slot, ch_mi);
+                        forge ch_i = 0;
+                        forge ch_argc = node_extra_len(id);
+                        while (ch_i < ch_argc) {
+                            check_node(node_extra_at(id, ch_i));
+                            ch_i++;
+                        }
+                        n = node_get(id);
+                        n.val = "__habit_call";
+                        n.c0 = ch_base;
+                        n.c2 = node_new(NK_IDENT, ch_rt + ":" + ch_meth + ":" + ofs_stone_to_obsidian(ch_s), n.line, n.col);
+                        node_set(id, n);
+                        coerce_args(id, ch_p);
+                        node_set_type(id, ch_r);
+                        return ch_r;
+                    }
+                }
+                if (!ofs_str_eq(ch_rt, "") && !ofs_str_eq(ch_rt, "unknown")) {
+                    forge ch_fn = ch_rt + "__" + ch_meth;
+                    forge ch_sym: Symbol = resolve(ch_fn);
+                    if (!ofs_str_eq(ch_sym.name, "") && ch_sym.kind == SYM_FN) {
+                        forge ch_j = 0;
+                        forge ch_ac = node_extra_len(id);
+                        forge ch_new_ex: Array<stone> = [];
+                        ofs_array_push(ch_new_ex, ch_base);
+                        while (ch_j < ch_ac) {
+                            forge ca = node_extra_at(id, ch_j);
+                            check_node(ca);
+                            ofs_array_push(ch_new_ex, ca);
+                            ch_j++;
+                        }
+                        n = node_get(id);
+                        n.val = ch_fn;
+                        n.c0 = -1;
+                        n.extra = ch_new_ex;
+                        node_set(id, n);
+                        fill_defaults(id, ch_fn);
+                        coerce_args(id, ch_sym.param_types);
+                        node_set_type(id, ch_sym.type_str);
+                        return ch_sym.type_str;
+                    }
+                }
                 // `a.b.f(x)`: se `f` e uma vein, a chamada pelo nome de antes
                 forge old_sym: Symbol = resolve(n.val);
                 if (old_sym.kind == SYM_FN) {
@@ -2036,7 +2724,7 @@ namespace typeck {
                     }
                 }
                 _semantic_errors++;
-                echo("[ERRO SEMANTICO " + ofs_stone_to_obsidian(n.line) + ":" + ofs_stone_to_obsidian(n.col) + "]: fault_addr espera o nome de uma vein");
+                diag_emit("ERRO SEMANTICO", ofs_stone_to_obsidian(n.line) + ":" + ofs_stone_to_obsidian(n.col), ast_src_file(n.line), ast_src_line(n.line), n.col, LEVEL_FAULT, "fault_addr espera o nome de uma vein", "", "", false);
                 node_set_type(id, "stone");
                 return "stone";
             }
@@ -2071,6 +2759,32 @@ namespace typeck {
                 node_set_type(id, "stone");
                 return "stone";
             }
+            // Onda 4: plume(geode) cria uma thread (o geode sem parametros e sem
+            // retorno). O tipo e "plume" (um ponteiro para o handle).
+            // (os argumentos ja foram conferidos no laco acima: nao checar de novo,
+            // porque cada check de um geode cria um corpo novo)
+            if (ofs_str_eq(n.val, "plume") && argc == 1) {
+                forge pl_at = node_type_of(node_extra_at(id, 0));
+                if (!ofs_str_eq(pl_at, "vein()->void")) {
+                    forge pl_n: Node = node_get(id);
+                    type_error(pl_n, "plume espera um geode ou vein sem parametros e sem retorno, recebeu '" + pl_at + "'",
+                        "use: plume(geode () -> void { ... })");
+                }
+                node_set_type(id, "plume");
+                return "plume";
+            }
+            if (ofs_str_eq(n.val, "fault_plume_join") || ofs_str_eq(n.val, "fault_plume_lock") || ofs_str_eq(n.val, "fault_plume_unlock") || ofs_str_eq(n.val, "fault_plume_signal") || ofs_str_eq(n.val, "fault_plume_wait")) {
+                node_set_type(id, "void");
+                return "void";
+            }
+            if (ofs_str_eq(n.val, "fault_atomic_load") || ofs_str_eq(n.val, "fault_atomic_store") || ofs_str_eq(n.val, "fault_atomic_add") || ofs_str_eq(n.val, "fault_atomic_cas")) {
+                require_fault(n, "'" + n.val + "' (memoria crua)", false, "fracture { " + n.val + "(...) }");
+                forge at_t = "stone";
+                if (ofs_str_eq(n.val, "fault_atomic_store")) { at_t = "void"; }
+                if (ofs_str_eq(n.val, "fault_atomic_cas")) { at_t = "bool"; }
+                node_set_type(id, at_t);
+                return at_t;
+            }
             if (ofs_str_eq(n.val, "fault_fence") || ofs_str_eq(n.val, "fault_prefetch") || ofs_str_eq(n.val, "fault_trap") || ofs_str_eq(n.val, "fault_unreachable") || ofs_str_eq(n.val, "fault_memcpy") || ofs_str_eq(n.val, "fault_memset")) {
                 node_set_type(id, "void");
                 return "void";
@@ -2086,14 +2800,25 @@ namespace typeck {
                 node_set_type(id, st_t);
                 return st_t;
             }
-            if (ofs_str_eq(n.val, "echo") && argc == 1) {
+            if (ofs_str_eq(n.val, "echo")) {
                 // variante imprime o nome nos dois modos (o nativo usa a
-                // tabela de nomes gerada pelo llvmgen)
-                forge ea = node_extra_at(id, 0);
-                if (ty_class(node_type_of(ea)) == TY_VAR) { set_extra_at(id, 0, wrap_text(ea, TY_VAR)); }
-                if (ofs_str_eq(node_type_of(ea), "u64")) { set_extra_at(id, 0, wrap_text(ea, TY_INT)); }
-                // valor de vein: o nome (o nativo usa a tabela do llvmgen)
-                if (ty_class(node_type_of(ea)) == TY_FN) { set_extra_at(id, 0, wrap_text(ea, TY_FN)); }
+                // tabela de nomes gerada pelo llvmgen). F3: echo com varios
+                // argumentos tambem e void (antes ficava `unknown`)
+                if (argc == 1) {
+                    forge ea = node_extra_at(id, 0);
+                    if (ty_class(node_type_of(ea)) == TY_VAR) { set_extra_at(id, 0, wrap_text(ea, TY_VAR)); }
+                    if (ofs_str_eq(node_type_of(ea), "u64")) { set_extra_at(id, 0, wrap_text(ea, TY_INT)); }
+                    // valor de vein: o nome (o nativo usa a tabela do llvmgen)
+                    if (ty_class(node_type_of(ea)) == TY_FN) { set_extra_at(id, 0, wrap_text(ea, TY_FN)); }
+                }
+                // F3: cada u64 entre varios argumentos sai sem sinal (antes -16 para 2^64-16)
+                forge ek = 0;
+                while (ek < argc) {
+                    if (argc > 1 && ofs_str_eq(node_type_of(node_extra_at(id, ek)), "u64")) {
+                        set_extra_at(id, ek, wrap_text(node_extra_at(id, ek), TY_INT));
+                    }
+                    ek++;
+                }
                 node_set_type(id, "void");
                 return "void";
             }
@@ -2102,7 +2827,12 @@ namespace typeck {
             // "unknown" (= ponteiro no LLVM) e `forge n = ofs_array_get(a, i)`
             // gerava IR invalido. Infere o elemento a partir de Array<T>.
             if (ofs_str_eq(n.val, "ofs_array_get") || ofs_str_eq(n.val, "ofs_array_pop")) {
+                // F3: o runtime devolve o endereco do elemento (`*T`); o llvmgen
+                // carrega o valor quando o receptor e Array<T>. Sem Array<T>, o
+                // pop vale o endereco (`*stone`), nao a assinatura da extern
+                forge is_pop_ann: bool = ofs_str_eq(n.val, "ofs_array_pop");
                 forge elem_t = "stone";
+                if (is_pop_ann) { elem_t = "*stone"; }
                 if (argc > 0) {
                     forge arr_t = node_type_of(node_extra_at(id, 0));
                     forge alen = ofs_str_len(arr_t);
@@ -2110,7 +2840,7 @@ namespace typeck {
                         elem_t = ofs_str_substr(arr_t, 6, alen - 7);
                     }
                 }
-                if (ofs_str_eq(elem_t, "stone")) {
+                if (!is_pop_ann && ofs_str_eq(elem_t, "stone")) {
                     // sem Array<T>: o tipo do `extern` declarado, se houver
                     forge ag_sym: Symbol = resolve(n.val);
                     if (!ofs_str_eq(ag_sym.name, "") && !ofs_str_eq(ag_sym.type_str, "unknown")) { elem_t = ag_sym.type_str; }
@@ -2133,6 +2863,28 @@ namespace typeck {
                 require_claim(n, CLAIM_MAGMA, "'magma.cast' (compilar e carregar codigo em execucao)");
             }
             forge fn_sym: Symbol = resolve(n.val);
+            if (!ofs_str_eq(fn_sym.name, "") && fn_sym.kind == SYM_CONST) {
+                // variante como construtor: `V(valor)` se tem payload, `V` se nao
+                forge vc_n = node_extra_len(id);
+                if (!ofs_str_eq(fn_sym.param_types, "") && vc_n != 1) {
+                    type_error(n, "variante '" + n.val + "' leva 1 valor (o payload de tipo " + fn_sym.param_types + "), mas recebeu " + ofs_stone_to_obsidian(vc_n),
+                        "escreva " + n.val + "(valor)");
+                }
+                // o valor tem de caber no payload (so as conversoes implicitas de
+                // coerce_value; o nativo guarda o payload como palavra de 64 bits)
+                if (!ofs_str_eq(fn_sym.param_types, "") && vc_n == 1) {
+                    forge pa_id = node_extra_at(id, 0);
+                    forge pa_t = node_type_of(pa_id);
+                    if (!ofs_str_eq(pa_t, "") && !ofs_str_eq(pa_t, "unknown") && !payload_value_ok(ty_class(pa_t), ty_class(fn_sym.param_types))) {
+                        type_error(n, "variante '" + n.val + "' guarda " + fn_sym.param_types + ", mas o valor e " + pa_t,
+                            "converta o valor (ex.: 'as " + fn_sym.param_types + "') ou mude o tipo do payload");
+                    }
+                }
+                if (ofs_str_eq(fn_sym.param_types, "") && vc_n > 0) {
+                    type_error(n, "variante '" + n.val + "' recebe um valor mas nao declara o tipo do payload",
+                        "declare na strata: " + n.val + "(stone) (tipos: stone, crystal, bool, obsidian)");
+                }
+            }
             if (!ofs_str_eq(fn_sym.name, "")) {
                 fill_defaults(id, n.val);
                 coerce_args(id, fn_sym.param_types);
@@ -2144,22 +2896,37 @@ namespace typeck {
             // para `T__area(r, ...)` (receptor como primeiro argumento).
             forge mt = check_method_call(id, n.val, argc);
             if (!ofs_str_eq(mt, "")) {
-                fill_defaults(id, node_val_of(id));
-                forge m_sym: Symbol = resolve(node_val_of(id));
-                coerce_args(id, m_sym.param_types);
+                if (!ofs_str_eq(node_val_of(id), "__habit_call")) {
+                    fill_defaults(id, node_val_of(id));
+                    forge m_sym: Symbol = resolve(node_val_of(id));
+                    coerce_args(id, m_sym.param_types);
+                }
                 node_set_type(id, mt);
                 return mt;
             }
             // F6: `s.campo(args)` com campo de tipo vein(...)
             forge vf_id = vein_field_callee(id, n.val);
             if (vf_id >= 0) { return check_vein_call(id, vf_id, true); }
-            if (ofs_str_eq(n.val, "ofs_crystal_to_obsidian") || ofs_str_eq(n.val, "__ofs_bool_text") || ofs_str_eq(n.val, "__ofs_variant_name") || ofs_str_eq(n.val, "__ofs_vein_name")) {
+            // getenv SEM extern declarado: "" se a variavel nao existe (nos dois modos).
+            // Com `extern vein getenv` a chamada e a do libc (null), e o fossil a grava.
+            if (ofs_str_eq(n.val, "getenv") && argc == 1) {
+                forge ge_n2: Node = node_get(id);
+                ge_n2.val = "__ofs_getenv";
+                node_set(id, ge_n2);
+                node_set_type(id, "obsidian");
+                return "obsidian";
+            }
+            if (is_text_call(n.val) || ofs_str_eq(n.val, "ofs_crystal_to_obsidian") || ofs_str_eq(n.val, "__ofs_bool_text") || ofs_str_eq(n.val, "__ofs_variant_name") || ofs_str_eq(n.val, "__ofs_vein_name")) {
                 node_set_type(id, "obsidian");
                 return "obsidian";
             }
             if (ofs_str_eq(n.val, "ofs_obsidian_to_stone")) {
                 node_set_type(id, "stone");
                 return "stone";
+            }
+            if (ofs_str_eq(n.val, "ofs_obsidian_to_crystal")) {
+                node_set_type(id, "crystal");
+                return "crystal";
             }
             if (ofs_str_eq(n.val, "ofs_pow") || ofs_str_eq(n.val, "ofs_sqrt")) {
                 forge pi = 0;
@@ -2179,6 +2946,14 @@ namespace typeck {
                 node_set_type(id, "bool");
                 return "bool";
             }
+            // ofs_stone_to_obsidian(bool): o bool vira 1/0 (stone), como o nativo
+            // sempre fez; o interpretador dava 0 (corrigido aqui, nos dois modos)
+            if (ofs_str_eq(n.val, "ofs_stone_to_obsidian") && argc == 1) {
+                forge sa_t = check_node(node_extra_at(id, 0));
+                if (ofs_str_eq(sa_t, "bool")) {
+                    set_extra_at(id, 0, coerce_value(node_extra_at(id, 0), "stone"));
+                }
+            }
             if (ofs_str_eq(n.val, "ofs_str_concat") || ofs_str_eq(n.val, "ofs_str_substr") || ofs_str_eq(n.val, "ofs_stone_to_obsidian")) {
                 node_set_type(id, "obsidian");
                 return "obsidian";
@@ -2186,6 +2961,16 @@ namespace typeck {
             if (ofs_str_eq(n.val, "ofs_array_len")) {
                 node_set_type(id, "stone");
                 return "stone";
+            }
+            // F3: ofs_array_new tem assinatura fixa (matrix.ofs); ofs_alloc fica `unknown`:
+            // ponteiro generico (como void* em C), aceito por qualquer *T
+            if (ofs_str_eq(n.val, "ofs_array_new")) {
+                node_set_type(id, "Array");
+                return "Array";
+            }
+            if (ofs_str_eq(n.val, "ofs_free")) {
+                node_set_type(id, "void");
+                return "void";
             }
             if (ofs_str_eq(n.val, "ofs_array_push") || ofs_str_eq(n.val, "ofs_array_set")) {
                 node_set_type(id, "void");
@@ -2295,14 +3080,9 @@ namespace typeck {
         }
 
         if (n.kind == NK_MATCH) {
+            // o bloco (c0) ja e o if-chain do parser; so o aviso de cobertura aqui
             if (n.c0 >= 0) { check_node(n.c0); }
-            forge i = 0;
-            forge casec = node_extra_len(id);
-            while (i < casec) {
-                forge case_id = node_extra_at(id, i);
-                check_node(case_id);
-                i++;
-            }
+            check_match_coverage(id);
             return "void";
         }
 
@@ -2364,7 +3144,7 @@ namespace typeck {
             // elemento escalar declarado (crystal, bool, inteiros, strata)
             forge cr_et = array_elem_of(arr_t);
             forge cr_c = ty_class(cr_et);
-            if (cr_c == TY_INT || cr_c == TY_FLT || cr_c == TY_BOOL || cr_c == TY_FN || (cr_c == TY_VAR && !ofs_str_eq(cr_et, "variant"))) {
+            if (cr_c == TY_INT || cr_c == TY_FLT || cr_c == TY_BOOL || cr_c == TY_FN || cr_c == TY_OBJ || cr_c == TY_HABIT || (cr_c == TY_VAR && !ofs_str_eq(cr_et, "variant"))) {
                 rsym.type_str = cr_et;
             }
             rsym.kind = SYM_VAR;
@@ -2393,6 +3173,14 @@ namespace typeck {
         }
 
         if (n.kind == NK_TREMOR) {
+            // `catch (e: T)`: o texto da mensagem e o unico tipo aceito
+            if (n.c1 >= 0 && node_child(n.c1, 0) >= 0) {
+                forge ct_name = type_node_name(node_child(n.c1, 0));
+                if (!ofs_str_eq(ct_name, "obsidian")) {
+                    type_error(n, "catch (e: " + ct_name + ") nao e aceito: a mensagem do throw e 'obsidian'",
+                        "use 'catch (e: obsidian)' ou deixe o tipo de fora");
+                }
+            }
             push_scope();
             if (n.c0 >= 0) { check_node(n.c0); }
             pop_scope();
@@ -2481,11 +3269,17 @@ namespace typeck {
                     // campo de outro monolith/strata (pre-declarado no topo)
                     forge fts: Symbol = resolve(field_type_str);
                     if (!check_type_string(field_type_str) && fts.kind != SYM_MONOLITH) {
-                        echo("[typeck warn] unknown field type '" + field_type_str + "' in monolith " + n.val);
+                        diag_plain("[typeck warn] unknown field type '" + field_type_str + "' in monolith " + n.val, "AVISO DE TIPO", ast_src_file(n.line), ast_src_line(n.line), n.col, LEVEL_WARN,
+                            "unknown field type '" + field_type_str + "' in monolith " + n.val, false);
                     }
                 }
                 i++;
             }
+            return "void";
+        }
+
+        if (n.kind == NK_HABIT) {
+            declare_habit(id);
             return "void";
         }
 
@@ -2497,6 +3291,7 @@ namespace typeck {
                 check_node(method_id);
                 i++;
             }
+            if (n.c1 >= 0) { check_habit_impl(id); }
             return "void";
         }
 
@@ -2525,6 +3320,12 @@ namespace typeck {
                 check_node(node_extra_at(id, i));
                 i++;
             }
+            // F3: o no tem tipo anotado (Array<T> com elementos basicos iguais,
+            // senao Array), para o llvmgen nao reinferir; o retorno segue
+            // "unknown" para as checagens de atribuicao nao mudarem
+            forge lit_ann_et = array_lit_elem_type(id);
+            if (ofs_str_eq(lit_ann_et, "")) { node_set_type(id, "Array"); }
+            else { node_set_type(id, "Array<" + lit_ann_et + ">"); }
             return "unknown";
         }
 
@@ -2543,7 +3344,8 @@ namespace typeck {
                 if (decl_kind == NK_FN_DECL || decl_kind == NK_CORE_DECL) {
                     forge fn_sym: Symbol;
                     fn_sym.name = node_val_of(decl_id);
-                    fn_sym.type_str = "unknown";
+                    // F3: vein sem `->` e procedimento (define void no llvmgen)
+                    fn_sym.type_str = "void";
                     forge decl_c1 = node_child(decl_id, 1);
                     if (decl_c1 >= 0) {
                         fn_sym.type_str = type_node_name(decl_c1);
@@ -2553,6 +3355,7 @@ namespace typeck {
                     declare(fn_sym);
                     note_defaults(decl_id);
                 } else if (decl_kind == NK_EXTERN_VN || decl_kind == NK_RIFT_VN) {
+                    abi_check_decl(decl_id);
                     forge ext_sym: Symbol;
                     ext_sym.name = node_val_of(decl_id);
                     ext_sym.type_str = "unknown";
@@ -2562,7 +3365,11 @@ namespace typeck {
                     }
                     ext_sym.kind = SYM_FN;
                     ext_sym.param_types = param_types_of(decl_id);
-                    declare(ext_sym);
+                    // builtins genericos (Array<T>): a redeclaracao como extern e
+                    // ignorada; antes o tipo do retorno do extern (ex.: obsidian)
+                    // substituia o do elemento e o programa mudava em silencio
+                    if (!is_generic_builtin_name(ext_sym.name)) { declare(ext_sym); }
+                    check_extern_conflict(decl_id);
                     note_variadic_extern(decl_id);
                     check_extern_claim(decl_id);
                 } else if (decl_kind == NK_VAR_DECL || decl_kind == NK_CONST_DECL) {
@@ -2577,16 +3384,26 @@ namespace typeck {
                     mono_sym.type_str = node_val_of(decl_id);
                     mono_sym.kind = SYM_MONOLITH;
                     declare(mono_sym);
+                    predeclare_mono_fields(decl_id);
+                } else if (decl_kind == NK_HABIT) {
+                    declare_habit(decl_id);
                 } else if (decl_kind == NK_NAMESPACE || decl_kind == NK_IMPL) {
+                    if (decl_kind == NK_IMPL && node_child(decl_id, 1) >= 0) {
+                        register_habit_impl_pair(node_val_of(node_child(decl_id, 1)), node_val_of(decl_id));
+                    }
                     forge j = 0;
                     forge mcount = node_extra_len(decl_id);
                     while (j < mcount) {
                         forge member_id = node_extra_at(decl_id, j);
                         forge member_kind = node_kind_of(member_id);
-                        if (member_kind == NK_FN_DECL || member_kind == NK_CORE_DECL || member_kind == NK_EXTERN_VN || member_kind == NK_RIFT_VN) {
+                        if (member_kind == NK_HABIT) {
+                            declare_habit(member_id);
+                        } else if (member_kind == NK_IMPL && node_child(member_id, 1) >= 0) {
+                            register_habit_impl_pair(node_val_of(node_child(member_id, 1)), node_val_of(member_id));
+                        } else if (member_kind == NK_FN_DECL || member_kind == NK_CORE_DECL || member_kind == NK_EXTERN_VN || member_kind == NK_RIFT_VN) {
                             forge member_sym: Symbol;
                             member_sym.name = node_val_of(member_id);
-                            member_sym.type_str = "unknown";
+                            member_sym.type_str = "void";
                             forge mc1 = node_child(member_id, 1);
                             if (mc1 >= 0) {
                                 member_sym.type_str = type_node_name(mc1);
@@ -2599,6 +3416,7 @@ namespace typeck {
                             declare(member_sym);
                             if (member_kind == NK_FN_DECL) { note_defaults(member_id); }
                             if (member_kind == NK_EXTERN_VN || member_kind == NK_RIFT_VN) {
+                                check_extern_conflict(member_id);
                                 note_variadic_extern(member_id);
                                 check_extern_claim(member_id);
                             }
@@ -2615,6 +3433,7 @@ namespace typeck {
                             nm_sym.type_str = node_val_of(member_id);
                             nm_sym.kind = SYM_MONOLITH;
                             declare(nm_sym);
+                            predeclare_mono_fields(member_id);
                         }
                         j++;
                     }
@@ -2640,6 +3459,7 @@ namespace typeck {
         _fracture_depth = 0;
         _abyss_depth = 0;
         _fault_warnings = 0;
+        _ptr_warnings = 0;
         _perm_uses = 0;
         _perm_seen = [];
         _fb_counted = [];
@@ -2657,9 +3477,17 @@ namespace typeck {
         push_scope();
         check_node(root_id);
         pop_scope();
+        if (_ptr_warnings > 0) {
+            diag_plain("[AVISO DE PONTEIRO] " + ofs_stone_to_obsidian(_ptr_warnings) +
+                " ponteiro(s) guardado(s) sem conversao: viram erro em 2027-03-16; OFS_STRICT_FAULT=1 ja trata como erro",
+                "AVISO DE PONTEIRO", "", 0, 0, LEVEL_WARN, ofs_stone_to_obsidian(_ptr_warnings) +
+                " ponteiro(s) guardado(s) sem conversao: viram erro em 2027-03-16; OFS_STRICT_FAULT=1 ja trata como erro", true);
+        }
         if (_fault_warnings > 0) {
-            fault_note("[AVISO DE FALHA] " + ofs_stone_to_obsidian(_fault_warnings) +
-                " operacao(oes) de baixo nivel fora de bloco: viram erro em 2027-01-09; OFS_STRICT_FAULT=1 ja trata como erro");
+            diag_plain("[AVISO DE FALHA] " + ofs_stone_to_obsidian(_fault_warnings) +
+                " operacao(oes) de baixo nivel fora de bloco: viram erro em 2027-01-09; OFS_STRICT_FAULT=1 ja trata como erro",
+                "AVISO DE FALHA", "", 0, 0, LEVEL_WARN, ofs_stone_to_obsidian(_fault_warnings) +
+                " operacao(oes) de baixo nivel fora de bloco: viram erro em 2027-01-09; OFS_STRICT_FAULT=1 ja trata como erro", true);
         }
         check_modules();
     }
@@ -2667,6 +3495,10 @@ namespace typeck {
     // estado zerado para checar outro programa no mesmo processo (Fault
     // Refract: a versao nova e checada do zero, como numa execucao nova)
     vein reset() -> void {
+        _ext_names = [];
+        _ext_syms = [];
+        _ext_sigs = [];
+        _ext_ids = [];
         _symbols = [];
         _symbol_depths = [];
         _scope_depth = 0;
@@ -2674,10 +3506,22 @@ namespace typeck {
         _field_names = [];
         _field_types = [];
         _strata_types = [];
+        _vi_names = [];
+        _vi_strata = [];
+        _vi_tag = [];
+        _vi_ptype = [];
         _mono_types = [];
         _variadic_fns = [];
         _dflt_names = [];
         _dflt_decls = [];
+        _habit_names = [];
+        _hab_m_owner = [];
+        _hab_m_name = [];
+        _hab_m_params = [];
+        _hab_m_ret = [];
+        _hab_m_slot = [];
+        _hab_impl_h = [];
+        _hab_impl_t = [];
     }
 
     // A5.3 (sediment.ofs): strata (etiqueta i64) e monolith conhecidos

@@ -13,7 +13,7 @@ attach {F:fs.ofs}
 attach {F:sha256.ofs}
 
 extern vein getenv(name: obsidian) -> obsidian
-extern vein system(cmd: obsidian) -> stone
+extern vein system(cmd: obsidian) -> i32
 extern vein exit(code: stone) -> void
 extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
 extern vein ofs_str_char_at(s: obsidian, index: stone) -> stone

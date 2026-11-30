@@ -14,9 +14,9 @@ claim rift
 attach {canvas}
 
 extern vein fopen(path: obsidian, mode: obsidian) -> *stone
-extern vein fclose(f: *stone) -> stone
+extern vein fclose(f: *stone) -> i32
 extern vein fread(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
-extern vein fseek(f: *stone, offset: stone, whence: stone) -> stone
+extern vein fseek(f: *stone, offset: stone, whence: i32) -> i32
 extern vein ftell(f: *stone) -> stone
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
@@ -768,27 +768,57 @@ namespace png {
         return ofs_array_get(img_h, id);
     }
 
+    // Endereco dos pixels da imagem: u32 por pixel, 0xAARRGGBB, linha 0 = topo.
+    // 0 se o id nao existe. Valido enquanto a imagem nao for descartada.
+    vein pixels(id: stone) -> stone {
+        if (id < 0 || id >= ofs_array_len(img_px)) { return 0; }
+        return ofs_array_get(img_px, id);
+    }
+
     // Desenha a regiao (sx, sy, sw, sh) da imagem em (x, y, w, h) (vizinho mais proximo).
     vein draw_region(cv: Canvas, id: stone, sx: stone, sy: stone, sw: stone, sh: stone, x: stone, y: stone, w: stone, h: stone) -> void {
         if (id < 0 || w <= 0 || h <= 0) { return; }
+        if (!canvas._visible(cv, x, y, w, h)) { return; }
         forge iw: stone = ofs_array_get(img_w, id);
         forge pxb: stone = ofs_array_get(img_px, id);
-        forge yy = 0;
-        while (yy < h) {
-            forge srcy = sy + yy * sh / h;
-            forge xx = 0;
-            while (xx < w) {
-                forge srcx = sx + xx * sw / w;
-                forge v = _rw(pxb, srcy * iw + srcx);
-                forge a = (v >> 24) & 255;
-                if (a >= 255) {
-                    canvas.set_pixel(cv, x + xx, y + yy, v & 16777215);
-                } else if (a > 0) {
-                    canvas.blend_pixel(cv, x + xx, y + yy, v & 16777215, a);
+        forge l = canvas._vr_l;
+        forge r = canvas._vr_r;
+        forge b = canvas._vr_b;
+        forge cw = cv.width;
+        forge buf = cv.buffer;
+        // mesmo resultado de set_pixel/blend_pixel por ponto, recortado uma vez.
+        // A imagem guarda 0xAARRGGBB; o canvas, u32 na ordem da janela
+        // (canvas.pixel_of), com a troca R/B decidida uma vez aqui.
+        forge swap = canvas.rgba_order();
+        fracture {
+            forge bu: *u32 = buf as *u32;
+            forge yy = canvas._vr_t;
+            while (yy < b) {
+                forge srow = (sy + ((yy - y) * sh) / h) * iw;
+                forge drow: *u32 = fault_step(bu, yy * cw + l);
+                forge xx = l;
+                while (xx < r) {
+                    forge sp: *stone = fault_step(pxb as *stone, srow + sx + ((xx - x) * sw) / w);
+                    forge v = 0;
+                    v = *sp;
+                    forge a = (v >> 24) & 255;
+                    if (a > 0) {
+                        forge c = v & 16777215;
+                        if (swap) { c = ((c & 255) << 16) | (c & 65280) | ((c >> 16) & 255); }
+                        if (a >= 255) {
+                            *drow = (4278190080 | c) as u32;
+                        } else {
+                            forge du: u32 = *drow;
+                            forge d = du as stone;
+                            forge inv = 255 - a;
+                            *drow = (4278190080 | (((a * ((c >> 16) & 255) + inv * ((d >> 16) & 255)) / 255) << 16) | (((a * ((c >> 8) & 255) + inv * ((d >> 8) & 255)) / 255) << 8) | ((a * (c & 255) + inv * (d & 255)) / 255)) as u32;
+                        }
+                    }
+                    drow = fault_step(drow, 1);
+                    xx++;
                 }
-                xx++;
+                yy++;
             }
-            yy++;
         }
     }
 

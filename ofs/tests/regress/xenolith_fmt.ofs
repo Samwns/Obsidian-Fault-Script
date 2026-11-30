@@ -1,0 +1,8 @@
+//! claim rift
+#attach {xenolith:stdio.h}
+#attach {xenolith:stdlib.h}
+
+core main() {
+    printf("%d %s %.2f\n", 42, "texto", 2.5);
+    puts("fim");
+}

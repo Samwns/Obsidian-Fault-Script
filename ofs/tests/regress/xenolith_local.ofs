@@ -1,0 +1,14 @@
+//! claim rift
+#attach {xenolith:./xenolith_local.h}
+
+core main() {
+    echo(abs(0 - 42));
+    echo(labs(0 - 7));
+    echo(strlen("abc"));
+    echo(XL_LIMITE);
+    echo(XL_RAZAO);
+    echo(XL_MASCARA);
+    echo(XL_VERDE);
+    echo(XL_AZUL);
+    echo(XL_VERMELHO);
+}

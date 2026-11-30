@@ -1,0 +1,15 @@
+attach {F:../../stdlib/io.ofs}
+
+// com a entrada acabada, cada etch para na hora: as tentativas (1 bilhao) nao
+// viram laco, e o padrao e devolvido direto
+core main() {
+    forge a = etch_stone("n: ", "erro", 1000000000, 7);
+    echo(a);
+    forge b = etch_crystal("x: ", "erro", 1000000000, 2.5);
+    echo(b);
+    forge c = etch_split("v: ");
+    echo(ofs_array_len(c));
+    forge d = etch("t: ", "fim");
+    echo(d);
+    echo(etch_eof());
+}

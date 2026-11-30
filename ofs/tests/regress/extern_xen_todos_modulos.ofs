@@ -1,0 +1,93 @@
+// X2 parte 2 (regress): todos os modulos da stdlib que compilam juntos no Linux, mais
+// os cabecalhos da libc que o xenolith le. O OFS_STRICT_FAULT=1 do regress faz
+// qualquer 'extern' com assinatura diferente da do C virar erro: este teste passa
+// so se a stdlib inteira e os cabecalhos concordam.
+#attach {xenolith:stdio.h}
+#attach {xenolith:string.h}
+#attach {xenolith:stdlib.h}
+#attach {xenolith:unistd.h}
+#attach {xenolith:dlfcn.h}
+#attach {xenolith:time.h}
+#attach {avi}
+#attach {bedrock}
+#attach {bedrock_packet}
+#attach {canvas}
+#attach {chrono}
+#attach {conduit}
+#attach {core}
+#attach {desktop}
+#attach {fs}
+#attach {geophone}
+#attach {gpu}
+#attach {hashmap}
+#attach {http}
+#attach {icons}
+#attach {io}
+#attach {json}
+#attach {map}
+#attach {math}
+#attach {memory_modes}
+#attach {mpeg4v}
+#attach {net}
+#attach {oal_runtime}
+#attach {odl}
+#attach {oes}
+#attach {ofshtml}
+#attach {oll}
+#attach {png}
+#attach {process}
+#attach {random}
+#attach {raster}
+#attach {rift}
+#attach {sha256}
+#attach {sieve}
+#attach {sort}
+#attach {sqlite}
+#attach {strbuf}
+#attach {string}
+#attach {terminal_colors}
+#attach {textmap}
+#attach {tls}
+#attach {ttf}
+#attach {ui}
+#attach {utf8}
+#attach {vecmath}
+#attach {wav}
+#attach {webserver}
+#attach {webui}
+#attach {zip}
+// usos dos simbolos da libc: so para o xenolith gerar as declaracoes (nunca executado)
+vein usa_tudo() -> stone {
+    forge f = fopen("/dev/null", "r");
+    fseek(f, 0, 0);
+    forge p = ftell(f);
+    fread(null, 1, 0, f);
+    fwrite(null, 1, 0, f);
+    fputs("", f);
+    fclose(f);
+    read(0, null, 0);
+    write(1, "", 0);
+    close(0);
+    forge fds: *i32 = null;
+    pipe(fds);
+    forge h = dlopen("x", 2);
+    forge s = dlsym(h, "y");
+    forge e = dlerror();
+    forge ts: *stone = null;
+    clock_gettime(1, ts);
+    usleep(10);
+    time(null);
+    forge d = strdup("x");
+    forge c = strcmp("a", "b");
+    forge n = strlen("a") + atoi("1") + abs(1) + labs(1);
+    memcpy(null, null, 0);
+    memset(null, 0, 0);
+    forge b = snprintf(null, 0, "%d", 1);
+    printf("%d", 1);
+    forge g = getenv("X");
+    return 0;
+}
+
+core main() {
+    echo("ok");
+}

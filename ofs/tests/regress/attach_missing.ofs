@@ -2,5 +2,5 @@
 attach {modulo-que-nao-existe}
 
 core main() {
-    echo("nao chega aqui")
+    echo("nao chega aqui");
 }

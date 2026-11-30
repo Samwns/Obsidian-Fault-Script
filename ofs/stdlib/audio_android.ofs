@@ -22,24 +22,31 @@ claim rift, abyss
 
 attach {F:wav.ofs}
 
-rift vein _aa_create_builder(out: *stone) -> stone bind "AAudio_createStreamBuilder" abi c
-rift vein _aa_b_format(b: *stone, f: stone) -> void bind "AAudioStreamBuilder_setFormat" abi c
-rift vein _aa_b_channels(b: *stone, n: stone) -> void bind "AAudioStreamBuilder_setChannelCount" abi c
-rift vein _aa_b_rate(b: *stone, r: stone) -> void bind "AAudioStreamBuilder_setSampleRate" abi c
-rift vein _aa_b_perf(b: *stone, m: stone) -> void bind "AAudioStreamBuilder_setPerformanceMode" abi c
-rift vein _aa_b_callback(b: *stone, cb: stone, user: *stone) -> void bind "AAudioStreamBuilder_setDataCallback" abi c
-rift vein _aa_b_open(b: *stone, out: *stone) -> stone bind "AAudioStreamBuilder_openStream" abi c
-rift vein _aa_b_delete(b: *stone) -> stone bind "AAudioStreamBuilder_delete" abi c
-rift vein _aa_start(s: *stone) -> stone bind "AAudioStream_requestStart" abi c
-rift vein _aa_pause(s: *stone) -> stone bind "AAudioStream_requestPause" abi c
-rift vein _aa_stop(s: *stone) -> stone bind "AAudioStream_requestStop" abi c
-rift vein _aa_close(s: *stone) -> stone bind "AAudioStream_close" abi c
-rift vein _aa_rate(s: *stone) -> stone bind "AAudioStream_getSampleRate" abi c
-rift vein _aa_clock(id: stone, ts: *stone) -> stone bind "clock_gettime" abi c
+// AAudio pelo xenolith (aaudio/AAudio.h do NDK, tipos do C). Os wrappers `_aa_*`
+// mantem a assinatura de antes. O callback de dados (AAudioStream_dataCallback) vira o
+// endereco (stone), como o xenolith faz com todo parametro de ponteiro para funcao.
+// clock_gettime fica no time.h do xenolith (ver abaixo).
+attach {xenolith:aaudio/AAudio.h}
+attach {xenolith:time.h}
+attach {xenolith:string.h}
+vein _aa_b_callback(b: *stone, cb: stone, user: *stone) -> void { AAudioStreamBuilder_setDataCallback(b, cb, user); }
+
+vein _aa_create_builder(out: *stone) -> stone { fracture { return AAudio_createStreamBuilder(out as **stone) as stone; } }
+vein _aa_b_format(b: *stone, f: stone) -> void { AAudioStreamBuilder_setFormat(b, f as i32); }
+vein _aa_b_channels(b: *stone, n: stone) -> void { AAudioStreamBuilder_setChannelCount(b, n as i32); }
+vein _aa_b_rate(b: *stone, r: stone) -> void { AAudioStreamBuilder_setSampleRate(b, r as i32); }
+vein _aa_b_perf(b: *stone, m: stone) -> void { AAudioStreamBuilder_setPerformanceMode(b, m as i32); }
+vein _aa_b_open(b: *stone, out: *stone) -> stone { fracture { return AAudioStreamBuilder_openStream(b, out as **stone) as stone; } }
+vein _aa_b_delete(b: *stone) -> stone { return AAudioStreamBuilder_delete(b) as stone; }
+vein _aa_start(s: *stone) -> stone { return AAudioStream_requestStart(s) as stone; }
+vein _aa_pause(s: *stone) -> stone { return AAudioStream_requestPause(s) as stone; }
+vein _aa_stop(s: *stone) -> stone { return AAudioStream_requestStop(s) as stone; }
+vein _aa_close(s: *stone) -> stone { return AAudioStream_close(s) as stone; }
+vein _aa_rate(s: *stone) -> stone { return AAudioStream_getSampleRate(s) as stone; }
+vein _aa_clock(id: i32, ts: *stone) -> i32 { return clock_gettime(id, ts); }
 
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
-extern vein memset(dst: *stone, val: stone, size: stone) -> *stone
 
 namespace audio {
     forge CHANNELS: stone = 4;

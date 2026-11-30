@@ -1,0 +1,35 @@
+// xenolith (X2, Android): parametro ponteiro para funcao vira `stone` (o endereco,
+// como fault_addr) e um nome com `__` que e funcao do cabecalho entra. qsort vem do
+// stdlib.h pelo xenolith (sem rift); __errno_location (com `__`) devolve *i32.
+// Igual nos dois modos.
+
+claim rift, abyss
+
+attach {xenolith:stdlib.h}
+attach {xenolith:errno.h}
+extern vein ofs_array_data(arr: Array<stone>) -> *stone
+
+vein crescente(a: *stone, b: *stone) -> stone {
+    forge x = 0;
+    forge y = 0;
+    fracture { x = *a; y = *b; }
+    if (x < y) { return -1; }
+    if (x > y) { return 1; }
+    return 0;
+}
+
+vein linha(v: Array<stone>) -> obsidian {
+    forge s = "";
+    cycle (x in v) { s = s + ofs_stone_to_obsidian(x) + " "; }
+    return s;
+}
+
+core main() {
+    abyss {
+        forge v: Array<stone> = [42, 7, 19, 3, 88, 1, 56];
+        qsort(ofs_array_data(v), ofs_array_len(v), 8, fault_addr(crescente));
+        echo(linha(v));
+        forge e = __errno_location();
+        echo(e != null);
+    }
+}

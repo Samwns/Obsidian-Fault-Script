@@ -1,0 +1,7 @@
+// ja tem os `;`: --semi nao mexe em nada
+forge a: stone = 1;
+vein f() -> stone {
+    forge b = a;
+    cycle (forge i = 0; i < 2; i++) { b = b + i; }
+    return b;
+}

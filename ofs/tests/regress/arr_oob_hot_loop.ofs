@@ -1,0 +1,21 @@
+// Indice que sai do limite no meio de um laco quente (com -O2): o laco le e
+// grava a[i] ate i = 1000, com len 1000. Mensagem no stderr com indice e
+// tamanho, rc 1, e nada depois do erro no stdout, nos dois modos.
+core main() {
+    forge a: Array<stone> = [];
+    forge k: stone = 0;
+    while (k < 1000) {
+        ofs_array_push(a, k);
+        k += 1;
+    }
+    echo("antes");
+    forge i: stone = 0;
+    forge s: stone = 0;
+    while (i < 2000) {
+        a[i] = a[i] + 1;
+        s = s + a[i];
+        i += 1;
+    }
+    echo("nao chega aqui");
+    echo(s);
+}

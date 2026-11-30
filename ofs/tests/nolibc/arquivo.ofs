@@ -1,0 +1,46 @@
+claim rift
+
+// arquivo sem libc: fopen/fwrite/fread/fseek/ftell/fclose (prism nolibc). O diretorio vem em argv[1].
+extern vein fopen(path: obsidian, mode: obsidian) -> *stone
+extern vein fclose(f: *stone) -> stone
+extern vein fputs(s: obsidian, f: *stone) -> stone
+extern vein fwrite(p: *stone, size: stone, n: stone, f: *stone) -> stone
+extern vein fread(p: *stone, size: stone, n: stone, f: *stone) -> stone
+extern vein fseek(f: *stone, off: stone, whence: stone) -> stone
+extern vein ftell(f: *stone) -> stone
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_nolibc_argv(i: stone) -> obsidian
+
+// ponteiros cruzados: so dentro de fracture (modo estrito, OFS_STRICT_FAULT=1)
+fracture vein como_ptr(s: obsidian) -> *stone {
+    return s as *stone;
+}
+
+fracture vein fecha_texto(p: obsidian, n: stone) -> void {
+    forge pz: *u8 = (p as stone + n) as *u8;
+    *pz = 0 as u8;
+}
+
+fracture vein como_texto(p: *stone) -> obsidian {
+    return p as obsidian;
+}
+
+core main() {
+    forge dir = ofs_nolibc_argv(1);
+    forge caminho = dir + "/dados.txt";
+    forge f = fopen(caminho, "w");
+    fputs("linha um\n", f);
+    fwrite(como_ptr("abcdef"), 1, 6, f);
+    fclose(f);
+    f = fopen(caminho, "r");
+    forge buf: obsidian = como_texto(ofs_alloc(64));
+    forge n = fread(como_ptr(buf), 1, 63, f);
+    fecha_texto(buf, n);
+    echo(n);
+    echo(buf);
+    fseek(f, 5, 0);
+    echo(ftell(f));
+    fclose(f);
+    forge sumiu = fopen("/nao/existe/nada", "r");
+    if (sumiu == null) { echo("nulo"); }
+}

@@ -1,0 +1,8 @@
+// indice fora do limite: mensagem com o indice e o tamanho, rc 1 (em -O2 o
+// caminho e ofs_array_oob, noreturn)
+core main() {
+    forge a: Array<stone> = [];
+    ofs_array_push(a, 1);
+    forge i: stone = 5;
+    echo(a[i]);
+}

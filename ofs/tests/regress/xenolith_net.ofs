@@ -1,0 +1,38 @@
+// xenolith nativo (X2, parte 3): rede IPv4 por loopback, nos dois modos. O
+// cliente conecta e envia antes do accept: o kernel guarda a conexao no
+// backlog do listen, entao nao ha thread nem bloqueio.
+claim rift, abyss
+attach {xenolith}
+
+core main() {
+    abyss {
+    forge srv = xen_socket(2, 1, 0);
+    forge cli = xen_socket(2, 1, 0);
+    echo("socket ", srv >= 0 && cli >= 0);
+    echo("reuse ", xen_reuse(srv));
+    echo("bind ", xen_bind(srv, "127.0.0.1", 47311));
+    echo("listen ", xen_listen(srv, 4));
+    echo("connect ", xen_connect(cli, "localhost", 47311));
+    forge msg = xen_alloc(8);
+    xen_memcpy(msg, "ping" as *stone, 4);
+    echo("send ", xen_send(cli, msg, 4));
+    forge c = xen_accept(srv);
+    echo("accept ", c >= 0);
+    forge buf = xen_alloc(64);
+    forge n = xen_recv(c, buf, 64);
+    echo("recv ", n, " ", xen_memcmp(buf, msg, 4));
+    echo("eco ", xen_send(c, buf, n));
+    forge buf2 = xen_alloc(64);
+    forge n2 = xen_recv(cli, buf2, 64);
+    echo("cliente recebeu ", n2, " ", xen_memcmp(buf2, msg, 4));
+    echo("fecha ", xen_close(c), " ", xen_close(cli), " ", xen_close(srv));
+    // erros: porta sem escuta (ECONNREFUSED) e host que nao e IPv4
+    forge cli2 = xen_socket(2, 1, 0);
+    echo("recusada ", xen_connect(cli2, "127.0.0.1", 47312));
+    echo("host ruim ", xen_connect(cli2, "nao.existe.aqui", 47312));
+    xen_close(cli2);
+    xen_free(msg);
+    xen_free(buf);
+    xen_free(buf2);
+    }
+}

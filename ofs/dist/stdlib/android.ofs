@@ -32,38 +32,62 @@ claim rift, abyss
 extern vein android_event(ev: stone) -> void
 
 // --- libandroid ---
-rift vein _anative_activity_finish(activity: *stone) -> void bind "ANativeActivity_finish" abi c
-rift vein _alooper_for_thread() -> *stone bind "ALooper_forThread" abi c
-rift vein _ainputqueue_attach_looper(q: *stone, looper: *stone, ident: stone, cb: stone, data: *stone) -> void bind "AInputQueue_attachLooper" abi c
-rift vein _ainputqueue_detach_looper(q: *stone) -> void bind "AInputQueue_detachLooper" abi c
-rift vein _ainputqueue_get_event(q: *stone, out_ev: *stone) -> stone bind "AInputQueue_getEvent" abi c
-rift vein _ainputqueue_pre_dispatch(q: *stone, ev: *stone) -> stone bind "AInputQueue_preDispatchEvent" abi c
-rift vein _ainputqueue_finish(q: *stone, ev: *stone, handled: stone) -> void bind "AInputQueue_finishEvent" abi c
-rift vein _ainputevent_get_type(ev: *stone) -> stone bind "AInputEvent_getType" abi c
-rift vein _ainputevent_get_source(ev: *stone) -> stone bind "AInputEvent_getSource" abi c
-rift vein _akey_get_action(ev: *stone) -> stone bind "AKeyEvent_getAction" abi c
-rift vein _akey_get_keycode(ev: *stone) -> stone bind "AKeyEvent_getKeyCode" abi c
-rift vein _amotion_get_action(ev: *stone) -> stone bind "AMotionEvent_getAction" abi c
-rift vein _amotion_get_pointer_count(ev: *stone) -> stone bind "AMotionEvent_getPointerCount" abi c
-rift vein _amotion_get_x(ev: *stone, idx: stone) -> f32 bind "AMotionEvent_getX" abi c
-rift vein _amotion_get_y(ev: *stone, idx: stone) -> f32 bind "AMotionEvent_getY" abi c
-rift vein _amotion_get_pointer_id(ev: *stone, idx: stone) -> stone bind "AMotionEvent_getPointerId" abi c
-rift vein _anative_activity_set_window_flags(activity: *stone, add: stone, remove: stone) -> void bind "ANativeActivity_setWindowFlags" abi c
-rift vein _aasset_manager_open(am: *stone, name: obsidian, mode: stone) -> *stone bind "AAssetManager_open" abi c
-rift vein _aasset_get_length(a: *stone) -> stone bind "AAsset_getLength" abi c
-rift vein _aasset_read(a: *stone, buf: *stone, n: stone) -> stone bind "AAsset_read" abi c
-rift vein _aasset_close(a: *stone) -> void bind "AAsset_close" abi c
-rift vein _achoreographer_get_instance() -> *stone bind "AChoreographer_getInstance" abi c
-rift vein _achoreographer_post_frame(ch: *stone, cb: stone, data: *stone) -> void bind "AChoreographer_postFrameCallback" abi c
-rift vein _anw_set_geometry(win: *stone, w: stone, h: stone, fmt: stone) -> stone bind "ANativeWindow_setBuffersGeometry" abi c
-rift vein _anw_lock(win: *stone, out_buf: *stone, dirty: *stone) -> stone bind "ANativeWindow_lock" abi c
-rift vein _anw_unlock_post(win: *stone) -> stone bind "ANativeWindow_unlockAndPost" abi c
-rift vein _anw_width(win: *stone) -> stone bind "ANativeWindow_getWidth" abi c
-rift vein _anw_height(win: *stone) -> stone bind "ANativeWindow_getHeight" abi c
+// Funcoes do NDK que o mapeador do xenolith le (tipos do C: int -> i32). Os
+// wrappers `_nome` mantem a assinatura de antes, entao quem chama nao muda.
+attach {xenolith:android/native_activity.h}
+attach {xenolith:android/input.h}
+attach {xenolith:android/native_window.h}
+attach {xenolith:android/asset_manager.h}
+attach {xenolith:android/looper.h}
+attach {xenolith:android/choreographer.h}
+
+// ALooper_*, AChoreographer_* e AInputQueue_attachLooper vem do xenolith (ponteiros
+// opacos viram *stone; o callback do looper e do choreographer viram o endereco, stone).
+// Os wrappers `_nome` mantem a assinatura de antes, entao quem chama nao muda.
+vein _alooper_for_thread() -> *stone { return ALooper_forThread(); }
+vein _ainputqueue_attach_looper(q: *stone, looper: *stone, ident: stone, cb: stone, data: *stone) -> void {
+    AInputQueue_attachLooper(q, looper, ident as i32, cb, data);
+}
+vein _achoreographer_get_instance() -> *stone { return AChoreographer_getInstance(); }
+vein _achoreographer_post_frame(ch: *stone, cb: stone, data: *stone) -> void { AChoreographer_postFrameCallback(ch, cb, data); }
+
+vein _anative_activity_finish(activity: *stone) -> void { ANativeActivity_finish(activity); }
+vein _ainputqueue_detach_looper(q: *stone) -> void { AInputQueue_detachLooper(q); }
+vein _ainputqueue_get_event(q: *stone, out_ev: *stone) -> stone { fracture { return AInputQueue_getEvent(q, out_ev as **stone) as stone; } }
+vein _ainputqueue_pre_dispatch(q: *stone, ev: *stone) -> stone { return AInputQueue_preDispatchEvent(q, ev) as stone; }
+vein _ainputqueue_finish(q: *stone, ev: *stone, handled: stone) -> void { AInputQueue_finishEvent(q, ev, handled as i32); }
+vein _ainputevent_get_type(ev: *stone) -> stone { return AInputEvent_getType(ev) as stone; }
+vein _ainputevent_get_source(ev: *stone) -> stone { return AInputEvent_getSource(ev) as stone; }
+vein _akey_get_action(ev: *stone) -> stone { return AKeyEvent_getAction(ev) as stone; }
+vein _akey_get_keycode(ev: *stone) -> stone { return AKeyEvent_getKeyCode(ev) as stone; }
+vein _amotion_get_action(ev: *stone) -> stone { return AMotionEvent_getAction(ev) as stone; }
+vein _amotion_get_pointer_count(ev: *stone) -> stone { return AMotionEvent_getPointerCount(ev) as stone; }
+vein _amotion_get_x(ev: *stone, idx: stone) -> f32 { return AMotionEvent_getX(ev, idx as u64); }
+vein _amotion_get_y(ev: *stone, idx: stone) -> f32 { return AMotionEvent_getY(ev, idx as u64); }
+vein _amotion_get_pointer_id(ev: *stone, idx: stone) -> stone { return AMotionEvent_getPointerId(ev, idx as u64) as stone; }
+vein _anative_activity_set_window_flags(activity: *stone, add: stone, remove: stone) -> void { ANativeActivity_setWindowFlags(activity, add as i32, remove as i32); }
+vein _aasset_manager_open(am: *stone, name: obsidian, mode: stone) -> *stone { return AAssetManager_open(am, name, mode as i32); }
+vein _aasset_get_length(a: *stone) -> stone { return AAsset_getLength(a) as stone; }
+vein _aasset_read(a: *stone, buf: *stone, n: stone) -> stone { return AAsset_read(a, buf, n as u64) as stone; }
+vein _aasset_close(a: *stone) -> void { AAsset_close(a); }
+vein _anw_set_geometry(win: *stone, w: stone, h: stone, fmt: stone) -> stone { return ANativeWindow_setBuffersGeometry(win, w as i32, h as i32, fmt as i32) as stone; }
+vein _anw_lock(win: *stone, out_buf: *stone, dirty: *stone) -> stone { return ANativeWindow_lock(win, out_buf, dirty) as stone; }
+vein _anw_unlock_post(win: *stone) -> stone { return ANativeWindow_unlockAndPost(win) as stone; }
+vein _anw_width(win: *stone) -> stone { return ANativeWindow_getWidth(win) as stone; }
+vein _anw_height(win: *stone) -> stone { return ANativeWindow_getHeight(win) as stone; }
+vein _amotion_get_history_size(ev: *stone) -> stone { return AMotionEvent_getHistorySize(ev) as stone; }
+vein _amotion_get_hist_x(ev: *stone, idx: stone, hist: stone) -> f32 { return AMotionEvent_getHistoricalX(ev, idx as u64, hist as u64); }
+vein _amotion_get_hist_y(ev: *stone, idx: stone, hist: stone) -> f32 { return AMotionEvent_getHistoricalY(ev, idx as u64, hist as u64); }
+vein _amotion_get_hist_time(ev: *stone, hist: stone) -> stone { return AMotionEvent_getHistoricalEventTime(ev, hist as u64) as stone; }
+vein _amotion_get_event_time(ev: *stone) -> stone { return AMotionEvent_getEventTime(ev) as stone; }
 
 // --- liblog / libc ---
-rift vein _android_log_write(prio: stone, tag: obsidian, text: obsidian) -> stone bind "__android_log_write" abi c
-rift vein _android_strdup(p: *stone) -> obsidian bind "strdup" abi c
+// liblog pelo xenolith (__android_log_write, com o `__`); o wrapper mantem a assinatura.
+attach {xenolith:android/log.h}
+vein _android_log_write(prio: stone, tag: obsidian, text: obsidian) -> stone { return __android_log_write(prio as i32, tag, text) as stone; }
+// string.h pelo xenolith: memcpy e strdup (o wrapper _android_strdup mantem a assinatura de antes)
+attach {xenolith:string.h}
+vein _android_strdup(p: obsidian) -> obsidian { return strdup(p); }
 
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
@@ -113,6 +137,7 @@ namespace android {
     forge win_h: stone = 0;
     forge touch_x: stone = 0;
     forge touch_y: stone = 0;
+    forge touch_time_ns: stone = 0;   // AMotionEvent_getEventTime (ou a historica) do toque atual
     forge touch_count: stone = 0;
     // Multitoque: o evento de toque vale para o dedo touch_id (AMotionEvent_getPointerId);
     // ptr_* tem todos os dedos na tela no ultimo evento de movimento.
@@ -296,6 +321,10 @@ namespace android {
 
     vein _cb_frame(time_ns: stone, data: *stone) -> void {
         _frame_pending = false;
+        // o proximo vsync e marcado ANTES do trabalho do quadro: quadro que termina
+        // perto do vsync seguinte nao perde a marcacao (o AChoreographer so aceita
+        // o pedido ate pouco antes dele)
+        if (continuous) { request_frame(); }
         _frame(time_ns);
         if (continuous) { request_frame(); }
     }
@@ -303,6 +332,8 @@ namespace android {
     vein _frame(time_ns: stone) -> void {
         if (!_alive || window == null) { return; }
         if (time_ns != 0) { frame_ns = time_ns; }
+        // toques que chegaram depois do ultimo evento do looper entram neste quadro
+        if (input_queue != null) { _cb_input(0, 0, null); }
         _update_size();
         android_event(EV_FRAME);
     }
@@ -374,8 +405,24 @@ namespace android {
             touch_count = n;
             _read_pointers(ev, n);
             if (action == 2) {
-                // MOVE: um evento por dedo
+                // MOVE: primeiro as amostras historicas (posicoes entre dois quadros),
+                // depois a atual; um evento por dedo em cada amostra.
+                forge hs = s32(_amotion_get_history_size(ev));
+                forge hi = 0;
+                while (hi < hs) {
+                    forge hk = 0;
+                    while (hk < n) {
+                        touch_id = ofs_array_get(ptr_id, hk);
+                        touch_x = _amotion_get_hist_x(ev, hk, hi) as stone;
+                        touch_y = _amotion_get_hist_y(ev, hk, hi) as stone;
+                        touch_time_ns = _amotion_get_hist_time(ev, hi);
+                        android_event(EV_TOUCH_MOVE);
+                        hk++;
+                    }
+                    hi++;
+                }
                 forge k = 0;
+                touch_time_ns = _amotion_get_event_time(ev);
                 while (k < n) {
                     _set_touch(k);
                     android_event(EV_TOUCH_MOVE);
@@ -384,6 +431,7 @@ namespace android {
                 return 1;
             }
             if (aidx >= n) { aidx = 0; }
+            touch_time_ns = _amotion_get_event_time(ev);
             _set_touch(aidx);
             if (action == 0) { android_event(EV_TOUCH_DOWN); }
             if (action == 1) { android_event(EV_TOUCH_UP); }
@@ -528,7 +576,7 @@ namespace android {
             forge env = jni_env();
             forge chars = fault_call(jni_fn(_JNI_GET_STRING_UTF_CHARS), env, js, 0);
             if (chars == 0) { return ""; }
-            forge out = _android_strdup(chars as *stone);
+            forge out = _android_strdup(chars as obsidian);
             fault_call(jni_fn(_JNI_RELEASE_STRING_UTF_CHARS), env, js, chars);
             return out;
         }
@@ -949,7 +997,7 @@ namespace android {
             if (activity == null) { return ""; }
             forge p = peek(activity, 4) as *stone;
             if (p == null) { return ""; }
-            return _android_strdup(p);
+            fracture { return _android_strdup(p as obsidian); }
         }
     }
     vein external_data_path() -> obsidian {
@@ -957,7 +1005,7 @@ namespace android {
             if (activity == null) { return ""; }
             forge p = peek(activity, 5) as *stone;
             if (p == null) { return ""; }
-            return _android_strdup(p);
+            fracture { return _android_strdup(p as obsidian); }
         }
     }
 
@@ -981,6 +1029,17 @@ namespace android {
             return true;
         }
     }
+
+    // Tamanho do buffer da janela (0,0 = nativo); o compositor amplia um buffer
+    // menor para a janela inteira. Formato sempre RGBA_8888.
+    vein set_buffer_size(w: stone, h: stone) -> void {
+        if (native_draw) { return; }     // superficie EGL: o tamanho e da janela, nao do buffer
+        if (window != null) { _anw_set_geometry(window, w, h, 1); }
+    }
+
+    // true enquanto uma superficie EGL (oal_android, caminho GPU) usa a janela:
+    // ANativeWindow_lock falha e set_buffer_size nao muda nada.
+    forge native_draw: bool = false;
 
     vein unlock_post() -> void {
         if (window != null) { _anw_unlock_post(window); }
@@ -1027,9 +1086,30 @@ namespace android {
         }
     }
 
-    // Copia um buffer de pixels OFS (1 stone por pixel, 0xRRGGBB, como o
-    // Canvas do stdlib) para o buffer travado. Copia a interseccao.
+    // Copia um Canvas do stdlib (u32 por pixel na ordem RGBA_8888, com
+    // canvas.set_rgba_order(true), que o oal_android liga) para o buffer
+    // travado: uma copia de memoria por linha, sem conversao. Copia a
+    // interseccao.
     vein blit(src: *stone, src_w: stone, src_h: stone) -> void {
+        fracture {
+            forge w = src_w;
+            forge h = src_h;
+            if (w > buf_w) { w = buf_w; }
+            if (h > buf_h) { h = buf_h; }
+            if (w <= 0 || h <= 0) { return; }
+            forge sb: *u32 = src as *u32;
+            forge db: *u32 = buf_bits as *u32;
+            forge bytes = w * 4;
+            forge y = 0;
+            while (y < h) {
+                memcpy(fault_step(db, y * buf_stride) as *stone, fault_step(sb, y * src_w) as *stone, bytes);
+                y++;
+            }
+        }
+    }
+
+    // Buffer antigo de 1 stone (0xRRGGBB) por pixel: converte cada pixel.
+    vein blit_stone(src: *stone, src_w: stone, src_h: stone) -> void {
         fracture {
             forge w = src_w;
             forge h = src_h;
@@ -1042,6 +1122,34 @@ namespace android {
                 forge srow = y * src_w;
                 forge drow = y * half_stride;
                 forge i = 0;
+                // 2 pares por volta (o laco tem custo fixo alto por iteracao)
+                while (i + 1 < pairs) {
+                    forge q: *stone = fault_step(src, srow + i * 2);
+                    forge q1: *stone = fault_step(q, 1);
+                    forge q2: *stone = fault_step(q, 2);
+                    forge q3: *stone = fault_step(q, 3);
+                    forge a0 = 0;
+                    forge a1 = 0;
+                    forge a2 = 0;
+                    forge a3 = 0;
+                    fracture {
+                        a0 = *q;
+                        a1 = *q1;
+                        a2 = *q2;
+                        a3 = *q3;
+                    }
+                    forge w0 = 4278190080 | ((a0 & 255) << 16) | (a0 & 65280) | ((a0 >> 16) & 255);
+                    forge w1 = 4278190080 | ((a1 & 255) << 16) | (a1 & 65280) | ((a1 >> 16) & 255);
+                    forge w2 = 4278190080 | ((a2 & 255) << 16) | (a2 & 65280) | ((a2 >> 16) & 255);
+                    forge w3 = 4278190080 | ((a3 & 255) << 16) | (a3 & 65280) | ((a3 >> 16) & 255);
+                    forge d0: *stone = fault_step(buf_bits, drow + i);
+                    forge d1: *stone = fault_step(d0, 1);
+                    fracture {
+                        *d0 = w0 | (w1 << 32);
+                        *d1 = w2 | (w3 << 32);
+                    }
+                    i = i + 2;
+                }
                 while (i < pairs) {
                     forge sp: *stone = fault_step(src, srow + i * 2);
                     forge a = 0;

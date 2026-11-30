@@ -1,0 +1,81 @@
+// Exemplo gpu3d (fase G5): visualizador de glTF 2.0 (.glb ou .gltf) com textura base.
+//   Com DISPLAY/WAYLAND: abre uma janela e gira o modelo por 600 quadros (ou ate fechar).
+//   Sem tela: renderiza 1 quadro headless no angulo 0 e imprime o checksum da imagem.
+//   Sem EGL/GLES (ou OFS_GPU=cpu): avisa e sai com 0.
+//
+// O modelo padrao e modelos/quad.glb (um quadrado com textura, gerado para o teste
+// ofs/tests/gpu/gltf_textura). Rode a partir de ofs/examples/gpu:
+//   ofs run gltf_viewer.ofs
+// Para outro modelo, troque CAMINHO abaixo (.glb ou .gltf com buffers embutidos ou externos).
+//
+//   attach {gpu}  attach {gpu3d}  attach {vecmath}  attach {gltf}
+
+attach {gpu}
+attach {gpu3d}
+attach {vecmath}
+attach {gltf}
+
+namespace gltf_ex {
+    // checksum estavel: polinomio mod primo sobre os 0xRRGGBB de cada pixel
+    vein hash_canvas(cv: Canvas) -> stone {
+        forge h: stone = 7;
+        forge y = 0;
+        while (y < cv.height) {
+            forge x = 0;
+            while (x < cv.width) {
+                h = (h * 31 + canvas.get_pixel(cv, x, y)) % 1000000007;
+                x = x + 1;
+            }
+            y = y + 1;
+        }
+        return h;
+    }
+
+    // Um quadro: limpa, desenha o modelo girando `ang` (radianos) e fecha o 3D
+    vein quadro(g: Gpu, malha: stone, tex: stone, ang: crystal) -> void {
+        gpu3d.begin(g);
+        gpu3d.clear(g, 2105392);
+        gpu3d.camera(g, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 0.9, 0.1, 100.0);
+        forge m = vecmath.mat4_rotate(0.0, 1.0, 0.0, ang);
+        gpu3d.draw_mesh(g, malha, m, tex);
+        gpu3d.end(g);
+    }
+}
+
+core main() {
+    forge caminho = "modelos/quad.glb";
+    forge g = gpu.open("gltf", 640, 480);
+    if (!gpu.ok(g) || gpu.backend(g) != "gles" && gpu.backend(g) != "vulkan") {
+        echo("gpu3d: precisa do backend gles (" + gpu.crack() + ")");
+        if (gpu.ok(g)) { gpu.close(g); }
+        return;
+    }
+    echo("backend=" + gpu.backend(g));
+    forge malha = gltf.mesh(caminho);
+    if (malha < 0) {
+        echo("gltf: " + gltf.last_error());
+        gpu.close(g);
+        return;
+    }
+    forge tex = gltf.texture(g, caminho);
+    gpu3d.light(0.0, 0.0, 1.0, 0.6, 0.4);
+    if (!gpu.is_window(g)) {
+        gpu.frame_begin(g);
+        gltf_ex.quadro(g, malha, tex, 0.0);
+        gpu.frame_end(g);
+        echo("checksum=" + ofs_stone_to_obsidian(gltf_ex.hash_canvas(gpu.read_pixels(g))));
+        gpu.close(g);
+        return;
+    }
+    forge quadros = 0;
+    forge ang: crystal = 0.0;
+    while (gpu.frame_begin(g)) {
+        gltf_ex.quadro(g, malha, tex, ang);
+        gpu.frame_end(g);
+        ang = ang + 0.02;
+        quadros = quadros + 1;
+        if (quadros >= 600) { break; }
+    }
+    echo("quadros=" + ofs_stone_to_obsidian(quadros));
+    gpu.close(g);
+}

@@ -1,0 +1,21 @@
+// Onda 2c: Array<obsidian> e Array<crystal> com mais de 300 mil push
+// (incluindo OSR/cristalizacao no interpretador) nos dois modos.
+core main() {
+    forge a: Array<obsidian> = [];
+    forge b: Array<crystal> = [];
+    forge i = 0;
+    while (i < 300) {
+        forge j = 0;
+        while (j < 1024) {
+            ofs_array_push(a, "x");
+            ofs_array_push(b, 1.5);
+            j++;
+        }
+        i++;
+    }
+    echo(ofs_array_len(a));
+    echo(a[0]);
+    echo(a[307199]);
+    echo(ofs_array_len(b));
+    echo(b[307199]);
+}

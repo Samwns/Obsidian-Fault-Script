@@ -4,8 +4,8 @@ vein return_anchor() -> stone {
 }
 
 core main() {
-    forge values = [1, 2, 3, 4, 5]
-    forge total = 0
+    forge values = [1, 2, 3, 4, 5];
+    forge total = 0;
 
     mine (value in values) {
         anchor echo(value);
@@ -15,7 +15,7 @@ core main() {
         if (value == 5) {
             shatter;
         }
-        total = total + value
+        total = total + value;
     }
 
     anchor echo(10);
@@ -25,7 +25,7 @@ core main() {
         anchor echo(40);
     }
 
-    echo(total)
-    forge returned = return_anchor()
-    echo(returned)
+    echo(total);
+    forge returned = return_anchor();
+    echo(returned);
 }

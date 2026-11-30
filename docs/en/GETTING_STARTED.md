@@ -25,7 +25,7 @@ Official packages and installers are available across major platforms:
   sudo pacman -U ofs-arch-x64-installer-v*.pkg.tar.zst
   ```
 - **macOS (Apple Silicon / ARM64)**:
-  Run the installer script provided in the GitHub release assets.
+  Run the installer script provided in the GitHub release assets. IDE (`oll`) and OAL windows use the native macOS window (`cocoa` backend, see `STANDARD_LIBRARY.md`); that backend's test runs in CI on arm64 and x86_64.
 - **Windows (x64)**:
   Run the official executable installer: `ofs-windows-x64-installer-v*.exe`.
 - **VS Code**:
@@ -44,6 +44,19 @@ bash ofs/bootstrap/scripts/bootstrap-minimal.sh
 The resulting compiler binary is written to `ofs/dist/ofs` (or `ofs/dist/ofscc`).
 
 ---
+
+### Windows (`ofs.ps1`)
+
+The installer puts `ofs.cmd`, `ofs.ps1`, `ofscc.exe` and `magma.o` on the PATH. The subcommands are the same as on Linux: `run`, `build`, `check`, `refract`, `fossil`, `test`, `twin`, `fmt`/`polish`, `doc`, `quarry`, `ui`, `clean` and `language`.
+
+- `ofs fmt --check` and `ofs fmt --semi [--fmt]`: formatting and `;`. The formatter is compiled once and kept in `%LOCALAPPDATA%\ofs\tools`.
+- `ofs test [folder]` and `ofs twin file.ofs`: compare the output with `.expected`, and the interpreted run with the native one.
+- `ofs language` stores the choice in `%APPDATA%\ofs\lang`.
+- Variables: `OFS_LINK_LIBS` (extra link libraries, e.g. `"-lssl -lcrypto"`), `OFS_RUNTIME` (the `magma.o` runtime) and `OFS_SOURCE` (the repository's `ofs\` folder, used by `doc`, `fmt` and `quarry` outside the installation).
+- Every program links with `-lws2_32`; with `random_windows` (it uses `BCryptGenRandom`) `-lbcrypt` is added automatically.
+- Switching platform only changes the `attach`: `attach {net}` (Linux) and `attach {net_windows}` (Windows) have the same `net` namespace and the same functions.
+
+These do not work on Windows: `ofs refract --remote` (it uses adb and the Android app agent) and desktop `.oll`/`.oal` (they use X11). Use `ofs refract file.ofs` (local) and `ofs ui` (OLL to PPM). `magma.cast` does not exist on Windows yet, and `ofs fossil replay --back/--dig` needs `fork` (only `--to` forward).
 
 ### Termux (Android)
 
@@ -70,7 +83,7 @@ The `ofs` CLI provides the following subcommands:
 |---|---|
 | `ofs <file.ofs>` | Runs the program directly (same as `ofs run`). |
 | `ofs run <file.ofs> [--native]` | Runs via the interpreter, which crystallizes hot veins to native code by itself (or, with `--native`, builds the whole program in a temp dir). Chapter 12. |
-| `ofs build <file.ofs> -o <binary>` | Compiles the file to a native binary via LLVM (`--release` drops run-time contract checks). |
+| `ofs build <file.ofs> -o <binary>` | Compiles the file to a native binary via LLVM (`--release` drops run-time contract checks). On Linux it links without libc when the program needs no system libraries (otherwise with libc; `OFS_LIBC=on` forces libc), and `ofs build --relatorio` shows the path used. |
 | `ofs check <file.ofs>` | Type-checks without emitting code. |
 | `ofs refract <file.ofs>` | Runs and live-swaps the veins you edit and save; `--remote` does it on an Android app. Chapter 13. |
 | `ofs assay <file.ofs>` | Boundary cases for veins with contracts (`bearing`/`settle`). Chapter 14. |
@@ -127,11 +140,13 @@ OFS is statically typed. The compiler infers variable types when initialized wit
 
 ### Primitive Types
 
-- `stone`: 64-bit signed integer.
+- `stone` (or `ingot`): 64-bit signed integer.
 - `crystal`: 64-bit floating-point number (IEEE 754).
-- `obsidian`: UTF-8 encoded string pointer.
-- `bool`: Boolean (`true` or `false`).
-- `void`: Indicates absence of a return value.
+- `obsidian` (or `rune`): UTF-8 encoded string pointer.
+- `bool` (or `molten`): Boolean (`true` or `false`).
+- `void` (or `dull`): Indicates absence of a return value.
+
+The names in parentheses are **thematic names** for the same type and work anywhere a type is written; there are also `flux` (= `f32`) and `glyph` (= `u8`). Details in [Primitive types](LANGUAGE_REFERENCE.md#primitive-types).
 
 ### Fixed-Width Integer Types
 
@@ -328,7 +343,23 @@ core main() {
 }
 ```
 
-> **Note**: The `tremor { ... } catch (...) { ... }` block structure is modeled in the grammar (`NK_TREMOR`), with non-terminating stack unwinding planned for the upcoming interpreter and runtime stages.
+To handle the error instead of exiting, use `tremor` (or its synonym `seismic`, the seismic zone where the `quake` is expected) with `catch`. A `throw` (or `quake`) written inside the block lands in `catch`, with the message in the variable:
+
+```ofs
+vein safe_divide(a: ingot, b: ingot) -> ingot {
+    fog r = 0;
+    seismic {
+        if (b == 0) { quake "division by zero"; }
+        r = a / b;
+    } catch (e: rune) {
+        echo("failed: " + e);
+        r = -1;
+    }
+    return r;
+}
+```
+
+`catch` handles the error thrown in the block's own text. An error coming from another vein called inside it still ends the program. Details in [Catching errors with `tremor` / `catch`](LANGUAGE_REFERENCE.md#catching-errors-with-tremor--catch).
 
 ---
 
@@ -421,7 +452,7 @@ attach {webserver}
 
 core main() {
     forge html = "<h1>OFS Native Server</h1><p>Running without third-party dependencies.</p>"
-    webserver.serve_html_forever(8080, html)
+    serve_html_forever(8080, html)
 }
 ```
 

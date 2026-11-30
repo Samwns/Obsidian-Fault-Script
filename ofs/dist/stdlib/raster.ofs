@@ -23,7 +23,7 @@ attach {F:canvas.ofs}
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
 extern vein ofs_sqrt(v: crystal) -> crystal
-extern vein memset(dst: *stone, val: stone, size: stone) -> *stone
+extern vein memset(dst: *stone, val: i32, size: stone) -> *stone
 
 namespace raster {
     // Escala de ponto fixo da acumulacao: 1.0 de cobertura = 65536.
@@ -258,13 +258,27 @@ namespace raster {
                     forge cov = acc;
                     if (cov < 0) { cov = 0 - cov; }
                     if (cov > 65536) { cov = 65536; }
-                    if (cov > 0) {
-                        forge a = (cov * base_a) / 65536;
-                        if (a > 0) {
-                            canvas.blend_pixel(cv, _ox + x, _oy + y, argb_or_rgb(a, rgb), 255);
+                    if (cov == 65536 && base_a >= 255) {
+                        // trecho opaco: as celulas seguintes valem 0 ate a proxima borda
+                        forge x1 = x + 1;
+                        forge go = true;
+                        while (go && x1 < _w) {
+                            forge pq: *stone = fault_step(_acc, row + x1);
+                            forge vq = 0;
+                            fracture { vq = *pq; }
+                            if (vq != 0) { go = false; } else { x1++; }
                         }
+                        canvas.fill_rect(cv, _ox + x, _oy + y, x1 - x, 1, rgb);
+                        x = x1;
+                    } else {
+                        if (cov > 0) {
+                            forge a = (cov * base_a) / 65536;
+                            if (a > 0) {
+                                canvas.blend_pixel(cv, _ox + x, _oy + y, argb_or_rgb(a, rgb), 255);
+                            }
+                        }
+                        x++;
                     }
-                    x++;
                 }
                 // limpa as celulas de transbordo da linha
                 forge pe: *stone = fault_step(_acc, row + _w);
@@ -460,6 +474,27 @@ namespace raster {
     // ── Atalhos de uma chamada ──────────────────────────────────────────
 
     vein fill_round_rect(cv: Canvas, x: crystal, y: crystal, w: crystal, h: crystal, r: crystal, color: stone) -> void {
+        // cor opaca e bordas em pixel inteiro (o caso do layout): so as faixas dos
+        // cantos passam pelo rasterizador; o meio e um retangulo cheio.
+        forge rr = r;
+        if (rr * 2.0 > w) { rr = w / 2.0; }
+        if (rr * 2.0 > h) { rr = h / 2.0; }
+        if (rr < 0.0) { rr = 0.0; }
+        forge band = ceil_i(rr) + 2;
+        forge xi = floor_i(x);
+        forge yi = floor_i(y);
+        forge wi = floor_i(w);
+        forge hi = floor_i(h);
+        if (canvas.color_alpha(color) >= 255 && (xi as crystal) == x && (yi as crystal) == y && (wi as crystal) == w && (hi as crystal) == h && hi > band * 2 + 2) {
+            begin(xi - 1, yi - 1, wi + 3, band + 1);
+            add_round_rect(x, y, w, h, r);
+            fill(cv, color);
+            begin(xi - 1, yi + hi - band, wi + 3, band + 1);
+            add_round_rect(x, y, w, h, r);
+            fill(cv, color);
+            canvas.fill_rect(cv, xi, yi + band, wi, hi - band * 2, color);
+            return;
+        }
         begin(floor_i(x) - 1, floor_i(y) - 1, ceil_i(w) + 3, ceil_i(h) + 3);
         add_round_rect(x, y, w, h, r);
         fill(cv, color);

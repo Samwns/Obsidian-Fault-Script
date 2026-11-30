@@ -1,0 +1,135 @@
+// Parametro ponteiro recebe `readonly` so quando a vein, e tudo que ela chama,
+// nao escreve memoria que nao e local. Recebem `readonly`: leitura por indice e
+// campo, recursao pura, escrita so em local. Nao recebem: escrita por indice,
+// por campo, por push, em global, por chamada a vein que escreve, chamada
+// indireta, extern desconhecida. Os resultados sao os mesmos nos dois modos.
+claim rift
+
+monolith Par {
+    x: stone
+}
+
+forge gl: Array<stone> = [0, 0];
+
+extern vein labs(x: stone) -> stone
+
+vein soma_fixa(a: Array<stone>) -> stone {
+    forge s: stone = 0;
+    forge i = 0;
+    while (i < ofs_array_len(a)) {
+        s = s + a[i];
+        i++;
+    }
+    return s;
+}
+
+vein so_local(a: Array<stone>) -> stone {
+    forge s: stone = 0;
+    s = s + a[0];
+    return s;
+}
+
+vein escreve(a: Array<stone>) -> void {
+    a[0] = 99;
+}
+
+vein chama_escreve(a: Array<stone>) -> stone {
+    forge antes = a[0];
+    escreve(a);
+    return antes + a[0];
+}
+
+vein escreve_global() -> void {
+    gl[1] = 5;
+}
+
+vein le_global(a: Array<stone>) -> stone {
+    forge antes = a[1];
+    escreve_global();
+    return antes + a[1];
+}
+
+vein ping(a: Array<stone>, n: stone) -> stone {
+    if (n <= 0) { return a[0]; }
+    return pong(a, n - 1);
+}
+
+vein pong(a: Array<stone>, n: stone) -> stone {
+    return ping(a, n);
+}
+
+vein ida(a: Array<stone>, n: stone) -> stone {
+    if (n <= 0) {
+        a[0] = a[0] + 1;
+        return a[0];
+    }
+    return volta(a, n - 1);
+}
+
+vein volta(a: Array<stone>, n: stone) -> stone {
+    return ida(a, n);
+}
+
+vein chama_ptr(a: Array<stone>, f: vein(Array<stone>) -> stone) -> stone {
+    return f(a);
+}
+
+vein com_extern(a: Array<stone>) -> stone {
+    return a[0] + labs(-3);
+}
+
+vein empurra(a: Array<stone>) -> void {
+    ofs_array_push(a, 1);
+}
+
+vein le_campo(p: Par) -> stone {
+    return p.x;
+}
+
+vein zera_campo(p: Par) -> void {
+    p.x = 0;
+}
+
+// atribuir a parametro escreve no objeto do chamador (monolith passado por
+// referencia): nao pode ganhar readonly. Atribuir a `s` (obsidian) nao muda o
+// original do chamador
+vein copia(p: Par, q: Par) -> void {
+    p = q;
+}
+
+vein anexa(s: obsidian) -> obsidian {
+    s = s + "!";
+    return s;
+}
+
+core main() {
+    forge a: Array<stone> = [1, 2, 3];
+    echo(soma_fixa(a));
+    echo(so_local(a));
+    echo(chama_escreve(a));
+    echo(a[0]);
+    echo(le_global(gl));
+    echo(gl[1]);
+    echo(ping(a, 3));
+    echo(ida(a, 2));
+    echo(chama_ptr(a, soma_fixa));
+    echo(com_extern(a));
+    forge c: Array<stone> = [];
+    empurra(c);
+    echo(ofs_array_len(c));
+    forge p: Par;
+    p.x = 7;
+    echo(le_campo(p));
+    zera_campo(p);
+    echo(p.x);
+    forge aa: Par;
+    aa.x = 1;
+    forge bb: Par;
+    bb.x = 2;
+    copia(aa, bb);
+    echo(aa.x);
+    forge so: obsidian = "ola";
+    forge sa: obsidian = anexa(so);
+    echo(so);
+    echo(sa);
+}

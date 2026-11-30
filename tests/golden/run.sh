@@ -9,10 +9,16 @@ export OFS_SEMI="${OFS_SEMI:-off}"
 cd "$(dirname "$0")/../.."
 ROOT="$(pwd)"
 
+# As mensagens esperadas são em inglês; o ofscc segue o LANG do sistema, então o
+# idioma fica fixo aqui (os casos pt/es/xx passam OFS_LANG próprio).
+export OFS_LANG="${OFS_LANG:-en}"
+
 # Binário sob teste: pode ser sobrescrito via OFSCC_BIN.
 OFSCC_BIN="${OFSCC_BIN:-}"
 if [ -z "$OFSCC_BIN" ]; then
-    if [ -x /tmp/ofs-logs/ofscc-f5 ]; then
+    if [ -x "$ROOT/ofs/dist/ofscc" ]; then
+        OFSCC_BIN="$ROOT/ofs/dist/ofscc"
+    elif [ -x /tmp/ofs-logs/ofscc-f5 ]; then
         OFSCC_BIN=/tmp/ofs-logs/ofscc-f5
     elif [ -x "$HOME/.local/bin/ofscc" ]; then
         OFSCC_BIN="$HOME/.local/bin/ofscc"

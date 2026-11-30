@@ -1,6 +1,6 @@
 stratum crust
 attach {F:../../stdlib/io.ofs}
 core main() {
-    forge n = etch("Nome: ")
-    echo("oi " + n)
+    forge n = etch("Nome: ");
+    echo("oi " + n);
 }

@@ -1,0 +1,15 @@
+//! claim rift
+#attach {xenolith:stdio.h}
+#attach {xenolith:string.h}
+#attach {xenolith:math.h}
+
+core main() {
+    puts("inicio");
+    echo(strlen("abcdef"));
+    echo(sqrt(16.0));
+    echo(pow(2.0, 10.0));
+    echo(EOF);
+    echo(M_PI);
+    echo(strcmp("a", "b"));
+    echo(strcmp("b", "a"));
+}

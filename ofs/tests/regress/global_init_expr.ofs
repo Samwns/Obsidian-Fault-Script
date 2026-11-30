@@ -1,18 +1,18 @@
 // Global (const ou forge, em namespace ou nao) com inicializador que nao e
 // literal: antes o nativo emitia `global i64 0`, sem erro nem aviso
 namespace ipc {
-    const MSGS: stone = 8
-    const BOX_BYTES: stone = 32 + 8 * 256
-    forge NEG: stone = 0 - MSGS
-    vein box(i: stone) -> stone { return i * BOX_BYTES }
+    const MSGS: stone = 8;
+    const BOX_BYTES: stone = 32 + 8 * 256;
+    forge NEG: stone = 0 - MSGS;
+    vein box(i: stone) -> stone { return i * BOX_BYTES; }
 }
-const AREA: stone = 3 * 4
-forge NOME: obsidian = "o" + "fs"
-forge METADE: crystal = 1.0 / 2.0
+const AREA: stone = 3 * 4;
+forge NOME: obsidian = "o" + "fs";
+forge METADE: crystal = 1.0 / 2.0;
 core main() {
-    echo(ipc.box(2))
-    echo(ipc.NEG)
-    echo(AREA)
-    echo(NOME)
-    echo(METADE)
+    echo(ipc.box(2));
+    echo(ipc.NEG);
+    echo(AREA);
+    echo(NOME);
+    echo(METADE);
 }

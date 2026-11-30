@@ -87,11 +87,15 @@ ofs fmt src/            # carpeta, recursivo (solo .ofs); sin destino = carpeta 
 ofs fmt --check [rutas] # CI: lista lo que cambiaría y sale con código 1
 ofs fmt --diff [rutas]  # muestra el diff, no escribe
 ofs fmt --stdin         # lee la entrada estándar, escribe en la salida (editores)
+ofs fmt --semi [rutas]   # añade solo el `;` que falta (sin reformatear)
+ofs fmt --semi --fmt [rutas] # `;` que falta y formateo normal juntos
 ```
 
 Reglas: sangría de 4 espacios (las líneas de continuación dentro de `(`/`[` o tras un operador reciben +4), `{` en la misma línea, espacio alrededor de operadores binarios y después de `,` y `:`, como máximo una línea en blanco seguida, sin espacios al final de línea, un `\n` al final del archivo. Se mantienen los saltos de línea del autor, y los comentarios, las cadenas y las líneas `attach` nunca se modifican.
 
 Garantías (probadas en `ofs/tests/fmt/run.sh`): formatear dos veces da el mismo archivo y el IR de `ofscc` del original y del formateado es idéntico (el programa no cambia). Pendiente: salto automático de líneas de más de 100 columnas y ordenación de `attach`.
+
+**`--semi`: el `;` que falta.** Añade el `;` al final de cada instrucción que el compilador exige (`forge`/`const`, `return`, `break`, `continue`, `throw` y expresiones), sin compilar y sin tocar nada más: el texto queda igual y solo gana los `;`. Sirve para bibliotecas que no compilan solas (`attach` relativo). Las reglas son las del parser de ofscc: no entran en cabeceras de `cycle`, en la `}` de un bloque, en líneas `attach`/`extern`/`claim` ni en campos de `monolith`/`strata`; `-`, `*` y `&` al inicio de una línea nueva empiezan otro comando. Dentro de `namespace`, los `forge` del cuerpo también llevan `;`. Con `--check --semi` lista los archivos que aún les falta `;` y sale con código 1. `--fmt` junto aplica también el formateo normal. Probado en `ofs/tests/fmt/run.sh`: quitados los `;`, `--semi` restaura el original en archivos reales, y el número de `;` añadidos es el que el compilador reporta con `OFS_SEMI=warn`.
 
 En VS Code la extensión registra `ofs fmt --stdin` como formateador; para formatear al guardar: `"[ofs]": { "editor.formatOnSave": true }`.
 
@@ -106,6 +110,26 @@ ofs polish [--check] [--diff] [destinos]
 - `ofs test`: busca los `*.ofs` con un `.expected` al lado, compila y ejecuta cada uno (nativo; `--run` usa el interpretado; `--twin` también compara ambos modos) y compara la salida con el `.expected`. Imprime `ok`/`FAIL` por archivo y un resumen; sale con 1 si alguno falla. Los `.ofs` sin `.expected` se ignoran.
 - `ofs twin`: ejecuta el programa interpretado y nativo en directorios temporales y compara stdout, código de salida y stderr normalizado. Imprime `iguais` (iguales, código 0) o la primera diferencia (código 1). `OFS_TEST_TIMEOUT` fija el límite por ejecución (30 s por defecto).
 - `ofs polish`: alias de `ofs fmt`, mismas opciones.
+
+## Optimización del IR: `OFS_OPT` y `ofs build --debug`
+
+Llamar a `ofscc` directamente (`OFSCC_MODE=build-ir`, sin el launcher) sigue el mismo `OFS_OPT`: `0` va a `llc`; `1`, `2`, `3` y `s` pasan por `clang -O<n>` (o `opt` + `llc` sin clang). Diferencia: el launcher pone `OFSCC_LAA_GUARD=0` solo con clang 15 o más nuevo; al llamar al driver directamente, defina la variable a mano para obtener el mismo objeto.
+
+```bash
+ofs build app.ofs              # OFS_OPT=2 (por defecto): optimiza el IR y clang con -O2
+OFS_OPT=s ofs build app.ofs    # optimiza por tamaño (-Os)
+ofs build app.ofs --debug      # igual que OFS_OPT=0: el IR sale sin optimizar, para depurar
+```
+
+- `OFS_OPT=0|1|2|3|s` elige el nivel de optimización del IR y de clang en `ofs build`. Por defecto es `2`. `--debug` equivale a `OFS_OPT=0`. Otro valor muestra `ofs: OFS_OPT deve ser 0, 1, 2, 3 ou s` y sale con código 2.
+- **Recomendación para kernels (medida en Migmatite, 29/11):** mantenga la guarda de LLVM activa, es decir, no defina `OFSCC_LAA_GUARD=0` para un kernel. Con la guarda por defecto, `make verify` pasó en 3 de 3 ejecuciones (prueba "Ring 3 timer preemption" con 33 y 34 preempciones). Con `OFSCC_LAA_GUARD=0`, la misma prueba falló en 3 de 3 (`laps=6`, exige 10; la barrera de bucle baja de 473 a 50 en el IR del kernel). El programa no da un resultado incorrecto; la prueba de tiempo es la que se vuelve sensible.
+- Con optimización, el programa solo se enlaza con las bibliotecas que usa (`--as-needed`). Con `OFS_OPT>0` y clang 15 o más nuevo, la guarda de LLVM 14 queda desactivada (`OFSCC_LAA_GUARD=0`), salvo que definas `OFSCC_LAA_GUARD` por tu cuenta.
+- `ofs build --target windows` genera un `.exe` x86-64 (mingw): winpthreads se enlaza estáticamente (el `.exe` no necesita `libwinpthread-1.dll`) y el runtime es `magma_win.o`. Para probar en wine: `ofs/tests/windows_wine/run.sh` (hilos, asignación en línea y audio). La ruta `lld-link` (sin mingw) no está validada.
+- `OFS_TEST_OPT=0|1|2|3|s` (solo para `tests/parity/run.sh` y `ofs/tests/regress/run.sh`) elige el nivel `-O` con que se compilan los binarios nativos y el runtime de prueba. El valor por defecto es `2`, igual que `ofs build`; `0` vuelve al `-O0` anterior.
+- `OFS_TEST_ALIGN=0..12` (mismas pruebas) es la alineación de las funciones del programa, como exponente de 2. Por defecto es `6`, igual que `OFS_ALIGN` en `ofs build`; `0` lo desactiva. Solo aplica al IR del programa: el runtime de prueba no cambia.
+- En Windows, `ofs.ps1` tiene el mismo `OFS_OPT` (por defecto 2; `--debug` = 0) y el mismo `OFS_ALIGN` (por defecto 6; `0` lo desactiva), con el mismo mensaje y código de salida 2 para un valor inválido.
+- La salida del programa es la misma en todos los niveles (prueba: `ofs/tests/opt/run.sh`). Cambian el tiempo de ejecución y el tamaño del binario. Usa `--debug` para revisar el IR que genera el compilador, sin el trabajo del optimizador.
+- Los errores de ejecución (división entre cero, índice fuera de límite, array nulo) salen con el mismo mensaje y código 1 en ambos niveles.
 
 ## `ofs assay` y `ofs build --release`: contratos
 
@@ -183,6 +207,7 @@ ofs fossil replay app.fossil --to pesar  # entrada en la vein pesar
 ofs fossil replay app.fossil --to L42 --back 10   # 10 pasos antes de ese punto
 ofs fossil replay app.fossil --back 5    # 5 pasos antes del final
 ofs fossil replay app.fossil --dig       # modo interactivo (abajo)
+ofs fossil replay app.fossil --to L42,pesar  # varios alvos: un replay por alvo, con encabezado '== --to <alvo>'
 ```
 
 **Qué se graba.** Toda llamada externa pasa por el Rift del intérprete (`extern vein`, `rift vein` y las veins nativas del runtime, como `ofs_read_line`), y cada símbolo tiene una política:
@@ -230,10 +255,10 @@ La salida del programa no aparece hasta ese punto. Para volver, el replay guarda
 |---|---|---|
 | `segue [n]` | `n` | avanza n pasos mostrando la salida del programa |
 | `cava [n]` | `b` | vuelve n pasos en el tiempo ("cavar") |
-| `ir <destino>` | `g` | va a un paso (antes o después), `L<linea>`, `archivo.ofs:<linea>` o vein (linea y vein buscan hacia adelante) |
+| `ir <destino>` | `g` | va a un paso (antes o después), `L<linea>`, `archivo.ofs:<linea>` o vein (linea y vein buscan hacia adelante; sin ocurrencia por delante, queda en el paso de la petición con el aviso `o alvo nao aparece depois do passo N; ficou no passo N`) |
 | `ver <nombre>` | `p` | muestra una variable (local y después global) |
-| `estrato` | `e` | locales y globales |
-| `onde` | `w` | paso, archivo:linea, vein y el texto de la linea |
+| `estrato` | `e` | locales y globales; los Array y monolith con elementos ocupan varias líneas (elementos con 8 espacios, cierre con 4), que el DAP lee como un solo valor |
+| `onde` | `w` | paso, ruta completa del archivo:linea, vein, el texto de la linea y la pila (una linea `fossil: quadro N | archivo:linea | vein nombre` por marco, 0 = la cima) |
 | `sai` | `q` | termina |
 
 Al final del programa el modo sigue (`fossil: fim do programa (passo 47, codigo 0)`) y `cava`/`ir <paso>` siguen funcionando; un error de ejecución también cae en el prompt.
@@ -242,29 +267,132 @@ Al final del programa el modo sigue (`fossil: fim do programa (passo 47, codigo 
 
 Variables (sin el wrapper): `OFS_FOSSIL=record|replay`, `OFS_FOSSIL_FILE=arch.fossil`, `OFS_FOSSIL_TO`, `OFS_FOSSIL_BACK`, `OFS_FOSSIL_DIG=1`, `OFS_FOSSIL_LAYER`, `OFS_FOSSIL_SYNC=0`, `OFS_FOSSIL_WORLD`; p. ej.: `OFS_FOSSIL=record OFS_FOSSIL_FILE=app.fossil OFSCC_MODE=run OFSCC_INPUT=app.ofs ofscc`. Grabar y reproducir funcionan donde funciona `ofs run`; volver en el tiempo (`--back`, `--dig`, `cava`) necesita `fork` (Linux, Android/Termux, macOS; en Windows solo `--to` hacia adelante).
 
-**VS Code:** los comandos `OFS: Fossil: Go to a Point of a Recording`, `Fossil: Next Step` y `Fossil: Previous Step` ejecutan `ofs fossil replay --to`, muestran el estado en el canal "OFS Fossil" y marcan la línea del paso en el editor. Un adaptador de depuración (DAP) con paso hacia atrás sobre el `--dig` es el siguiente paso.
+**VS Code:** los comandos `OFS: Fossil: Go to a Point of a Recording`, `Fossil: Next Step` y `Fossil: Previous Step` ejecutan `ofs fossil replay --to`, muestran el estado en el canal "OFS Fossil" y marcan la línea del paso en el editor. El depurador (DAP) usa esta grabación: ver "Depurador (DAP) sobre el `fossil`" más adelante.
 
 Límites conocidos: `scanf`/`fscanf` (salidas por punteros variádicos) y funciones que llenan estructuras fuera de la tabla no restauran la memoria (use `read`/`fgets` + `sscanf`, que es puro); las apps de UI (eventos X11/Android) no se graban; las llamadas por valor de vein que viene de C (`call_native_sig`) se ejecutan de verdad.
 
-Prueba: `ofs/tests/fossil/run.sh` (graba un programa con entrada estándar, reloj, aleatorio, entorno, archivo y `rift vein` con `bind`; reproduce con todo cambiado y comprueba la salida idéntica y el archivo no reescrito; `--to` por paso, línea, `archivo:linea` y vein con el valor de las variables; `--back` con capas cada 7 y 2000 pasos; `--dig` con `ir`/`ver`/`segue`/`cava`/`estrato`; programa modificado avisa y diverge; no queda ninguna capa).
+Prueba: `ofs/tests/fossil/run.sh` (graba un programa con entrada estándar, reloj, aleatorio, entorno, archivo y `rift vein` con `bind`; reproduce con todo cambiado y comprueba la salida idéntica y el archivo no reescrito; `--to` por paso, línea, `archivo:linea` y vein con el valor de las variables; `--back` con capas cada 7 y 2000 pasos; `--dig` con `ir`/`ver`/`segue`/`cava`/`estrato`; programa modificado avisa y diverge; no queda ninguna capa; varios alvos (`--to a,b` y `--to` repetido) por el wrapper, un replay por alvo, en orden).
+
+## Diagnósticos en JSON y `ofs symbols` (para editores)
+
+**Diagnósticos en JSON.** Con `OFS_PROGRESS=json`, cada error y aviso de compilación (sintaxis, tipos, `attach`, estrato, permiso, contrato, arena, geode...) sale como **una línea JSON** en la salida estándar, en cuanto se encuentra. Sin `OFS_PROGRESS=json`, el texto es el de siempre (las pruebas de `regress` comparan esos mensajes). Con `OFS_PROGRESS=json` las etapas también salen en JSON en `ofs run` (antes de la salida del programa, que no cambia), `ofs tokens` y `ofs ast` (antes de la lista de tokens o del AST) y en `ofs refract`.
+
+```json
+{"kind":"diagnostic","level":"fault","category":"ERRO SINTATICO","file":"indice_erro.ofs","line":6,"col":19,"msg":"expected expression","hint":"confira delimitadores ({}, (), []), pontuacao ou palavras reservadas.","context":"  --> token encontrado: ';'"}
+```
+
+| Campo | Significado |
+|---|---|
+| `kind` | siempre `"diagnostic"` |
+| `level` | `"fault"` (error), `"warn"` (aviso) o `"note"` |
+| `category` | la etiqueta del texto: `ERRO SINTATICO`, `ERRO SEMANTICO`, `ERRO DE TIPO`, `AVISO DE PERMISSAO`... |
+| `file`, `line`, `col` | archivo, línea y columna (1-based; la columna es el inicio del token, en caracteres; `0` cuando no hay). `file` es `""` cuando no hay archivo |
+| `msg` | el mensaje |
+| `hint` | la sugerencia, si la hay (sin el prefijo `dica:`) |
+| `context` | líneas extra que el texto muestra antes de la sugerencia, si las hay (por ejemplo, el token encontrado) |
+
+Los textos salen con escape JSON de verdad: comillas, barra invertida y caracteres de control (`\\n`, `\\t`, `\\u00XX`); los acentos (UTF-8) pasan tal cual. Cada línea es JSON válido (`json.loads` línea por línea). Los eventos de etapa (`stage_start`, `stage_end`, `finished`) siguen como antes. Los diagnósticos salen en el momento, así que un error de sintaxis sale antes del resumen final.
+
+**Nota sobre la columna.** La columna es la del **inicio** del token, contada en caracteres (no en bytes UTF-8), desde 1. El `;` automático sigue usando el fin del token en bytes (campo interno `ecol` del lexer).
+
+**`ofs symbols`: índice de definiciones y referencias.** `ofs symbols archivo.ofs` (o `OFSCC_MODE=symbols`) imprime **un documento JSON** con lo que el programa define y usa, incluidos los módulos anexados. Es la base de un servidor LSP (ir a la definición, referencias, renombrar, completar y ver información al pasar el ratón).
+
+```json
+{"kind":"symbols","version":1,
+ "files": ["indice.ofs"],
+ "definitions": [
+  {"id":"indice.ofs:16:6:soma","name":"soma","kind":"vein","signature":"(a: stone, b: stone) -> stone","container":"","file":"indice.ofs","line":16,"col":6,"length":4,"local":false},
+  ...
+ ],
+ "references": [
+  {"name":"total","file":"indice.ofs","line":18,"col":5,"length":5,"role":"write","def":"indice.ofs:17:11:total"},
+  ...
+ ],
+ "diagnostics": []
+}
+```
+
+- `definitions`: `id` (`archivo:línea:columna:nombre`, el mismo para el mismo fuente), `name`, `kind` (`vein`, `core`, `forge`, `const`, `monolith`, `field`, `strata`, `variant`, `habit`, `method`, `namespace`, `extern`, `rift`, `attach`, `param`), `signature`, `container` (monolith, strata, namespace o impl), `file`, `line`, `col` (inicio del nombre), `length`, `local` (`true` para parámetros y locales, con alcance léxico). Las llamadas de método (`r.area()`) salen con la definición del método (`Rect__area`), y las instancias de genérico (`Caixa<stone>`) como `Caixa__stone`, con el nombre que usa el compilador en el IR.
+- `references`: `name`, `file`, `line`, `col` (inicio del uso), `length`, `role` (`read`, `write`, `call`, `field`, `type`) y `def` (el `id` de la definición, o `null` cuando no resuelve, como las funciones integradas del `echo`).
+- `diagnostics`: los mismos objetos de la sección anterior.
+- Los miembros de namespace salen sin el prefijo (`util.dobro` aparece como `dobro`, con `container` `util`).
+
+Límites: la resolución es por alcance léxico y por nombre, con el comprobador de tipos para métodos y genéricos. Lo que no tiene definición en el código (como `echo`) queda con `def: null`. Con un error de sintaxis, el índice sale con el diagnóstico y con lo que el parser pudo leer (en un error dentro de una vein, el resto de esa vein puede faltar). Sale con código 0: el error está en `diagnostics`. La fixture es `ofs/tests/symbols/indice.ofs`.
+
+Prueba: `ofs/tests/symbols/run.sh` (JSON válido en todo archivo de error de `regress`; escape de comillas, barra, tab y UTF-8; definiciones, firmas, alcances y referencias; archivo con error de sintaxis; `./.ofs/libs` del proyecto).
+
+## `ofs lsp`: servidor de lenguaje para editores
+
+`ofs lsp` inicia el servidor de lenguaje (LSP) de OFS por stdio: el editor habla el protocolo y el servidor analiza el código con el compilador. Necesita Node.js 18 o más nuevo. El servidor es `src/vscode-extension/src/lsp/server.js`, sin dependencias.
+
+```bash
+ofs lsp        # lee y escribe LSP en stdin/stdout (quien lo inicia es el editor)
+```
+
+- **Diagnósticos:** `ofs check` en JSON (sintaxis, semántica y tipos), también para el texto sin guardar. La columna del compilador es en caracteres y apunta al inicio del token; el servidor la convierte a índices UTF-16 y marca el token entero. Cada archivo abierto muestra su propio análisis; un archivo anexado que no está abierto muestra lo que reportan los archivos que lo anexan (unión, sin repetir).
+- **Definición, referencias y renombrar:** `renombrar` rechaza símbolos sin definición en el código (como `echo`), definiciones de la stdlib y palabras reservadas. Referencias y renombrar cubren el proyecto: los archivos del workspace que anexan el archivo (`attach {F:...}`, directo o indirecto, hasta 4 niveles) entran con su `symbols` (el texto del editor, si está abierto). Antes de editar, renombrar comprueba que el texto de cada posición es el nombre antiguo; si no lo es, rechaza.
+- **Completar:** definiciones visibles (locales por encima del cursor), campos después de `x.`, palabras clave, tipos y, después de `attach {`, los módulos.
+- **Hover:** la firma (de `ofs symbols`) y la documentación: el bloque `//` justo encima de la declaración, con `@param`, `@returns` y `@example` (ver "Cómo comentar el código").
+
+En cada cambio (con 350 ms de pausa) el servidor ejecuta `check` y `symbols` sobre el fuente. El texto sin guardar va a un archivo temporal `.<nombre>.lsp-<pid>-<n>.ofs` junto al original (para que los `attach` relativos se resuelvan) y se borra enseguida. Un análisis a la vez.
+
+**Límites:** el escaneo de anexos conoce solo `attach {F:ruta}` (no `attach {módulo}`), hasta 3000 archivos fuera de `stdlib`, `dist`, `bootstrap` y `node_modules`; renombrar un genérico instanciado se rechaza (el compilador no da la posición exacta en el fuente).
+
+**En la extensión:** la opción `ofs.lsp.enabled` (por defecto `false`). Activada, la extensión inicia el servidor (cliente mínimo en `src/lsp/client.js`, sin `vscode-languageclient`) y apaga los proveedores por regex (diagnóstico con `check`, hover y completar); si el servidor se cae, vuelven. Cambiar la opción pide recargar la ventana.
+
+## Depurador (DAP) sobre el `fossil`
+
+El adaptador de depuración (`src/vscode-extension/src/dap/adapter.js`, Node puro) ejecuta el programa como grabación de `ofs fossil` y lo recorre con `ofs fossil replay --dig`. Por eso se puede viajar en el tiempo.
+
+En la extensión, el tipo `ofs` (en `launch.json`, "OFS: Depurar con viajar en el tiempo"). Configuración: `program` (obligatorio), `cwd`, `stopOnEntry` (por defecto `true`), `stdinFile` (entrada estándar de la grabación) y `ofsPath` (launcher; por defecto el del paquete o el del repositorio).
+
+| Petición | Qué hace |
+|---|---|
+| `launch` | graba la ejecución con `ofs fossil` en una carpeta temporal (con `args`, que llegan al programa como `ofs fossil archivo.ofs -- args`) y arranca el replay |
+| `setBreakpoints` | breakpoints por archivo y línea; el archivo casa por la ruta completa cuando el fossil la da, si no por el nombre base (`ir archivo.ofs:línea`) |
+| `continue` | avanza hasta el siguiente breakpoint, o hasta el final (sin breakpoints va directo al final) |
+| `next` | paso por encima: se detiene cuando la pila no es más profunda que al inicio (una llamada entera en un paso) |
+| `stepIn` | un paso; entra en la llamada si empieza en ese paso |
+| `stepOut` | avanza hasta que la pila sea menos profunda que al inicio (sale de la vein actual) |
+| `stepBack` | un paso hacia atrás (`cava 1`), con la pila de ese paso |
+| `reverseContinue` | vuelve al breakpoint anterior |
+| `stackTrace` | la pila inferida de los pasos: un marco por vein (primero el tope), con la línea de cada llamada |
+| `scopes`, `variables` | locales y globales del marco del tope (`estrato`) |
+| `threads` | un hilo (`main`) |
+| `disconnect` | termina el replay y borra la grabación |
+
+**Límites:** un hilo. La pila viene del `onde` del fossil, marco a marco (archivo y línea de cada llamada), también en la recursión. Solo aparecen las variables del marco de la cima. Al final del programa la parada dice "fim do programa" y aún se puede volver atrás. `continue` con puntos de parada avanza paso a paso (lento en programas largos). Volver atrás en el tiempo necesita `fork` (Linux, Android/Termux, macOS), así que en Windows `stepBack` no funciona. Argumentos: `args` va a la grabación (`ofs fossil arq.ofs -- args`; `ofs run arq.ofs -- args` también). El programa los lee con `process.args()`, cuyo primer elemento es el ejecutable. El adaptador DAP solo infiere la pila de los pasos cuando el fossil no muestra los marcos (versión antigua).
+
+**Pruebas:** `bash ofs/tests/lsp/run.sh` (servidor, cliente con `vscode` simulado, adaptador DAP y `ofs lsp` por el launcher).
+
+**Prueba en el VS Code de verdad:** `npm run test:vscode`, dentro de `src/vscode-extension`. Arranca VS Code (`code`, o lo que esté en `OFS_VSCODE_BIN`) con `--extensionDevelopmentPath` y `--extensionTestsPath=test/vscode/index.js`, sin descargar nada. El perfil de usuario, la carpeta de extensiones y la copia del workspace de ejemplo (`test/vscode/workspace`) son temporales y se borran al final; el `ofs.path` de la copia apunta a `src/packaging/linux/ofs` y `ofs.lsp.enabled` queda activado. Cubre diagnóstico con línea y columna, definición (vein, método y símbolo de archivo anexado), referencias, hover, completar, renombrar con un archivo que anexa el módulo, texto sin guardar, y la sesión de depuración `ofs` (breakpoints, pila con recursión, pasos, `stepBack`, `reverseContinue`, fin del programa, `disconnect`). Al final comprueba que no quedó ningún proceso de la ejecución (LSP, adaptador, fossil, ofscc). Necesita sesión gráfica (`DISPLAY`). Con `OFS_VSCODE_KEEP=1` el perfil se conserva para depurar.
 
 ## `ofs quarry`: paquetes
 
 `ofs quarry` es el gestor de paquetes (la cantera de donde se extraen las bibliotecas). Está escrito en OFS (`ofs/tools/quarry.ofs` + `quarry_json.ofs`), y el wrapper lo compila y lo guarda en caché como `ofs fmt`/`ofs doc`.
 
 ```bash
-ofs quarry add granito            # rango ^<última>; también granito@1.2.3, granito@^1.2, granito@beta (canal)
+ofs quarry add granito            # rango ^<última>; también granito@1.2.3, granito@^1.2, granito@beta (canal); --project: ./.ofs/libs del proyecto
 ofs quarry remove granito         # lo quita del proyecto y borra las dependencias huérfanas
 ofs quarry list                   # lo instalado, con versión
 ofs quarry search texto           # busca en nombre, descripción y tags del registro
 ofs quarry update [granito]       # sube versiones dentro de los rangos de ofs.claim
 ofs quarry install                # reproduce el proyecto: instala lo que dice ofs.lode, verificando el sha256
-ofs quarry publish [--out dist] [--origin <url>] [--deposit registry.json]
+ofs quarry publish [--out dist] [--origin <url>] [--deposit registry.json] [--sign <clave>]
 ```
 
-**Dónde instala:** en `$OFS_LIB_HOME`, o en `~/.ofs/libs`, donde `attach` ya busca. Cada paquete va a `~/.ofs/libs/<paquete>/` (el contenido del `.tar.gz` más `.assay`, con la versión y el hash verificados) y recibe una "veta" de una línea, `~/.ofs/libs/<modulo>.ofs` (`attach {F:<paquete>/<main>}`). Así `attach {granito}` lo encuentra sin configuración, tanto en `ofs build` como en `ofs run` (el guion pasa a guion bajo: `terminal-colors` → `attach {terminal_colors}`). La instalación es por usuario, no por proyecto: dos proyectos que necesiten versiones distintas del mismo paquete alternan con `ofs quarry install`. Si el stdlib tiene un módulo con el mismo nombre (`core`, `fmt`, `io`...), ese gana la búsqueda; `quarry` avisa y sugiere `attach {F:<paquete>/<main>}`.
+**Dónde instala:** en `$OFS_LIB_HOME`, o en `~/.ofs/libs`, donde `attach` ya busca. Cada paquete va a `~/.ofs/libs/<paquete>/` (el contenido del `.tar.gz` más `.assay`, con la versión y el hash verificados) y recibe una "veta" de una línea, `~/.ofs/libs/<modulo>.ofs` (`attach {F:<paquete>/<main>}`). Así `attach {granito}` lo encuentra sin configuración, tanto en `ofs build` como en `ofs run` (el guion pasa a guion bajo: `terminal-colors` → `attach {terminal_colors}`). La instalación es por usuario, con `--project` va a `./.ofs/libs` de la carpeta actual (el proyecto), y `attach` busca allí **antes** que en la biblioteca global: sube por las carpetas padre del archivo que hace el `attach` y toma el primer `.ofs/libs/<módulo>.ofs`. Sin `--project`, la instalación es por usuario; proyectos con versiones distintas del mismo paquete usan `--project` o alternan con `ofs quarry install`. Si el stdlib tiene un módulo con el mismo nombre (`core`, `fmt`, `io`...), ese gana la búsqueda; `quarry` avisa y sugiere `attach {F:<paquete>/<main>}`.
 
 **De dónde descarga:** del registro en `OFS_QUARRY_REGISTRY` (o `--registry`): una URL `http(s)://`, `file://` o una ruta (archivo `.json` o carpeta con `registry.json`). Por defecto: `src/packages/registry.json` del repositorio en GitHub (raw). Cada versión apunta a una release de GitHub `quarry-<paquete>-<versión>` (la publica el workflow `publish-libraries.yml`, sin npm ni `NPM_TOKEN`); si falla, prueba `<carpeta del registro>/dist/<archivo>`. Con un registro local, el archivo de al lado va primero, así que no hace falta red. La descarga usa el `curl` del sistema (el `tls.ofs` del stdlib no sigue redirecciones y requiere `-lssl`), y la extracción usa `tar`. El sha256 se calcula en OFS (`sha256.ofs`).
+
+### Firma e instalación por proyecto
+
+Los paquetes pueden firmarse con `ssh-keygen -Y sign` (namespace `ofs-quarry`):
+
+- `ofs quarry publish --sign <clave-privada>` (o `OFS_QUARRY_SIGN_KEY`) genera `dist/<nombre>-<versión>.tar.gz.sig` junto al paquete. Publique el `.sig` junto con el `.tar.gz`: al instalar se busca en `<URL del paquete>.sig`.
+- `add`, `install` y `update` comprueban la firma con `ssh-keygen -Y verify` contra el archivo **allowed_signers** (`--allowed-signers <archivo>`, o `OFS_QUARRY_ALLOWED_SIGNERS`, o `~/.config/ofs/allowed_signers`; formato de OpenSSH: `principal tipo-de-clave clave`).
+- Un paquete **sin** `.sig` se rechaza. La opción `--allow-unsigned` (o `OFS_QUARRY_ALLOW_UNSIGNED=1`) lo acepta con aviso. Una firma de una clave que no está en allowed_signers, o que no coincide con el paquete (incluido un `.sig` de otra versión), es un error, y no se instala nada.
+- Un paquete descargado de nuevo pierde el `.sig` de la caché: la firma se busca otra vez.
 
 ### Manifiesto `ofs.claim` y lock `ofs.lode`
 
@@ -290,4 +418,68 @@ ardosia = 2.0.1     # exacta (también >=1.0 <2.0, *)
 
 **Publicar:** `ofs quarry publish` (en la carpeta del paquete) genera `dist/<nombre>-<versión>.tar.gz` reproducible (orden por nombre, fechas y dueños en cero, `gzip -n`: el mismo fuente da el mismo sha256) con `include` (por defecto: la carpeta del `main`), el manifiesto, `README.md` y `LICENSE`, y muestra la entrada de registro con el hash. No envía nada. `--origin` define la URL (`{name}`, `{version}`, `{file}` se sustituyen; sin él la URL es el nombre del archivo, relativo al registro) y `--deposit registry.json` escribe la entrada en el registro. `src/packages/build_packages.sh` hace esto para las 19 bibliotecas de `src/packages/src/` (que todavía usan el antiguo `ofspkg.json`, también aceptado).
 
-Prueba: `ofs/tests/quarry/run.sh` (registro local temporal; `HOME`/`OFS_LIB_HOME` temporales). Pendiente: firma de paquetes (hoy solo sha256 del registro/lock), instalación por proyecto y el envío de la release desde `publish`.
+Prueba: `ofs/tests/quarry/run.sh` (registro local temporal; `HOME`/`OFS_LIB_HOME` temporales; claves `ssh-keygen` temporales para la firma; `--project` y el `attach` del proyecto). Pendiente: el envío de la release desde `publish`.
+
+## `ofs metamorfose`: el informe de la vía directa de `xen_sys` (L1)
+
+`xen_sys` ejecuta cada función por la libc o por la syscall directa, según `OFS_METAMORFOSE` (`libc`, `direta` o `sombra`; ver la sección de sistema sin libc de `LANGUAGE_REFERENCE`). Con `OFS_METAMORFOSE_RELATORIO=archivo`, el programa graba lo que pasó; `ofs metamorfose relatorio` lo resume:
+
+```
+OFS_METAMORFOSE=sombra OFS_METAMORFOSE_RELATORIO=rel.txt ./programa
+ofs metamorfose relatorio -o rel.txt   # o: OFS_METAMORFOSE_RELATORIO=rel.txt ofs metamorfose relatorio
+```
+
+`OFS_VDSO=off` desactiva el vDSO del reloj en la vía directa: el reloj pasa a la syscall (la reserva), con la misma salida.
+
+`OFS_ALIGN=n` (por defecto 6) alinea las funciones del programa a 2^n bytes en `ofs build` (6 = 64 bytes); `OFS_ALIGN=0` lo desactiva. El `ofs.ps1` de Windows funciona igual. Sin él, el tiempo de las funciones calientes varía hasta ~18% según el tamaño del runtime desplace el código.
+
+### Sin libc: `ofs build --nolibc`
+
+`ofs build --nolibc arch.ofs` (o `OFS_LIBC=off`) genera, en Linux x86-64 y aarch64, un ejecutable estático **sin libc**: `_start` propio, memoria, asignador sobre `mmap`, salida por `write` y conversión número↔texto escritos en OFS (runtime `magma_nolibc.o` / `magma_nolibc_aarch64.o`). El hola mundo queda en ~20 KB con `nm -u` vacío. Para aarch64 desde un x86-64: `OFSCC_TARGET=aarch64-unknown-linux-gnu` (enlaza con `ld.lld`; `OFS_LLD` elige otro). `OFS_RUNTIME_NOLIBC` apunta a otro runtime.
+
+Ya disponible sin libc en Linux x86-64 y aarch64 (sección 6, lote 4): hilos (`plume`, `conduit`, `clasp` sobre `clone` + `futex`, TLS por hilo, pilas por `mmap` con página de guarda); `printf`, `snprintf`, `sprintf` y `sscanf` (`%d %i %u %x %X %o %c %s %p %f %e %g %%`, con ancho, precisión, `*` y los modificadores `hh h l ll z j t L`); `qsort` y `bsearch` (comparador C); `sin`, `cos`, `tan`, `exp`, `log`, `pow`, las variantes `f32`, y `exp2`, `exp10`, `log2`, `log10`, `sincos`, `fmax`, `fmin`, `fabs` (hasta 1 ulp de glibc, probado en 550 mil entradas: `ofs/tests/nolibc/math_diff.ofs`). Lote 5 (L5), también sin libc en Linux x86-64 y aarch64: resolución de nombres (`getaddrinfo` y `freeaddrinfo` propios: `/etc/hosts`, luego DNS por UDP con los servidores y opciones de `/etc/resolv.conf`, A y AAAA, `timeout` y `attempts`, literales IPv4/IPv6 y `localhost`; los sockets van por syscall directa); husos horarios (`localtime_r`, `gmtime_r`, `mktime`, `timegm`, `strftime` leyendo el tzdata del sistema: TZif v1 a v3 y la regla POSIX del pie; salida idéntica a glibc en 17 husos × 3016 instantes); procesos (`fork`, `waitpid`, `pipe`, `dup2`, `posix_spawn` y `posix_spawnp`, `setenv`/`unsetenv`); archivos (`stat`, `access`, `rename`, `opendir`/`readdir`/`closedir` por `getdents64`, `unlink`, `rmdir`, `getcwd`); `random` (`getrandom`). `dlopen` no tiene cargador ELF: `dlsym(NULL, "environ")` funciona (lo usa `process`), y cargar otra biblioteca da un error claro. Limitaciones conocidas: `mktime` en huecos de hora local y en horas repetidas sin `tm_isdst` no se comparó con glibc; sin expansión por sufijo de búsqueda (`search`), sin `getnameinfo` y sin los modificadores `%E`/`%O` de `strftime`. El camino de Windows sin C runtime: ver la sección siguiente.
+
+### Elección de la vía (L7): `OFS_LIBC` y `--relatorio`
+
+En Linux (x86-64 y aarch64) `ofs build` elige la vía solo (`OFS_LIBC=auto`, el valor por defecto desde el 30/11): enlaza **sin libc** cuando el programa solo usa lo que tiene el runtime sin libc (todos los símbolos indefinidos están en `magma_nolibc`) y no usa bibliotecas del usuario (`OFS_LINK_LIBS`), `magma.cast` ni `dlopen` con ruta de biblioteca del sistema (`dlopen(NULL)` y `dlsym(NULL, "environ")`, usados por `process`, quedan sin libc); si no, enlaza con libc. `OFS_LIBC=on` (o `--libc`) fuerza libc; `OFS_LTO=1` usa el enlace con libc; `--nolibc` (o `OFS_LIBC=off`) fuerza sin libc y da un error claro si no puede. `ofs build --relatorio arq.ofs` muestra `Independencia: 100% OFS (sem libc)` o `Independencia: com libc: usa <bibliotecas y símbolos>` (el informe conserva la palabra en portugués); con `OFS_PROGRESS` la vía sale por stderr. El `magma_nolibc.o` usado debe ser el de esta versión (el asignador nuevo usa la cabecera que reconoce la ruta inline del llvmgen). La vía sin libc gana o empata en las 5 pruebas del bench (ver [PERFORMANCE.md](PERFORMANCE.md)). En Termux (Android, aarch64) el `auto` también enlaza sin libc, pero solo cuando el programa no usa resolución por nombre (`getaddrinfo`, `gethostbyname`...) ni zona horaria (`localtime`, `mktime`, `strftime`, `tzset`...): en Android no hay `/etc/resolv.conf` ni `/etc/localtime`/zoneinfo, y la versión sin libc daría UTC en silencio y fallaría la resolución externa (medido en el moto g(8)); esos programas siguen con la libc de bionic. El destino `--target android` (APK NativeActivity) no cambia. En macOS y Windows el valor por defecto sigue con la libc/C runtime del sistema. Con `--nolibc` (u `OFS_LIBC=off`), `dlopen`/`dlsym`/`dlclose`/`dlerror` cargan bibliotecas ELF con el cargador propio del runtime (`dl_elf.ofs`) cuando no dependen de la libc; las que dependen de la libc (`libc.so`, `libm.so`, `libsqlite3.so` y similares), TLS o IFUNC se rechazan con el motivo en `dlerror`. Con el valor por defecto (`auto`), `dlopen` de una biblioteca con ruta sigue yendo a la libc.
+
+### Windows sin C runtime: `ofs build --target windows --nolibc`
+
+Con `--nolibc` (o `OFS_LIBC=off`) y destino Windows x86-64, el `.exe` enlaza con `magma_windows_nocrt.o` (fuente: `ofs/stdlib/runtime/magma_windows_nocrt.ofs`) y `tls_win64.o` (el directorio TLS que el loader exige sin CRT), con entrada `mainCRTStartup` y sin msvcrt ni ucrt. El programa importa solo DLLs del sistema: `KERNEL32.dll`, `WS2_32.dll` (red) y `BCRYPT.dll` (entropia); `llvm-readobj --coff-imports` lo confirma. Lo que puede importarse esta en `nocrt_win/api_sistema.txt`; cualquier otro simbolo de libc detiene el enlace con error. La memoria va por `HeapAlloc`; la salida y los archivos por `WriteFile`/`ReadFile`; las rutas en UTF-16 (`CreateDirectoryW`, `DeleteFileW`, `MoveFileExW`, `FindFirstFileW`, `GetFileAttributesExW`...) con los layouts de `stat` y `dirent` de Linux x86-64; los argumentos por `GetCommandLineW` con las reglas de `CommandLineToArgvW`; los hilos por `CreateThread`, con mutex en `SRWLOCK`; la red por Winsock (`socket`, `connect`, `bind`, `listen`, `accept`, `getaddrinfo`, `WSAStartup`); los procesos por `CreateProcessW` con pipes; la hora local por `GetTimeZoneInformation` con las reglas de verano del año (`localtime_r`, `mktime`, `strftime`), solo con el huso configurado en Windows (sin historial de tzdata); `random` por `BCryptGenRandom`; `dlopen`/`dlsym` por `LoadLibraryA`/`GetProcAddress`; `system()` por `CreateProcessW` con `cmd /d /s /c`. Sin mingw, el enlace usa `lld-link` (o `ld.lld -m i386pep`) con import libs generadas por `llvm-dlltool` desde `api_sistema.txt`; `OFS_WIN_LINKER=lld` o `ld.lld` fuerza esa vía. Límites: `dlerror` no da el motivo; `getaddrinfo` es el del sistema (sin `OFS_HOSTS`/`OFS_RESOLV_CONF`). `OFS_RUNTIME_WIN_NOCRT` apunta al runtime listo; sin él, el runtime se compila una vez en `~/.cache/ofs`. Pruebas: `ofs/tests/windows_nocrt/run.sh` (wine; argv comparado con el `CommandLineToArgvW` del sistema, red, procesos, archivos, hora, random, dlopen y el enlace lld).
+
+### Lectores del sistema (L0): `xenolith_pe` y `xenolith_macho`
+
+`ofs/tools/xenolith_pe.ofs` (`XPE_ARQ`, `XPE_MODO=exports` o `stubs`) lee un PE/COFF x86-64 (DLL o EXE): exports por nombre, ordinal y forwarder, y el número de syscall de cada stub `Nt*`/`Zw*` (`4C 8B D1 B8 <N>` ... `0F 05`; sin esa forma, `-1`, nunca una suposición). Dentro de un proceso Windows, `ofs/stdlib/xenolith_pe_win.ofs` encuentra `ntdll` y `kernel32` por el PEB (`gs:[0x60]`, la lista de módulos cargados) y resuelve `GetProcAddress`, `LoadLibraryA` y los forwarders, sin import table; prueba `ofs/tests/xenolith_pe` (en wine). `ofs/tools/xenolith_macho.ofs` (`XMO_ARQ`, `XMO_ARCH=arm64|x86_64`, `XMO_MODO=exports|stubs`) lee Mach-O de 64 bits, incluido el universal (fat): load commands, `LC_SYMTAB`, el export trie (`LC_DYLD_EXPORTS_TRIE` o `LC_DYLD_INFO`) y los stubs de libsystem_kernel (`mov x16, #N; svc #0x80` en arm64; `mov eax, 0x2000000+N; syscall` en x86-64). El dyld shared cache también se lee (`XMO_DSC=<archivo principal>`, con `XMO_IMAGEM`, por defecto `libsystem_kernel.dylib`): cabecera (tabla de imágenes nueva o Old), mappings, sub-cachés `.01` (formato v1 o v2) y el export trie y los stubs de la imagen, con las direcciones virtuales convertidas por los mappings de cada archivo. La prueba (`ofs/tests/xenolith_macho`) monta una cache sintética con `gera_dsc.py` a partir de dylibs de clang y `ld64.lld` (arm64 y x86-64, cuatro combinaciones de formato) y comprueba exports, stubs y los números BSD. Los offsets de la cabecera salen de la lectura del texto de `dyld_cache_format.h` (no de un compilador): la cache real de Apple solo la valida el CI de macOS (paso opcional `Leitor do dyld shared cache` en el job `build-macos`), y sin macOS aquí no se prueba. Los números se comparan con `llvm-readobj`/`llvm-nm`/`llvm-objdump` y con la tabla BSD (exit 1, read 3, write 4, open 5, close 6, getpid 20).
+
+`OFS_LTO=1` enlaza el programa con el runtime por LTO (el `magma.ll` junto al `magma.o`): el alloc del bench baja de ~8 a ~4 ms, pero `ofs build` queda ~3x más lento. Apagado por defecto; no se usa con `--debug` ni con `magma.cast`.
+
+Cada función muestra el modo (`direta` o `sombra`), cuántas comparaciones de la sombra coincidieron y cuántas divergieron. La línea final dice cuántas funciones usaron la vía directa y cuántas pasaron la sombra sin divergencia.
+
+## Cabeceras de C (`attach {xenolith:...}`)
+
+El compilador lee la cabecera con el lector propio (o con clang) la primera vez y guarda el resultado en una caché. Después, la compilación no vuelve a leer la cabecera mientras no cambien la cabecera, el destino, las opciones ni el lector (ver la sección de xenolith en la referencia del lenguaje).
+
+| Variable | Efecto |
+|---|---|
+| `OFS_XENOLITH_READER` | `auto` (por defecto): el lector propio y, si falla, clang (el aviso aparece con `OFS_VERBOSE=1`); `own`: solo el lector propio, sin clang; `clang`: solo clang |
+| `OFS_XENOLITH_INCDIRS` | carpetas de sistema del lector propio, separadas por `:` (reemplazan las de por defecto). Las de por defecto son la carpeta de cabeceras de clang (o la de gcc, sin clang), `/usr/local/include`, `/usr/include/x86_64-linux-gnu` (si existe; en Linux aarch64, `/usr/include/aarch64-linux-gnu`) y `/usr/include`. En Android con `$PREFIX` (Termux): `$PREFIX/lib/clang/*/include`, `$PREFIX/include/aarch64-linux-android` y `$PREFIX/include` |
+| `OFS_XENOLITH_HOST` | finge el host del lector propio (pruebas y cruces): `linux-x86_64`, `linux-aarch64` o `android-aarch64`. Sin ella, el host sale de `uname` (con `/system/build.prop`, el `$PREFIX` de Termux o `uname -o` = Android indicando Android) |
+| `OFS_XENOLITH_CLANG` | ruta del clang usado por el lector clang (por defecto: `clang` del PATH) |
+| `OFS_XENOLITH_NDK` | NDK del destino android (por defecto: `OFS_XENOLITH_NDK`, `ANDROID_NDK_HOME`, `ANDROID_NDK`, o el NDK más nuevo bajo `ANDROID_SDK`/`ANDROID_HOME`/`ANDROID_SDK_ROOT`/`~/Android/Sdk`). Con `OFSCC_TARGET=android` el cabecero sale de su sysroot; sin NDK, el `attach {xenolith:...}` se detiene con un error |
+| `OFS_XENOLITH_CFLAGS` | opciones extra de clang (`-I`, `-D`, `--sysroot=...`), usadas solo por el lector clang; por ejemplo para destinos cruzados |
+| `OFS_XENOLITH_CACHE` | carpeta de la caché (por defecto: `$XDG_CACHE_HOME/ofs/xenolith` o `~/.cache/ofs/xenolith`) |
+| `OFS_VERBOSE=1` | muestra cuántas declaraciones de cada cabecera entraron y cuántas se omitieron |
+
+Borrar la carpeta de la caché fuerza a releer todo. Sin clang instalado, el lector propio cubre las cabeceras comunes; el error pide clang solo cuando el lector propio también falla (`OFS_XENOLITH_READER=clang`, o `OFS_XENOLITH_CLANG` para indicar otro clang). Con la reserva de `ofs/stdlib/xenolith_reserva/` (ver `LANGUAGE_REFERENCE.md`), la stdlib compila incluso sin ninguna cabecera.
+
+## `ofs translate`: de C a OFS (X3)
+
+`ofs translate archivo.c [-o salida.ofs]` lee el C por el AST de clang (`-Xclang -ast-dump=json`) y genera OFS legible: los nombres se conservan, la cabecera dice de qué `.c` vino, todas las instrucciones llevan `;` y la salida sale formateada (`ofs fmt`). Sin `-o`, la salida va a la pantalla. El mismo traductor sirve a `attach {xenolith:c:lib.c}` (con la caché de X1).
+
+**Traducido:** funciones (parámetros, retorno, variables locales); enteros, `float`, `double`, `char`, `_Bool`; punteros y aritmética de punteros (la función pasa a `fracture vein`); arrays locales de tamaño fijo (memoria de `calloc`, liberada al salir del bloque); `struct` (`monolith layout(c)`, copiada por valor); `enum` y `#define` numéricos (`const`); `if`/`else`, `while`, `do`-`while`, `for` (un `continue` repite el paso), `break`, `continue`, `return`; `switch` simple (cadena de if; el `break` final de cada grupo se quita); operadores, incluidos los compuestos, `++`/`--` y `?:` (se convierte en un temporal antes de la instrucción); llamadas a funciones del mismo archivo y a libc (los `#include` del `.c` pasan a `attach {xenolith:...}`); cadenas literales y casts. `main` pasa a `core main()`, y `return n` pasa a `exit(n)`.
+
+**No traducido:** lo que no cabe se convierte en `// xenolith: nao traduzido: <motivo> (archivo.c:línea)` y un aviso en stderr. El resto sigue, y las funciones que llaman a una función no traducida también quedan fuera (con el motivo). Ejemplos: `goto`/etiquetas, `union`, funciones variádicas definidas por el usuario, bitfields, VLA, arrays de más de una dimensión, punteros a `struct` (`->`, `&s`), punteros a función, variables `static` locales, `switch` con fallthrough o `break` en medio de un `case`, `struct` con campo de array, globales de array.
+
+**Límites de lectura:** la lectura la hace clang (X4 la sustituye por un lector propio). Las cabeceras incluidas con `#include "x.h"` solo pasan a `attach` si declaran funciones que el `.c` no define. Para `ofs run`, una llamada `printf` con más de 4 argumentos extra choca con el límite de la FFI variádica del intérprete.
+
+Uso: `ofs translate lib.c -o lib.ofs`, y luego `ofs build lib.ofs`. O, sin generar archivo: `attach {xenolith:c:lib.c}` en el programa. Pruebas: `ofs/tests/translate/run.sh` (cada `.c` corre como C, `ofs build` y `ofs run`, con la misma salida).

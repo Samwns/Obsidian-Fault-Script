@@ -1,0 +1,12 @@
+// Literais com expoente (1e3, 1.0e3, 2.5E-3, 1e20) iguais nos dois modos,
+// e escapes \xHH (byte) e \uXXXX (UTF-8) nas strings.
+core main() {
+    echo(1e3);
+    echo(1.0e3);
+    echo(2.5E-3);
+    echo(1e20);
+    echo(-1e2);
+    forge s: obsidian = "A\x41|é|€|A";
+    echo(s);
+    echo(1e3 + 1.5);
+}

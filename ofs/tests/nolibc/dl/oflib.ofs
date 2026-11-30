@@ -1,0 +1,12 @@
+claim rift
+
+forge contador: stone = 10;
+
+vein soma(a: stone, b: stone) -> stone {
+    return a + b + contador;
+}
+
+vein incrementa() -> stone {
+    contador = contador + 1;
+    return contador;
+}

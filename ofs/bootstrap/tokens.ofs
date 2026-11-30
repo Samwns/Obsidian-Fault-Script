@@ -43,6 +43,7 @@ forge TOK_MINE:     stone = 37;
 forge TOK_ANCHOR:   stone = 38;
 // `quartz { "instr" ... } -> destino`: assembly inline (F5), so em abyss
 forge TOK_QUARTZ:   stone = 39;
+forge TOK_HABIT:    stone = 40;
 
 // Literals
 forge TOK_IDENT:    stone = 50;
@@ -115,7 +116,8 @@ monolith Token {
     kind:  stone      // token kind (TOK_*)
     val:   obsidian   // literal value or text
     line:  stone      // line number in source
-    col:   stone      // column in source
+    col:   stone      // coluna do INICIO do token, em caracteres (1 = primeiro)
+    ecol:  stone      // coluna depois do ultimo byte do token (bytes; o ';' automatico usa)
 }
 
 // ── Keyword Lookup ──────────────────────────────────────────────────────
@@ -163,6 +165,7 @@ vein keyword_to_kind(s: obsidian) -> stone {
     // `seal { ... }`: sinonimo tematico de `anchor` (sela o recurso ao sair)
     if (ofs_str_eq(s, "seal"))      { return TOK_ANCHOR; }
     if (ofs_str_eq(s, "quartz"))    { return TOK_QUARTZ; }
+    if (ofs_str_eq(s, "habit"))     { return TOK_HABIT; }
     // Sinonimos tematicos (os nomes antigos continuam valendo)
     // `fog`: abreviacao de `forge`
     if (ofs_str_eq(s, "fog"))       { return TOK_FORGE; }
@@ -175,6 +178,8 @@ vein keyword_to_kind(s: obsidian) -> stone {
     if (ofs_str_eq(s, "inlay"))     { return TOK_IMPL; }
     // `quake`: sinonimo de `throw` (o terremoto que o `tremor` captura)
     if (ofs_str_eq(s, "quake"))     { return TOK_THROW; }
+    // `seismic`: sinonimo de `tremor` (a zona sismica onde se espera o `quake`)
+    if (ofs_str_eq(s, "seismic"))   { return TOK_TREMOR; }
     if (ofs_str_eq(s, "true"))      { return TOK_TRUE; }
     if (ofs_str_eq(s, "false"))     { return TOK_FALSE; }
     if (ofs_str_eq(s, "null"))      { return TOK_NULL; }

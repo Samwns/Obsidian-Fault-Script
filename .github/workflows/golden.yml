@@ -22,8 +22,8 @@ jobs:
           set -e
           mkdir -p /tmp/ofs-logs
           # Link do seed atual + magma runtime
-          llc -O2 -filetype=obj ofs/dist/ofscc.ll -o /tmp/ofs-logs/seed.o
-          llc -O2 -filetype=obj ofs/dist/magma.ll -o /tmp/ofs-logs/magma.o
+          clang -O2 -Wno-override-module -c ofs/dist/ofscc.ll -o /tmp/ofs-logs/seed.o
+          clang -O2 -Wno-override-module -c ofs/dist/magma.ll -o /tmp/ofs-logs/magma.o
           # llc gera reloc non-PIE; precisamos de -no-pie no link (ubuntu-latest tem PIE default)
           clang -no-pie /tmp/ofs-logs/seed.o /tmp/ofs-logs/magma.o -lm -o /tmp/ofs-logs/ofscc-seed
           ls -la /tmp/ofs-logs/ofscc-seed
@@ -35,7 +35,7 @@ jobs:
           OFSCC_INPUT=ofs/ofscc/ofscc.ofs \
           OFSCC_C_OUT=/tmp/ofs-logs/ofscc.ll \
             timeout 300 /tmp/ofs-logs/ofscc-seed
-          llc -O2 -filetype=obj /tmp/ofs-logs/ofscc.ll -o /tmp/ofs-logs/ofscc.o
+          clang -O2 -Wno-override-module -c /tmp/ofs-logs/ofscc.ll -o /tmp/ofs-logs/ofscc.o
           clang -no-pie /tmp/ofs-logs/ofscc.o /tmp/ofs-logs/magma.o -lm -o /tmp/ofs-logs/ofscc
           ls -la /tmp/ofs-logs/ofscc
 

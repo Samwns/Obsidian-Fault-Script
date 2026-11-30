@@ -10,15 +10,15 @@ monolith Par {
 }
 
 core main() {
-    forge x: Par
-    x.a = 11
-    x.b = 22
-    forge y: Par
-    y.a = 0
-    y.b = 0
+    forge x: Par;
+    x.a = 11;
+    x.b = 22;
+    forge y: Par;
+    y.a = 0;
+    y.b = 0;
     fracture {
-        c_memcpy(&y, &x, 16)
+        c_memcpy(&y as *stone, &x as *stone, 16);
     }
-    echo(y.a)
-    echo(y.b)
+    echo(y.a);
+    echo(y.b);
 }

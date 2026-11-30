@@ -4,23 +4,23 @@ extern vein ofs_free(p: *u8) -> void
 
 core main() {
     fracture {
-        forge buf: *u8 = ofs_alloc(8)
-        forge i = 0
+        forge buf: *u8 = ofs_alloc(8);
+        forge i = 0;
         while (i < 8) {
-            forge q: *u8 = fault_step(buf, i)
-            fracture { *q = (i * 3 + 1) as u8 }
-            i++
+            forge q: *u8 = fault_step(buf, i);
+            fracture { *q = (i * 3 + 1) as u8; }
+            i++;
         }
-        forge soma = 0
-        i = 0
+        forge soma = 0;
+        i = 0;
         while (i < 8) {
-            forge q: *u8 = fault_step(buf, i)
-            forge v: u8 = 0
-            fracture { v = *q }
-            soma = soma + (v as stone)
-            i++
+            forge q: *u8 = fault_step(buf, i);
+            forge v: u8 = 0;
+            fracture { v = *q; }
+            soma = soma + (v as stone);
+            i++;
         }
-        echo(soma)
-        ofs_free(buf)
+        echo(soma);
+        ofs_free(buf);
     }
 }

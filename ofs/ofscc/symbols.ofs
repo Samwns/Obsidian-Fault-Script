@@ -14,10 +14,11 @@ forge SYM_FIELD:   stone = 6;
 // ── Symbol Structure ────────────────────────────────────────────────
 
 monolith Symbol {
-    name:      obsidian   // identifier name
-    type_str:  obsidian   // type ("stone", "obsidian", etc)
-    kind:      stone      // SYM_* kind
-    fn_arity:  stone      // number of parameters (if SYM_FN)
-    param_types: obsidian // tipos dos parametros separados por ',' (SYM_FN)
-    is_const:  bool       // is immutable
+    name:        obsidian   // identifier name
+    type_str:    obsidian   // type ("stone", "obsidian", etc)
+    kind:        stone      // SYM_* kind
+    fn_arity:    stone      // number of parameters (if SYM_FN)
+    param_types: obsidian   // tipos dos parametros separados por ',' (SYM_FN)
+    type_params: obsidian   // parametros genericos separados por ',' (vazio se concreto)
+    is_const:    bool       // is immutable
 }

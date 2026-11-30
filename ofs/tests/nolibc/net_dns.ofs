@@ -1,0 +1,98 @@
+// getaddrinfo sem libc (L5): /etc/hosts (OFS_HOSTS), DNS por UDP (OFS_RESOLV_CONF e
+// OFS_DNS_PORT, servidor falso de dns_fake.c em 127.0.0.1), literais e familia do hints.
+// run.sh define os caminhos; a saida (uma linha por endereco) e comparada com net_dns.expected.
+claim rift, abyss
+
+extern vein getaddrinfo(node: obsidian, service: obsidian, hints: *stone, res: *stone) -> i32
+extern vein freeaddrinfo(res: *stone) -> void
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_stone_to_obsidian(n: stone) -> obsidian
+
+// endereco de um sockaddr (sa) em texto: a.b.c.d ou g1:g2:...:g8 (decimal, sem compressao)
+vein texto_addr(sa: stone, fam: stone) -> obsidian {
+    if (fam == 2) {
+        forge a = 0;
+        forge b = 0;
+        forge c = 0;
+        forge d = 0;
+        fracture {
+            a = (*((sa + 4) as *u8)) as stone;
+            b = (*((sa + 5) as *u8)) as stone;
+            c = (*((sa + 6) as *u8)) as stone;
+            d = (*((sa + 7) as *u8)) as stone;
+        }
+        return ofs_stone_to_obsidian(a) + "." + ofs_stone_to_obsidian(b) + "." + ofs_stone_to_obsidian(c) + "." + ofs_stone_to_obsidian(d);
+    }
+    forge txt: obsidian = "";
+    forge i: stone = 0;
+    while (i < 8) {
+        forge hi = 0;
+        forge lo = 0;
+        fracture {
+            hi = (*((sa + 8 + i * 2) as *u8)) as stone;
+            lo = (*((sa + 9 + i * 2) as *u8)) as stone;
+        }
+        if (i > 0) { txt = txt + ":"; }
+        txt = txt + ofs_stone_to_obsidian(hi * 256 + lo);
+        i = i + 1;
+    }
+    return txt;
+}
+
+// stone -> ponteiro (o `as` de ponteiro so vale dentro de fracture)
+vein ptr_de(x: stone) -> *stone {
+    forge p: *stone = null;
+    fracture { p = x as *stone; }
+    return p;
+}
+
+// uma linha por endereco de host (ou so o erro) para o hints de familia fam
+vein mostra(host: obsidian, fam: stone) -> void {
+    abyss {
+        forge hints: *stone = ofs_alloc(48);
+        forge res: *stone = ofs_alloc(8);
+        fracture {
+            *hints = 0;
+            *(((hints as stone) + 4) as *i32) = fam as i32;
+            *(((hints as stone) + 8) as *i32) = 1;
+            *res = 0;
+        }
+        forge rc = getaddrinfo(host, "80", hints, res) as stone;
+        if (rc != 0) {
+            echo(host, " fam=", fam, " rc=", rc);
+            return;
+        }
+        forge p: stone = 0;
+        forge cabeca: stone = 0;
+        fracture { p = *res; }
+        cabeca = p;
+        while (p != 0) {
+            forge fam2: stone = 0;
+            forge sa: stone = 0;
+            forge porta: stone = 0;
+            fracture {
+                fam2 = (*((p + 4) as *i32)) as stone;
+                sa = *((p + 24) as *stone);
+                porta = ((*((sa + 2) as *u8)) as stone) * 256 + ((*((sa + 3) as *u8)) as stone);
+            }
+            echo(host, " fam=", fam, " rc=0 ", texto_addr(sa, fam2), " porta ", porta);
+            fracture { p = *((p + 40) as *stone); }
+        }
+        freeaddrinfo(ptr_de(cabeca));
+    }
+}
+
+core main() {
+    mostra("localhost", 0);
+    mostra("maquina.teste", 0);
+    mostra("dns.teste", 0);
+    mostra("dns.teste", 2);
+    mostra("v4only.teste", 0);
+    mostra("v4only.teste", 10);
+    mostra("nx.teste", 0);
+    mostra("mudo.teste", 0);
+    mostra("127.0.0.1", 0);
+    mostra("::1", 0);
+    mostra("2001:db8::7", 10);
+    mostra("10.0.0.5", 10);
+}

@@ -27,13 +27,18 @@
 
 claim rift, abyss, magma
 
+// F3: dlsym com o identificador (inteiro) como ponteiro: o `as *stone` so vale dentro de fracture
+vein _magma_dl(h: stone, name: obsidian) -> *stone {
+    fracture { return dlsym(h as *stone, name); }
+}
+
 attach {fs}
 
 extern vein getenv(name: obsidian) -> obsidian
-extern vein system(cmd: obsidian) -> stone
+extern vein system(cmd: obsidian) -> i32
 extern vein getpid() -> stone
-extern vein dlopen(path: obsidian, flags: stone) -> stone
-extern vein dlsym(handle: stone, name: obsidian) -> stone
+extern vein dlopen(path: obsidian, flags: i32) -> *stone
+extern vein dlsym(handle: *stone, name: obsidian) -> *stone
 extern vein dlerror() -> obsidian
 extern vein mkdtemp(template: obsidian) -> obsidian
 extern vein remove(path: obsidian) -> stone
@@ -148,7 +153,7 @@ namespace magma {
     // o ofscc que esta rodando o programa (`ofs run`): ele mesmo compila o mod
     vein _self() -> obsidian {
         abyss {
-            if (dlsym(0, "interpreter__run") == 0) { return ""; }
+            if (dlsym(null, "interpreter__run") == null) { return ""; }
             return "/proc/" + ofs_stone_to_obsidian(getpid()) + "/exe";
         }
     }
@@ -167,7 +172,7 @@ namespace magma {
             return _add(0, "", "magma.cast: ainda nao existe no Windows (so Linux e macOS)");
         }
         abyss {
-            if (dlsym(0, "ofs_str_concat") == 0) {
+            if (dlsym(null, "ofs_str_concat") == null) {
                 return _add(0, "", "magma.cast: este programa nao exporta o runtime do OFS para o mod; compile com `ofs build` (que liga com --export-dynamic) ou ligue com -rdynamic");
             }
         }
@@ -222,7 +227,7 @@ namespace magma {
         forge so = fs.read(t + "/so");
         _cleanup(t);
         forge lib = dlopen(so, 2);
-        if (lib == 0) {
+        if (lib == null) {
             forge de = dlerror();
             forge why = "";
             if (de != null) { why = "" + de; }
@@ -232,7 +237,7 @@ namespace magma {
         forge manifest = "";
         abyss {
             forge ma = dlsym(lib, "__magma_manifest");
-            if (ma == 0) { return _add(0, "", "magma.cast: " + so + " nao e um mod do OFS (sem manifesto)"); }
+            if (ma == null) { return _add(0, "", "magma.cast: " + so + " nao e um mod do OFS (sem manifesto)"); }
             manifest = "" + (ma as obsidian);
             // o mesmo .so (mesmo fonte) e o mesmo modulo: os globais do mod
             // sao iniciados uma vez so
@@ -240,13 +245,13 @@ namespace magma {
             forge i = 0;
             while (i < ofs_array_len(_inited)) {
                 forge h: stone = ofs_array_get(_inited, i);
-                if (h == lib) { seen = true; }
+                if (h == (lib as stone)) { seen = true; }
                 i++;
             }
             if (!seen) {
-                ofs_array_push(_inited, lib);
+                ofs_array_push(_inited, lib as stone);
                 forge init = dlsym(lib, "__ofs_init_globals");
-                if (init != 0) { fault_call(init); }
+                if (init != null) { fault_call(init as stone); }
             }
         }
         return _add(lib, manifest, "");
@@ -396,8 +401,8 @@ namespace magma {
                         return 0;
                     }
                     forge lib: stone = ofs_array_get(_lib, m - 1);
-                    forge addr = dlsym(lib, fs2);
-                    if (addr == 0) {
+                    forge addr = _magma_dl(lib, fs2);
+                    if (addr == null) {
                         _set_crack(m, "magma.vent: simbolo '" + fs2 + "' ausente no modulo");
                         return 0;
                     }

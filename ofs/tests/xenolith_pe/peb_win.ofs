@@ -1,0 +1,51 @@
+// Teste do resolver pelo PEB (Windows x86-64, roda no wine): acha ntdll e kernel32 pela lista
+// de modulos do processo, le os numeros dos stubs Nt* do ntdll JA CARREGADO (na memoria, nao
+// no arquivo), resolve GetProcAddress/LoadLibraryA e chama os dois pelo trampolim Win64,
+// e segue um forwarder (HeapAlloc -> ntdll.RtlAllocateHeap no wine).
+// Rodado por ofs/tests/xenolith_pe/run.sh (build com --target windows, depois wine).
+
+attach {F:../../stdlib/xenolith_pe_win.ofs}
+
+vein linha_ok(rotulo: obsidian, ok: bool) -> void {
+    if (ok) {
+        echo(rotulo + ": ok");
+    } else {
+        echo(rotulo + ": FALHOU");
+    }
+}
+
+vein numero_stub(ntdll: stone, nome: obsidian) -> void {
+    forge addr = xpe_export_addr(ntdll, nome);
+    forge n = xpe_numero_stub(addr);
+    echo(nome + " = " + ofs_stone_to_obsidian(n));
+}
+
+core main() {
+    forge ntdll = xpw_modulo("ntdll.dll");
+    forge k32 = xpw_modulo("kernel32.dll");
+    linha_ok("ntdll", ntdll != 0);
+    linha_ok("kernel32", k32 != 0);
+
+    numero_stub(ntdll, "NtClose");
+    numero_stub(ntdll, "NtReadFile");
+    numero_stub(ntdll, "NtWriteFile");
+    numero_stub(ntdll, "NtCreateFile");
+    numero_stub(ntdll, "NtAllocateVirtualMemory");
+
+    forge gpa = xpw_resolve(k32, "GetProcAddress");
+    linha_ok("GetProcAddress resolvido", gpa != 0);
+    forge wf = xpw_call2(gpa, k32, "WriteFile" as stone);
+    linha_ok("GetProcAddress(kernel32, WriteFile) == resolver", wf == xpw_resolve(k32, "WriteFile"));
+
+    forge heap = xpw_resolve(k32, "HeapAlloc");
+    linha_ok("forwarder HeapAlloc -> ntdll.RtlAllocateHeap", heap != 0 && heap == xpw_resolve(ntdll, "RtlAllocateHeap"));
+
+    forge carrega = xpw_resolve(k32, "LoadLibraryA");
+    forge user = xpw_call2(carrega, "user32.dll" as stone, 0);
+    linha_ok("LoadLibraryA(user32.dll)", user != 0);
+    linha_ok("GetProcAddress(user32, MessageBoxA)", xpw_call2(gpa, user, "MessageBoxA" as stone) != 0);
+
+    forge nada = xpw_resolve(k32, "NaoExisteEssaFuncao");
+    linha_ok("funcao inexistente da 0", nada == 0);
+    echo("fim");
+}

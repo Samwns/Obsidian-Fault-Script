@@ -1,0 +1,6 @@
+// plume sem join(): no ofs run ela roda no fim do programa (o nativo pode
+// encerrar antes da thread, por isso so o interpretador e testado aqui).
+core main() {
+    forge t = plume(geode () -> void { echo("plume") })
+    echo("fim")
+}

@@ -1,0 +1,26 @@
+// Onda 2c: ofs_array_get(a, i) / a[i] em Array<monolith> devolve copia rasa
+// (campos escalares sao copiados; campos Array compartilham a referencia).
+monolith Registro {
+    valor: stone
+    itens: Array<stone>
+}
+
+core main() {
+    forge a: Array<Registro> = [];
+    forge r: Registro;
+    r.valor = 10;
+    r.itens = [];
+    ofs_array_push(r.itens, 1);
+    ofs_array_push(a, r);
+
+    forge copia: Registro = ofs_array_get(a, 0);
+    copia.valor = 99;
+    ofs_array_push(copia.itens, 2);
+
+    echo(a[0].valor);
+    echo(ofs_array_len(a[0].itens));
+    echo(a[0].itens[1]);
+
+    ofs_array_set(a, 0, copia);
+    echo(a[0].valor);
+}

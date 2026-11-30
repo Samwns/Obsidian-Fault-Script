@@ -1,0 +1,88 @@
+// Medicao do x11win.present (MIT-SHM ou XPutImage) em janela 800x600.
+// Uso: ofs/tests/gpu/perf.sh (compila e roda com OFS_X11_SHM=0 e =1).
+// Saida, uma linha:
+//   PERF shm=<0|1> frames=N avg_ms=A fps=F checksum=C
+// O checksum e do conteudo do canvas no ultimo quadro: deve ser igual nos
+// dois caminhos (o que muda e so o jeito de mandar o quadro para a janela).
+
+attach {F:../../stdlib/x11win.ofs}
+
+extern vein ofs_stone_to_obsidian(v: stone) -> obsidian
+
+namespace perf {
+    forge W: stone = 800;
+    forge H: stone = 600;
+    forge FRAMES: stone = 300;   // quadros medidos
+    forge WARM: stone = 20;      // quadros de aquecimento (janela mapeada, cache)
+}
+
+// Quadro t: fundo que muda de cor, 40 barras verticais em movimento e um bloco
+vein paint(cv: Canvas, t: stone) -> void {
+    canvas.clear(cv, ((t * 5) & 255) * 65536 + 0x102030);
+    forge i = 0;
+    while (i < 40) {
+        forge x = (i * 20 + t * 3) % perf.W;
+        canvas.fill_rect(cv, x, 0, 12, perf.H, (i * 6151 + t * 977) & 16777215);
+        i++;
+    }
+    canvas.fill_rect(cv, (t * 4) % perf.W, (t * 2) % perf.H, 120, 90, 0xFFCC33);
+}
+
+// Hash dos pixels (u32 por pixel, na ordem da janela), 32 bits
+vein checksum(cv: Canvas) -> stone {
+    forge s = 0;
+    forge n = perf.W * perf.H;
+    forge i = 0;
+    while (i < n) {
+        s = (s * 31 + canvas.read_px(cv.buffer, i)) & 4294967295;
+        i++;
+    }
+    return s;
+}
+
+core main() {
+    if (!x11win.open("OFS perf canvas", perf.W, perf.H)) {
+        echo("PERF erro: nao abriu a janela (DISPLAY?)");
+        exit(1);
+    }
+    forge cv = canvas.create(perf.W, perf.H);
+    // Espera a janela ser mapeada (EV_EXPOSE), no maximo 3 s: antes disso o
+    // servidor nao desenha e a medicao sairia enviesada
+    forge mapped = false;
+    forge tw = x11win.now_ms();
+    while (!mapped && x11win.is_open() && x11win.now_ms() - tw < 3000) {
+        forge ev0 = x11win.poll();
+        while (ev0 != x11win.EV_NONE) {
+            if (ev0 == x11win.EV_EXPOSE) { mapped = true; }
+            ev0 = x11win.poll();
+        }
+        if (!mapped) { x11win.sleep_ms(1); }
+    }
+    forge f = 0;
+    forge t0 = 0;
+    while (x11win.is_open() && f < perf.WARM + perf.FRAMES) {
+        forge ev = x11win.poll();
+        while (ev != x11win.EV_NONE) { ev = x11win.poll(); }
+        if (f == perf.WARM) { t0 = x11win.now_ms(); }
+        paint(cv, f);
+        x11win.present(cv);
+        f++;
+    }
+    forge t1 = x11win.now_ms();
+    forge n = f - perf.WARM;
+    if (n <= 0) {
+        echo("PERF erro: janela fechada antes do fim da medicao");
+        x11win.close();
+        exit(1);
+    }
+    forge total = t1 - t0;
+    // ms com uma casa decimal, sem ponto flutuante
+    forge avg10 = total * 10 / n;
+    forge fps = 0;
+    if (total > 0) { fps = n * 1000 / total; }
+    forge shm = 0;
+    if (x11win.shm_active()) { shm = 1; }
+    forge sum = checksum(cv);
+    echo("PERF shm=" + ofs_stone_to_obsidian(shm) + " frames=" + ofs_stone_to_obsidian(n) + " avg_ms=" + ofs_stone_to_obsidian(avg10 / 10) + "." + ofs_stone_to_obsidian(avg10 % 10) + " fps=" + ofs_stone_to_obsidian(fps) + " checksum=" + ofs_stone_to_obsidian(sum));
+    x11win.close();
+}

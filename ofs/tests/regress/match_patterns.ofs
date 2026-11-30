@@ -1,0 +1,87 @@
+// A8 w2a: `match` de verdade (padroes, binds, literais, `_`, monolith), nos
+// dois modos. O discriminante e avaliado uma vez; o primeiro braco que casa
+// roda; `break`/`continue` dentro de um braco valem para o laco de fora.
+strata Resposta {
+    Pronto(stone),
+    Texto(obsidian),
+    Falhou
+}
+
+monolith Ponto {
+    x: stone
+    y: stone
+}
+
+vein conta_chamadas(counter: Array<stone>) -> stone {
+    ofs_array_push(counter, 1)
+    return 3
+}
+
+core main() {
+    forge r = Pronto(42)
+    match (r) {
+        Pronto(v) => { echo("pronto " + v) }
+        Texto(s) => { echo("texto " + s) }
+        Falhou => { echo("falhou") }
+    }
+    forge t = Texto("oi")
+    match (t) {
+        Pronto(v) => { echo("pronto " + v) }
+        Texto(s) => { echo("texto " + s) }
+        _ => { echo("outro") }
+    }
+    match (Falhou) {
+        Pronto(v) => { echo("pronto " + v) }
+        _ => { echo("sem payload") }
+    }
+
+    // literais e `_`
+    forge n = 3
+    match (n) {
+        1 => { echo("um") }
+        3 => { echo("tres") }
+        _ => { echo("outro numero") }
+    }
+    forge s = "beta"
+    match (s) {
+        "alfa" => { echo("A") }
+        "beta" => { echo("B") }
+        _ => { echo("?") }
+    }
+    forge ok = false
+    match (ok) {
+        true => { echo("verdadeiro") }
+        false => { echo("falso") }
+    }
+
+    // monolith: campo com literal, campo que vira variavel
+    forge p: Ponto
+    p.x = 0
+    p.y = 8
+    match (p) {
+        Ponto { x: 1, y } => { echo("x um") }
+        Ponto { x: 0, y } => { echo("x zero, y " + y) }
+        _ => { echo("outro ponto") }
+    }
+
+    // discriminante avaliado uma vez
+    forge calls: Array<stone> = []
+    match (conta_chamadas(calls)) {
+        1 => { echo("um") }
+        3 => { echo("tres") }
+        _ => { echo("resto") }
+    }
+    echo(ofs_array_len(calls))
+
+    // break/continue dentro de braco valem para o laco
+    forge i = 0
+    while (i < 10) {
+        i++
+        match (i) {
+            2 => { continue }
+            5 => { break }
+            _ => { echo("i " + i) }
+        }
+    }
+    echo("fim " + i)
+}

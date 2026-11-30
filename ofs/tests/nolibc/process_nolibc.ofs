@@ -1,0 +1,17 @@
+// Processos e ambiente sem libc (L5): process.run (posix_spawnp pela syscall, fork, pipe, waitpid),
+// codigo de saida e env.set/get/unset (setenv/unsetenv do runtime nolibc).
+attach {process}
+
+core main() {
+    forge r = process.run("echo", ["ola"], "");
+    echo("out=" + r.stdout);
+    echo("rc=" + ofs_stone_to_obsidian(r.exit_code));
+    forge r2 = process.run("cat", [], "entrada\n");
+    echo("cat=" + r2.stdout);
+    forge r3 = process.run("sh", ["-c", "exit 3"], "");
+    echo("saida=" + ofs_stone_to_obsidian(r3.exit_code));
+    env.set("OFS_NL_PROC", "valor-nolibc");
+    echo("env=" + env.get("OFS_NL_PROC"));
+    env.unset("OFS_NL_PROC");
+    echo("vazio=" + env.get("OFS_NL_PROC"));
+}

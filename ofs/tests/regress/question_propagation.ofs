@@ -1,57 +1,58 @@
 // `?`: Solid(v)?/Ore(v)? vale v; Crack(e)?/Barren? sai da vein (anchors rodam)
-// devolvendo a etiqueta numerica da variante (Crack = 1, Barren = 3 aqui).
+// devolvendo a etiqueta numerica da variante na sua strata (Crack = 1 e
+// Barren = 1: a etiqueta e a posicao dentro de cada strata, A8 w2a).
 strata Outcome {
-    Solid,
-    Crack
+    Solid(stone),
+    Crack(obsidian)
 }
 
 strata Lode {
-    Ore,
+    Ore(obsidian),
     Barren
 }
 
 vein ok() -> stone {
-    forge v = Solid(7)?
-    return v + 1
+    forge v = Solid(7)?;
+    return v + 1;
 }
 
 vein bad() -> stone {
-    anchor { echo("anchor bad") }
-    forge v = Crack("boom")?
-    echo("nao chega aqui")
-    return v
+    anchor { echo("anchor bad"); }
+    forge v = Crack("boom")?;
+    echo("nao chega aqui");
+    return v;
 }
 
 vein name_ok() -> obsidian {
-    forge s = Solid("pedra")?
-    return s
+    forge s = Ore("pedra")?;
+    return s;
 }
 
 vein lode_missing() -> stone {
-    forge x = Barren?
-    return 99
+    forge x = Barren?;
+    return 99;
 }
 
 vein in_loop() -> stone {
-    forge i = 0
+    forge i = 0;
     while (i < 10) {
         if (i == 3) {
-            forge z = Crack(i)?
+            forge z = Crack("laco")?;
         }
-        i++
+        i++;
     }
-    return 50
+    return 50;
 }
 
 vein direct_return() -> stone {
-    return Crack(0)?
+    return Crack("direto")?;
 }
 
 core main() {
-    echo(ok())
-    echo(bad())
-    echo(name_ok())
-    echo(lode_missing())
-    echo(in_loop())
-    echo(direct_return())
+    echo(ok());
+    echo(bad());
+    echo(name_ok());
+    echo(lode_missing());
+    echo(in_loop());
+    echo(direct_return());
 }

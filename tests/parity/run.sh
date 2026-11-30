@@ -4,6 +4,8 @@
 # normalizado, codigo de saida e arquivos gerados no cwd. Gera MATRIZ.md.
 #   OFSCC_BIN=<ofscc>   (padrao: ofs/dist/ofscc)
 #   MAGMA_O=<magma.o>   (padrao: ofs/dist/magma.o)
+#   OFS_TEST_OPT=0|1|2|3|s  -O do nativo e do runtime de teste (padrao 2, igual ao ofs build)
+#   OFS_TEST_ALIGN=0..12  alinhamento das funcoes do programa, expoente de 2 (padrao 6, igual ao OFS_ALIGN)
 #   PARITY_FILTER=<regex> so roda caminhos que casem
 #   PARITY_TIMEOUT=<s>  limite por execucao (padrao 20)
 #   PARITY_STRICT=1     sai com 1 se algo nao for `igual`/`pulado` (padrao: informativo, sai 0)
@@ -14,6 +16,9 @@ export OFS_SEMI="${OFS_SEMI:-off}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 OFSCC="${OFSCC_BIN:-$ROOT/ofs/dist/ofscc}"
+# OFS_TEST_LIBC=auto: o nativo sai pelo launcher (`ofs build`, escolha automatica sem libc) em
+# vez do clang direto (padrao). OFS_BIN aponta o launcher (padrao: o do repositorio).
+PARITY_LAUNCHER="${OFS_BIN:-$ROOT/src/packaging/linux/ofs}"
 MAGMA="${MAGMA_O:-$ROOT/ofs/dist/magma.o}"
 OFSCC_SRC="padrão"; [ -n "${OFSCC_BIN:-}" ] && OFSCC_SRC="OFSCC_BIN"
 MAGMA_SRC="padrão"; [ -n "${MAGMA_O:-}" ] && MAGMA_SRC="MAGMA_O"
@@ -22,6 +27,10 @@ TMO="${PARITY_TIMEOUT:-20}"
 # Criterio: estar nesta lista (caminho relativo a raiz do repo). Se so um modo
 # falhar, e diferenca real (classe `difere`).
 EXPECTED_ERR=(
+  ofs/tests/opt/opt_div.ofs
+  ofs/tests/opt/opt_nil.ofs
+  ofs/tests/regress/extern_err_conflict.ofs
+  ofs/tests/regress/xenolith_err_conflict.ofs
   ofs/tests/regress/quartz_err_abyss.ofs
   ofs/tests/regress/quartz_err_syntax.ofs
   ofs/tests/regress/quartz_err_operand.ofs
@@ -33,10 +42,18 @@ EXPECTED_ERR=(
   ofs/tests/regress/attach_missing.ofs
   ofs/tests/regress/undefined_call.ofs
   ofs/tests/regress/tremor_uncaught.ofs
+  ofs/tests/regress/throw_main_direct.ofs
   ofs/tests/regress/fog_reserved_name.ofs
   ofs/tests/regress/basalt_reserved_name.ofs
+  ofs/tests/regress/seismic_reserved_name.ofs
   ofs/tests/regress/undefined_call_ns.ofs
   ofs/tests/regress/ffi_missing_symbol.ofs
+  ofs/tests/regress/w2b_div_zero.ofs
+  ofs/tests/regress/w2b_div_zero_compound.ofs
+  ofs/tests/regress/layout_align_err.ofs
+  ofs/tests/regress/tremor_catch_type_err.ofs
+  ofs/tests/regress/w3_generics_limit_err.ofs
+  ofs/tests/regress/w3_habit_incomplete_err.ofs
   ofs/tests/regress/array_oob.ofs
   ofs/tests/regress/core_reserved_name.ofs
   ofs/tests/regress/anchor_reserved_name.ofs
@@ -54,6 +71,15 @@ EXPECTED_ERR=(
   ofs/tests/regress/vein_type_err_cast.ofs
   ofs/tests/regress/vein_type_null_call.ofs  # chamada de vein null: rc 1 nos dois modos
   ofs/tests/regress/fault_warn_default.ofs  # so aviso sem OFS_STRICT_FAULT; aqui (estrito) e erro
+  ofs/tests/regress/ptr_err_store.ofs  # F3: [ERRO DE PONTEIRO] estatico (atribuicao)
+  ofs/tests/regress/ptr_err_arg.ofs  # F3: [ERRO DE PONTEIRO] estatico (argumento)
+  ofs/tests/regress/ptr_err_ret.ofs  # F3: [ERRO DE PONTEIRO] estatico (retorno)
+  ofs/tests/regress/ptr_err_text_ret.ofs  # X2: *T devolvido como obsidian (texto) sem as, erro estrito
+  ofs/tests/regress/ptr_err_text_atrib.ofs  # X2: *T atribuido a obsidian sem as, erro estrito
+  ofs/tests/regress/ptr_warn_default.ofs  # F3: so aviso sem OFS_STRICT_FAULT; aqui (estrito) e erro
+  ofs/tests/regress/ptr_int_err_store.ofs  # F3: inteiro em *T sem as: erro no estrito
+  ofs/tests/regress/ptr_int_err_arg.ofs  # F3: idem, como argumento
+  ofs/tests/regress/ptr_int_warn_default.ofs  # F3: so aviso sem OFS_STRICT_FAULT; aqui (estrito) e erro
   ofs/tests/regress/contract_err_bearing.ofs  # A5.1: [ERRO DE CONTRATO] estatico
   ofs/tests/regress/contract_err_grain.ofs
   ofs/tests/regress/contract_err_result.ofs
@@ -79,6 +105,10 @@ EXPECTED_ERR=(
   ofs/tests/regress/magma_err_crust.ofs
   ofs/tests/regress/magma_err_vent_untyped.ofs
   ofs/tests/regress/magma_err_caprock.ofs
+  ofs/tests/regress/plume_err_arg.ofs  # onda 4: [ERRO DE TIPO] de plume(valor) (erro de compilacao)
+  ofs/tests/regress/plume_deadlock.ofs  # onda 4: recv sem produtor: deadlock, rc 1 nos dois modos
+  ofs/tests/regress/plume_deadlock_join.ofs  # plume bloqueada + join do main: deadlock, rc 1 nos dois modos
+  ofs/tests/symbols/indice_erro.ofs  # onda 5: erro de sintaxe de propósito (fixture do ofs symbols)
 )
 is_expected() { # is_expected <arquivo absoluto>
   local r="${1#$ROOT/}" e
@@ -88,9 +118,24 @@ is_expected() { # is_expected <arquivo absoluto>
 export OFS_STDLIB_PATH="$ROOT/ofs/stdlib" OFS_STDLIB="$ROOT/ofs/stdlib" NO_COLOR=1 OFS_PROGRESS=plain
 # F4: modo estrito (baixo nivel fora de fracture/abyss = erro nos dois modos)
 export OFS_STRICT_FAULT=1
+# Nivel de otimizacao do IR e do runtime nos testes, igual ao `ofs build` (OFS_OPT,
+# padrao 2). OFS_TEST_OPT=0 volta ao -O0. Com nivel > 0 e clang >= 15 o IR sai sem a
+# barreira de laco (OFSCC_LAA_GUARD=0), como faz o launcher.
+OPT_LVL="${OFS_TEST_OPT:-2}"
+case "$OPT_LVL" in 0|1|2|3|s) ;; *) echo "OFS_TEST_OPT deve ser 0, 1, 2, 3 ou s (padrao 2)" >&2; exit 2 ;; esac
+# Alinhamento das funcoes do programa, igual ao OFS_ALIGN do ofs build (padrao 6; 0 = sem
+# alinhamento). So nas ligacoes do IR do programa; o runtime (magma) segue como esta.
+ALIGN_N="${OFS_TEST_ALIGN:-6}"
+case "$ALIGN_N" in 0|[1-9]|1[0-2]) ;; *) echo "OFS_TEST_ALIGN deve ser 0 a 12 (padrao 6)" >&2; exit 2 ;; esac
+if [ "$OPT_LVL" != 0 ]; then
+  cmaj="$(clang --version 2>/dev/null | sed -n 's/.*version \([0-9][0-9]*\).*/\1/p' | head -1)"
+  case "$cmaj" in ''|*[!0-9]*) ;; *) [ "$cmaj" -ge 15 ] && export OFSCC_LAA_GUARD="${OFSCC_LAA_GUARD:-0}" ;; esac
+fi
 LLVM_FLAGS=()
 clang --version 2>/dev/null | grep -Eq 'version 14\.|clang-1400\.' && LLVM_FLAGS=(-mllvm -opaque-pointers)
 T="$(mktemp -d "${TMPDIR:-/tmp}/ofs-parity-XXXXXX")"
+# X1: o cache dos cabecalhos (attach {xenolith:...}) fica nesta rodada, nao no do usuario
+export OFS_XENOLITH_CACHE="$T/xenolith"
 export OFS_MAGMA_CACHE="$T/magma"   # Ideia 5: .so dos mods so desta rodada
 trap 'rm -rf "$T"' EXIT
 # F5: cache dos modulos nativos do quartz so desta rodada
@@ -122,17 +167,31 @@ snap() { # lista arquivos do cwd com hash (ordenada)
 }
 skip_reason() { # skip_reason <arquivo>
   local f="$1" b; b="$(basename "$f")"
+  case "$f" in */ofs/tests/abi/*) echo "precisa da lib C do teste (ofs/tests/abi/run.sh)"; return;; esac
+  case "$f" in */ofs/tests/fmt/cases/*) echo "caso do ofs fmt (entrada do formatador, nao programa)"; return;; esac
   case "$b" in quartz_*aarch64*) [ "$(uname -m)" = aarch64 ] || [ "$(uname -m)" = arm64 ] || { echo "quartz requer AArch64"; return; };; esac
   case "$b" in quartz_*x86*) [ "$(uname -m)" = x86_64 ] || { echo "quartz requer x86-64"; return; };; esac
   case "$b" in quartz_*linux*) [ "$(uname -s)" = Linux ] || { echo "quartz requer Linux"; return; };; esac
-  grep -qE 'attach[[:space:]]*\{(F:[^}]*/)?(window|webui|webserver|ui|canvas|oll|http|net)(\.ofs)?\}|attach[[:space:]]*\{window|webserver_|webui|ofs_window|win_create' "$f" && { echo "UI/janela/rede"; return; }
+  grep -qE 'attach[[:space:]]*\{(F:[^}]*/)?(window|webui|webserver|ui|canvas|oll|http|net|wlwin|ofswin|x11win)(\.ofs)?\}|attach[[:space:]]*\{window|webserver_|webui|ofs_window|win_create' "$f" && { echo "UI/janela/rede"; return; }
   case "$b" in *window*|*webserver*|*webui*|*canvas*|*oll_*|*ui_*) echo "UI/janela/rede"; return;; esac
   grep -qE 'ofs_read_line|ofs_input|stdin|read_line|tcp_|socket|listen\(' "$f" && { echo "stdin/rede"; return; }
   case "$b" in *_input*|*outlet*) echo "stdin/rede"; return;; esac
   # erro de execucao so do interpretador (`&x` de Array; o nativo suporta):
   # o rc dos dois modos difere por projeto (testado em ofs/tests/regress/run.sh)
   case "$f" in */ofs/tests/regress/interp_runtime_error.ofs) echo "erro so do interpretador (regress/run.sh)"; return;; esac
+  # aviso de compilacao (A8 w2a): sai no build nativo e no `run` do interpretador,
+  # entao o stderr de execucao difere por construcao; o aviso e testado em regress/run.sh (compile_warn)
+  case "$f" in */ofs/tests/regress/match_missing_warn.ofs) echo "so aviso de compilacao: testado em regress/run.sh (compile_warn)"; return;; esac
+  # plume sem join: so o interpretador a roda (no fim do programa); o nativo pode sair antes da thread
+  case "$f" in */ofs/tests/regress/plume_sem_join.ofs) echo "plume sem join: so o ofs run roda (regress/run.sh)"; return;; esac
+  # threads sobre veins: so nativo (o ofs run nao cria threads sobre veins interpretadas)
+  case "$f" in */ofs/tests/regress/xenolith_thread.ofs) echo "threads sobre veins: so nativo (regress/run.sh NATIVE_ONLY)"; return;; esac
   case "$f" in */ofs/tests/ofsdoc/sample.ofs) echo "precisa de arquivos fornecidos pelo teste do ofsdoc (ofs/tests/ofsdoc/run.sh)"; return;; esac
+  case "$f" in */ofs/examples/gpu/cena.ofs) echo "mede tempo de quadro (saida muda a cada execucao)"; return;; esac
+  # leem arquivos relativos a pasta do teste (mods/, gltf/): rodam no cwd certo em
+  # ofs/tests/regress/run.sh (magma) e ofs/tests/gpu/gpu3d.sh (gltf); aqui o cwd e temporario
+  case "$f" in */ofs/tests/xenolith_pe/peb_win.ofs) echo "so Windows (PEB): roda no wine em ofs/tests/xenolith_pe/run.sh"; return;; esac
+  case "$f" in */ofs/tests/regress/magma/*|*/ofs/tests/gpu/gltf_malha.ofs) echo "le arquivos da pasta do teste (coberto por regress/run.sh e gpu/gpu3d.sh)"; return;; esac
   return 1
 }
 tags() { # tags de recurso (separadas por virgula) por regex no fonte
@@ -168,7 +227,12 @@ run_one() { # run_one <arquivo>  -> linha em $RES
   if ( cd "$d/b" && { [ -z "$libp" ] || export OFS_LIB_PATH="$libp"; } && OFSCC_MODE=ir OFSCC_INPUT="$f" OFSCC_C_OUT="$d/b/p.ll" limited "$TMO" "$OFSCC" ) >"$d/b/log" 2>&1 \
      && [ -s "$d/b/p.ll" ] \
      && { RDYN=(); grep -q '@magma__cast(' "$d/b/p.ll" && RDYN=(-rdynamic); true; } \
-     && clang -Wno-override-module "${LLVM_FLAGS[@]}" "${RDYN[@]}" -Wl,--allow-multiple-definition -no-pie -O1 "$d/b/p.ll" "$MAGMA" -lm -o "$d/b/p" >>"$d/b/log" 2>&1; then
+     && { if [ "${OFS_TEST_LIBC:-}" = auto ]; then
+            # L7: o nativo sai pela escolha automatica do `ofs build` (sem libc quando der)
+            ( [ -z "$libp" ] || export OFS_LIB_PATH="$libp"; OFSCC="$OFSCC" OFS_RUNTIME="$MAGMA" TMPDIR="$d/b" limited "$TMO" "$PARITY_LAUNCHER" build "$f" -o "$d/b/p" ) >>"$d/b/log" 2>&1
+          else
+            clang -Wno-override-module -mllvm -align-all-functions=$ALIGN_N "${LLVM_FLAGS[@]}" "${RDYN[@]}" -Wl,--allow-multiple-definition -no-pie -O"$OPT_LVL" "$d/b/p.ll" "$MAGMA" -lm -o "$d/b/p" >>"$d/b/log" 2>&1
+          fi; }; then
     nbuild=0
     ( cd "$d/n" && limited "$TMO" "$d/b/p" </dev/null >"$d/n.out" 2>"$d/n.err" ); nrc=$?
     [ "$nrc" -eq 124 ] && nrun=2 || nrun=0

@@ -1,0 +1,12 @@
+//! claim rift
+// attach {xenolith:c:...}: traduz o .c na hora (X3); o main do .c nao entra
+attach {xenolith:c:xenolith_c_lib.c}
+
+core main() {
+    forge r: Retangulo;
+    r.w = 3;
+    r.h = 4;
+    echo(area(r));
+    echo(fat(5));
+    saudacao("mundo");
+}

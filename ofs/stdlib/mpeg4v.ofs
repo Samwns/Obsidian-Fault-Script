@@ -19,7 +19,7 @@ claim rift
 
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
-extern vein memset(dst: *stone, val: stone, size: stone) -> *stone
+extern vein memset(dst: *stone, val: i32, size: stone) -> *stone
 extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
 
 namespace mpeg4v {

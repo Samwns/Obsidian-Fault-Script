@@ -3,5 +3,5 @@
 extern vein labs(x: stone) -> stone
 
 core main() {
-    echo(labs(-8))
+    echo(labs(-8));
 }

@@ -1,0 +1,4 @@
+core main() {
+    forge a: stone = 1
+    echo(naoExiste)
+}

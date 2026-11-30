@@ -1,0 +1,19 @@
+// Item 5 das pendencias: FFI variadica com mais de 4 argumentos extras (antes
+// `variadica ate 4 extras` no ofs run). Vai ate 16 argumentos no total, com
+// inteiros e crystal misturados (alguns na pilha, pelo caminho generico do FFI
+// do interpretador), e a chamada nativa tem de dar a mesma saida.
+
+claim rift
+
+extern vein printf(fmt: obsidian, a: stone, b: crystal, c: stone, d: crystal, e: stone, f: crystal, g: stone, h: crystal, i: stone, j: crystal, k: stone, l: crystal, m: stone, n: crystal, o: stone) -> stone
+rift vein c_printf_i(fmt: obsidian, a: stone, b: stone, c: stone, d: stone, e: stone, f: stone, g: stone, h: stone, i: stone, j: stone, k: stone, l: stone, m: stone, n: stone, o: stone) -> stone bind "printf" abi c
+
+core main() {
+    fracture {
+        // 16 argumentos: formato + 15 extras (8 inteiros e 7 double)
+        forge n = printf("%ld %.1f %ld %.1f %ld %.1f %ld %.1f %ld %.1f %ld %.1f %ld %.1f %ld\n", 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8);
+        echo(n);
+        // so inteiros: formato + 15 extras, a maioria na pilha
+        c_printf_i("%ld %ld %ld %ld %ld %ld %ld %ld %ld %ld %ld %ld %ld %ld %ld\n", 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24);
+    }
+}

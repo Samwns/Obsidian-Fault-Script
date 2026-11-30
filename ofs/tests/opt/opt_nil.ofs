@@ -1,0 +1,6 @@
+// acesso a elemento de um array nulo: erro claro e rc 1 (em -O2 o caminho e
+// ofs_array_nil, noreturn; a mensagem e a mesma do runtime)
+core main() {
+    forge a: Array<stone> = null;
+    echo(a[0]);
+}

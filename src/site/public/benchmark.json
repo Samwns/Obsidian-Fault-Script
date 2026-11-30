@@ -1,68 +1,95 @@
 {
   "schema": 3,
-  "date": "2026-11-17",
-  "generated_at_utc": "2026-11-17T02:58:08Z",
-  "machine": {"cpu": "AMD Ryzen 5 5600GT with Radeon Graphics", "threads": 12, "os": "Linux 7.3.4-201.nobara.fc44.x86_64", "arch": "x86_64", "memory_gb": 23.3},
-  "versions": {"ofs": "1.0.169", "clang": "clang version 22.1.8 (Fedora 22.1.8-4.fc44)", "rustc": "rustc 1.99.0 (b940084d7 2026-09-28) (Fedora 1.99.0-1.fc44)", "go": null, "python": "Python 3.14.8"},
-  "method": {"metric": "mediana do tempo de parede", "unit": "ms", "runs": 5, "interp_runs": 1, "interp_timeout_s": 120, "native_timeout_s": 300, "mem_limit_mb": 2048, "c_flags": "clang -O2", "rust_flags": "rustc -O", "reproduce": "bash bench/run.sh"},
+  "date": "2026-11-28",
+  "generated_at_utc": "2026-11-28T21:59:13Z",
+  "machine": {"cpu": "AMD Ryzen 5 5600GT with Radeon Graphics", "threads": 12, "os": "Linux 7.3.4-202.nobara.fc44.x86_64", "arch": "x86_64", "memory_gb": 23.3, "pinned_cpu": 2},
+  "versions": {"ofs": "2.0.0", "clang": "clang version 22.1.8 (Fedora 22.1.8-4.fc44)", "gxx": "g++ (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)", "clangxx": "clang version 22.1.8 (Fedora 22.1.8-4.fc44)", "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13) (Fedora 1.99.1-2.fc44)", "go": "go version go1.27.4 linux/amd64", "zig": "zig 0.17.1", "dotnet": "dotnet 8.0.132 (NativeAOT)", "python": "Python 3.14.10"},
+  "method": {"metric": "mediana do tempo de parede", "unit": "ms", "runs": 3, "interp_runs": 1, "interp_timeout_s": 30, "native_timeout_s": 300, "mem_limit_mb": 2048, "c_flags": "clang -O2", "cpp_flags": "g++ -O2 / clang++ -O2", "rust_flags": "rustc -O", "zig_flags": "zig build-exe -OReleaseFast", "csharp_flags": "dotnet publish -c Release -r linux-x64 (NativeAOT)", "cool_max_c": 85, "reproduce": "bash bench/run.sh"},
   "benchmarks": ["empty", "fib", "loop", "strings", "sort", "alloc"],
-  "languages": ["ofs", "ofs-interp", "ofs-crystal", "c", "rust", "python"],
-  "language_labels": {"ofs": "OFS nativo", "ofs-interp": "OFS interpretado", "ofs-crystal": "OFS cristalizado", "c": "C -O2", "rust": "Rust -O", "go": "Go", "python": "Python 3"},
+  "languages": ["ofs", "ofs-interp", "ofs-crystal", "c", "cpp", "cpp-clang", "rust", "go", "zig", "python"],
+  "language_labels": {"ofs": "OFS nativo", "ofs-interp": "OFS interpretado", "ofs-crystal": "OFS cristalizado", "c": "C -O2 (clang)", "cpp": "C++ -O2 (g++)", "cpp-clang": "C++ -O2 (clang++)", "rust": "Rust -O", "go": "Go (padrão)", "zig": "Zig ReleaseFast", "python": "Python 3"},
   "results": {
     "empty": {
       "ofs": {"status": "ok", "ms": 4, "text": "4"},
       "ofs-interp": {"status": "ok", "ms": 43, "text": "43"},
-      "ofs-crystal": {"status": "ok", "ms": 43, "text": "43"},
+      "ofs-crystal": {"status": "ok", "ms": 44, "text": "44"},
       "c": {"status": "ok", "ms": 2, "text": "2"},
+      "cpp": {"status": "ok", "ms": 3, "text": "3"},
+      "cpp-clang": {"status": "ok", "ms": 3, "text": "3"},
       "rust": {"status": "ok", "ms": 2, "text": "2"},
+      "go": {"status": "ok", "ms": 3, "text": "3"},
+      "zig": {"status": "ok", "ms": 2, "text": "2"},
       "python": {"status": "ok", "ms": 13, "text": "13"}
     },
     "fib": {
-      "ofs": {"status": "ok", "ms": 43, "text": "43"},
-      "ofs-interp": {"status": "ok", "ms": 6435, "text": "6435"},
-      "ofs-crystal": {"status": "ok", "ms": 79, "text": "79"},
+      "ofs": {"status": "ok", "ms": 42, "text": "42"},
+      "ofs-interp": {"status": "ok", "ms": 5387, "text": "5387"},
+      "ofs-crystal": {"status": "ok", "ms": 78, "text": "78"},
       "c": {"status": "ok", "ms": 23, "text": "23"},
-      "rust": {"status": "ok", "ms": 24, "text": "24"},
-      "python": {"status": "ok", "ms": 897, "text": "897"}
+      "cpp": {"status": "ok", "ms": 13, "text": "13"},
+      "cpp-clang": {"status": "ok", "ms": 23, "text": "23"},
+      "rust": {"status": "ok", "ms": 23, "text": "23"},
+      "go": {"status": "ok", "ms": 38, "text": "38"},
+      "zig": {"status": "ok", "ms": 19, "text": "19"},
+      "python": {"status": "ok", "ms": 890, "text": "890"}
     },
     "loop": {
-      "ofs": {"status": "ok", "ms": 404, "text": "404"},
-      "ofs-interp": {"status": "ok", "ms": 18295, "text": "18295"},
-      "ofs-crystal": {"status": "ok", "ms": 318, "text": "318"},
-      "c": {"status": "ok", "ms": 273, "text": "273"},
+      "ofs": {"status": "ok", "ms": 406, "text": "406"},
+      "ofs-interp": {"status": "ok", "ms": 21317, "text": "21317"},
+      "ofs-crystal": {"status": "ok", "ms": 319, "text": "319"},
+      "c": {"status": "ok", "ms": 274, "text": "274"},
+      "cpp": {"status": "ok", "ms": 221, "text": "221"},
+      "cpp-clang": {"status": "ok", "ms": 274, "text": "274"},
       "rust": {"status": "ok", "ms": 273, "text": "273"},
-      "python": {"status": "ok", "ms": 11664, "text": "11664"}
+      "go": {"status": "ok", "ms": 264, "text": "264"},
+      "zig": {"status": "ok", "ms": 267, "text": "267"},
+      "python": {"status": "ok", "ms": 11390, "text": "11390"}
     },
     "strings": {
-      "ofs": {"status": "ok", "ms": 16, "text": "16"},
-      "ofs-interp": {"status": "ok", "ms": 601, "text": "601"},
-      "ofs-crystal": {"status": "ok", "ms": 299, "text": "299"},
-      "c": {"status": "ok", "ms": 196, "text": "196"},
-      "rust": {"status": "ok", "ms": 197, "text": "197"},
-      "python": {"status": "ok", "ms": 279, "text": "279"}
+      "ofs": {"status": "ok", "ms": 8, "text": "8"},
+      "ofs-interp": {"status": "ok", "ms": 557, "text": "557"},
+      "ofs-crystal": {"status": "ok", "ms": 309, "text": "309"},
+      "c": {"status": "ok", "ms": 197, "text": "197"},
+      "cpp": {"status": "ok", "ms": 189, "text": "189"},
+      "cpp-clang": {"status": "ok", "ms": 196, "text": "196"},
+      "rust": {"status": "ok", "ms": 193, "text": "193"},
+      "go": {"status": "ok", "ms": 30, "text": "30"},
+      "zig": {"status": "ok", "ms": 190, "text": "190"},
+      "python": {"status": "ok", "ms": 277, "text": "277"}
     },
     "sort": {
       "ofs": {"status": "ok", "ms": 16, "text": "16"},
-      "ofs-interp": {"status": "ok", "ms": 989, "text": "989"},
-      "ofs-crystal": {"status": "ok", "ms": 123, "text": "123"},
-      "c": {"status": "ok", "ms": 7, "text": "7"},
+      "ofs-interp": {"status": "ok", "ms": 997, "text": "997"},
+      "ofs-crystal": {"status": "ok", "ms": 125, "text": "125"},
+      "c": {"status": "ok", "ms": 8, "text": "8"},
+      "cpp": {"status": "ok", "ms": 9, "text": "9"},
+      "cpp-clang": {"status": "ok", "ms": 9, "text": "9"},
       "rust": {"status": "ok", "ms": 8, "text": "8"},
-      "python": {"status": "ok", "ms": 172, "text": "172"}
+      "go": {"status": "ok", "ms": 9, "text": "9"},
+      "zig": {"status": "ok", "ms": 8, "text": "8"},
+      "python": {"status": "ok", "ms": 175, "text": "175"}
     },
     "alloc": {
-      "ofs": {"status": "ok", "ms": 18, "text": "18"},
-      "ofs-interp": {"status": "ok", "ms": 838, "text": "838"},
-      "ofs-crystal": {"status": "ok", "ms": 70, "text": "70"},
-      "c": {"status": "ok", "ms": 7, "text": "7"},
+      "ofs": {"status": "ok", "ms": 16, "text": "16"},
+      "ofs-interp": {"status": "ok", "ms": 749, "text": "749"},
+      "ofs-crystal": {"status": "ok", "ms": 73, "text": "73"},
+      "c": {"status": "ok", "ms": 8, "text": "8"},
+      "cpp": {"status": "ok", "ms": 9, "text": "9"},
+      "cpp-clang": {"status": "ok", "ms": 9, "text": "9"},
       "rust": {"status": "ok", "ms": 9, "text": "9"},
-      "python": {"status": "ok", "ms": 152, "text": "152"}
+      "go": {"status": "ok", "ms": 14, "text": "14"},
+      "zig": {"status": "ok", "ms": 8, "text": "8"},
+      "python": {"status": "ok", "ms": 149, "text": "149"}
     }
   },
   "rss_mb": {
-    "ofs": {"empty": 5.2, "fib": 5.1, "loop": 5.1, "strings": 5.9, "sort": 6.1, "alloc": 5.2},
-    "c": {"empty": 2.1, "fib": 2.0, "loop": 2.1, "strings": 3.2, "sort": 2.4, "alloc": 2.1},
-    "rust": {"empty": 2.1, "fib": 2.1, "loop": 2.1, "strings": 4.0, "sort": 2.5, "alloc": 2.1},
-    "python": {"empty": 9.5, "fib": 9.4, "loop": 9.5, "strings": 11.3, "sort": 13.5, "alloc": 9.4}
+    "c": {"empty": 2.1, "fib": 2.0, "loop": 1.9, "strings": 3.6, "sort": 2.4, "alloc": 2.1},
+    "cpp": {"empty": 3.9, "fib": 4.0, "loop": 3.9, "strings": 5.8, "sort": 4.7, "alloc": 3.9},
+    "cpp-clang": {"empty": 3.9, "fib": 4.0, "loop": 3.8, "strings": 5.7, "sort": 4.8, "alloc": 4.0},
+    "rust": {"empty": 2.2, "fib": 2.1, "loop": 2.0, "strings": 4.1, "sort": 2.8, "alloc": 2.1},
+    "go": {"empty": 5.5, "fib": 3.4, "loop": 5.4, "strings": 12.8, "sort": 6.2, "alloc": 10.0},
+    "zig": {"empty": 2.0, "fib": 2.0, "loop": 2.0, "strings": 3.7, "sort": 2.5, "alloc": 2.0},
+    "python": {"empty": 9.4, "fib": 9.2, "loop": 9.3, "strings": 11.5, "sort": 13.5, "alloc": 9.6}
   },
-  "binary_size_bytes": {"ofs": 42192, "c": 12568, "rust": 10440304, "python": null}
+  "binary_size_bytes": {"c": 12608, "cpp": 12568, "cpp-clang": 12608, "rust": 10440296, "go": 2346321, "zig": 134376, "python": null}
 }

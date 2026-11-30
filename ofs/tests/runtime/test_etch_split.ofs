@@ -1,0 +1,11 @@
+attach {F:../../stdlib/io.ofs}
+
+core main() {
+    forge v = etch_split("Valores: ");
+    echo(ofs_array_len(v));
+    cycle (forge i = 0; i < ofs_array_len(v); i++) {
+        echo("[" + v[i] + "]");
+    }
+    forge w = etch_split("Vazio: ");
+    echo(ofs_array_len(w));
+}

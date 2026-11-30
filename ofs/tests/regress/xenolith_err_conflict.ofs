@@ -1,0 +1,9 @@
+//! claim rift
+#attach {xenolith:stdio.h}
+
+// puts ja vem do cabecalho com retorno i32; esta declaracao diz stone
+extern vein puts(s: obsidian) -> stone
+
+core main() {
+    puts("x");
+}

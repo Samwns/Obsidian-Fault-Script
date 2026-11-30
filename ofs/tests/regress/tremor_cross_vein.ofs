@@ -1,0 +1,81 @@
+// throw de uma vein chamada e tratado pelo tremor de uma vein de cima. Tres niveis
+// (topo -> meio -> fundo): o seal/anchor de cada vein roda ao sair (inclusive
+// pelo erro), meio pega o erro e relanca no catch ate o topo; laco, `seismic`,
+// `catch (e: rune)`, valor de vein, geode, expressao composta e tremor sem catch.
+vein fundo(n: stone) -> stone {
+    seal { echo("fecha fundo " + ofs_stone_to_obsidian(n)); }
+    if (n > 2) {
+        throw "fundo:" + ofs_stone_to_obsidian(n);
+    }
+    return n * 10;
+}
+
+vein meio(n: stone) -> stone {
+    anchor { echo("fecha meio"); }
+    tremor {
+        forge r = fundo(n);
+        echo("meio ok " + ofs_stone_to_obsidian(r));
+        return r;
+    } catch (e: obsidian) {
+        echo("meio pegou " + e);
+        throw "meio->" + e;
+    }
+    return 0;
+}
+
+vein topo(n: stone) -> stone {
+    tremor {
+        forge r = meio(n);
+        echo("topo ok " + ofs_stone_to_obsidian(r));
+    } catch (e: rune) {
+        echo("topo pegou " + e);
+    }
+    return 1;
+}
+
+vein chama_fn(fn: vein(stone) -> stone, n: stone) -> stone {
+    return fn(n) + 1;
+}
+
+core main() {
+    echo(topo(1));
+    echo(topo(5));
+    forge i = 2;
+    while (i < 5) {
+        tremor {
+            forge v = fundo(i);
+            echo("laco ok " + ofs_stone_to_obsidian(v));
+        } catch (e: obsidian) {
+            echo("laco " + e);
+        }
+        i++;
+    }
+    seismic {
+        meio(9);
+    } catch (e: obsidian) {
+        echo("sismo " + e);
+    }
+    // valor de vein e geode
+    forge fn: vein(stone) -> stone = fundo;
+    tremor {
+        echo("expr " + ofs_stone_to_obsidian(chama_fn(fn, 6)));
+    } catch (e: obsidian) {
+        echo("vein_val " + e);
+    }
+    forge base = 100;
+    forge gd: vein(stone) -> stone = geode (x: stone) -> stone {
+        if (x > 0) { quake "gd:" + ofs_stone_to_obsidian(base + x); }
+        return x;
+    };
+    tremor {
+        echo(gd(7));
+    } catch (e: obsidian) {
+        echo("geode " + e);
+    }
+    // tremor sem catch descarta erro vindo de outra vein
+    tremor {
+        fundo(8);
+        echo("nao chega aqui");
+    }
+    echo("fim");
+}

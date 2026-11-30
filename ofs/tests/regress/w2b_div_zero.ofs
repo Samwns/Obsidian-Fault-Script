@@ -1,0 +1,12 @@
+// divisao inteira por zero em execucao: erro com arquivo:linha e rc 1
+// (nos dois modos). Constante nao-zero no divisor nao tem guarda.
+vein dividir(a: stone, b: stone) -> stone {
+    return a / b;
+}
+core main() {
+    echo(10 / 3);
+    echo(10 % 4);
+    forge z = 0;
+    echo(dividir(7, z));
+    echo("nao chega aqui");
+}

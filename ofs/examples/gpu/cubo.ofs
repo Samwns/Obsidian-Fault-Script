@@ -1,0 +1,70 @@
+// Exemplo gpu3d (fase G5): um cubo texturizado girando.
+//   Com DISPLAY/WAYLAND: abre uma janela e gira por 600 quadros (ou ate fechar).
+//   Sem tela: renderiza 1 quadro headless no angulo 0 e imprime um checksum
+//   da imagem (o mesmo que o teste ofs/tests/gpu/gpu3d_cubo usa).
+//   Sem EGL/GLES (ou OFS_GPU=cpu): avisa e sai com 0.
+//
+//   attach {gpu}  attach {gpu3d}  attach {vecmath}
+
+attach {gpu}
+attach {gpu3d}
+attach {vecmath}
+
+namespace cubo_ex {
+    // checksum estavel: polinomio mod primo sobre os 0xRRGGBB de cada pixel
+    vein hash_canvas(cv: Canvas) -> stone {
+        forge h: stone = 7;
+        forge y = 0;
+        while (y < cv.height) {
+            forge x = 0;
+            while (x < cv.width) {
+                h = (h * 31 + canvas.get_pixel(cv, x, y)) % 1000000007;
+                x = x + 1;
+            }
+            y = y + 1;
+        }
+        return h;
+    }
+
+    // Um quadro: limpa, desenha o cubo com a rotacao `ang` (radianos) e fecha o 3D
+    vein quadro(g: Gpu, cubo: stone, tex: stone, ang: crystal) -> void {
+        gpu3d.begin(g);
+        gpu3d.clear(g, 2105392);
+        gpu3d.camera(g, 0.0, 1.6, 4.0, 0.0, 0.0, 0.0, 0.9, 0.1, 100.0);
+        forge m = vecmath.mat4_mul(vecmath.mat4_rotate(0.0, 1.0, 0.0, ang), vecmath.mat4_rotate(1.0, 0.0, 0.0, 0.4));
+        gpu3d.draw_mesh(g, cubo, m, tex);
+        gpu3d.end(g);
+    }
+}
+
+core main() {
+    forge g = gpu.open("cubo", 640, 480);
+    if (!gpu.ok(g) || gpu.backend(g) != "gles" && gpu.backend(g) != "vulkan") {
+        echo("gpu3d: precisa do backend gles (" + gpu.crack() + ")");
+        if (gpu.ok(g)) { gpu.close(g); }
+        return;
+    }
+    echo("backend=" + gpu.backend(g));
+    forge cubo = gpu3d.mesh_cube();
+    forge tex = gpu3d.texture_checker(g, 64, 64, 16755200, 2123456, 8);
+    gpu3d.light(0.4, 0.8, 0.6, 0.25, 0.75);
+    if (!gpu.is_window(g)) {
+        gpu.frame_begin(g);
+        cubo_ex.quadro(g, cubo, tex, 0.0);
+        gpu.frame_end(g);
+        echo("checksum=" + ofs_stone_to_obsidian(cubo_ex.hash_canvas(gpu.read_pixels(g))));
+        gpu.close(g);
+        return;
+    }
+    forge quadros = 0;
+    forge ang: crystal = 0.0;
+    while (gpu.frame_begin(g)) {
+        cubo_ex.quadro(g, cubo, tex, ang);
+        gpu.frame_end(g);
+        ang = ang + 0.02;
+        quadros = quadros + 1;
+        if (quadros >= 600) { break; }
+    }
+    echo("quadros=" + ofs_stone_to_obsidian(quadros));
+    gpu.close(g);
+}

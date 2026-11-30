@@ -1,0 +1,26 @@
+// plume dentro de bedrock (a arena nao vaza para a thread) e erro de plume
+// subindo por uma vein sem tremor, ate o tremor do main
+vein sobe(n: stone) -> stone {
+    forge t = plume(geode () -> void {
+        if (n > 1) { throw "muito alto: " + n }
+    })
+    t.join()
+    return n
+}
+
+core main() {
+    forge r: Array<stone> = [0]
+    bedrock {
+        forge s = "arena" + "viva"
+        forge t = plume(geode () -> void { ofs_array_set(r, 0, 7) })
+        t.join()
+        echo(s)
+    }
+    echo("r=" + ofs_array_get(r, 0))
+    tremor {
+        echo("sobe=" + sobe(1))
+        echo("sobe=" + sobe(9))
+    } catch (e: obsidian) {
+        echo("capturado: " + e)
+    }
+}

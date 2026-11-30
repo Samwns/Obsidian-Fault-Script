@@ -1,0 +1,21 @@
+// Teste de http.request com servidor local (redirect + chunked + POST)
+attach {http}
+attach {process}
+
+core main() {
+    forge port = env.get("OFS_TEST_PORT");
+    if (ofs_str_len(port) == 0) {
+        echo("SKIP sem OFS_TEST_PORT");
+        return;
+    }
+    forge url = "http://127.0.0.1:" + port + "/redir";
+    forge r = http.request("GET", url, "X-Test: ofs\r\n", "");
+    echo(r.status);
+    echo(r.content_type);
+    echo(r.body);
+    echo(r.body_len);
+
+    forge r2 = http.request("POST", "http://127.0.0.1:" + port + "/echo", "Content-Type: text/plain\r\n", "corpo-ofs");
+    echo(r2.status);
+    echo(r2.body);
+}

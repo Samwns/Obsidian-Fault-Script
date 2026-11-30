@@ -1,0 +1,6 @@
+attach {net}
+
+// IR para Windows: attach {net} pega net_windows.ofs (WSAStartup)
+core main() {
+    echo(1);
+}

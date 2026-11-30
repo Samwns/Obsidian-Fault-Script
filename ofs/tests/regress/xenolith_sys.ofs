@@ -1,0 +1,46 @@
+// X2 parte 2: camada de sistema do xenolith (xen_open/read/write/seek/close/size,
+// xen_now_ns, xen_time, xen_sleep_ns). Arquivo temporario em /tmp, apagado no fim.
+#attach {xenolith}
+#attach {xenolith:stdio.h}
+
+core main() {
+    forge p = "/tmp/ofs_xen_sys_teste.bin";
+    forge fd = xen_open(p, 1);
+    echo(fd >= 0);
+    forge escritos = 0;
+    fracture {
+        escritos = xen_write(fd, "abcdef" as *stone, 6);
+    }
+    echo(escritos);
+    xen_close(fd);
+    echo(xen_size(p));
+
+    forge fd2 = xen_open(p, 0);
+    echo(fd2 >= 0);
+    echo(xen_seek(fd2, 2, 0));
+    forge buf: *stone = xen_alloc(16);
+    forge lidos = xen_read(fd2, buf, 4);
+    echo(lidos);
+    fracture {
+        forge texto: obsidian = buf as obsidian;
+        echo(texto);
+    }
+    echo(xen_seek(fd2, 0, 2));
+    xen_close(fd2);
+    xen_free(buf);
+    remove(p);
+
+    echo(xen_size("/tmp/ofs_xen_sys_nao_existe.bin"));
+
+    forge t0 = xen_now_ns();
+    xen_sleep_ns(2000000);
+    forge t1 = xen_now_ns();
+    echo(t1 - t0 >= 2000000);
+    echo(xen_time() > 1600000000);
+    // relogio de parede em ns (CLOCK_REALTIME/FILETIME) bate com xen_time em segundos
+    forge wns = xen_wall_ns();
+    echo(wns >= 1600000000000000000);
+    echo(wns / 1000000000 - xen_time() <= 2 && xen_time() - wns / 1000000000 <= 2);
+    xen_sleep_ns(0);
+    echo("fim");
+}

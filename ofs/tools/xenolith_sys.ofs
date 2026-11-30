@@ -1,0 +1,148 @@
+// xenolith_sys: gera a reserva de syscalls do Linux (constantes SYS_*) lendo os
+// cabecalhos do sistema pelo clang (`-dM -E` de <sys/syscall.h>), como o xenolith
+// ja faz com as #define de cada cabecalho (X1). Os numeros vem dos cabecalhos, nao
+// de uma tabela escrita a mao; a saida e ordenada como o cabecalho a emite (estavel).
+//
+// Uso, na raiz do repositorio (o compilador instalado so le este arquivo):
+//   OFSCC_MODE=run OFSCC_INPUT=ofs/tools/xenolith_sys.ofs ofs/dist/ofscc
+// Variaveis:
+//   XS_ARCH    x86_64, aarch64 ou vazio (os dois; padrao)
+//   XS_NDK     sysroot do NDK para o aarch64 (padrao: o NDK 29 em ~/Arquivos/sdk_android)
+//   XS_SAIDA   pasta da reserva (padrao: ofs/stdlib/xenolith_reserva)
+//   XS_CLANG   clang (padrao: clang)
+//   XS_CACHE   cache das leituras (padrao: ~/.cache/ofs/xenolith/sys); a leitura
+//              do clang fica la para o proximo uso.
+// Sem cabecalho de um alvo (o clang ou o sysroot faltam), a reserva dele e mantida:
+// e o que o runtime usa, entao a geracao nunca apaga a reserva.
+//
+// O aarch64 le o sysroot do NDK (linux do Android = kernel Linux: os numeros sao os
+// mesmos). O x86_64 le os cabecalhos do host, que precisa ser x86_64.
+//
+// Por que nao um modo do compilador: o despacho de OFSCC_MODE e grande e o
+// compilador instalado nao o conhece; esta ferramenta so usa o que ja existe.
+
+claim rift
+
+attach {F:../ofscc/fileio.ofs}
+
+extern vein getenv(name: obsidian) -> obsidian
+
+vein xs_env(nome: obsidian, padrao: obsidian) -> obsidian {
+    forge v = getenv(nome);
+    if (ofs_str_len(v) == 0) { return padrao; }
+    return v;
+}
+
+// aspas simples para o shell
+vein xs_q(s: obsidian) -> obsidian {
+    return "'" + s + "'";
+}
+
+// posicao do primeiro espaco, ou -1
+vein xs_espaco(s: obsidian) -> stone {
+    forge i = 0;
+    while (i < ofs_str_len(s)) {
+        if (ofs_str_char_at(s, i) == 32) { return i; }
+        i++;
+    }
+    return -1;
+}
+
+// so digitos (e nao vazio)
+vein xs_decimal(s: obsidian) -> bool {
+    if (ofs_str_len(s) == 0) { return false; }
+    forge i = 0;
+    while (i < ofs_str_len(s)) {
+        forge c = ofs_str_char_at(s, i);
+        if (c < 48 || c > 57) { return false; }
+        i++;
+    }
+    return true;
+}
+
+// nome da constante para uma linha "#define __NR_<nome> <numero>":
+// a linha vem do grep (so `__NR_<nome> <decimal>`). Devolve "" se nao for.
+vein xs_linha_nome(linha: obsidian) -> obsidian {
+    forge pref = "#define __NR_";
+    if (ofs_str_len(linha) <= ofs_str_len(pref)) { return ""; }
+    forge resto = ofs_str_substr(linha, ofs_str_len(pref), ofs_str_len(linha) - ofs_str_len(pref));
+    forge e = xs_espaco(resto);
+    if (e <= 0) { return ""; }
+    return ofs_str_substr(resto, 0, e);
+}
+
+vein xs_linha_valor(linha: obsidian) -> obsidian {
+    forge e = xs_espaco(ofs_str_substr(linha, 13, ofs_str_len(linha) - 13));
+    if (e < 0) { return ""; }
+    return ofs_str_substr(linha, 13 + e + 1, ofs_str_len(linha) - 13 - e - 1);
+}
+
+// gera a reserva de um alvo: 0 = gerada; 1 = sem cabecalho (reserva mantida)
+vein xs_gera(arch: obsidian, saida: obsidian, ndk: obsidian, clang: obsidian, cache: obsidian) -> stone {
+    forge flags = "";
+    forge alvo_txt = "host";
+    if (arch == "aarch64") {
+        if (ofs_str_len(ndk) == 0) {
+            echo("xenolith_sys: aarch64 sem NDK (XS_NDK): reserva mantida");
+            return 1;
+        }
+        flags = " --target=aarch64-linux-android26 --sysroot=" + xs_q(ndk);
+        alvo_txt = "aarch64-linux-android26 (NDK)";
+    }
+    system("mkdir -p " + xs_q(cache));
+    forge bruto = cache + "/dm_" + arch + ".txt";
+    forge nr = cache + "/nr_" + arch + ".txt";
+    system(xs_q(clang) + " -x c -dM -E -include sys/syscall.h" + flags + " /dev/null > " + xs_q(bruto) + " 2>/dev/null; true");
+    system("grep -E '^#define __NR_[A-Za-z0-9_]+ [0-9]+$' " + xs_q(bruto) + " | grep -v -E '__NR_(syscalls|arch_specific_syscall|syscall)[ ]' > " + xs_q(nr) + " 2>/dev/null; true");
+    forge texto = read_file(nr);
+    if (ofs_str_len(texto) == 0) {
+        echo("xenolith_sys: sem cabecalhos para " + arch + " (" + alvo_txt + "): reserva mantida");
+        return 1;
+    }
+    forge linhas: Array<obsidian> = [];
+    forge atual = "";
+    forge i = 0;
+    while (i < ofs_str_len(texto)) {
+        forge c = ofs_str_char_at(texto, i);
+        if (c == 10) {
+            ofs_array_push(linhas, atual);
+            atual = "";
+        } else if (c != 13) {
+            atual = atual + ofs_str_substr(texto, i, 1);
+        }
+        i++;
+    }
+    forge saida_txt = "// Reserva de syscalls do Linux (" + arch + "): gerada por ofs/tools/xenolith_sys.ofs\n";
+    saida_txt = saida_txt + "// a partir de <sys/syscall.h> (clang -dM -E), alvo " + alvo_txt + ". Nao editar a mao.\n";
+    saida_txt = saida_txt + "// Uso: const SYS_<nome> e o numero da syscall; o runtime usa estas constantes.\n";
+    forge n = 0;
+    i = 0;
+    while (i < ofs_array_len(linhas)) {
+        forge linha: obsidian = ofs_array_get(linhas, i);
+        forge nome = xs_linha_nome(linha);
+        forge valor = xs_linha_valor(linha);
+        if (ofs_str_len(nome) > 0 && xs_decimal(valor)) {
+            saida_txt = saida_txt + "const SYS_" + nome + ": stone = " + valor + ";\n";
+            n++;
+        }
+        i++;
+    }
+    write_file(saida + "/sys_linux_" + arch + ".ofs", saida_txt);
+    echo("xenolith_sys: " + arch + " -> " + ofs_stone_to_obsidian(n) + " constantes em " + saida + "/sys_linux_" + arch + ".ofs");
+    return 0;
+}
+
+core main() {
+    forge saida = xs_env("XS_SAIDA", "ofs/stdlib/xenolith_reserva");
+    forge clang = xs_env("XS_CLANG", "clang");
+    forge home = getenv("HOME");
+    forge cache = xs_env("XS_CACHE", home + "/.cache/ofs/xenolith/sys");
+    forge ndk = xs_env("XS_NDK", home + "/Arquivos/sdk_android/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot");
+    forge so = xs_env("XS_ARCH", "");
+    if (so == "" || so == "x86_64") {
+        xs_gera("x86_64", saida, "", clang, cache);
+    }
+    if (so == "" || so == "aarch64") {
+        xs_gera("aarch64", saida, ndk, clang, cache);
+    }
+}

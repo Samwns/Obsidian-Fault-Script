@@ -4,56 +4,56 @@
 claim rift
 attach {canvas}
 
-forge _seed: stone = 4242
+forge _seed: stone = 4242;
 vein rnd(n: stone) -> stone {
-    _seed = ((_seed * 1103515245 + 12345) & 2147483647)
-    return _seed % n
+    _seed = ((_seed * 1103515245 + 12345) & 2147483647);
+    return _seed % n;
 }
 vein run(cv: Canvas) -> stone {
-    _seed = 4242
-    forge mask: *stone = ofs_alloc(16 * 16 * 8)
+    _seed = 4242;
+    forge mask: *stone = ofs_alloc(16 * 16 * 8);
     fracture {
-        forge i = 0
+        forge i = 0;
         while (i < 256) {
-            forge q: *stone = fault_step(mask, i)
+            forge q: *stone = fault_step(mask, i);
             *q = (i * 37) % 256;
-            i++
+            i++;
         }
     }
-    forge t = 0
+    forge t = 0;
     while (t < 120) {
-        forge k = rnd(7)
-        forge x = rnd(50) - 5
-        forge y = rnd(40) - 5
-        forge w = rnd(30)
-        forge h = rnd(30)
-        forge c = rnd(16777216) + rnd(256) * 16777216
-        if (k == 0) { canvas.fill_rect(cv, x, y, w, h, c) }
-        if (k == 1) { canvas.fill_rounded_rect(cv, x, y, w, h, rnd(8), c) }
-        if (k == 2) { canvas.blend_pixel(cv, x, y, c, rnd(256)) }
-        if (k == 3) { canvas.blend_mask(cv, x, y, 16, 16, mask, c) }
-        if (k == 4) { canvas.draw_rect(cv, x, y, w, h, c) }
-        if (k == 5) { canvas.fill_rounded_rect_aa(cv, x, y, w, h, rnd(8), c) }
-        if (k == 6) { canvas.draw_text(cv, x, y, "OFS", c) }
-        t++
+        forge k = rnd(7);
+        forge x = rnd(50) - 5;
+        forge y = rnd(40) - 5;
+        forge w = rnd(30);
+        forge h = rnd(30);
+        forge c = rnd(16777216) + rnd(256) * 16777216;
+        if (k == 0) { canvas.fill_rect(cv, x, y, w, h, c); }
+        if (k == 1) { canvas.fill_rounded_rect(cv, x, y, w, h, rnd(8), c); }
+        if (k == 2) { canvas.blend_pixel(cv, x, y, c, rnd(256)); }
+        if (k == 3) { canvas.blend_mask(cv, x, y, 16, 16, mask, c); }
+        if (k == 4) { canvas.draw_rect(cv, x, y, w, h, c); }
+        if (k == 5) { canvas.fill_rounded_rect_aa(cv, x, y, w, h, rnd(8), c); }
+        if (k == 6) { canvas.draw_text(cv, x, y, "OFS", c); }
+        t++;
     }
-    forge sum = 0
-    forge yy = 0
+    forge sum = 0;
+    forge yy = 0;
     while (yy < cv.height) {
-        forge xx = 0
+        forge xx = 0;
         while (xx < cv.width) {
-            sum = (sum * 31 + (canvas.get_pixel(cv, xx, yy) & 16777215)) & 1152921504606846975
-            xx++
+            sum = (sum * 31 + (canvas.get_pixel(cv, xx, yy) & 16777215)) & 1152921504606846975;
+            xx++;
         }
-        yy++
+        yy++;
     }
-    return sum
+    return sum;
 }
 core main() {
-    echo(run(canvas.create(48, 36)))
-    canvas.set_rgba_order(true)
-    echo(run(canvas.create(48, 36)))
-    echo(canvas.pixel_of(0x112233) == 0xFF332211)
-    canvas.set_rgba_order(false)
-    echo(canvas.pixel_of(0x112233) == 0xFF112233)
+    echo(run(canvas.create(48, 36)));
+    canvas.set_rgba_order(true);
+    echo(run(canvas.create(48, 36)));
+    echo(canvas.pixel_of(0x112233) == 0xFF332211);
+    canvas.set_rgba_order(false);
+    echo(canvas.pixel_of(0x112233) == 0xFF112233);
 }

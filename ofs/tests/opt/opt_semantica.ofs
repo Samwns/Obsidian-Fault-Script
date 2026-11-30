@@ -1,0 +1,149 @@
+// Semantica definida de operacoes que sao UB no LLVM (igual nos dois modos,
+// `ofs run` e `ofs build`, com OFS_OPT=0, 2 e s):
+//  - shift: a contagem e mascarada pela largura (& 63 em 64 bits, & 31 em i32,
+//    & 15 em i16 e & 7 em i8/u8), em <<, >> e nos compostos <<= e >>=;
+//    >> com sinal e aritmetico, sem sinal e logico;
+//  - INT_MIN / -1 = INT_MIN e INT_MIN % -1 = 0, em / %, /= %= e nos caminhos
+//    com literal e com variavel (sem SIGFPE);
+//  - float -> inteiro (`as stone`, `as i32`, `as u8`...) e saturante: NaN vira 0,
+//    e o que passa do limite vai para o limite (negativo em sem sinal vai para 0).
+// constantes globais com as mesmas formas (a avaliacao segue a mesma regra)
+const SH: stone = 1 << 65;
+const DV: stone = (-9223372036854775807 - 1) / -1;
+const FC: stone = 1.0e30 as stone;
+const NN: stone = (0.0 / 0.0) as stone;
+
+core main() {
+    // shifts de 0 a 130: i64, sem sinal de 32 bits e i32 composto
+    forge s: stone = 0;
+    while (s <= 130) {
+        echo(shl_s(1, s));
+        echo(shr_s(-8, s));
+        echo(shr_u32((0 - 8) as u32, s));
+        echo(shl32(1, s));
+        echo(shr32(-8, s));
+        s = s + 1;
+    }
+
+    // contagem composta: <<= e >>= mascaram do mesmo jeito
+    forge c: stone = 1;
+    c <<= 65;
+    echo(c);
+    forge d: stone = -8;
+    d >>= 70;
+    echo(d);
+    forge e: u32 = 1 as u32;
+    e <<= 33;
+    echo(e);
+
+    // conversao float -> inteiro saturante
+    forge zero: crystal = 0.0;
+    forge nan: crystal = zero / zero;
+    forge pinf: crystal = 1.0 / zero;
+    forge ninf: crystal = -1.0 / zero;
+    forge big: crystal = 1.0e30;
+    forge nbig: crystal = -1.0e30;
+    forge frac: crystal = 1.5;
+    forge nfrac: crystal = -1.5;
+    forge v300: crystal = 300.0;
+    forge vm5: crystal = -5.0;
+    forge v2g: crystal = 2147483648.0;
+    forge vm2g: crystal = -2147483649.0;
+    forge v19: crystal = 1.0e19;
+    echo(nan as stone);
+    echo(pinf as stone);
+    echo(ninf as stone);
+    echo(big as stone);
+    echo(nbig as stone);
+    echo(frac as stone);
+    echo(nfrac as stone);
+    echo(v300 as stone);
+    echo(vm5 as stone);
+    echo(v2g as stone);
+    echo(vm2g as stone);
+    echo(v19 as stone);
+    echo(nan as i32);
+    echo(pinf as i32);
+    echo(ninf as i32);
+    echo(big as i32);
+    echo(nbig as i32);
+    echo(frac as i32);
+    echo(nfrac as i32);
+    echo(v300 as i32);
+    echo(v2g as i32);
+    echo(vm2g as i32);
+    echo(nan as u8);
+    echo(pinf as u8);
+    echo(ninf as u8);
+    echo(big as u8);
+    echo(nbig as u8);
+    echo(frac as u8);
+    echo(nfrac as u8);
+    echo(v300 as u8);
+    echo(vm5 as u8);
+    echo(v2g as u8);
+    echo(vm2g as u8);
+    echo(nan as i16);
+    echo(big as i16);
+    echo(nbig as i16);
+    echo(v300 as i16);
+
+    // INT_MIN / -1 e INT_MIN % -1 (literal, variavel e compostos)
+    forge mn: stone = -9223372036854775807 - 1;
+    forge m1: stone = -1;
+    echo(mn / -1);
+    echo(mn % -1);
+    echo(mn / m1);
+    echo(mn % m1);
+    forge q: stone = mn;
+    q /= m1;
+    echo(q);
+    forge r: stone = mn;
+    r %= m1;
+    echo(r);
+    echo(div_s(mn, m1));
+    echo(mod_s(mn, m1));
+    forge m32: i32 = -2147483647 - 1;
+    forge m1_32: i32 = -1;
+    // (o retorno de vein nao coage para i32 no interpretador; por isso a variavel)
+    forge dv32: i32 = div32(m32, m1_32);
+    echo(dv32);
+    forge md32: i32 = mod32(m32, m1_32);
+    echo(md32);
+    echo(SH);
+    echo(DV);
+    echo(FC);
+    echo(NN);
+    forge q32: i32 = m32;
+    q32 /= m1_32;
+    echo(q32);
+    forge r32: i32 = m32;
+    r32 %= m1_32;
+    echo(r32);
+
+    // a divisao comum continua igual
+    echo(7 / -1);
+    echo(7 % -1);
+    echo(-7 / 2);
+    echo(-7 % 2);
+    echo(div_s(-7, 2));
+    echo(mod_s(-7, 2));
+}
+
+vein shl_s(a: stone, b: stone) -> stone { return a << b; }
+vein shr_s(a: stone, b: stone) -> stone { return a >> b; }
+vein shr_u32(a: u32, b: stone) -> stone { return (a >> b) as stone; }
+vein shl32(a: i32, b: stone) -> i32 {
+    forge x: i32 = a;
+    x <<= b;
+    return x;
+}
+vein shr32(a: i32, b: stone) -> i32 {
+    forge x: i32 = a;
+    x >>= b;
+    return x;
+}
+vein div_s(a: stone, b: stone) -> stone { return a / b; }
+vein mod_s(a: stone, b: stone) -> stone { return a % b; }
+vein div32(a: i32, b: i32) -> i32 { return a / b; }
+vein mod32(a: i32, b: i32) -> i32 { return a % b; }

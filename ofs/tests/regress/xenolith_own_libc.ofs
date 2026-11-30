@@ -1,0 +1,14 @@
+//! claim rift
+#attach {xenolith:stdio.h}
+#attach {xenolith:stdlib.h}
+#attach {xenolith:string.h}
+#attach {xenolith:ctype.h}
+
+core main() {
+    puts("own");
+    echo(strlen("hello"));
+    echo(abs(0 - 9));
+    echo(toupper(97));
+    echo(EOF);
+    echo(RAND_MAX);
+}

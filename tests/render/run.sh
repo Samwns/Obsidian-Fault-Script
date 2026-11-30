@@ -5,7 +5,9 @@ set -euo pipefail
 # o ofscc coloca o `;` que falta direto nos arquivos; testes nunca alteram os fontes
 export OFS_SEMI="${OFS_SEMI:-off}"
 cd "$(dirname "$0")/../.."
-OFS="${OFS_BIN:-ofs}"
+# padrao: o launcher do repositorio (o `ofs` do PATH pode ser uma versao instalada antiga)
+OFS="${OFS_BIN:-}"
+if [ -z "$OFS" ]; then if [ -x src/packaging/linux/ofs ]; then OFS="$PWD/src/packaging/linux/ofs"; else OFS=ofs; fi; fi
 GOLDEN=tests/render/scene.ppm.golden
 
 # o interpretador nao tem fopen; o golden e gerado/verificado via build nativo

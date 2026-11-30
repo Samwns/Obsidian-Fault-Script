@@ -1,0 +1,131 @@
+//! claim rift
+// xenolith nativo (X2): alocador proprio. Zerado na entrega (inclusive no
+// reuso de uma lista livre), realloc crescendo e encolhendo, blocos grandes,
+// blocos da libc passando por xen_free/xen_realloc, e um anel de 200 blocos
+// vivos que checa se algum conteudo foi pisado.
+#attach {xenolith:stdlib.h}
+attach {xenolith}
+
+vein addr(p: *stone, k: stone) -> *stone {
+    fracture {
+        return ((p as stone) + k) as *stone;
+    }
+    return null;
+}
+
+vein p2n(p: *stone) -> stone {
+    fracture {
+        return p as stone;
+    }
+    return 0;
+}
+
+vein n2p(n: stone) -> *stone {
+    fracture {
+        return n as *stone;
+    }
+    return null;
+}
+
+vein put8(p: *stone, i: stone, v: stone) -> void {
+    fracture {
+        forge b: *u8 = ((p as stone) + i) as *u8;
+        *b = v as u8;
+    }
+}
+
+vein get8(p: *stone, i: stone) -> stone {
+    fracture {
+        forge b: *u8 = ((p as stone) + i) as *u8;
+        return (*b) as stone;
+    }
+    return 0;
+}
+
+// quantos dos n bytes de p sao diferentes de v (0 = tudo como esperado)
+vein conta_fora(p: *stone, n: stone, v: stone) -> stone {
+    forge bad: stone = 0;
+    forge i: stone = 0;
+    while (i < n) {
+        if (get8(p, i) != v) { bad++; }
+        i++;
+    }
+    return bad;
+}
+
+core main() {
+    // 1. zerado na entrega, com reuso da lista livre (mesmos tamanhos)
+    forge zerados: stone = 0;
+    forge k: stone = 0;
+    while (k < 1500) {
+        forge tam: stone = 1 + (k * 37) % 300;
+        forge p: *stone = xen_alloc(tam);
+        zerados = zerados + conta_fora(p, tam, 0);
+        forge i: stone = 0;
+        while (i < tam) {
+            put8(p, i, 171);
+            i++;
+        }
+        xen_free(p);
+        k++;
+    }
+    echo("reuso zerado erros " + ofs_stone_to_obsidian(zerados));
+
+    // 2. realloc: cresce (conteudo preservado, resto zero) e encolhe
+    forge q: *stone = xen_alloc(10);
+    forge j: stone = 0;
+    while (j < 10) { put8(q, j, 50 + j); j++; }
+    forge q2: *stone = xen_realloc(q, 1000);
+    forge pres: stone = 0;
+    j = 0;
+    while (j < 10) { if (get8(q2, j) == 50 + j) { pres++; } j++; }
+    echo("realloc cresce preserva " + ofs_stone_to_obsidian(pres) + " resto zero " + ofs_stone_to_obsidian(1000 - 10 - conta_fora(addr(q2, 10), 990, 0)));
+    j = 0;
+    while (j < 1000) { put8(q2, j, 7); j++; }
+    forge q3: *stone = xen_realloc(q2, 5);
+    echo("realloc encolhe preserva " + ofs_stone_to_obsidian(5 - conta_fora(q3, 5, 7)));
+    xen_free(q3);
+
+    // 3. realloc de nulo vira alocacao; blocos grandes
+    forge n0: *stone = xen_realloc(null, 20);
+    echo("realloc nulo zerado " + ofs_stone_to_obsidian(conta_fora(n0, 20, 0)));
+    xen_free(n0);
+    xen_free(null);
+    forge big: *stone = xen_alloc(100000);
+    echo("grande zerado " + ofs_stone_to_obsidian(conta_fora(big, 100000, 0)));
+    put8(big, 99999, 9);
+    echo("grande escrito " + ofs_stone_to_obsidian(get8(big, 99999)));
+    xen_free(big);
+
+    // 4. blocos da libc (ofs_alloc) passam por xen_free e xen_realloc
+    forge f: *stone = malloc(100);
+    put8(f, 99, 3);
+    forge f2: *stone = xen_realloc(f, 400);
+    echo("libc realloc " + ofs_stone_to_obsidian(get8(f2, 99)));
+    xen_free(f2);
+
+    // 5. anel de 200 blocos vivos: nada pode ser pisado pelo reuso
+    forge anel = ofs_array_new(200, 8);
+    forge tamanhos = ofs_array_new(200, 8);
+    forge s: stone = 0;
+    while (s < 200) { ofs_array_push(anel, 0); ofs_array_push(tamanhos, 0); s++; }
+    forge corrompidos: stone = 0;
+    forge t: stone = 0;
+    while (t < 6000) {
+        forge slot: stone = t % 200;
+        forge velho: stone = ofs_array_get(anel, slot);
+        if (velho != 0) {
+            corrompidos = corrompidos + conta_fora(n2p(velho), ofs_array_get(tamanhos, slot), 100 + slot % 100);
+            xen_free(n2p(velho));
+        }
+        forge tam2: stone = 1 + (t * 53) % 400;
+        forge novo: *stone = xen_alloc(tam2);
+        forge w: stone = 0;
+        while (w < tam2) { put8(novo, w, 100 + slot % 100); w++; }
+        ofs_array_set(anel, slot, p2n(novo));
+        ofs_array_set(tamanhos, slot, tam2);
+        t++;
+    }
+    echo("anel corrompidos " + ofs_stone_to_obsidian(corrompidos));
+    echo("fim");
+}

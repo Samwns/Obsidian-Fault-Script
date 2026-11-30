@@ -1,0 +1,168 @@
+// Teste de entrada, cursor, decoracao e reabertura do wlwin.
+//
+// LIVE (compositor real, janela pequena, nenhuma tecla/mouse injetado):
+//   - abre, mostra o modo de decoracao, carrega o cursor do tema (libwayland-cursor);
+//   - fecha e reabre (o mesmo caminho do "girar" do OAL): ponteiro e teclado
+//     precisam existir de novo, e nao pode haver erro de protocolo.
+// SIMULADO (dados sinteticos entregues aos tratadores internos do wlwin):
+//   - ponteiro: enter, movimento, botoes 272/273/274, roda vertical/horizontal;
+//   - teclado: tecla morta + vogal (e acento), Ctrl+tecla, Enter;
+//   - redimensionamento (_resize_to) e escala HiDPI (wl_output.scale).
+// Imprime um resumo deterministico; `result=ok` quando todas as conferencias passam.
+claim rift, abyss
+
+attach {F:../../stdlib/wlwin.ofs}
+
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_str_len(s: obsidian) -> stone
+
+// escreve um wl_argument (8 bytes) no endereco dado
+abyss vein put(addr: stone, v: stone) -> void {
+    fracture {
+        forge p: *stone = addr as *stone;
+        fracture {
+            *p = v;
+        }
+    }
+}
+
+// monta um vetor de argumentos sinteticos com ate 4 valores
+abyss vein args4(a: stone, b: stone, c: stone, d: stone) -> stone {
+    forge m = ofs_alloc(32) as stone;
+    put(m, a);
+    put(m + 8, b);
+    put(m + 16, c);
+    put(m + 24, d);
+    return m;
+}
+
+// valor negativo em complemento de 32 bits (como o wl_fixed/int do protocolo)
+vein u32(v: stone) -> stone {
+    if (v < 0) { return v + 4294967296; }
+    return v;
+}
+
+// esvazia a fila (o ultimo poll() bombeia o display; so chame ate esvaziar)
+vein drain() -> stone {
+    forge n = 0;
+    forge ev = wlwin.poll();
+    while (ev != 0) {
+        n++;
+        ev = wlwin.poll();
+    }
+    return n;
+}
+
+// le exatamente n eventos e imprime cada um (sem bombear alem do necessario)
+vein dump(n: stone) -> void {
+    forge i = 0;
+    while (i < n) {
+        forge ev = wlwin.poll();
+        echo("  ev=" + ev + " x=" + wlwin.ev_x + " y=" + wlwin.ev_y + " b=" + wlwin.ev_button + " k=" + wlwin.ev_key + " mods=" + wlwin.ev_mods + " text_len=" + ofs_str_len(wlwin.ev_text) + " t=" + wlwin.ev_text);
+        i++;
+    }
+}
+
+core main() {
+    forge fails = 0;
+    if (!wlwin.open("OFS input test", 320, 200)) {
+        echo("wl_input_test: sem Wayland, pulando");
+        return;
+    }
+    forge cv = canvas.create(320, 200);
+    forge n = 0;
+    while (n < 5) { canvas.clear(cv, 0x202020 + n); wlwin.present(cv); wlwin.sleep_ms(16); n++; }
+    drain();
+
+    // ── LIVE 1: decoracao e cursor do tema ───────────────────────────────
+    echo("decor=" + wlwin.decor());
+    echo("configured=" + wlwin.configured());
+    echo("has_pointer=" + wlwin.has_pointer() + " has_keyboard=" + wlwin.has_keyboard());
+    echo("cursor_size=" + wlwin.cursor_size(0) + "/" + wlwin.cursor_size(1) + "/" + wlwin.cursor_size(2));
+    if (wlwin.cursor_size(0) == 0) { echo("FALHA: tema de cursor nao carregou"); fails++; }
+    wlwin.set_cursor(wlwin.CURSOR_HAND);
+    wlwin.set_cursor(wlwin.CURSOR_ARROW);
+    if (wlwin.protocol_error() != 0) { echo("FALHA: erro de protocolo apos set_cursor"); fails++; }
+    wlwin.set_title("OFS input test (titulo)");
+
+    // ── SIMULADO 1: ponteiro ─────────────────────────────────────────────
+    // enter(serial, surface, x, y) com x=10.0, y=20.0 (fixed x256)
+    wlwin._ev_pointer(0, args4(7, 0, 2560, 5120));
+    // motion(time, x=30.0, y=40.0)
+    wlwin._ev_pointer(2, args4(0, 7680, 10240, 0));
+    // button(serial, time, button, state): esquerdo, meio, direito (down e up)
+    wlwin._ev_pointer(3, args4(8, 0, 272, 1));
+    wlwin._ev_pointer(3, args4(9, 0, 272, 0));
+    wlwin._ev_pointer(3, args4(10, 0, 274, 1));
+    wlwin._ev_pointer(3, args4(11, 0, 273, 0));
+    // axis(time, axis, value): 1280 (meio notch) nao gera; o segundo gera um notch
+    wlwin._ev_pointer(4, args4(0, 0, 1280, 0));
+    wlwin._ev_pointer(4, args4(0, 0, 1280, 0));
+    // -2560: um notch para cima; horizontal +2560: um notch para a direita
+    wlwin._ev_pointer(4, args4(0, 0, u32(0 - 2560), 0));
+    wlwin._ev_pointer(4, args4(0, 1, 2560, 0));
+    // leave(serial, surface)
+    wlwin._ev_pointer(1, args4(12, 0, 0, 0));
+    // esperado: enter(MOVE), motion(MOVE), down, up, mid down, right up,
+    // wheel down, wheel up, wheel right, leave = 10 eventos
+    echo("pointer:");
+    dump(10);
+    // roda com passos discretos (axis_discrete + axis + frame): so 1 EV_WHEEL
+    wlwin._ev_pointer(8, args4(0, 1, 0, 0));
+    wlwin._ev_pointer(4, args4(0, 0, 3840, 0));
+    wlwin._ev_pointer(5, args4(0, 0, 0, 0));
+    echo("wheel_discrete:");
+    dump(1);
+
+    // ── SIMULADO 2: teclado (layout independente: keysym -> texto) ───────
+    // dead_acute (0xfe51) + e -> e com acento agudo; Ctrl+e sem texto; A; Enter
+    wlwin._key_event(65105, 0);
+    wlwin._key_event(101, 0);
+    wlwin._key_event(101, 4);
+    wlwin._key_event(65, 1);
+    wlwin._key_event(65293, 0);
+    echo("keyboard:");
+    dump(4);
+
+    // ── SIMULADO 3: redimensionamento (mesmo caminho do configure) ───────
+    wlwin._resize_to(400, 300);
+    wlwin._resize_to(400, 300);
+    echo("resize=" + wlwin.width() + "x" + wlwin.height());
+    echo("resize_events:");
+    dump(1);
+    if (wlwin.width() != 400 || wlwin.height() != 300) { echo("FALHA: resize"); fails++; }
+    wlwin._resize_to(320, 200);
+    drain();
+
+    // ── SIMULADO 4: escala HiDPI (wl_output.scale = 2) ───────────────────
+    wlwin._ev_output(3, args4(2, 0, 0, 0));
+    echo("scale=" + wlwin.scale());
+    if (wlwin.scale() != 2) { echo("FALHA: escala"); fails++; }
+    forge hi = canvas.create(640, 400);
+    canvas.clear(hi, 0x335577);
+    wlwin.present(hi);
+    wlwin.sleep_ms(16);
+    wlwin._ev_output(3, args4(1, 0, 0, 0));
+    // requisicoes ja foram ao compositor (cursor, escala): erro de protocolo tem que ser 0
+    if (wlwin.protocol_error() != 0) { echo("FALHA: erro de protocolo nas requisicoes"); fails++; }
+
+    // ── LIVE 2: fecha e reabre (caminho do girar) ────────────────────────
+    wlwin.close();
+    if (wlwin.is_open()) { echo("FALHA: is_open depois de close"); fails++; }
+    if (!wlwin.open("OFS input test 2", 320, 200)) {
+        echo("FALHA: reabrir");
+        fails++;
+    } else {
+        n = 0;
+        while (n < 5) { canvas.clear(cv, 0x404040 + n); wlwin.present(cv); wlwin.sleep_ms(16); n++; }
+        echo("reopen.configured=" + wlwin.configured());
+        echo("reopen.has_pointer=" + wlwin.has_pointer() + " reopen.has_keyboard=" + wlwin.has_keyboard());
+        if (!wlwin.configured()) { echo("FALHA: reabrir sem configure"); fails++; }
+        if (!wlwin.has_pointer()) { echo("FALHA: ponteiro nao recriado"); fails++; }
+        if (!wlwin.has_keyboard()) { echo("FALHA: teclado nao recriado"); fails++; }
+        if (wlwin.protocol_error() != 0) { echo("FALHA: erro de protocolo apos reabrir"); fails++; }
+    }
+    wlwin.close();
+
+    if (fails == 0) { echo("result=ok"); } else { echo("result=falhou " + fails); }
+}

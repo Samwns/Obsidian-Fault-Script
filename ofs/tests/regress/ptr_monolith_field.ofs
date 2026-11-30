@@ -1,0 +1,40 @@
+// Ponteiro para monolith (item 1 das pendencias): `p.campo` com p: *P, `(*p).x`,
+// `p.y = v` por ponteiro, `&s` passado a vein e `malloc` como *P. O nativo
+// gerava IR invalido (`%*P`) e o interpretador lia `null`. Os endereços
+// (&x) sao de fracture, como exige OFS_STRICT_FAULT.
+
+claim rift
+rift vein c_malloc(n: stone) -> *u8 bind "malloc" abi c
+
+monolith P {
+    x: i32
+    y: i32
+}
+
+vein mexe(p: *P) -> void {
+    p.y = 9;
+}
+
+core main() {
+    forge s: P;
+    s.x = 1;
+    s.y = 2;
+    fracture {
+        forge p: *P = &s;
+        echo(p.x);
+        p.y = 7;
+        echo(s.y);
+        mexe(&s);
+        echo(s.y);
+        echo((*p).x);
+        (*p).x = 4;
+        echo(s.x);
+    }
+    fracture {
+        forge q: *P = c_malloc(8) as *P;
+        (*q).x = 5;
+        echo((*q).x);
+        q.y = 6;
+        echo(q.y);
+    }
+}

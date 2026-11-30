@@ -4,7 +4,7 @@
 attach {F:../../stdlib/strbuf.ofs}
 attach {strbuf}
 core main() {
-    forge b = strbuf.create(16)
-    strbuf.append(b, "ok")
-    echo(strbuf.to_obsidian(b))
+    forge b = strbuf.create(16);
+    strbuf.append(b, "ok");
+    echo(strbuf.to_obsidian(b));
 }

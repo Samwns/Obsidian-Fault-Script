@@ -11,7 +11,9 @@ namespace lexer {
     forge _pos: stone = 0;
     forge _len: stone = 0;
     forge _line: stone = 1;
-    forge _col: stone = 1;
+    forge _col: stone = 1;     // coluna em bytes (fim do token: o ';' automatico)
+    forge _ccol: stone = 1;    // coluna em caracteres (UTF-8: continuacao nao conta)
+    forge _tcol: stone = 1;    // ... e a coluna em caracteres do inicio
     forge _tokens: Array<Token> = [];
     
     // ── Low-level Scanning ──────────────────────────────────────────────
@@ -32,8 +34,11 @@ namespace lexer {
         if (c == CH_NEWLINE) {
             _line++;
             _col = 1;
+            _ccol = 1;
         } else {
             _col++;
+            // byte de continuacao UTF-8 (10xxxxxx) nao e um caractere novo
+            if ((c & 192) != 128) { _ccol++; }
         }
         return c;
     }
@@ -43,7 +48,8 @@ namespace lexer {
         t.kind = kind;
         t.val = val;
         t.line = _line;
-        t.col = _col;
+        t.col = _tcol;
+        t.ecol = _col;
         ofs_array_push(_tokens, t);
     }
     
@@ -136,6 +142,50 @@ namespace lexer {
         }
     }
 
+    // Valor de um digito hexadecimal, ou -1 se nao for digito.
+    vein _hexval(c: stone) -> stone {
+        if (c >= 48 && c <= 57) { return c - 48; }
+        if (c >= 97 && c <= 102) { return c - 87; }
+        if (c >= 65 && c <= 70) { return c - 55; }
+        return -1;
+    }
+
+    // Consome n digitos hexadecimais e devolve o valor; -1 se algum faltar
+    // (os caracteres lidos ainda sao consumidos para nao reprocessar o resto).
+    vein _hex_n(n: stone) -> stone {
+        forge v = 0;
+        forge ok = true;
+        forge i = 0;
+        while (i < n) {
+            forge d = _hexval(_peek());
+            _advance();
+            if (d < 0) { ok = false; } else { v = v * 16 + d; }
+            i++;
+        }
+        if (!ok) { return -1; }
+        return v;
+    }
+
+    // Codifica um codepoint Unicode em UTF-8 (bytes como obsidian).
+    vein _utf8_str(cp: stone) -> obsidian {
+        if (cp < 128) { return _byte_str(cp); }
+        if (cp < 2048) {
+            return ofs_str_concat(_byte_str(192 + cp / 64), _byte_str(128 + cp % 64));
+        }
+        if (cp < 65536) {
+            return ofs_str_concat(_byte_str(224 + cp / 4096),
+                ofs_str_concat(_byte_str(128 + (cp / 64) % 64), _byte_str(128 + cp % 64)));
+        }
+        return ofs_str_concat(_byte_str(240 + cp / 262144),
+            ofs_str_concat(_byte_str(128 + (cp / 4096) % 64),
+                ofs_str_concat(_byte_str(128 + (cp / 64) % 64), _byte_str(128 + cp % 64))));
+    }
+
+    // Escape invalido: registra um token de erro (o parser reporta com linha/coluna).
+    vein _bad_escape(msg: obsidian) -> void {
+        _push(TOK_ERROR, msg);
+    }
+
     vein _scan_string() -> void {
         forge buf: obsidian = "";
         
@@ -159,6 +209,24 @@ namespace lexer {
                     buf = ofs_str_concat(buf, "\\");
                 } else if (esc == 48) {    // \0
                     buf = ofs_str_concat(buf, "\0");
+                } else if (esc == 120) {   // \xHH: um byte
+                    forge hx = _hex_n(2);
+                    if (hx < 0) {
+                        _bad_escape("escape \\x exige dois digitos hexadecimais");
+                    } else if (hx == 0) {
+                        _bad_escape("escape \\x00 nao e permitido (obsidian termina em NUL)");
+                    } else {
+                        buf = ofs_str_concat(buf, _byte_str(hx));
+                    }
+                } else if (esc == 117) {   // \uXXXX: codepoint codificado em UTF-8
+                    forge cp = _hex_n(4);
+                    if (cp < 0) {
+                        _bad_escape("escape \\u exige quatro digitos hexadecimais");
+                    } else if (cp == 0) {
+                        _bad_escape("escape \\u0000 nao e permitido (obsidian termina em NUL)");
+                    } else {
+                        buf = ofs_str_concat(buf, _utf8_str(cp));
+                    }
                 } else {
                     // Unknown escape — include as-is
                     buf = ofs_str_concat(buf, ofs_str_substr(_src, _pos - 1, 1));
@@ -332,10 +400,12 @@ namespace lexer {
         _len = ofs_str_len(src);
         _line = 1;
         _col = 1;
+        _ccol = 1;
         _tokens = [];
         
         while (_pos < _len) {
             forge c = _peek();
+            _tcol = _ccol;
             
             // Skip whitespace (except tracking newlines)
             if (is_space(c)) {

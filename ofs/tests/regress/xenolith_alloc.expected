@@ -1,0 +1,9 @@
+reuso zerado erros 0
+realloc cresce preserva 10 resto zero 990
+realloc encolhe preserva 5
+realloc nulo zerado 0
+grande zerado 0
+grande escrito 9
+libc realloc 3
+anel corrompidos 0
+fim

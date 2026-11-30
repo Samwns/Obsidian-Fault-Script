@@ -86,7 +86,7 @@
         },
         {
           "name": "keyword.control.ofs",
-          "match": "\\b(core|vein|forge|fog|const|basalt|bast|monolith|impl|inlay|namespace|grotto|strata|if|else|while|cycle|mine|match|assay|case|default|return|break|shatter|continue|erode|throw|quake|tremor|catch|anchor|seal|fracture|abyss|bedrock|tectonic|quartz|attach|extern|rift|as|in|echo|shard|intent|layout)\\b"
+          "match": "\\b(core|vein|forge|fog|const|basalt|bast|monolith|habit|impl|inlay|namespace|grotto|strata|if|else|while|cycle|mine|match|assay|case|default|return|break|shatter|continue|erode|throw|quake|tremor|seismic|catch|plume|anchor|seal|fracture|abyss|bedrock|tectonic|quartz|attach|extern|rift|as|in|echo|shard|intent|layout)\\b"
         },
         {
           "comment": "geode: vein que captura (closure); palavra de contexto antes de `(`",
@@ -141,7 +141,7 @@
         },
         {
           "name": "storage.type.ofs",
-          "match": "\\b(Array|stone|crystal|obsidian|bool|void|u8|u16|u32|u64|i8|i16|i32|i64|f32|f64)\\b"
+          "match": "\\b(Array|stone|crystal|obsidian|bool|void|u8|u16|u32|u64|i8|i16|i32|i64|f32|f64|ingot|flux|molten|glyph|rune|dull|Map|Conduit|Clasp)\\b"
         }
       ]
     },

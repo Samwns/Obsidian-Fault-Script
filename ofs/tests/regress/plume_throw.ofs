@@ -1,0 +1,20 @@
+// um throw dentro da plume reaparece no join: o tremor em volta do join pega.
+vein tenta(n: stone) -> stone {
+    forge v: stone = 0
+    tremor {
+        forge t = plume(geode () -> void {
+            if (n < 0) { throw "n negativo: " + n }
+        })
+        t.join()
+        v = 1
+    } catch (e: obsidian) {
+        echo("pegou: " + e)
+        v = -1
+    }
+    return v
+}
+
+core main() {
+    echo(tenta(5))
+    echo(tenta(-2))
+}

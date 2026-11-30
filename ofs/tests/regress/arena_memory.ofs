@@ -4,17 +4,17 @@
 extern vein ofs_alloc(size: stone) -> *stone
 
 core main() {
-    forge soma = 0
-    forge i = 0
+    forge soma = 0;
+    forge i = 0;
     while (i < 20000) {
         bedrock {
-            forge buf: *stone = ofs_alloc(65536)
-            fracture { *buf = i }
-            forge t = "volta " + ofs_stone_to_obsidian(i)
-            forge a = [i, ofs_str_len(t)]
-            fracture { soma = soma + *buf + a[1] }
+            forge buf: *stone = ofs_alloc(65536);
+            fracture { *buf = i; }
+            forge t = "volta " + ofs_stone_to_obsidian(i);
+            forge a = [i, ofs_str_len(t)];
+            fracture { soma = soma + *buf + a[1]; }
         }
-        i++
+        i++;
     }
-    echo(soma)
+    echo(soma);
 }

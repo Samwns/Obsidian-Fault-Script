@@ -16,14 +16,14 @@ claim rift
 
 extern vein getenv(name: obsidian) -> obsidian
 extern vein exit(code: stone) -> void
-extern vein system(cmd: obsidian) -> stone
-extern vein fopen(path: obsidian, mode: obsidian) -> obsidian
-extern vein fclose(f: obsidian) -> stone
-extern vein fread(buffer: obsidian, size: stone, count: stone, f: obsidian) -> stone
-extern vein fputs(value: obsidian, f: obsidian) -> stone
-extern vein fseek(f: obsidian, offset: stone, origin: stone) -> stone
-extern vein ftell(f: obsidian) -> stone
-extern vein ofs_alloc(size: stone) -> obsidian
+extern vein system(cmd: obsidian) -> i32
+extern vein fopen(path: obsidian, mode: obsidian) -> *stone
+extern vein fclose(f: *stone) -> i32
+extern vein fread(buffer: *stone, size: stone, count: stone, f: *stone) -> stone
+extern vein fputs(value: obsidian, f: *stone) -> i32
+extern vein fseek(f: *stone, offset: stone, origin: i32) -> i32
+extern vein ftell(f: *stone) -> stone
+extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_str_lower(s: obsidian) -> obsidian
 extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
 extern vein ofs_str_len(s: obsidian) -> stone
@@ -204,7 +204,7 @@ vein od_read(path: obsidian) -> obsidian {
     forge buf = ofs_alloc(size + 1);
     fread(buf, 1, size, f);
     fclose(f);
-    return buf;
+    fracture { return buf as obsidian; }
 }
 
 vein od_exists(path: obsidian) -> bool {

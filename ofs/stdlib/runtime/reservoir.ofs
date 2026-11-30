@@ -6,9 +6,9 @@ extern vein malloc(size: stone) -> *stone
 extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
 extern vein memmove(dst: *stone, src: *stone, size: stone) -> *stone
 extern vein realloc(ptr: *stone, size: stone) -> *stone
-extern vein memset(dst: *stone, val: stone, size: stone) -> *stone
+extern vein memset(dst: *stone, val: i32, size: stone) -> *stone
 extern vein exit(code: stone) -> void
-extern vein write(fd: stone, buf: obsidian, n: stone) -> stone
+extern vein write(fd: i32, buf: *stone, n: stone) -> stone
 
 // Mensagem de falta de memoria no stderr (fd 2) sem alocar nada:
 // os digitos de N saem um a um de literais constantes.
@@ -37,25 +37,175 @@ vein ofs_out_of_memory(size: stone) -> void {
     exit(1);
 }
 
+// ── Pool de blocos do heap (por thread) ─────────────────────────────────
+// Todo bloco do heap (fora de arena) tem cabecalho de 16 bytes logo antes do
+// ponteiro: [-16] classe (1..16 = 16..256 bytes; 0 = bloco grande), [-8] marca
+// POOL_MAGIC. Blocos pequenos vao para listas livres por classe (thread_local):
+// alloc e free viram um pop e um push, sem a libc. A cache tem teto
+// (POOL_CAP blocos por thread); acima dele o bloco volta para a libc. Cada
+// bloco e um malloc proprio (nunca fatia de slab), entao free(ptr - 16) e sempre
+// valido. Ponteiro sem a marca (criado pela libc) segue para free/realloc.
+// Blocos entregues sao zerados (como o calloc que substituem).
+// Um bloco liberado por outra thread entra na lista dela (a memoria e do processo).
+forge __ofs_pl_heads: *stone = null;
+forge __ofs_pl_n: stone = 0;
+
+vein __ofs_pl_heads_get() -> *stone {
+    if (__ofs_pl_heads == null) {
+        __ofs_pl_heads = calloc(16, 8);
+        if (__ofs_pl_heads == null) { ofs_out_of_memory(128); }
+    }
+    return __ofs_pl_heads;
+}
+
+// o bloco p (ponteiro para o usuario) tem a marca do pool?
+vein __ofs_pl_is_ours(p: stone) -> bool {
+    fracture {
+        forge w: *stone = (p - 8) as *stone;
+        forge m: stone = *w;
+        return m == 5712344846200426316;
+    }
+}
+
+// aloca no heap (ignora a arena). Tamanho ja >= 1
+vein __ofs_heap_alloc(size: stone) -> *stone {
+    if (size <= 0) { size = 1; }
+    if (size > 256) {
+        forge gb: *stone = calloc(1, size + 16);
+        if (gb == null) { ofs_out_of_memory(size); }
+        fracture {
+            forge h0: *stone = gb;
+            forge h1: *stone = fault_step(gb, 1);
+            *h0 = 0;
+            *h1 = 5712344846200426316;
+        }
+        fracture { return fault_step(gb, 2); }
+    }
+    forge cls: stone = (size + 15) / 16;
+    forge hd: *stone = __ofs_pl_heads_get();
+    forge p: stone = 0;
+    fracture {
+        forge slot: *stone = fault_step(hd, cls - 1);
+        p = *slot;
+        if (p != 0) {
+            forge nx: stone = 0;
+            forge pp: *stone = p as *stone;
+            nx = *pp;
+            *slot = nx;
+        }
+    }
+    if (p != 0) {
+        __ofs_pl_n = __ofs_pl_n - 1;
+        fracture {
+            forge z: *stone = p as *stone;
+            memset(z, 0, cls * 16);
+            return z;
+        }
+    }
+    forge base: *stone = calloc(1, cls * 16 + 16);
+    if (base == null) { ofs_out_of_memory(size); }
+    fracture {
+        forge g0: *stone = base;
+        forge g1: *stone = fault_step(base, 1);
+        *g0 = cls;
+        *g1 = 5712344846200426316;
+    }
+    fracture { return fault_step(base, 2); }
+}
+
+// devolve um bloco do heap (de __ofs_heap_alloc) ou um ponteiro da libc
+vein __ofs_heap_free(pa: *stone) -> void {
+    forge p: stone = 0;
+    fracture { p = pa as stone; }
+    if (__ofs_pl_is_ours(p)) {
+        forge cls: stone = 0;
+        fracture {
+            forge c: *stone = (p - 16) as *stone;
+            cls = *c;
+        }
+        if (cls > 0 && __ofs_pl_n < 4096) {
+            forge hd: *stone = __ofs_pl_heads_get();
+            fracture {
+                forge slot: *stone = fault_step(hd, cls - 1);
+                forge pp: *stone = p as *stone;
+                *pp = *slot;
+                *slot = p;
+            }
+            __ofs_pl_n = __ofs_pl_n + 1;
+            return;
+        }
+        fracture { free((p - 16) as *stone); }
+        return;
+    }
+    fracture { free(pa); }
+}
+
 vein ofs_alloc(size: stone) -> *stone {
     if (size <= 0) { size = 1; }
     // A5.3: dentro de um `bedrock { }` com arena ativa, o bloco vem da regiao
     if (__ofs_arena_cur != null) { return __ofs_arena_alloc(__ofs_arena_cur, size); }
-    forge ptr: *stone = calloc(1, size);
-    if (ptr == null) {
-        ofs_out_of_memory(size);
+    // caminho rapido (sem chamada): pop da lista livre da classe
+    if (size <= 256) {
+        forge cls: stone = (size + 15) / 16;
+        fracture {
+            forge hd: *stone = __ofs_pl_heads;
+            if (hd != null) {
+                forge slot: *stone = fault_step(hd, cls - 1);
+                forge p: stone = *slot;
+                if (p != 0) {
+                    forge pp: *stone = p as *stone;
+                    *slot = *pp;
+                    __ofs_pl_n = __ofs_pl_n - 1;
+                    memset(pp, 0, cls * 16);
+                    return pp;
+                }
+            }
+        }
     }
-    return ptr;
+    return __ofs_heap_alloc(size);
 }
 
 // realloc com a mesma checagem de falta de memoria do ofs_alloc. So para
 // blocos vindos de ofs_alloc/ofs_realloc (sem pools: realloc/free do libc).
 vein ofs_realloc(ptr: *stone, size: stone) -> *stone {
     if (size <= 0) { size = 1; }
+    fracture {
+        if ((ptr as stone) == (__ofs_charat_s as stone)) {
+            __ofs_charat_s = null;
+            __ofs_charat_n = 0;
+        }
+        if ((ptr as stone) == (__ofs_len2_s as stone)) {
+            __ofs_len2_s = null;
+            __ofs_len2_n = 0;
+        }
+    }
     // bloco de uma arena viva: cresce no lugar (ultimo bloco) ou copia
     if (__ofs_arena_top != null && ptr != null) {
         forge rc = __ofs_arena_chunk_of(ptr);
         if (rc != null) { return __ofs_arena_regrow(rc, ptr, size); }
+    }
+    if (ptr == null) { return __ofs_heap_alloc(size); }
+    // bloco do pool: grande cresce pela libc; pequeno cabe na propria classe ou troca de bloco
+    forge pv: stone = 0;
+    fracture { pv = ptr as stone; }
+    if (__ofs_pl_is_ours(pv)) {
+        forge cls: stone = 0;
+        fracture {
+            forge c: *stone = (ptr as stone - 16) as *stone;
+            cls = *c;
+        }
+        if (cls == 0) {
+            forge gb: *stone = null;
+            fracture { gb = realloc((pv - 16) as *stone, size + 16); }
+            if (gb == null) { ofs_out_of_memory(size); }
+            fracture { return fault_step(gb, 2); }
+        }
+        forge cap: stone = cls * 16;
+        if (size <= cap) { return ptr; }
+        forge nb: *stone = __ofs_heap_alloc(size);
+        memcpy(nb, ptr, cap);
+        __ofs_heap_free(ptr);
+        return nb;
     }
     forge np: *stone = realloc(ptr, size);
     if (np == null) {
@@ -65,12 +215,43 @@ vein ofs_realloc(ptr: *stone, size: stone) -> *stone {
 }
 
 vein ofs_free(ptr: *stone) -> void {
+    // caminho rapido: bloco do pool, sem threads, fora de cache de texto e de arena;
+    // empilha na classe (sem chamada). Qualquer outro caso segue abaixo.
+    if (ptr != null && __ofs_gen_cell == null && __ofs_arena_top == null) {
+        fracture {
+            if ((ptr as stone) != (__ofs_charat_s as stone) && (ptr as stone) != (__ofs_len2_s as stone)) {
+                forge pv: stone = ptr as stone;
+                if (*((pv - 8) as *stone) == 5712344846200426316) {
+                    forge cls: stone = *((pv - 16) as *stone);
+                    if (cls > 0 && __ofs_pl_n < 4096 && __ofs_pl_heads != null) {
+                        forge slot: *stone = fault_step(__ofs_pl_heads, cls - 1);
+                        *ptr = *slot;
+                        *slot = pv;
+                        __ofs_pl_n = __ofs_pl_n + 1;
+                        return;
+                    }
+                }
+            }
+        }
+    }
     if (ptr != null) {
+        // uma thread que libera invalida o cache das outras (ver __ofs_gen_bump)
+        __ofs_gen_bump();
+        fracture {
+            if ((ptr as stone) == (__ofs_charat_s as stone)) {
+                __ofs_charat_s = null;
+                __ofs_charat_n = 0;
+            }
+            if ((ptr as stone) == (__ofs_len2_s as stone)) {
+                __ofs_len2_s = null;
+                __ofs_len2_n = 0;
+            }
+        }
         // bloco de arena: sai junto com a regiao, no fim do bedrock
         if (__ofs_arena_top != null) {
             if (__ofs_arena_chunk_of(ptr) != null) { return; }
         }
-        free(ptr);
+        __ofs_heap_free(ptr);
     }
 }
 
@@ -91,10 +272,43 @@ vein ofs_free(ptr: *stone) -> void {
 // zera ao fechar (o texto pode ter sido da arena)
 forge __ofs_charat_s: obsidian = null;
 forge __ofs_charat_n: stone = 0;
+forge __ofs_len2_s: obsidian = null;
+forge __ofs_len2_n: stone = 0;
+// geracao do cache entre threads: cada free/realloc/fechamento de arena soma 1 na
+// celula atomica, e um slot so vale se a geracao guardada for a atual. A celula
+// nasce na primeira thread criada (__ofs_gen_mt_init, antes do pthread_create); sem
+// threads ela e nula e o cache se comporta como antes.
+forge __ofs_charat_g: stone = 0;
+forge __ofs_len2_g: stone = 0;
+forge __ofs_gen_cell: *stone = null;
 forge __ofs_arena_cur: *stone = null;
 forge __ofs_arena_top: *stone = null;
 forge __ofs_arena_spare: *stone = null;
 forge __ofs_arena_hit: *stone = null;
+
+// chamada pela thread que cria a primeira thread (plume, xen_thread_create), antes
+// do pthread_create: as outras threads nascem depois e veem a celula
+vein __ofs_gen_mt_init() -> void {
+    if (__ofs_gen_cell == null) { __ofs_gen_cell = calloc(1, 8); }
+}
+
+// geracao atual (0 sem threads). fault_atomic_load: leitura seq_cst
+vein __ofs_gen_now() -> stone {
+    if (__ofs_gen_cell == null) { return 0; }
+    fracture {
+        forge g: stone = fault_atomic_load(__ofs_gen_cell);
+        return g;
+    }
+}
+
+// sinaliza que um texto pode ter sido liberado ou movido (so faz algo com threads)
+vein __ofs_gen_bump() -> void {
+    if (__ofs_gen_cell != null) {
+        fracture {
+            forge antiga: stone = fault_atomic_add(__ofs_gen_cell, 1);
+        }
+    }
+}
 
 vein __ofs_ar_get(p: *stone, i: stone) -> stone {
     fracture {
@@ -249,9 +463,13 @@ vein ofs_arena_close(a: *stone) -> void {
             free(t);
             if ((t as stone) == (a as stone)) { break; }
         }
-        // o cache de ofs_str_char_at pode apontar para um texto da arena
+        // o cache de ofs_str_len/char_at pode apontar para um texto da arena
         __ofs_charat_s = null;
         __ofs_charat_n = 0;
+        __ofs_len2_s = null;
+        __ofs_len2_n = 0;
+        // outras threads podem ter o mesmo texto no cache
+        __ofs_gen_bump();
     }
 }
 
@@ -262,10 +480,7 @@ vein __ofs_alloc_like(owner: *stone, size: stone) -> *stone {
     if (__ofs_arena_top != null) {
         if (__ofs_arena_chunk_of(owner) != null) { return __ofs_arena_alloc(__ofs_arena_hit, size); }
     }
-    if (size <= 0) { size = 1; }
-    forge ptr: *stone = calloc(1, size);
-    if (ptr == null) { ofs_out_of_memory(size); }
-    return ptr;
+    return __ofs_heap_alloc(size);
 }
 
 // troca a arena que recebe as alocacoes; devolve a anterior (o
@@ -290,8 +505,7 @@ vein ofs_arena_lift(s: *stone) -> *stone {
             if ((b as stone) == 0) { break; }
             n = n + 1;
         }
-        forge r: *stone = calloc(1, n + 1);
-        if (r == null) { ofs_out_of_memory(n + 1); }
+        forge r: *stone = __ofs_heap_alloc(n + 1);
         if (n > 0) { memcpy(r, s, n); }
         return r;
     }

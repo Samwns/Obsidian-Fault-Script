@@ -142,7 +142,6 @@ Rótulos, títulos, textos de `empty` e nomes de ícone podem ser expressões: `
 
 ### Navegação: barra inferior, menu suspenso, bottom sheet e segurar
 
-**PT**
 | Widget / atributo | Efeito |
 | --- | --- |
 | `navbar` com filhos `tab "rótulo" icon=nome selected=expr -> ação` | barra de navegação inferior fixa (ícone + rótulo; a aba `selected` fica destacada na cor de destaque do tema). O conteúdo rola acima dela e os `fab` sobem junto. |
@@ -151,20 +150,6 @@ Rótulos, títulos, textos de `empty` e nomes de ícone podem ser expressões: `
 | `bar "" logo=nome` | ícone (de `icons.ofs`) no lugar do texto do título da barra. |
 
 Runtime: `oal.nav_begin/nav_tab/nav_end`, `oal.popup_begin(sheet, titulo, fechar)/popup_item/popup_end`, `oal.use_long(ação)`, `oal.bar_logo(nome)`. A pilha de telas e o botão voltar são do app (`on back`); `oal.reset_to(tela)` troca de aba limpando a pilha. Pilhas de `fab` no topo (`top_left`/`top_right`) encolhem para não cobrir o D-pad/losango do mesmo lado.
-
-**EN**
-- `navbar` with `tab "label" icon=name selected=expr -> action` children: fixed bottom navigation bar (icon + label; the `selected` tab uses the theme accent). Content scrolls above it and `fab`s move up with it.
-- `popup menu -> close` / `popup sheet title=expr -> close`, children `item title=... icon=... [show=cond] -> action`: `menu` is a drop-down under the bar on the right (the ⋮ menu); `sheet` is a bottom sheet with a title. A dimmed scrim covers the screen; tapping outside calls the close action. Show it with `if app.menu_open()`. Class: `item.perigo`.
-- `card ... long=action(item)` / `item ... long=action(item)`: long press (~0.45 s) calls the action (a normal tap still uses `-> action`). Moving the finger cancels it.
-- `bar "" logo=name`: an `icons.ofs` icon in place of the bar title text.
-- Runtime: `oal.nav_begin/nav_tab/nav_end`, `oal.popup_begin(sheet, title, close)/popup_item/popup_end`, `oal.use_long(action)`, `oal.bar_logo(name)`. Screen stack and back button belong to the app (`on back`); `oal.reset_to(screen)` switches tabs clearing the stack. Top `fab` stacks (`top_left`/`top_right`) shrink so they do not cover the D-pad/diamond on the same side.
-
-**ES**
-- `navbar` con hijos `tab "etiqueta" icon=nombre selected=expr -> acción`: barra de navegación inferior fija (icono + etiqueta; la pestaña `selected` usa el color de acento del tema). El contenido se desplaza encima y los `fab` suben con ella.
-- `popup menu -> cerrar` / `popup sheet title=expr -> cerrar`, hijos `item title=... icon=... [show=cond] -> acción`: `menu` es un menú desplegable bajo la barra, a la derecha (el menú ⋮); `sheet` es un bottom sheet con título. Un fondo oscuro cubre la pantalla; tocar fuera llama a la acción de cerrar. Se muestra con `if app.menu_abierto()`. Clase: `item.perigo`.
-- `card ... long=acción(item)` / `item ... long=acción(item)`: mantener pulsado (~0,45 s) llama a la acción (el toque normal sigue en `-> acción`). Mover el dedo lo cancela.
-- `bar "" logo=nombre`: un icono de `icons.ofs` en lugar del texto del título de la barra.
-- Runtime: `oal.nav_begin/nav_tab/nav_end`, `oal.popup_begin(sheet, título, cerrar)/popup_item/popup_end`, `oal.use_long(acción)`, `oal.bar_logo(nombre)`. La pila de pantallas y el botón atrás son de la app (`on back`); `oal.reset_to(pantalla)` cambia de pestaña vaciando la pila. Las pilas de `fab` superiores (`top_left`/`top_right`) se encogen para no tapar el D-pad/rombo del mismo lado.
 
 ### Listas e grades com dados (`from`)
 
@@ -264,7 +249,7 @@ Tudo é desenhado em software num buffer RGBA (`canvas` + `raster` + `ttf` + `ic
 
 ## Desktop
 
-`ofs run app.oal` abre o app numa janela X11 do tamanho de um celular (`oal_x11.ofs`). É **experimental e não suportado**: serve só para conferir layout; o alvo da OAL é o Android.
+`ofs run app.oal` abre o app numa janela do tamanho de um celular (`oal_x11.ofs`): no Wayland se `WAYLAND_DISPLAY` existir, senão no X11 (`OFS_WINDOW=wayland` ou `x11` força a escolha). É **experimental e não suportado**: serve só para conferir layout; o alvo da OAL é o Android.
 
 ## Limites
 

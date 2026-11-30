@@ -1,0 +1,15 @@
+// `namespace X {}` em tres blocos: nomes curtos valem entre todos os blocos
+namespace nsx {
+    vein f() -> stone { return 1; }
+    vein k() -> stone { return g() + f(); }
+}
+namespace nsx {
+    vein g() -> stone { return 2; }
+}
+namespace nsx {
+    vein h() -> stone { return g() * 10 + k(); }
+}
+core main() {
+    echo(nsx.h());
+    echo(nsx.k());
+}

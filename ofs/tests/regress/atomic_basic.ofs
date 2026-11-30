@@ -1,0 +1,14 @@
+// atomicos seq_cst sobre uma celula de 64 bits (fault_atomic_*)
+extern vein ofs_alloc(size: stone) -> *stone
+
+core main() {
+    forge cell: *stone = ofs_alloc(8);
+    fracture {
+        fault_atomic_store(cell, 5);
+        echo("add=" + fault_atomic_add(cell, 3));
+        echo("ld=" + fault_atomic_load(cell));
+        echo("cas1=" + fault_atomic_cas(cell, 8, 10));
+        echo("cas2=" + fault_atomic_cas(cell, 8, 11));
+        echo("ld2=" + fault_atomic_load(cell));
+    }
+}

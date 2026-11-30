@@ -1,0 +1,128 @@
+// Tempo sem libc (L5): localtime_r, gmtime_r, mktime, timegm e strftime, contra a glibc
+// (tz_ref.c). Cada linha da entrada e um instante (segundos desde 1970); a saida tem o mesmo
+// formato da referencia. O fuso vem da variavel TZ (run.sh roda com varios fusos).
+claim rift, abyss
+
+extern vein getchar() -> stone
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_stone_to_obsidian(n: stone) -> obsidian
+extern vein localtime_r(t: *stone, tm: *stone) -> *stone
+extern vein gmtime_r(t: *stone, tm: *stone) -> *stone
+extern vein mktime(tm: *stone) -> stone
+extern vein timegm(tm: *stone) -> stone
+extern vein strftime(buf: *stone, max: stone, fmt: obsidian, tm: *stone) -> stone
+
+// campo int de 32 bits com sinal do struct tm
+vein ti(tm: stone, off: stone) -> stone {
+    forge v: stone = 0;
+    fracture { v = (*((tm + off) as *i32)) as stone; }
+    return v;
+}
+
+// deslocamento (long, com sinal) do struct tm
+vein tl(tm: stone, off: stone) -> stone {
+    forge v: stone = 0;
+    fracture { v = *((tm + off) as *stone); }
+    return v;
+}
+
+// texto C apontado por p (zona do tm)
+vein texto_de(p: stone) -> obsidian {
+    forge s: obsidian = "";
+    fracture { s = p as obsidian; }
+    return s;
+}
+
+// endereco de um ponteiro C (o `as` de ponteiro so vale dentro de fracture)
+vein endereco(p: *stone) -> stone {
+    forge x: stone = 0;
+    fracture { x = p as stone; }
+    return x;
+}
+
+// grava um stone (8 bytes) no endereco p
+vein grava_stone(p: stone, v: stone) -> void {
+    fracture { *((p) as *stone) = v; }
+}
+
+// grava um byte no endereco p
+vein grava_byte(p: stone, v: stone) -> void {
+    fracture { *((p) as *u8) = (v & 255) as u8; }
+}
+
+// copia 56 bytes de struct tm (origem o, destino d)
+vein copia_tm(o: stone, d: stone) -> void {
+    forge i: stone = 0;
+    while (i < 56) {
+        forge b: stone = 0;
+        fracture { b = (*((o + i) as *u8)) as stone; }
+        grava_byte(d + i, b);
+        i = i + 1;
+    }
+}
+
+vein mostra(rot: obsidian, tm: stone) -> void {
+    echo(rot, " ", ti(tm, 0), " ", ti(tm, 4), " ", ti(tm, 8), " ", ti(tm, 12), " ", ti(tm, 16), " ", ti(tm, 20), " ", ti(tm, 24), " ", ti(tm, 28), " ", ti(tm, 32), " ", tl(tm, 40), " ", texto_de(tl(tm, 48)));
+}
+
+// caractere que encerrou o ultimo inteiro lido (ja consumido da entrada)
+forge ult_c: stone = 0;
+
+// le um inteiro decimal (com sinal) a partir do primeiro digito (ja lido) c0
+vein le_inteiro(c0: stone) -> stone {
+    forge c = c0;
+    forge neg = false;
+    forge v: stone = 0;
+    if (c == 45) {
+        neg = true;
+        c = getchar();
+    }
+    while (c >= 48 && c <= 57) {
+        v = v * 10 + (c - 48);
+        c = getchar();
+    }
+    if (neg) { v = -v; }
+    ult_c = c;
+    return v;
+}
+
+// stone -> ponteiro (o `as` de ponteiro so vale dentro de fracture)
+vein ponteiro(x: stone) -> *stone {
+    forge p: *stone = null;
+    fracture { p = x as *stone; }
+    return p;
+}
+
+core main() {
+    forge tb: stone = endereco(ofs_alloc(8));
+    forge tm1: stone = endereco(ofs_alloc(64));
+    forge tm2: stone = endereco(ofs_alloc(64));
+    forge tm3: stone = endereco(ofs_alloc(64));
+    forge tm4: stone = endereco(ofs_alloc(64));
+    forge buf: stone = endereco(ofs_alloc(512));
+    forge fmt = "%a|%A|%b|%B|%c|%C|%d|%D|%e|%F|%g|%G|%H|%I|%j|%k|%l|%m|%M|%p|%P|%r|%R|%s|%S|%T|%u|%U|%V|%w|%W|%x|%X|%y|%Y|%z|%Z|%%|%n|%t|%h|%-d|%_m|%-H|%0e|%-I|%_H|%-j";
+    forge c = getchar();
+    while (c != -1) {
+        if (c == 10 || c == 13) {
+            c = getchar();
+        } else {
+            forge t = le_inteiro(c);
+            // descarta o resto da linha (o caractere que encerrou o numero ja foi lido)
+            c = ult_c;
+            while (c != -1 && c != 10) { c = getchar(); }
+            if (c == 10) { c = getchar(); }
+            grava_stone(tb, t);
+            localtime_r(ponteiro(tb), ponteiro(tm1));
+            mostra("L", tm1);
+            gmtime_r(ponteiro(tb), ponteiro(tm2));
+            mostra("G", tm2);
+            copia_tm(tm1, tm3);
+            echo("M ", mktime(ponteiro(tm3)), "");
+            copia_tm(tm2, tm4);
+            echo("U ", timegm(ponteiro(tm4)), "");
+            forge n = strftime(ponteiro(buf), 511, fmt, ponteiro(tm1));
+            grava_byte(buf + n, 0);
+            echo("F ", texto_de(buf));
+        }
+    }
+}

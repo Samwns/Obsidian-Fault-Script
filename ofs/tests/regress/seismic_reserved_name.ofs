@@ -1,0 +1,5 @@
+// `seismic` (sinonimo de tremor) e palavra reservada: usar como nome da erro claro.
+core main() {
+    forge seismic: stone = 1;
+    echo(seismic);
+}

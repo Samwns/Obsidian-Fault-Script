@@ -1,0 +1,14 @@
+// Item 6 das pendencias: simbolos do runtime (ofs_alloc, ofs_free) chamados
+// sem `extern`, como no nativo. O ofs run resolve pelo dlsym do proprio binario
+// (antes: "undefined function 'ofs_alloc'").
+
+core main() {
+    fracture {
+        forge p: *u8 = ofs_alloc(16);
+        forge q: *u8 = p;
+        *q = 42;
+        echo(*p as stone);
+        ofs_free(p);
+    }
+    echo("ok");
+}

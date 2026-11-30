@@ -1,0 +1,15 @@
+claim rift
+
+rift vein su(a: u8, b: i16) -> u8 bind "su" abi c
+rift vein sv(a: i8, b: u16, c: f32) -> i16 bind "sv" abi c
+
+core main() {
+    forge a: u8 = 200;
+    forge b: i16 = -3;
+    forge r: u8 = su(a, b);
+    forge c: i8 = -5;
+    forge d: u16 = 65535;
+    forge e: f32 = 1.5;
+    forge s: i16 = sv(c, d, e);
+    echo(r, " ", s);
+}

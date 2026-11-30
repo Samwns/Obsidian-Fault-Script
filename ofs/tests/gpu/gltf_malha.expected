@@ -1,0 +1,7 @@
+vertices=4
+triangulos=2
+embutido_igual_ref=1
+externo_igual_embutido=1
+glb_igual_embutido=1
+ausente_rc=-1
+ausente_msg=arquivo nao encontrado: gltf/nao_existe.gltf

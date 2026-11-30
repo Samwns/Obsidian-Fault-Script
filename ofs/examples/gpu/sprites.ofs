@@ -1,0 +1,56 @@
+// Exemplo gpu (fase G1): lote de sprites girando.
+//   Com DISPLAY: anima ate fechar a janela. Sem tela: 120 quadros headless e
+//   imprime as estatisticas (quadros, chamadas de desenho do ultimo quadro).
+//   Os 2000 sprites da mesma textura saem numa unica chamada de desenho.
+
+claim rift, abyss
+
+attach {gpu}
+
+extern vein ofs_alloc(size: stone) -> *stone
+
+// Textura 16x16: gradiente em 0xAARRGGBB
+vein textura() -> stone {
+    forge px = ofs_alloc(16 * 16 * 4);
+    forge endereco: stone = 0;
+    abyss {
+        endereco = px as stone;
+        forge i = 0;
+        while (i < 256) {
+            forge p: *u32 = fault_step(px as *u32, i);
+            *p = (4278190080 + (i % 16) * 16 * 65536 + (i / 16) * 16 * 256 + 128) as u32;
+            i = i + 1;
+        }
+    }
+    return endereco;
+}
+
+core main() {
+    forge g = gpu.open("sprites", 800, 600);
+    if (!gpu.ok(g)) {
+        echo("gpu: sem backend: " + gpu.crack());
+        return;
+    }
+    echo("backend=" + gpu.backend(g));
+    forge tex = gpu.texture_rgba(g, 16, 16, textura());
+    forge quadros = 0;
+    while (gpu.frame_begin(g)) {
+        gpu.clear(g, 1051168);
+        forge i = 0;
+        while (i < 2000) {
+            forge x = ((i * 37) % 800) as crystal;
+            forge y = ((i * 91) % 600) as crystal;
+            gpu.sprite(g, tex, x, y, 1.0, quadros as crystal + i as crystal);
+            i = i + 1;
+        }
+        gpu.frame_end(g);
+        quadros = quadros + 1;
+        if (!gpu.is_window(g) && quadros >= 120) {
+            break;
+        }
+    }
+    forge st = gpu.stats(g);
+    echo("quadros=" + ofs_stone_to_obsidian(st.frames));
+    echo("chamadas_ultimo_quadro=" + ofs_stone_to_obsidian(st.draws));
+    gpu.close(g);
+}

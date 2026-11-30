@@ -5,6 +5,7 @@
 // Variaveis de ambiente:
 //   OFSFMT_INPUT   arquivo .ofs de entrada
 //   OFSFMT_OUTPUT  arquivo de saida (formatado)
+//   OFSFMT_MODE    fmt (padrao), semi (so os `;` que faltam) ou both (fmt + `;`)
 // Documentacao: docs/TOOLS.md.
 //
 // Decisao de projeto: tem lexer proprio, que guarda o TEXTO ORIGINAL de cada
@@ -27,13 +28,13 @@
 claim rift
 
 extern vein getenv(name: obsidian) -> obsidian
-extern vein fopen(path: obsidian, mode: obsidian) -> obsidian
-extern vein fclose(f: obsidian) -> stone
-extern vein fread(buffer: obsidian, size: stone, count: stone, f: obsidian) -> stone
-extern vein fputs(value: obsidian, f: obsidian) -> stone
-extern vein fseek(f: obsidian, offset: stone, origin: stone) -> stone
-extern vein ftell(f: obsidian) -> stone
-extern vein ofs_alloc(size: stone) -> obsidian
+extern vein fopen(path: obsidian, mode: obsidian) -> *stone
+extern vein fclose(f: *stone) -> i32
+extern vein fread(buffer: *stone, size: stone, count: stone, f: *stone) -> stone
+extern vein fputs(value: obsidian, f: *stone) -> i32
+extern vein fseek(f: *stone, offset: stone, origin: i32) -> i32
+extern vein ftell(f: *stone) -> stone
+extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
 extern vein ofs_str_len(s: obsidian) -> stone
 extern vein ofs_str_char_at(s: obsidian, index: stone) -> stone
@@ -62,7 +63,7 @@ forge FR_GCLOSE: stone = 4;
 
 forge fm_src: obsidian = "";
 forge fm_len: stone = 0;
-forge fm_out: obsidian = "";
+forge fm_out: *stone = null;
 
 forge t_kind: Array<stone> = [];
 forge t_s: Array<stone> = [];
@@ -121,8 +122,8 @@ vein fm_read(path: obsidian) -> bool {
     forge buf = ofs_alloc(size + 1);
     fread(buf, 1, size, f);
     fclose(f);
-    fm_src = buf;
-    fm_len = ofs_str_len(buf);
+    fracture { fm_src = buf as obsidian; }
+    fm_len = ofs_str_len(fm_src);
     return true;
 }
 
@@ -139,6 +140,22 @@ vein fm_is(i: stone, lit: obsidian) -> bool {
     return true;
 }
 
+// nome de tipo generico: identificador que comeca com maiuscula e tem minuscula (Array, Map,
+// Caixa, Conduit); CONSTANTES (tudo maiusculo) nao entram, para `A < B` continuar comparacao
+vein fm_type_name(i: stone) -> bool {
+    if (fm_g(t_kind, i) != 1) { return false; }
+    forge w = ofs_str_substr(fm_src, fm_g(t_s, i), fm_g(t_e, i) - fm_g(t_s, i));
+    forge c0 = ofs_str_char_at(w, 0);
+    if (c0 < 65 || c0 > 90) { return false; }
+    forge k = 1;
+    while (k < ofs_str_len(w)) {
+        forge ck = ofs_str_char_at(w, k);
+        if (ck >= 97 && ck <= 122) { return true; }
+        k++;
+    }
+    return false;
+}
+
 // 0 = nao e palavra-chave, 1 = palavra-chave comum, 2 = valor (true/false/null),
 // 3 = palavra-chave seguida de espaco antes de `(` (if, while, return, ...)
 vein fm_kwclass(w: obsidian) -> stone {
@@ -150,7 +167,7 @@ vein fm_kwclass(w: obsidian) -> stone {
         ofs_str_eq(w, "geode")) { return 3; }
     if (ofs_str_eq(w, "forge") || ofs_str_eq(w, "vein") || ofs_str_eq(w, "monolith") ||
         ofs_str_eq(w, "const") || ofs_str_eq(w, "strata") || ofs_str_eq(w, "default") ||
-        ofs_str_eq(w, "tremor") || ofs_str_eq(w, "attach") || ofs_str_eq(w, "extern") ||
+        ofs_str_eq(w, "tremor") || ofs_str_eq(w, "seismic") || ofs_str_eq(w, "attach") || ofs_str_eq(w, "extern") ||
         ofs_str_eq(w, "rift") || ofs_str_eq(w, "abyss") || ofs_str_eq(w, "fracture") ||
         ofs_str_eq(w, "bedrock") || ofs_str_eq(w, "namespace") || ofs_str_eq(w, "impl") ||
         ofs_str_eq(w, "core") || ofs_str_eq(w, "echo") || ofs_str_eq(w, "break") ||
@@ -159,6 +176,9 @@ vein fm_kwclass(w: obsidian) -> stone {
         ofs_str_eq(w, "erode") || ofs_str_eq(w, "mine") || ofs_str_eq(w, "anchor") || ofs_str_eq(w, "seal") ||
         ofs_str_eq(w, "fog") || ofs_str_eq(w, "basalt") || ofs_str_eq(w, "bast") ||
         ofs_str_eq(w, "grotto") || ofs_str_eq(w, "inlay")) { return 1; }
+    // palavras-chave que faltavam (lang.js KEYWORDS): nao levam espaco antes de `(`
+    if (ofs_str_eq(w, "habit") || ofs_str_eq(w, "plume") || ofs_str_eq(w, "quartz") ||
+        ofs_str_eq(w, "bind") || ofs_str_eq(w, "abi")) { return 1; }
     return 0;
 }
 
@@ -183,11 +203,21 @@ vein fm_op_end(p: stone) -> stone {
     if (c == 43) { if (d == 43 || d == 61) { return p + 2; } return p + 1; }
     if (c == 45) { if (d == 45 || d == 61 || d == 62) { return p + 2; } return p + 1; }
     if (c == 42 || c == 47 || c == 33) { if (d == 61) { return p + 2; } return p + 1; }
+    if (c == 37) { if (d == 61) { return p + 2; } return p + 1; }
     if (c == 61) { if (d == 61 || d == 62) { return p + 2; } return p + 1; }
-    if (c == 60) { if (d == 61 || d == 60) { return p + 2; } return p + 1; }
-    if (c == 62) { if (d == 61 || d == 62) { return p + 2; } return p + 1; }
-    if (c == 38) { if (d == 38) { return p + 2; } return p + 1; }
-    if (c == 124) { if (d == 124) { return p + 2; } return p + 1; }
+    if (c == 60) {
+        if (d == 60 && fm_ch(p + 2) == 61) { return p + 3; }
+        if (d == 61 || d == 60) { return p + 2; }
+        return p + 1;
+    }
+    if (c == 62) {
+        if (d == 62 && fm_ch(p + 2) == 61) { return p + 3; }
+        if (d == 61 || d == 62) { return p + 2; }
+        return p + 1;
+    }
+    if (c == 38) { if (d == 38 || d == 61) { return p + 2; } return p + 1; }
+    if (c == 124) { if (d == 124 || d == 61) { return p + 2; } return p + 1; }
+    if (c == 94) { if (d == 61) { return p + 2; } return p + 1; }
     if (c == 58) { if (d == 58) { return p + 2; } return p + 1; }
     return p + 1;
 }
@@ -320,7 +350,7 @@ vein fm_roles() -> void {
             } else if (fm_is(i, "-") || fm_is(i, "+") || fm_is(i, "*") || fm_is(i, "&")) {
                 if (!po) { ofs_array_set(t_role, i, 1); }
             } else if (fm_is(i, "<")) {
-                if (prev >= 0 && fm_g(t_kind, prev) == 1 && fm_is(prev, "Array")) {
+                if (prev >= 0 && fm_type_name(prev)) {
                     ofs_array_set(t_role, i, 3);
                     gdepth = gdepth + 1;
                 }
@@ -460,6 +490,444 @@ vein fm_emit_block_comment(a: stone, b: stone, cols: stone) -> void {
     }
 }
 
+// ------------------------------------------------------------------ `;` que falta (--semi)
+
+// Espelha o parser do ofscc (parse_stmt, parse_expr, _semi_end): o `;` e pedido
+// no fim de return, break/shatter, continue/erode, throw, forge/const/shard e de
+// expressao-instrucao (inclusive dentro de blocos de match e de geode). Nao entra
+// em parenteses/colchetes (cabecalhos de cycle, argumentos), nem depois do `}` de
+// um bloco, nem em attach/extern/claim/mineral, nem em campos de monolith/strata.
+// O fim da expressao segue o parse_expr: `(`, `[`, `.`, `++`, `--`, `?`, `as` e
+// operadores binarios continuam; `-`, `*`, `&` no comeco de uma linha nova
+// terminam (o parser os trata como inicio de comando). Comentarios nao contam.
+// So usa os tokens (nao precisa de attach resolvido nem de compilar).
+forge sm_n: stone = 0;
+forge sm_flag: Array<stone> = [];
+forge sm_eq: stone = 0;
+forge fm_semi_on: bool = false;
+
+vein sm_kind(k: stone) -> stone {
+    if (k < 0 || k >= sm_n) { return -1; }
+    return fm_g(t_kind, k);
+}
+
+vein sm_is(k: stone, lit: obsidian) -> bool {
+    if (k < 0 || k >= sm_n) { return false; }
+    return fm_is(k, lit);
+}
+
+// primeiro token que nao e comentario, a partir de k
+vein sm_nx(k: stone) -> stone {
+    while (k < sm_n && fm_is_comment(k)) { k = k + 1; }
+    return k;
+}
+
+// ultimo token que nao e comentario antes de k (-1 se nenhum)
+vein sm_prev(k: stone) -> stone {
+    forge p = k - 1;
+    while (p >= 0 && fm_is_comment(p)) { p = p - 1; }
+    return p;
+}
+
+// ha quebra de linha no texto entre o token a e o token b?
+vein sm_nl(a: stone, b: stone) -> bool {
+    forge p = fm_g(t_e, a);
+    forge q = fm_g(t_s, b);
+    while (p < q) {
+        if (fm_ch(p) == 10) { return true; }
+        p = p + 1;
+    }
+    return false;
+}
+
+// primeiro token que comeca depois do fim da linha de k (linha de attach/claim/...)
+vein sm_line_end(k: stone) -> stone {
+    forge eol = fm_g(t_e, k);
+    while (eol < fm_len && fm_ch(eol) != 10) { eol = eol + 1; }
+    forge j = k + 1;
+    while (j < sm_n && fm_g(t_s, j) < eol) { j = j + 1; }
+    return j;
+}
+
+// k e `(` ou `[`: devolve o indice depois do fechamento; `{` dentro e bloco de statements
+vein sm_group(k: stone) -> stone {
+    forge j = sm_nx(k + 1);
+    while (j < sm_n && !sm_is(j, ")") && !sm_is(j, "]")) {
+        if (sm_is(j, "{")) {
+            j = sm_block(j);
+        } else if (sm_is(j, "(") || sm_is(j, "[")) {
+            j = sm_group(j);
+        } else {
+            j = sm_nx(j + 1);
+        }
+    }
+    return sm_nx(j + 1);
+}
+
+// so procura o fechamento (sem inserir nada)
+vein sm_match_end(k: stone) -> stone {
+    forge d = 0;
+    forge j = k;
+    while (j < sm_n) {
+        if (sm_is(j, "(") || sm_is(j, "[")) {
+            d = d + 1;
+        } else if (sm_is(j, ")") || sm_is(j, "]")) {
+            d = d - 1;
+            if (d == 0) { return sm_nx(j + 1); }
+        }
+        j = sm_nx(j + 1);
+    }
+    return j;
+}
+
+// k e `{`: bloco de statements; devolve o indice depois do `}`
+vein sm_block(k: stone) -> stone {
+    forge j = sm_nx(k + 1);
+    while (j < sm_n && !sm_is(j, "}")) {
+        j = sm_stmt(j);
+    }
+    return sm_nx(j + 1);
+}
+
+// corpo que nao e de statements (monolith, impl, strata, quartz): so acha os
+// blocos aninhados (metodos) e os parenteses; nao insere `;` no proprio corpo.
+// Em `namespace` (items = 1) os `forge` do corpo passam pelo parse_stmt: levam `;`
+vein sm_raw_block(b: stone, items: bool) -> stone {
+    forge j = sm_nx(b + 1);
+    while (j < sm_n && !sm_is(j, "}")) {
+        if (items && (sm_is(j, "forge") || sm_is(j, "const") || sm_is(j, "shard"))) {
+            j = sm_decl(j);
+        } else if (sm_is(j, "{")) {
+            j = sm_block(j);
+        } else if (sm_is(j, "(") || sm_is(j, "[")) {
+            j = sm_group(j);
+        } else {
+            j = sm_nx(j + 1);
+        }
+    }
+    return sm_nx(j + 1);
+}
+
+// tipo (parse_type): `*T`, `vein(...) -> R`, `nome`, `ns::nome`, `Nome<...>`.
+// `>=` fechando um tipo generico deixa o `=` do forge consumido (sm_eq = 1)
+vein sm_type(k: stone) -> stone {
+    k = sm_nx(k);
+    if (k >= sm_n) { return k; }
+    if (sm_is(k, "*")) { return sm_type(k + 1); }
+    if (sm_is(k, "vein")) {
+        k = sm_nx(k + 1);
+        if (sm_is(k, "(")) { k = sm_group(k); }
+        k = sm_nx(k);
+        if (sm_is(k, "->")) { return sm_type(k + 1); }
+        return k;
+    }
+    if (sm_kind(k) != 1) { return k; }
+    k = sm_nx(k + 1);
+    while (sm_is(k, "::") && sm_kind(sm_nx(k + 1)) == 1) {
+        k = sm_nx(sm_nx(k + 1) + 1);
+    }
+    if (sm_is(k, "<")) {
+        forge d = 0;
+        while (k < sm_n) {
+            if (sm_is(k, "<")) {
+                d = d + 1;
+            } else if (sm_is(k, ">")) {
+                d = d - 1;
+            } else if (sm_is(k, ">>")) {
+                d = d - 2;
+            } else if (sm_is(k, ">=")) {
+                d = d - 1;
+                if (d == 0) { sm_eq = 1; }
+            } else if (sm_is(k, ">>=")) {
+                // `Array<Array<T>>= ...`: fecha dois niveis e o `=` do forge
+                d = d - 2;
+                if (d <= 0) { sm_eq = 1; }
+            }
+            k = sm_nx(k + 1);
+            if (d <= 0) { break; }
+        }
+    }
+    return k;
+}
+
+// operadores binarios e de atribuicao (o `-`, `*`, `&` sao tratados a parte)
+vein sm_binop(k: stone) -> bool {
+    if (sm_kind(k) != 4) { return false; }
+    return sm_is(k, "+") || sm_is(k, "-") || sm_is(k, "*") || sm_is(k, "/") || sm_is(k, "%") ||
+        sm_is(k, "==") || sm_is(k, "!=") || sm_is(k, "<") || sm_is(k, "<=") || sm_is(k, ">") ||
+        sm_is(k, ">=") || sm_is(k, "&&") || sm_is(k, "||") || sm_is(k, "&") || sm_is(k, "|") ||
+        sm_is(k, "^") || sm_is(k, "<<") || sm_is(k, ">>") || sm_is(k, "=") || sm_is(k, "+=") ||
+        sm_is(k, "-=") || sm_is(k, "*=") || sm_is(k, "/=") || sm_is(k, "%=") || sm_is(k, "&=") ||
+        sm_is(k, "|=") || sm_is(k, "^=") || sm_is(k, "<<=") || sm_is(k, ">>=");
+}
+
+// palavra que vale como operando: identificador, true/false/null, echo
+vein sm_word_operand(k: stone) -> bool {
+    forge c = fm_g(t_kw, k);
+    if (c == 0 || c == 2) { return true; }
+    // palavras-chave de contexto em posicao de operando: `bind`/`abi` sao nomes (variavel ou a
+    // chamada `bind(s, a, n)` do socket); `plume(...)` e chamada
+    if (sm_is(k, "bind") || sm_is(k, "abi")) { return true; }
+    if (sm_is(k, "plume") && sm_is(sm_nx(k + 1), "(")) { return true; }
+    return sm_is(k, "echo") || sm_is(k, "geode");
+}
+
+// corpo de geode/lambda depois dos parenteses: `-> tipo` e `{ ... }`
+vein sm_lambda_tail(k: stone) -> stone {
+    k = sm_nx(k);
+    if (sm_is(k, "->")) {
+        k = sm_type(k + 1);
+        k = sm_nx(k);
+    }
+    if (sm_is(k, "{")) { return sm_block(k); }
+    return k;
+}
+
+// expressao (parse_expr) que comeca em k; devolve o primeiro token que nao e dela
+vein sm_expr(k: stone) -> stone {
+    k = sm_nx(k);
+    forge st = 0;   // 0: espera operando; 1: ja tem operando
+    while (k < sm_n) {
+        if (st == 0) {
+            if (sm_is(k, "!") || sm_is(k, "~") || sm_is(k, "-") || sm_is(k, "*") || sm_is(k, "&") ||
+                sm_is(k, "++") || sm_is(k, "--")) {
+                k = sm_nx(k + 1);
+            } else if (sm_kind(k) == 2 || sm_kind(k) == 3) {
+                k = sm_nx(k + 1);
+                st = 1;
+            } else if (sm_kind(k) == 1 && sm_word_operand(k)) {
+                if (sm_is(k, "geode") && sm_is(sm_nx(k + 1), "(")) {
+                    forge after = sm_match_end(sm_nx(k + 1));
+                    if (sm_is(after, "->") || sm_is(after, "{")) {
+                        k = sm_lambda_tail(sm_group(sm_nx(k + 1)));
+                        st = 1;
+                        continue;
+                    }
+                }
+                k = sm_nx(k + 1);
+                st = 1;
+            } else if (sm_is(k, "(")) {
+                // `(...)` ou lambda `(...) -> T { }`
+                k = sm_lambda_tail(sm_group(k));
+                st = 1;
+            } else if (sm_is(k, "[")) {
+                k = sm_group(k);
+                st = 1;
+            } else {
+                return k;
+            }
+        } else {
+            if (sm_is(k, "(") || sm_is(k, "[")) {
+                k = sm_group(k);
+            } else if (sm_is(k, ".") || sm_is(k, "::")) {
+                k = sm_nx(k + 1);
+                if (sm_kind(k) == 1) { k = sm_nx(k + 1); }
+            } else if (sm_is(k, "++") || sm_is(k, "--") || sm_is(k, "?")) {
+                k = sm_nx(k + 1);
+            } else if (sm_is(k, "as")) {
+                k = sm_type(k + 1);
+            } else if (sm_binop(k)) {
+                // `-`, `*`, `&` no comeco de uma linha nova comecam outro comando
+                if ((sm_is(k, "-") || sm_is(k, "*") || sm_is(k, "&")) && sm_nl(sm_prev(k), k)) { return k; }
+                k = sm_nx(k + 1);
+                st = 0;
+            } else {
+                return k;
+            }
+        }
+    }
+    return k;
+}
+
+// fim de uma instrucao que comeca em start e termina antes de k (como _semi_end):
+// se o proximo token nao e `;`, marca o ultimo token consumido
+vein sm_end(start: stone, k: stone) -> stone {
+    forge nx = sm_nx(k);
+    if (sm_is(nx, ";")) { return nx + 1; }
+    forge last = sm_prev(nx);
+    if (last >= start && last >= 0) { ofs_array_set(sm_flag, last, 1); }
+    return nx;
+}
+
+// expressao-instrucao que comeca em k
+vein sm_exprstmt(k: stone) -> stone {
+    forge s = sm_nx(k);
+    forge e = sm_expr(s);
+    if (e == s) { return s + 1; }
+    return sm_end(s, e);
+}
+
+// forge/const/shard NOME [: TIPO] [= EXPR]
+vein sm_decl(k: stone) -> stone {
+    forge s = k;
+    forge name = sm_nx(k + 1);
+    forge after = sm_nx(name + 1);
+    sm_eq = 0;
+    forge e = after;
+    if (sm_is(after, ":")) {
+        e = sm_nx(sm_type(after + 1));
+    }
+    forge init = e;
+    if (sm_eq == 1) {
+        init = sm_expr(e);
+    } else if (sm_is(e, "=")) {
+        init = sm_expr(e + 1);
+    }
+    return sm_end(s, init);
+}
+
+// cabecalho ate o `{` (ou o `}` / fim): nao insere nada
+vein sm_head_scan(k: stone) -> stone {
+    k = sm_nx(k);
+    while (k < sm_n && !sm_is(k, "{") && !sm_is(k, "}")) {
+        if (sm_is(k, "(") || sm_is(k, "[")) {
+            k = sm_group(k);
+        } else {
+            k = sm_nx(k + 1);
+        }
+    }
+    return k;
+}
+
+// cabecalho + bloco de statements (vein, core, if, else, while, cycle, mine, tremor, catch)
+vein sm_head_block(k: stone) -> stone {
+    k = sm_head_scan(k);
+    if (sm_is(k, "{")) { return sm_block(k); }
+    return k;
+}
+
+// match (x) { padrao => corpo, ... }: o padrao e uma expressao (ou `_`); o corpo
+// e um bloco ou um statement (que leva `;` como qualquer expressao-instrucao)
+vein sm_match(k: stone) -> stone {
+    k = sm_head_scan(k);
+    if (!sm_is(k, "{")) { return k; }
+    forge j = sm_nx(k + 1);
+    while (j < sm_n && !sm_is(j, "}")) {
+        forge pe = sm_expr(j);
+        j = sm_nx(pe);
+        if (sm_is(j, "=>")) { j = sm_nx(j + 1); }
+        if (sm_is(j, "{")) {
+            j = sm_block(j);
+        } else {
+            j = sm_stmt(j);
+        }
+    }
+    return sm_nx(j + 1);
+}
+
+// palavra do token k, com os sinonimos tematicos trocados pelo nome base
+// (fog=forge, basalt/bast=const, quake=throw, seismic=tremor, grotto=namespace,
+// inlay=impl, seal=anchor, assay=match); "" se nao for identificador/palavra
+vein sm_word(k: stone) -> obsidian {
+    if (sm_kind(k) != 1) { return ""; }
+    forge t = ofs_str_substr(fm_src, fm_g(t_s, k), fm_g(t_e, k) - fm_g(t_s, k));
+    if (ofs_str_eq(t, "fog")) { return "forge"; }
+    if (ofs_str_eq(t, "basalt") || ofs_str_eq(t, "bast")) { return "const"; }
+    if (ofs_str_eq(t, "quake")) { return "throw"; }
+    if (ofs_str_eq(t, "seismic")) { return "tremor"; }
+    if (ofs_str_eq(t, "grotto")) { return "namespace"; }
+    if (ofs_str_eq(t, "inlay")) { return "impl"; }
+    if (ofs_str_eq(t, "seal")) { return "anchor"; }
+    if (ofs_str_eq(t, "assay")) { return "match"; }
+    return t;
+}
+
+// um statement a partir de k (sempre devolve um indice maior que k)
+vein sm_stmt(k: stone) -> stone {
+    k = sm_nx(k);
+    if (k >= sm_n) { return k; }
+    if (sm_is(k, "{")) { return sm_block(k); }
+    if (sm_is(k, ";")) { return k + 1; }
+    if (sm_is(k, "#") || sm_is(k, "$")) {
+        if (sm_is(sm_nx(k + 1), "attach")) { return sm_line_end(sm_nx(k + 1)); }
+    }
+    forge w = sm_word(k);
+    if (ofs_str_len(w) == 0) { return sm_exprstmt(k); }
+    if (ofs_str_eq(w, "attach") || ofs_str_eq(w, "claim") || ofs_str_eq(w, "stratum")) { return sm_line_end(k); }
+    if (ofs_str_eq(w, "mineral")) {
+        forge m = sm_line_end(k);
+        while (sm_is(m, "grain")) { m = sm_line_end(m); }
+        return m;
+    }
+    if (ofs_str_eq(w, "extern") || ofs_str_eq(w, "rift")) { return sm_line_end(k); }
+    if (ofs_str_eq(w, "fracture") || ofs_str_eq(w, "bedrock") || ofs_str_eq(w, "abyss") || ofs_str_eq(w, "tectonic")) {
+        k = sm_nx(k + 1);
+        while (ofs_str_eq(sm_word(k), "fracture") || ofs_str_eq(sm_word(k), "bedrock") || ofs_str_eq(sm_word(k), "abyss") || ofs_str_eq(sm_word(k), "tectonic")) {
+            k = sm_nx(k + 1);
+        }
+        return sm_head_block(k);
+    }
+    if (ofs_str_eq(w, "vein") || ofs_str_eq(w, "core") || ofs_str_eq(w, "if") || ofs_str_eq(w, "else") ||
+        ofs_str_eq(w, "while") || ofs_str_eq(w, "cycle") || ofs_str_eq(w, "mine") || ofs_str_eq(w, "tremor") ||
+        ofs_str_eq(w, "catch")) {
+        return sm_head_block(k + 1);
+    }
+    if (ofs_str_eq(w, "match")) { return sm_match(k + 1); }
+    if (ofs_str_eq(w, "monolith") || ofs_str_eq(w, "impl") || ofs_str_eq(w, "habit") || ofs_str_eq(w, "namespace") || ofs_str_eq(w, "strata")) {
+        forge b = sm_head_scan(k + 1);
+        if (sm_is(b, "{")) { return sm_raw_block(b, ofs_str_eq(w, "namespace")); }
+        return b;
+    }
+    if (ofs_str_eq(w, "quartz")) {
+        // parse_quartz: sem `;` proprio; `-> nome ["restricao"]` e `;` opcional
+        forge q = sm_nx(k + 1);
+        if (sm_is(q, "intel") || sm_is(q, "att")) { q = sm_nx(q + 1); }
+        if (!sm_is(q, "{")) { return q; }
+        q = sm_raw_block(q, false);
+        if (sm_is(q, "->")) {
+            q = sm_nx(q + 1);
+            if (sm_kind(q) == 1) { q = sm_nx(q + 1); }
+            if (sm_kind(q) == 3 && !sm_nl(sm_prev(q), q)) { q = sm_nx(q + 1); }
+        }
+        if (sm_is(q, ";")) { q = q + 1; }
+        return q;
+    }
+    if (ofs_str_eq(w, "forge") || ofs_str_eq(w, "const") || ofs_str_eq(w, "shard")) { return sm_decl(k); }
+    if (ofs_str_eq(w, "return")) {
+        forge s = sm_nx(k + 1);
+        if (s < sm_n && !sm_is(s, ";") && !sm_is(s, "}")) { s = sm_expr(s); }
+        return sm_end(k, s);
+    }
+    if (ofs_str_eq(w, "break") || ofs_str_eq(w, "shatter") || ofs_str_eq(w, "continue") || ofs_str_eq(w, "erode")) {
+        return sm_end(k, sm_nx(k + 1));
+    }
+    if (ofs_str_eq(w, "throw")) { return sm_end(k, sm_expr(sm_nx(k + 1))); }
+    if (ofs_str_eq(w, "anchor")) { return sm_stmt(k + 1); }
+    return sm_exprstmt(k);
+}
+
+// marca os `;` que faltam em todo o arquivo (sm_flag[i] = 1: pôr `;` depois do token i)
+vein fm_semi_pass() -> void {
+    sm_n = ofs_array_len(t_kind);
+    sm_flag = [];
+    forge i = 0;
+    while (i < sm_n) {
+        ofs_array_push(sm_flag, 0);
+        i = i + 1;
+    }
+    forge k = 0;
+    while (k < sm_n) {
+        k = sm_stmt(k);
+    }
+    fm_semi_on = true;
+}
+
+// --semi sem formatacao: o texto original, so com os `;` novos
+vein fm_semi_only() -> void {
+    forge pos = 0;
+    forge i = 0;
+    while (i < sm_n) {
+        if (fm_g(sm_flag, i) == 1) {
+            forge e = fm_g(t_e, i);
+            fm_emit_range(pos, e);
+            fm_emit(";");
+            pos = e;
+        }
+        i = i + 1;
+    }
+    fm_emit_range(pos, fm_len);
+}
+
 // ------------------------------------------------------------------ saida
 
 vein fm_format() -> void {
@@ -537,6 +1005,7 @@ vein fm_format() -> void {
         } else {
             fm_emit_range(fm_g(t_s, i), fm_g(t_e, i));
         }
+        if (fm_semi_on && fm_g(sm_flag, i) == 1) { fm_emit(";"); }
         if (k == 4 && !fm_is_closer(i)) {
             if (fm_is(i, "{")) {
                 ofs_array_push(stk_k, 0);
@@ -570,7 +1039,14 @@ vein main() -> void {
         return;
     }
     fm_lex();
-    fm_roles();
-    fm_format();
+    // OFSFMT_MODE: fmt (padrao), semi (so os `;` que faltam) ou both (fmt + `;`)
+    forge mode = getenv("OFSFMT_MODE");
+    if (ofs_str_eq(mode, "semi") || ofs_str_eq(mode, "both")) { fm_semi_pass(); }
+    if (ofs_str_eq(mode, "semi")) {
+        fm_semi_only();
+    } else {
+        fm_roles();
+        fm_format();
+    }
     fclose(fm_out);
 }
