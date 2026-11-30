@@ -24,6 +24,31 @@
 
 <br>
 
+## OFS 3.0: sem libc, e à frente de C, C++, Rust, Go e Zig
+
+No Linux, o `ofs build` agora liga **sem libc por padrão**: o programa fala direto com o kernel (syscalls pelo `quartz`, relógio pelo vDSO), com alocador, `printf`, biblioteca matemática, threads (`clone` + `futex`), DNS e fusos horários do próprio OFS. Um programa vazio vira um **binário estático de ~20 KB**, sem nenhum símbolo indefinido. Programas que precisam de uma biblioteca do sistema (`dlopen` de biblioteca C, Wayland, `magma.cast`) passam para a libc sozinhos; `ofs build --relatorio` mostra qual caminho foi usado.
+
+Benchmark, mesma máquina (ms, menor é melhor), contra a mais rápida entre C, C++, Rust, Go e Zig em cada teste:
+
+| teste | OFS 3.0 | mais rápida das outras |
+|---|---|---|
+| fib | 3,5 | 13 (g++) |
+| loop | 219 | 221 (g++) |
+| strings | 11,0 | 28 (Go) |
+| sort | 7,0 | 7,2 (C) |
+| alloc | 4,6 | 7,1 (Zig) |
+
+[Detalhes e método](docs/PERFORMANCE.md)
+
+### Destaques da 3.0
+
+- **Sem libc por padrão** no Linux x86-64 e aarch64 (`OFS_LIBC=auto`; também no Termux), com carregador ELF próprio para `dlopen` de bibliotecas que não dependem da libc.
+- **Windows sem C runtime** (`--target windows --nolibc`): só `KERNEL32`, `WS2_32` e `BCRYPT`.
+- **xenolith**, a ponte com o sistema: `attach {xenolith:cabecalho.h}` lê cabeçalhos C direto; leitores da tabela de syscalls do Linux, de PE (Windows) e de Mach-O / dyld shared cache (macOS).
+- **Código mais rápido:** recursão desenrolada, análise de faixa, heap com pool e caminho inline, `nocapture`/`readonly` nos parâmetros.
+- **Tipos mais rígidos:** o backend usa as anotações do verificador de tipos em toda expressão; acessar um campo que não existe é erro de tipo.
+- **GPU** (OpenGL ES e Vulkan, 3D, glTF), **Wayland**, **Android** fluido, threads (`plume`, `conduit`, `clasp`), genéricos, `habit`, `match`, LSP e depurador.
+
 ## OFS 2.0: edite código nativo com o programa rodando
 
 <p align="center">
@@ -36,7 +61,7 @@ A maioria das linguagens nativas obriga a escolher entre controle de baixo níve
 
 ### O que o OFS faz de diferente
 
-- **Uma linguagem, todas as superfícies.** Sistema, UI, web e Android com a mesma sintaxe. Sem runtime pesado: um programa vazio é um binário de ~42 KB ([números](docs/PERFORMANCE.md)).
+- **Uma linguagem, todas as superfícies.** Sistema, UI, web e Android com a mesma sintaxe. Sem runtime pesado: um programa vazio é um binário estático de ~20 KB, sem libc ([números](docs/PERFORMANCE.md)).
 - **Alto e baixo nível no mesmo programa.** Controle de baixo nível, de sistema, onde você precisa; a segurança cresce em camadas com `stratum`/`claim` por arquivo e blocos explícitos `fracture`/`abyss`.
 - **Interpretado e compilado, com a mesma semântica.** Por isso o código muda com o programa rodando (**Fault Refract**, inclusive no celular), o `ofs run` cristaliza o código quente sozinho (no benchmark `loop` fica a cerca de 16% do C -O2; [veja o benchmark](bench/RESULTADOS.md)) e dá para gravar uma execução e voltar no tempo (`ofs fossil`).
 - **Self-hosted.** O compilador é escrito no próprio OFS.

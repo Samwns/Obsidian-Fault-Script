@@ -574,7 +574,9 @@ lto_link() { # lto_link <in.ll> <out_bin> <magma.o> [bibliotecas...]
   align="${OFS_ALIGN:-6}"
   local cmd=(clang -Wno-override-module "-O$lvl" -flto -no-pie)
   [ "$align" = 0 ] || cmd+=("-Wl,-plugin-opt=-align-all-functions=$align")
-  cmd+=("$in_ll" "${rt_o%.o}.ll" -Wl,--as-needed "$@" -o "$out_bin")
+  cmd+=("$in_ll" "${rt_o%.o}.ll")
+  [ "$(uname -s)" != "Darwin" ] && cmd+=(-Wl,--as-needed)
+  cmd+=("$@" -o "$out_bin")
   "${cmd[@]}"
 }
 
@@ -751,8 +753,9 @@ native_link() {
     if [ "${#magma_objs[@]}" -gt 0 ]; then
       clang_cmd+=(${magma_objs[@]+"${magma_objs[@]}"})
     fi
-    # so as libs que resolvem simbolos entram no DT_NEEDED (startup mais rapido)
-    clang_cmd+=(-Wl,--as-needed)
+    # so as libs que resolvem simbolos entram no DT_NEEDED (startup mais rapido); opcao do
+    # GNU ld/lld: o ld da Apple nao a conhece (e la a ligacao ja e por uso)
+    [ "$(uname -s)" != "Darwin" ] && clang_cmd+=(-Wl,--as-needed)
     if [ "${#extra_libs[@]}" -gt 0 ]; then
       clang_cmd+=(${extra_libs[@]+"${extra_libs[@]}"})
     fi

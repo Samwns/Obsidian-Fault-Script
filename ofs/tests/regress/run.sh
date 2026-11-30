@@ -142,7 +142,8 @@ compile_err type_err_ptr_arith "ERRO DE TIPO .*type_err_ptr_arith.ofs:7:28\]: ar
 compile_err type_err_bool_arith "ERRO DE TIPO .*type_err_bool_arith.ofs:6:12\]: operacao '+' entre stone e bool nao existe" "as stone"
 compile_err type_err_obsidian_mul "ERRO DE TIPO .*type_err_obsidian_mul.ofs:5:15\]: operacao '\*' entre obsidian e crystal nao existe" "concatenacao"
 compile_err type_err_crystal_mod "ERRO DE TIPO .*type_err_crystal_mod.ofs:4:12\]: '%' so vale para inteiros (crystal e stone)"
-compile_err type_err_field_missing "ERRO DE TIPO .*type_err_field_missing.ofs:11:12\]: monolith 'Ponto' nao tem o campo 'z'" "campos de 'Ponto': x, y"
+# mensagem traduzida (OFS_LANG/LANG: pt, en, es): o padrao confere local, monolith, campo e a lista, nao o idioma
+compile_err type_err_field_missing "ERRO DE TIPO .*type_err_field_missing.ofs:11:12\]: .*monolith 'Ponto' .*'z'" "'Ponto': x, y"
 # F4: baixo nivel fora do bloco que o libera (modo estrito)
 compile_err fault_err_deref "ERRO DE FALHA .*fault_err_deref.ofs:6:15\]: acesso por ponteiro '\*p'.*libera: fracture, bedrock ou abyss" "fracture vein"
 compile_err fault_err_call_fracture "ERRO DE FALHA .*fault_err_call_fracture.ofs:8:19\]: 'fault_call'.*libera: so abyss" "abyss {"

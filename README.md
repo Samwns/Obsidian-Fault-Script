@@ -24,6 +24,31 @@
 
 <br>
 
+## OFS 3.0: no libc, and ahead of C, C++, Rust, Go and Zig
+
+On Linux, `ofs build` now links **without libc by default**: the program talks straight to the kernel (syscalls through `quartz`, the clock through the vDSO), with OFS's own allocator, `printf`, math library, threads (`clone` + `futex`), DNS and time zones. An empty program is a **~20 KB static binary** with no undefined symbols. Programs that need a system library (`dlopen` of a C library, Wayland, `magma.cast`) switch to libc on their own; `ofs build --relatorio` tells you which path was taken.
+
+Benchmark, same machine (ms, lower is better), against the fastest of C, C++, Rust, Go and Zig in each test:
+
+| test | OFS 3.0 | fastest other |
+|---|---|---|
+| fib | 3.5 | 13 (g++) |
+| loop | 219 | 221 (g++) |
+| strings | 11.0 | 28 (Go) |
+| sort | 7.0 | 7.2 (C) |
+| alloc | 4.6 | 7.1 (Zig) |
+
+[Details and method](docs/en/PERFORMANCE.md)
+
+### Highlights of 3.0
+
+- **No libc by default** on Linux x86-64 and aarch64 (`OFS_LIBC=auto`; also in Termux), with an ELF loader of its own for `dlopen` of libraries that do not depend on libc.
+- **Windows without a C runtime** (`--target windows --nolibc`): only `KERNEL32`, `WS2_32` and `BCRYPT`.
+- **xenolith**, the bridge to the system: `attach {xenolith:header.h}` reads C headers directly; readers for Linux syscall tables, PE (Windows) and Mach-O / dyld shared cache (macOS).
+- **Faster code:** recursion unrolling, range analysis, a pooled heap with an inline path, `nocapture`/`readonly` on parameters.
+- **Stricter types:** the backend uses the type checker's annotations everywhere; accessing a field that does not exist is a type error.
+- **GPU** (OpenGL ES and Vulkan, 3D, glTF), **Wayland**, smooth **Android**, threads (`plume`, `conduit`, `clasp`), generics, `habit`, `match`, LSP and debugger.
+
 ## OFS 2.0: edit native code while it runs
 
 <p align="center">
@@ -36,7 +61,7 @@ Most native languages make you choose between low-level control and a fast, frie
 
 ### What makes OFS different
 
-- **One language, every surface.** Systems code, UI, web and Android with the same syntax. No heavy runtime: an empty program is a ~42 KB binary ([numbers](docs/en/PERFORMANCE.md)).
+- **One language, every surface.** Systems code, UI, web and Android with the same syntax. No heavy runtime: an empty program is a ~20 KB static binary, without libc ([numbers](docs/en/PERFORMANCE.md)).
 - **High and low level in the same program.** Take systems-level control where you need it; safety grows in layers with `stratum`/`claim` per file and explicit `fracture`/`abyss` blocks.
 - **Interpreted and compiled, same semantics.** That is why the code can change while the program runs (**Fault Refract**, also on a phone), why `ofs run` crystallizes hot code by itself (the `loop` benchmark runs within about 16% of C -O2; [see the benchmark](bench/RESULTADOS.md)), and why you can record a run and travel back in time (`ofs fossil`).
 - **Self-hosted.** The compiler is written in OFS itself.
