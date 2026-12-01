@@ -1,6 +1,6 @@
 # OAL Reference (v1)
 
-OAL (Obsidian Android Language, `.oal`) describes what is **Android-specific** in an OFS app: the manifest, touch screens, styles, actions and lifecycle. Logic stays in `.ofs`. It is a sibling of ODL (document → HTML), OES (style → CSS) and OLL (desktop UI), and also plays the CSS/OES role on Android (`style` block).
+OAL (**Obsidian AnyVisual Language**, `.oal`): one visual language for any platform. It describes the interface of an OFS app (screens, styles, actions, animation and lifecycle) and runs on Android, Linux, macOS and Windows from the same file; on Android the `app` block also generates the manifest. Logic stays in `.ofs`. It is a sibling of ODL (document → HTML) and OES (style → CSS), and is absorbing OLL (desktop UI) into a single engine. Until version 3.0 the name was "Obsidian Android Language"; the acronym and the files did not change.
 
 ```
 app.oal ──oalc──► AndroidManifest.xml
@@ -253,6 +253,134 @@ Everything is drawn in software into an RGBA buffer (`canvas` + `raster` + `ttf`
 ## Desktop
 
 `ofs run app.oal` opens the app in a phone-sized window (`oal_x11.ofs`): on Wayland when `WAYLAND_DISPLAY` is set, otherwise on X11 (`OFS_WINDOW=wayland` or `x11` forces the choice). It is **experimental and unsupported**: it only serves to check the layout; OAL targets Android.
+
+## Animation
+
+A declarative motion engine, valid on every system: drawing belongs to `oal_runtime` (canvas), and the backends only present the frame. Without any of these declarations the result is the same as before. The demo is `ofs/examples/oal/animacao.oal` (with `animacao.ofs`).
+
+| Declaration | Where | Effect |
+|---|---|---|
+| `transition slide\|fade\|zoom 250ms [ease=x]` | top of file (app default) or `screen` (that screen only) | screen change (`@screen`, `go`, `reset_to`); the screen being entered sets the transition; `back` plays it in reverse. The old and new screens are composed into an off-screen frame. |
+| `enter slide_up\|fade\|scale 300ms ease=out stagger=40ms` | `screen` | each first-level item (a widget of the screen, a grid card, a list item) enters with an increasing delay of `stagger` |
+| `transition 180ms ease=spring` | `style` | background and text colors, and the scale per state, interpolate instead of switching at once |
+| `pressed scale 96` | `style` | scale while pressed |
+| `hover scale 103` / `hover glow #color` / `hover fill #color` | `style` | with the mouse over the widget (`glow` is a halo; `fill` changes the background). Mouse only: the desktop backend sends mouse movement; phones have no hover. |
+| `ripple` | `style` | a wave that grows from the touched point (450 ms) |
+| `shadow 8` | `style` | soft shadow under the widget (in dp) |
+| `scroll inertia` | top or `screen` | scrolling continues after the finger is released and slows down; past the limit it springs back. Without the declaration, scrolling is the usual one. |
+| `popup sheet ... blur` / `popup menu ... blur` | `popup` | blurs the background behind the popup (approximate and cheap, at 1/4 resolution) |
+
+Easings: `ease=linear|in|out|in_out|spring|bounce` (default `out`). `spring` overshoots the target and settles; `bounce` bounces at the end.
+
+```oal
+transition fade 240ms ease=out
+scroll inertia
+
+screen showcase
+  transition slide 280ms ease=out
+  enter slide_up 300ms ease=out stagger=40ms
+  grid items from data.items columns=2 landscape=3
+    card title=item.name sub=item.sub -> demo.open(item)
+
+style card
+  transition 180ms ease=spring
+  hover scale 103
+  hover glow #8b6cff
+  pressed scale 96
+  shadow 8
+  ripple
+```
+
+Runtime (for the `.ofs`, besides `oal.go`/`back`/`reset_to`): `oal.app_transition(kind, ms, ease)`, `oal.screen_transition(screen, kind, ms, ease)`, `oal.screen_enter(screen, kind, ms, ease, stagger)`, `oal.style_fx(style, press_scale, hover_scale, hover_glow, hover_fill, ms, ease, ripple, shadow)`, `oal.scroll_inertia(on)`, `oal.screen_inertia(screen, on)`, `oal.popup_blur(on)`. Scales in %, times in ms, colors `0xRRGGBB`; `-1` = not set.
+
+Clock: the engine uses the system clock. `oal.anim_clock(ms)` fixes the instant (`-1` returns to the real clock); with it the same frame always comes out the same (useful for tests and for recording video frame by frame).
+
+The engine requests frames only while an animation is running; afterwards the app goes idle again (battery saving).
+
+## Desktop, theme and OLL pieces (AnyVisual)
+
+OAL absorbs OLL (stage 3 of [plans/pendente/OAL_ANYVISUAL.md](../../plans/pendente/OAL_ANYVISUAL.md)). New declarations:
+
+| Declaration | Effect |
+|---|---|
+| `desktop "Title"` + `size W H`, `min W H`, `fixed` or `resizable`, `icon "file.png"` | desktop window; ignored on Android |
+| `theme NAME` | OLL theme: `dark_modern`, `gtk`, `windows`, `neon` (applies to the OLL block) |
+| `window "Title"` | OLL dialect: `desktop` + the `principal` screen with the content |
+
+OLL-block pieces: `column`, `stack`, `panel`, `badge "x"`, plus `row`, `text` (label), `title` (header), `button`, `field`, `tabs`/`tab` and `progress`.
+
+Attributes (on any piece in the block): `width`, `height`, `padding`, `margin`, `gap`, `bg`/`fill`, `fg`/`ink`, `border`, `border_color`, `radius`/`curve`, `elevation`, `hover_bg`, `hover_fg`, `hover_border`, `variant`, `icon`, `id`, `bind`, `center`, `state`, `value` (progress) and `selected` (tab). Colors `#rrggbb`; sizes in pixels (on desktop 1 dp = 1 px).
+
+- A screen with a new piece, an attribute above or inside a `desktop` becomes an **OLL block**: the whole screen is a layout of the `oll.ofs` core (the same drawing as `ofs ui`). Screens without these declarations do not change.
+- Inside the block only OLL pieces are valid; `bar`, `list`, `grid`, `card`, `fab`, `dpad` and the other phone-OAL pieces are not in it yet.
+- `on_click` fires on touch release; `field` fires its `-> action` on touch.
+- The desktop window (`oal_desk_run`) opens at the right physical size: it applies the DPI (96 = 100%; `OFS_DPI` forces the value) and the Wayland scale (canvas and mouse), and reacts if the scale changes while the window is open.
+- Font: `OAL_FONT` and `OAL_FONT_BOLD` (if the file exists); otherwise, on Linux, Inter, Noto Sans, DejaVu and Droid; on Windows, Segoe UI, Arial and Tahoma (under wine, wine's Tahoma); on macOS, Inter and Arial.
+- Not applied yet: `min` (`ofswin` has no minimum window size; `ofswin.set_min(w, h)` is missing in the backends) and `icon`. The runtime receives the title and size as `oal.desk_title`, `oal.desk_w`, `oal.desk_h`, `oal.desk_minw`, `oal.desk_minh` and `oal.desk_resizable` (dp; 0 = not set).
+
+**Automatic `.oll` migration.** `ofs build` and `ofs run` take a `.oll`, convert it with `oll2oal`, and compare the tree of the generated `.oal` with the tree of the `.oll` (`OLL2OAL_DUMP` against `OALC_TREE`). If they match, the file is rewritten in OAL and **renamed** to `app.oal` (no `.oll` left beside it) and `app.oll convertido para app.oal (OLL -> OAL AnyVisual)` is printed. If they differ, the `.oll` stays as it is and the conversion is compiled in memory, with a warning. `OFS_MIGRAR=off` converts in memory only. If `app.oal` already exists and `app.oll` is requested, `app.oal` is used.
+
+- The rename only happens when no `.ofs`, `.oal` or `.sh` file in the `.oll`'s folder or in its parent folder mentions the file name (e.g. the installers load the `.oll` with `oll.load`). If something mentions it, the `.oll` stays, the conversion is done in memory and `app.oll é usado por X; não renomeado` is printed.
+- `ofs ui` never renames: it converts in memory only.
+
+- OLL actions (`on_click: f`, `on_change: f`) become `-> f`. If `f` does not exist in the app's logic (`vein f(` or `vein ns.f(` in a file of `use`, `attach {F:...}` or a local `attach {module}` next to the `.oal`), the build does not break: oalc warns `ação f não definida (tela vinda da OLL); o botão não faz nada` and the button does nothing. Applies to `build`, `run` and `ui`.
+- `ofs ui app.oal -o output.ppm` renders the desktop app through OAL (needs a window, X11 or Wayland). `ofs ui` on `.oll` stays on the OLL engine until the migration happens.
+
+## Desktop mode: keys, menus, table, editor and layout
+
+New declarations. On the desktop they work as described; on Android the menu bar becomes the ⋮ button in the bottom corner, which opens the same menu as a sheet, and shortcuts act as hardware keys.
+
+| Declaration | Where | Effect |
+|---|---|---|
+| `key "Ctrl+S" -> action` | top level or `screen` | shortcut. Modifiers `Ctrl`, `Shift`, `Alt`, `Super`; keys: letter, digit, `F1`–`F12`, `Enter`, `Esc`, `Tab`, arrows, `Home`, `End`, `PageUp`, `PageDown`, `Delete`, `BackSpace`, `Space` |
+| `menubar` / `menu "Title"` / `item "Label" key="Ctrl+O" -> action` / `separator` | `screen` | menu bar at the top. Mouse: click opens; F10 opens the first menu; Alt+letter opens the menu whose title starts with the letter; arrows, Enter and Esc on the keyboard |
+| `table from source` + `col "Title" field=item.field width=200` | `screen` | table with a fixed header. Selection by click, Shift+click (range), Ctrl+click (toggle), arrows, PageUp/PageDown, Home/End, Ctrl+A and Ctrl+C (copies rows with Tab). Scrolling; only visible rows are read. Attributes: `height=` (dp, default 240), `width=` (dp; the last column stretches), `-> action(item)` (double click or Enter), `select=action(item)` (selection changed) |
+| `editor value=expr -> action(item)` | `screen` | multi-line editor, drawn by the engine: caret, selection with mouse and Shift+arrows, Ctrl+A/C/X/V, Ctrl+Z (undo; consecutive typing is one step) and Ctrl+Y or Ctrl+Shift+Z (redo), Home/End, PageUp/PageDown, scrolling. Attributes: `height=` (dp, default 200), `width=`, `wrap`, `mono` (monospaced font). In the action, `item` becomes the new text (`oal.edit_value`). `value=` is applied only when it changes, so typed text is kept when the screen is rebuilt |
+| `on drop -> action(item)` | top level | file dropped on the window; `item` is the path (`oal.drop_path`) |
+| `compact` / `medium` / `expanded` | `screen` | width blocks: under 600 dp, 600 to 1024 dp and over 1024 dp. Re-evaluated on every window resize |
+
+Screens with these pieces use the native OAL path even with a `desktop` block (the OLL block has no table or editor).
+
+```oal
+desktop "TBX Translator"
+  size 1100 700
+
+key "Ctrl+Q" -> @quit
+on drop -> tbx.drop(item)
+
+screen main
+  menubar
+    menu "File"
+      item "Open..." key="Ctrl+O" -> tbx.open
+      separator
+      item "Save" key="Ctrl+S" -> tbx.save
+  expanded
+    row
+      table from tbx.lines width=640 height=520 select=tbx.select(item) -> tbx.open_line(item)
+        col "Original" field=item.original width=260
+        col "Translation" field=item.translation width=260
+      editor value=tbx.current_translation() height=520 wrap -> tbx.change(item)
+  compact
+    table from tbx.lines height=240 -> tbx.open_line(item)
+      col "Original" field=item.original
+```
+
+Runtime functions (for the `.ofs` and for the backend):
+
+| Call | Effect |
+|---|---|
+| `oal.key_event(keysym, mods, text) -> bool` | the desktop loop calls it for each key; returns `true` if the key was used. Unused Esc and BackSpace go back to the previous screen |
+| `oal.set_mods(mods)` | mouse modifiers (Shift and Ctrl for table selection) |
+| `oal.drop_file(path) -> bool` | file dropped on the window; runs the `on drop` |
+| `oal.open_file(title, filter)`, `oal.save_file(title, name)`, `oal.pick_folder(title)` | system dialogs (`desktop` module); return the path, or `""` when cancelled. On Android they return `""` |
+| `oal.clipboard_get()`, `oal.clipboard_set(text)` | clipboard |
+| `oal.width_class()` | 0 compact, 1 medium, 2 expanded |
+| `oal.set_font_mono(path)` | font for the `mono` option (default: `OAL_FONT_MONO` or DejaVu Sans Mono) |
+| `oal.clip_sim_on`, `oal.clip_sim` | simulated clipboard (for tests) |
+
+Modifiers: Shift 1, Ctrl 4, Alt 8, Super 64. Demo: `ofs/examples/oal/tbx_demo.oal`.
+
+The editor wraps by word (a word longer than the line is broken by character); on Android the ⋮ menu shows separators and a line between one menu and the next.
 
 ## Limits
 

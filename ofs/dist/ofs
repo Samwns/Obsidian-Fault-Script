@@ -258,8 +258,9 @@ win_runtime_obj() {
 win_link() {
   local in_ll="$1" obj="$2" out_bin="$3"
   local rt linker_win="/usr/lib64/rocm/llvm/bin/ld.lld" win_lib_dir="/opt/wine-staging/lib64/wine/x86_64-windows"
-  # plume no Windows e plume_win32.ofs (CreateThread/SRWLOCK do kernel32): sem pthread,
-  # entao nem winpthreads (mingw) nem pthread.lib (que o MSVC nao tem).
+  # plume no Windows e plume_win32.ofs (CreateThread/SRWLOCK do kernel32): sem pthread.lib (que o
+  # MSVC nao tem). No mingw o winpthreads ainda entra ESTATICO: e onde ele guarda clock_gettime
+  # (usado pela OAL e pelo chrono), sem precisar de libwinpthread-1.dll ao lado do .exe.
   local win_libs=(-lws2_32)
   rt="$(win_runtime_obj)" || { echo "ofs: erro: runtime Windows magma_win.o nao encontrado (defina OFS_RUNTIME_WIN)" >&2; return 1; }
   if grep -q 'BCryptGenRandom' "$in_ll" 2>/dev/null; then win_libs+=(-lbcrypt); fi
@@ -270,7 +271,7 @@ win_link() {
   local rc=0
   if command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
     x86_64-w64-mingw32-gcc -o "$out_bin" "$obj" "$rt" -Wl,--allow-multiple-definition \
-      "${win_libs[@]}" ${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"} || rc=$?
+      "${win_libs[@]}" -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic ${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"} || rc=$?
   elif [ -x "$linker_win" ] && [ -d "$win_lib_dir" ]; then
     local win_cmd=("$linker_win" -m i386pep --allow-multiple-definition "$obj" "$rt" -L"$win_lib_dir" \
       "${win_libs[@]}" -lmsvcrt -luser32 -lgdi32 -lkernel32 -lcomctl32 ${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"} -e main -o "$out_bin")
@@ -2203,6 +2204,90 @@ if [ -z "$input" ]; then
   exit 2
 fi
 
+# ── migracao OLL -> OAL (etapa 3 da OAL AnyVisual) ───────────────────────────
+# build, run e ui recebem um .oll: ele e convertido pelo oll2oal e a arvore do .oal gerado
+# (lida pelo oalc) tem de ser igual a do .oll (OLL2OAL_DUMP x OALC_TREE). Se for:
+# o arquivo e reescrito em OAL e renomeado para <nome>.oal (nao sobra .oll).
+# Se nao for: compila a conversao em memoria e avisa. OFS_MIGRAR=off: so em memoria.
+# Se pedirem app.oll e so existir app.oal, usa o app.oal. Resultado: MIGRATED_INPUT.
+# Decisao 2: so `build`/`run` renomeiam (rename=1), e so se nenhum .ofs/.oal/.sh da pasta do
+# .oll ou da pasta pai citar o nome do arquivo (ex.: os instaladores carregam o .oll com oll.load).
+# `ofs ui` (rename=0) nunca renomeia: converte so em memoria.
+# oll_users: imprime o primeiro arquivo que cita o nome do .oll (vazio = ninguem cita)
+oll_users() {
+  local d="$1" b="$2" p f
+  p="$(dirname "$d")"
+  for f in "$d"/*.ofs "$d"/*.oal "$d"/*.sh "$p"/*.ofs "$p"/*.oal "$p"/*.sh; do
+    [ -f "$f" ] || continue
+    if grep -qF -- "$b" "$f" 2>/dev/null; then printf '%s' "$f"; return 0; fi
+  done
+  return 1
+}
+
+oll_migrate() {
+  local in="$1" rename="${2:-1}" dir base stem abs oal tmp users
+  dir="$(cd "$(dirname "$in")" && pwd)"; base="$(basename "$in")"; stem="${base%.oll}"
+  abs="$dir/$base"; oal="$dir/$stem.oal"
+  if [ ! -f "$abs" ]; then
+    if [ -f "$oal" ]; then MIGRATED_INPUT="$oal"; return 0; fi
+    echo "ofs: arquivo nao encontrado: $in" >&2; exit 2
+  fi
+  if [ -f "$oal" ]; then
+    echo "ofs: aviso: $stem.oal ja existe; usando ele ($base fica como esta)" >&2
+    MIGRATED_INPUT="$oal"; return 0
+  fi
+  ANDROID_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/ofs/android"
+  mkdir -p "$ANDROID_CACHE"
+  android_ofscc
+  local oll2oal oalc
+  oll2oal="$(android_tool oll2oal)" || exit 1
+  oalc="$(android_tool oalc)" || exit 1
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/ofs-migra-XXXXXX")"
+  OLL_MIGRA_TMP="$tmp"; trap 'rm -rf "$OLL_MIGRA_TMP"' EXIT
+  OLL2OAL_INPUT="$abs" OLL2OAL_OUT="$tmp/conv.oal" OLL2OAL_DUMP="$tmp/a.tree" "$oll2oal" > "$tmp/oll2oal.log" 2>&1 \
+    || { cat "$tmp/oll2oal.log" >&2; echo "ofs: nao converteu $base" >&2; exit 1; }
+  mkdir -p "$tmp/gen"
+  OALC_INPUT="$tmp/conv.oal" OALC_OUT_DIR="$tmp/gen" OALC_TARGET=desktop OALC_TREE="$tmp/b.tree" "$oalc" > "$tmp/oalc.log" 2>&1 \
+    || { cat "$tmp/oalc.log" >&2; echo "ofs: o oalc recusou a conversao de $base" >&2; exit 1; }
+  if ! cmp -s "$tmp/a.tree" "$tmp/b.tree"; then
+    echo "ofs: aviso: a arvore de $base nao confere com a do .oal gerado; $base fica como esta e a conversao e compilada em memoria" >&2
+    MIGRATED_INPUT="$tmp/conv.oal"; return 0
+  fi
+  # o conversor nao mexe na pasta: a conversao fica em $tmp (apagada ao sair)
+  if [ "${OFS_MIGRAR:-}" = off ] || [ "$rename" != 1 ]; then
+    echo "ofs: $base convertido em memoria (OFS_MIGRAR=off ou ofs ui; nada foi alterado)" >&2
+    MIGRATED_INPUT="$tmp/conv.oal"; return 0
+  fi
+  if users="$(oll_users "$dir" "$base")"; then
+    echo "ofs: aviso: $base é usado por $users; não renomeado (convertido em memória)" >&2
+    MIGRATED_INPUT="$tmp/conv.oal"; return 0
+  fi
+  mv "$abs" "$oal" && cp "$tmp/conv.oal" "$oal" || { echo "ofs: nao renomeou $base" >&2; exit 1; }
+  echo "$base convertido para $stem.oal (OLL -> OAL AnyVisual)" >&2
+  MIGRATED_INPUT="$oal"
+}
+
+# ui de um .oal: monta o app de desktop e salva um quadro (OAL_SHOT); precisa de janela (X11/Wayland)
+oal_ui_shot() {
+  local in="$1" out="$2" w
+  w="$(mktemp -d "${TMPDIR:-/tmp}/ofs-oalui-XXXXXX")"
+  oal_desktop_entry "$in" "$w/oal"
+  OFSCC_INPUT="$OAL_ENTRY" OFSCC_MODE=ir OFSCC_C_OUT="$w/app.ll" "$OFSCC" || { rm -rf "$w"; exit 1; }
+  native_link "$w/app.ll" "$w/app" linux
+  chmod +x "$w/app"
+  OAL_SHOT="$out" "$w/app" > "$w/run.log" 2>&1
+  local rc=$?
+  [ -s "$out" ] || { cat "$w/run.log" >&2; rm -rf "$w"; echo "ofs ui: o app OAL nao gerou a imagem (precisa de janela)" >&2; exit 1; }
+  rm -rf "$w"
+  return $rc
+}
+
+case "$mode" in
+  build|run|ui)
+    # decisao 2: so build/run renomeiam; ui converte so em memoria
+    case "$input" in *.oll) oll_migrate "$input" $([ "$mode" = ui ] && echo 0 || echo 1); input="$MIGRATED_INPUT" ;; esac ;;
+esac
+
 base="${input##*/}"
 name="${base%.*}"
 work="${TMPDIR:-/tmp}/ofs-${name}-$$"
@@ -2275,12 +2360,17 @@ EOF
         ;;
       *.oal)
         oal_desktop_entry "$input" "$work-oal"
-        OFSCC_INPUT="$OAL_ENTRY" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC"
+        # no alvo Windows o attach do codigo gerado (oal_x11) pega oal_x11_windows -> oal_windows (Win32)
+        if [ "$target_os" = windows ] || [ "$target_os" = win64 ]; then
+          OFSCC_TARGET="${OFSCC_TARGET:-x86_64-pc-windows-gnu}" OFSCC_INPUT="$OAL_ENTRY" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC"
+        else
+          OFSCC_INPUT="$OAL_ENTRY" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC"
+        fi
         ;;
       *)
-        # Windows sem C runtime: o IR sai com o alvo Windows, para o attach pegar as variantes _windows
-        # (process_windows, random_windows, ...) e nao as de Linux
-        if { [ "$target_os" = windows ] || [ "$target_os" = win64 ]; } && [ "${OFS_LIBC:-}" = off ]; then
+        # Windows (com ou sem C runtime): o IR sai com o alvo Windows, para o attach pegar as
+        # variantes _windows (ofswin_windows, process_windows, random_windows, ...) e nao as de Linux
+        if [ "$target_os" = windows ] || [ "$target_os" = win64 ]; then
           OFSCC_TARGET="${OFSCC_TARGET:-x86_64-pc-windows-gnu}" OFSCC_INPUT="$input" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC"
         else
           OFSCC_INPUT="$input" OFSCC_MODE=ir OFSCC_C_OUT="$ll" "$OFSCC"
@@ -2423,6 +2513,13 @@ EOF
     ;;
   ui)
     [ -n "$output" ] || output="${name}_preview.ppm"
+    case "$input" in
+      *.oal)
+        out_abs="$(cd "$(dirname "$output")" 2>/dev/null && pwd || pwd)/$(basename "$output")"
+        oal_ui_shot "$(cd "$(dirname "$input")" && pwd)/$(basename "$input")" "$out_abs"
+        echo "Rendered OAL preview saved to: $output"
+        exit 0 ;;
+    esac
     ui_tmp="$(mktemp -d "${TMPDIR:-/tmp}/ofs-ui-XXXXXX")"
     ui_ofs="$ui_tmp/runner.ofs"
     ui_ll="$ui_tmp/runner.ll"

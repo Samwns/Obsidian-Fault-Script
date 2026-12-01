@@ -923,4 +923,42 @@ namespace oll {
         forge n = get_node(id);
         return n.on_click;
     }
+
+    // Despejo canonico da arvore (depois dos padroes de cada no): uma linha por no,
+    // em ordem de profundidade, com todas as propriedades resolvidas. Serve para
+    // comparar duas arvores (migracao OLL -> OAL, ofs/tools/oll2oal.ofs e oalc).
+    vein _dump_num(v: stone) -> obsidian { return ofs_stone_to_obsidian(v); }
+    vein _dump_bool(b: bool) -> obsidian {
+        if (b) { return "1"; }
+        return "0";
+    }
+
+    vein _dump_node(id: stone, depth: stone) -> obsidian {
+        forge n = get_node(id);
+        forge s = "";
+        forge d = 0;
+        while (d < depth) {
+            s = s + "  ";
+            d++;
+        }
+        s = s + "k" + _dump_num(n.kind) + " n[" + n.name + "] t[" + n.text + "] c[" + n.on_click + "] h[" + n.on_change + "] b[" + n.bind_var + "]";
+        s = s + " w" + _dump_num(n.width) + " h" + _dump_num(n.height) + " p" + _dump_num(n.padding) + " m" + _dump_num(n.margin) + " g" + _dump_num(n.gap);
+        s = s + " bg" + _dump_num(n.bg_color) + " fg" + _dump_num(n.fg_color) + " bc" + _dump_num(n.border_color) + " bw" + _dump_num(n.border_width);
+        s = s + " r" + _dump_num(n.radius) + " e" + _dump_num(n.elevation) + " pr" + _dump_num(n.progress);
+        s = s + " hb" + _dump_num(n.hover_bg_color) + " hf" + _dump_num(n.hover_fg_color) + " hk" + _dump_num(n.hover_border_color);
+        s = s + " v[" + n.variant + "] i[" + n.icon + "] a" + _dump_bool(n.active) + " s" + _dump_num(n.state);
+        s = s + " ac" + _dump_bool(n.auto_center) + " rs" + _dump_bool(n.resizable) + "\n";
+        forge cnt = child_count(id);
+        forge k = 0;
+        while (k < cnt) {
+            s = s + _dump_node(get_child_at(id, k), depth + 1);
+            k++;
+        }
+        return s;
+    }
+
+    vein dump_tree(root_id: stone) -> obsidian {
+        if (root_id < 0 || root_id >= ofs_array_len(_nodes)) { return "(sem raiz)\n"; }
+        return _dump_node(root_id, 0);
+    }
 }

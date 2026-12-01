@@ -43,6 +43,8 @@ namespace ofswin {
     forge EV_CLOSE: stone = 7;
     forge EV_EXPOSE: stone = 8;
     forge EV_LEAVE: stone = 9;
+    // arquivo solto na janela: caminho em ev_text (UTF-8), posicao em ev_x/ev_y; um evento por arquivo
+    forge EV_DROP: stone = 10;
 
     forge CURSOR_ARROW: stone = 0;
     forge CURSOR_HAND: stone = 1;
@@ -145,10 +147,18 @@ namespace ofswin {
         return 0;
     }
 
+    // Pontos por polegada (96 = escala 1): X11 le Xft.dpi; Wayland/cocoa 96 (escala por scale())
+    vein dpi() -> stone {
+        if (_kind == 1) { return x11win.dpi(); }
+        if (_kind == 2) { return wlwin.dpi(); }
+        if (_kind == 3) { return cocoa_macos.dpi(); }
+        return 96;
+    }
+
     // Escala de HiDPI: 1 no X11 (o X11 nao informa aqui); wl_output no Wayland
     vein scale() -> stone {
         if (_kind == 2) { return wlwin.scale(); }
-        // cocoa: sempre 1 nesta versao (ver cocoa_macos.ofs)
+        if (_kind == 3) { return cocoa_macos.scale(); }
         return 1;
     }
 
@@ -179,6 +189,30 @@ namespace ofswin {
         if (_kind == 2) { return wlwin.mouse_y(); }
         if (_kind == 3) { return cocoa_macos.mouse_y(); }
         return 0;
+    }
+
+    // Tamanho minimo da janela (pixels da janela, pontos no macOS; 0 = sem limite).
+    vein set_min_size(w: stone, h: stone) -> void {
+        if (_kind == 1) { x11win.set_min_size(w, h); }
+        if (_kind == 2) { wlwin.set_min_size(w, h); }
+        if (_kind == 3) { cocoa_macos.set_min_size(w, h); }
+    }
+
+    // Texto da area de transferencia ("" se vazia ou sem texto)
+    vein clipboard() -> obsidian {
+        if (_kind == 1) { return x11win.clipboard(); }
+        if (_kind == 2) { return wlwin.clipboard(); }
+        if (_kind == 3) { return cocoa_macos.clipboard(); }
+        return "";
+    }
+
+    // Poe texto na area de transferencia (true = a janela ficou dona). No X11 e no Wayland o
+    // texto e entregue pelo poll(): mantenha o laco de eventos rodando.
+    vein set_clipboard(t: obsidian) -> bool {
+        if (_kind == 1) { return x11win.set_clipboard(t); }
+        if (_kind == 2) { return wlwin.set_clipboard(t); }
+        if (_kind == 3) { return cocoa_macos.set_clipboard(t); }
+        return false;
     }
 
     vein set_title(t: obsidian) -> void {

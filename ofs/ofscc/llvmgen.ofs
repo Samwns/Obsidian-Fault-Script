@@ -3149,14 +3149,17 @@ namespace llvmgen {
         return true;
     }
 
-    // tipo inteiro declarado do parametro `i` de uma extern C fixa (nao
-    // variadica); "" se nao for extern declarada, se for ponteiro/outro tipo
+    // tipo inteiro declarado do parametro `i` de uma extern C; numa variadica,
+    // so dos parametros fixos (antes do `...`: `open(path, 1)` passa o 1 como
+    // i32, nao i64). "" se nao for extern declarada, se for ponteiro/outro tipo
+    // ou se for argumento extra de variadica (vai como o valor e)
     vein extern_param_int(callee: obsidian, i: stone) -> obsidian {
         forge k = 0;
         while (k < ofs_array_len(_xp_names)) {
             if (ofs_str_eq(ofs_array_get(_xp_names, k), callee)) {
                 forge dn: Node = node_get(ofs_array_get(_xp_decls, k));
-                if (dn.c0 < 0 || !ofs_str_eq(variadic_sig(callee), "")) { return ""; }
+                if (dn.c0 < 0) { return ""; }
+                if (!ofs_str_eq(variadic_sig(callee), "") && i >= variadic_fixed_count(callee)) { return ""; }
                 if (i >= node_extra_len(dn.c0)) { return ""; }
                 forge pn: Node = node_get(node_get_extra(dn.c0, i));
                 if (pn.c0 < 0) { return ""; }

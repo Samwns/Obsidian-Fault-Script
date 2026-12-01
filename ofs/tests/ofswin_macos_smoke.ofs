@@ -25,6 +25,12 @@ core main() {
         ofswin.sleep_ms(5);
         n = n + 1;
     }
+    // area de transferencia: ida e volta pelo NSPasteboard (aviso, nao falha: runner sem sessao grafica)
+    if (ofswin.set_clipboard("ofs área ✓") && ofswin.clipboard() == "ofs área ✓") {
+        echo("OK clipboard");
+    } else {
+        echo("WARN clipboard: [" + ofswin.clipboard() + "]");
+    }
     ofswin.close();
     if (ofswin.is_open()) {
         echo("FAIL close: a janela continua aberta");

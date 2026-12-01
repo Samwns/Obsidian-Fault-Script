@@ -1,0 +1,45 @@
+// TBX Translator (demonstracao): tabela de linhas, editor da linha escolhida,
+// barra de menus, atalhos, layout que muda com a largura e arrastar arquivos.
+desktop "TBX Translator"
+  size 1100 700
+  min 640 480
+  resizable
+
+use "tbx_demo.ofs"
+
+app "TBX Translator" "org.ofs.tbxdemo"
+
+key "Ctrl+Q" -> @quit
+on drop -> tbx.soltar(item)
+
+screen principal
+  menubar
+    menu "Arquivo"
+      item "Abrir..." key="Ctrl+O" -> tbx.abrir_arquivo
+      item "Salvar" key="Ctrl+S" -> tbx.salvar
+      separator
+      item "Sair" key="Ctrl+Q" -> @quit
+    menu "Editar"
+      item "Copiar" key="Ctrl+C" -> tbx.sobre
+      item "Colar" key="Ctrl+V" -> tbx.sobre
+    menu "Ajuda"
+      item "Sobre" key="F1" -> tbx.sobre
+  compact
+    table from tbx.linhas height=240 select=tbx.selecionar(item) -> tbx.abrir_linha(item)
+      col "Original" field=item.original width=220
+      col "Tradução" field=item.traducao width=220
+      col "Estado" field=item.estado
+    editor value=tbx.traducao_atual() height=180 wrap -> tbx.alterar(item)
+  medium
+    table from tbx.linhas height=260 select=tbx.selecionar(item) -> tbx.abrir_linha(item)
+      col "Original" field=item.original width=260
+      col "Tradução" field=item.traducao width=260
+      col "Estado" field=item.estado
+    editor value=tbx.traducao_atual() height=200 wrap -> tbx.alterar(item)
+  expanded
+    row
+      table from tbx.linhas height=520 width=640 select=tbx.selecionar(item) -> tbx.abrir_linha(item)
+        col "Original" field=item.original width=260
+        col "Tradução" field=item.traducao width=260
+        col "Estado" field=item.estado
+      editor value=tbx.traducao_atual() height=520 wrap -> tbx.alterar(item)

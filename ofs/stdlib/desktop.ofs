@@ -61,10 +61,15 @@ namespace desktop {
         return "";
     }
 
-    vein save_file(title: obsidian = "Salvar arquivo") -> obsidian {
-        forge rz = process.run("zenity", ["--file-selection", "--save", "--confirm-overwrite", "--title=" + title], "");
+    // `nome`: nome sugerido no campo do arquivo (ex.: "traducao.txt")
+    vein save_file(title: obsidian = "Salvar arquivo", nome: obsidian = "") -> obsidian {
+        forge za: Array<obsidian> = ["--file-selection", "--save", "--confirm-overwrite", "--title=" + title];
+        if (ofs_str_len(nome) > 0) { ofs_array_push(za, "--filename=" + nome); }
+        forge rz = process.run("zenity", za, "");
         if (rz.exit_code == 0) { return _trim_end(rz.stdout); }
-        forge rk = process.run("kdialog", ["--title", title, "--getsavefilename", "."], "");
+        forge inicio = ".";
+        if (ofs_str_len(nome) > 0) { inicio = nome; }
+        forge rk = process.run("kdialog", ["--title", title, "--getsavefilename", inicio], "");
         if (rk.exit_code == 0) { return _trim_end(rk.stdout); }
         return "";
     }

@@ -38,6 +38,8 @@ namespace ofswin {
     forge EV_CLOSE: stone = 7;
     forge EV_EXPOSE: stone = 8;
     forge EV_LEAVE: stone = 9;
+    // arquivo solto na janela: caminho em ev_text (UTF-8), posicao em ev_x/ev_y; um evento por arquivo
+    forge EV_DROP: stone = 10;
 
     forge CURSOR_ARROW: stone = 0;
     forge CURSOR_HAND: stone = 1;
@@ -86,8 +88,12 @@ namespace ofswin {
     }
 
     // Escala de HiDPI: sempre 1 nesta versao (ver cocoa_macos.ofs)
+    vein dpi() -> stone {
+        return cocoa_macos.dpi();
+    }
+
     vein scale() -> stone {
-        return 1;
+        return cocoa_macos.scale();
     }
 
     // A barra de titulo e a do macOS
@@ -141,6 +147,20 @@ namespace ofswin {
 
     vein mouse_y() -> stone {
         return cocoa_macos.mouse_y();
+    }
+
+    // Texto da area de transferencia ("" se vazia ou sem texto)
+    vein clipboard() -> obsidian {
+        return cocoa_macos.clipboard();
+    }
+
+    // Poe texto na area de transferencia (true = conseguiu)
+    vein set_clipboard(t: obsidian) -> bool {
+        return cocoa_macos.set_clipboard(t);
+    }
+
+    vein set_min_size(w: stone, h: stone) -> void {
+        cocoa_macos.set_min_size(w, h);
     }
 
     vein set_title(t: obsidian) -> void {

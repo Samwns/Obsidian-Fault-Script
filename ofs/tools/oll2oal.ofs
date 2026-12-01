@@ -1,0 +1,179 @@
+// oll2oal: converte um layout OLL (sintaxe com chaves) para a OAL (Obsidian AnyVisual Language).
+// Usado pelo compilador para migrar um `.oll` antigo (ver plans/pendente/OAL_ANYVISUAL.md, etapa 3).
+//
+//   OLL2OAL_INPUT=app.oll [OLL2OAL_OUT=app.oal] oll2oal
+//
+// Le o arquivo com o parser da propria OLL (oll.parse), entao converte exatamente a arvore que a
+// OLL desenha hoje. So escreve as propriedades que diferem do padrao do tipo (comparando com um no
+// novo do mesmo tipo, no mesmo tema). Saida: a OAL na stdout, ou no arquivo de OLL2OAL_OUT.
+// Mapa (OLL -> OAL): window -> desktop + screen; row/toolbar -> row; column -> column;
+// stack/container -> stack; label -> text; button -> button -> acao; input -> field;
+// tabs/tab -> tabs/tab; card/panel -> panel; header -> title; badge -> badge; progress -> progress.
+
+claim rift
+
+attach {F:../stdlib/oll.ofs}
+attach {F:../stdlib/fs.ofs}
+
+extern vein getenv(name: obsidian) -> obsidian
+
+forge _out: obsidian = "";
+
+vein emit(line: obsidian) -> void {
+    _out = _out + line + "\n";
+}
+
+vein ind(n: stone) -> obsidian {
+    forge s = "";
+    forge i = 0;
+    while (i < n) {
+        s = s + "  ";
+        i++;
+    }
+    return s;
+}
+
+// texto entre aspas. O texto da OLL ja vem com as barras (\") como estao no arquivo; a OAL le o
+// mesmo texto cru (tokens e bloco OLL), entao nao se escapa de novo.
+vein q(s: obsidian) -> obsidian {
+    return "\"" + s + "\"";
+}
+
+vein hex2(v: stone) -> obsidian {
+    forge d = "0123456789abcdef";
+    return ofs_str_substr(d, (v >> 4) & 15, 1) + ofs_str_substr(d, v & 15, 1);
+}
+
+// cor 0xRRGGBB -> #rrggbb
+vein cor(v: stone) -> obsidian {
+    return "#" + hex2((v >> 16) & 255) + hex2((v >> 8) & 255) + hex2(v & 255);
+}
+
+// no padrao do mesmo tipo, no tema atual (criado e retirado da lista da OLL)
+vein padrao(kind: stone) -> OllNode {
+    forge id = oll.new_node(kind, "", "");
+    forge n = oll.get_node(id);
+    ofs_array_pop(oll._nodes);
+    return n;
+}
+
+vein nome_oal(kind: stone) -> obsidian {
+    if (kind == 2) { return "row"; }
+    if (kind == 3) { return "column"; }
+    if (kind == 4) { return "stack"; }
+    if (kind == 5) { return "text"; }
+    if (kind == 6) { return "button"; }
+    if (kind == 7) { return "field"; }
+    if (kind == 8) { return "tabs"; }
+    if (kind == 9) { return "tab"; }
+    if (kind == 10) { return "panel"; }
+    if (kind == 11) { return "title"; }
+    if (kind == 12) { return "badge"; }
+    if (kind == 13) { return "progress"; }
+    return "stack";
+}
+
+// atributos chave=valor que diferem do padrao do tipo
+vein atributos(n: OllNode, d: OllNode) -> obsidian {
+    forge a = "";
+    if (ofs_str_len(n.name) > 0) { a = a + " id=" + n.name; }
+    if (n.width != d.width && n.width >= 0) { a = a + " width=" + ofs_stone_to_obsidian(n.width); }
+    if (n.height != d.height && n.height >= 0) { a = a + " height=" + ofs_stone_to_obsidian(n.height); }
+    if (n.padding != d.padding) { a = a + " padding=" + ofs_stone_to_obsidian(n.padding); }
+    if (n.margin != d.margin) { a = a + " margin=" + ofs_stone_to_obsidian(n.margin); }
+    if (n.gap != d.gap) { a = a + " gap=" + ofs_stone_to_obsidian(n.gap); }
+    if (n.bg_color != d.bg_color && n.bg_color >= 0) { a = a + " bg=" + cor(n.bg_color); }
+    if (n.fg_color != d.fg_color && n.fg_color >= 0) { a = a + " fg=" + cor(n.fg_color); }
+    if (n.border_width != d.border_width) { a = a + " border=" + ofs_stone_to_obsidian(n.border_width); }
+    if (n.border_color != d.border_color && n.border_color >= 0) { a = a + " border_color=" + cor(n.border_color); }
+    if (n.radius != d.radius && n.radius >= 0) { a = a + " radius=" + ofs_stone_to_obsidian(n.radius); }
+    if (n.elevation != d.elevation) { a = a + " elevation=" + ofs_stone_to_obsidian(n.elevation); }
+    if (n.hover_bg_color != d.hover_bg_color && n.hover_bg_color >= 0) { a = a + " hover_bg=" + cor(n.hover_bg_color); }
+    if (n.hover_fg_color != d.hover_fg_color && n.hover_fg_color >= 0) { a = a + " hover_fg=" + cor(n.hover_fg_color); }
+    if (n.hover_border_color != d.hover_border_color && n.hover_border_color >= 0) { a = a + " hover_border=" + cor(n.hover_border_color); }
+    if (!ofs_str_eq(n.variant, d.variant)) { a = a + " variant=" + n.variant; }
+    if (ofs_str_len(n.icon) > 0) { a = a + " icon=" + n.icon; }
+    if (n.active) { a = a + " active=true"; }
+    if (n.state == 1) { a = a + " state=hover"; }
+    if (n.state == 2) { a = a + " state=pressed"; }
+    if (n.state == 3) { a = a + " state=disabled"; }
+    if (n.auto_center != d.auto_center) {
+        if (n.auto_center) { a = a + " center=true"; } else { a = a + " center=false"; }
+    }
+    if (n.kind == 13 && n.progress != d.progress) { a = a + " value=" + ofs_stone_to_obsidian(n.progress); }
+    return a;
+}
+
+vein no(id: stone, nivel: stone) -> void {
+    forge n = oll.get_node(id);
+    forge d = padrao(n.kind);
+    forge linha = ind(nivel) + nome_oal(n.kind);
+    if (ofs_str_len(n.text) > 0) { linha = linha + " " + q(n.text); }
+    if (n.kind == 7 && ofs_str_len(n.bind_var) > 0) { linha = linha + " value=" + n.bind_var; }
+    if (n.kind != 7 && ofs_str_len(n.bind_var) > 0) { linha = linha + " bind=" + n.bind_var; }
+    linha = linha + atributos(n, d);
+    if (ofs_str_len(n.on_click) > 0) { linha = linha + " -> " + n.on_click; }
+    if (n.kind == 7 && ofs_str_len(n.on_change) > 0) { linha = linha + " -> " + n.on_change; }
+    emit(linha);
+    forge k = 0;
+    forge cnt = oll.child_count(id);
+    while (k < cnt) {
+        no(oll.get_child_at(id, k), nivel + 1);
+        k++;
+    }
+}
+
+core main() {
+    forge inp = getenv("OLL2OAL_INPUT");
+    if (inp == null || ofs_str_len(inp) == 0) {
+        echo("oll2oal: defina OLL2OAL_INPUT=<arquivo.oll> (e OLL2OAL_OUT=<arquivo.oal>)");
+        return;
+    }
+    forge root = oll.load(inp);
+    if (root < 0) {
+        echo("oll2oal: nada para converter em " + inp);
+        return;
+    }
+    forge r = oll.get_node(root);
+    emit("// convertido de OLL para OAL (Obsidian AnyVisual Language)");
+    forge tid = oll.get_theme_id();
+    if (tid != 0) { emit("theme " + oll.get_theme().name); }
+    if (r.kind == 1) {
+        forge dr = padrao(1);
+        // titulo da janela: o texto da janela (ou o nome); o texto da raiz (title=) e o da OLL
+        forge titulo = r.text;
+        if (ofs_str_len(titulo) == 0) { titulo = r.name; }
+        emit("desktop " + q(titulo));
+        emit("  size " + ofs_stone_to_obsidian(r.width) + " " + ofs_stone_to_obsidian(r.height));
+        if (!r.resizable) { emit("  fixed"); }
+        // o tamanho ja foi para o desktop
+        forge rtexto = r.text;
+        r.text = "";
+        r.width = dr.width;
+        r.height = dr.height;
+        r.resizable = dr.resizable;
+        forge sc = "screen principal" + atributos(r, dr);
+        if (ofs_str_len(rtexto) > 0) { sc = sc + " title=" + q(rtexto); }
+        emit(sc);
+        forge k = 0;
+        forge cnt = oll.child_count(root);
+        while (k < cnt) {
+            no(oll.get_child_at(root, k), 1);
+            k++;
+        }
+    } else {
+        emit("screen principal");
+        no(root, 1);
+    }
+    // OLL2OAL_DUMP=arquivo: despejo da arvore do .oll (mesmo formato do OALC_TREE do oalc)
+    forge dump_path = getenv("OLL2OAL_DUMP");
+    if (dump_path != null && ofs_str_len(dump_path) > 0) {
+        fs.write(dump_path, "--- tela principal\n" + oll.dump_tree(root));
+    }
+    forge outp = getenv("OLL2OAL_OUT");
+    if (outp != null && ofs_str_len(outp) > 0) {
+        fs.write(outp, _out);
+    } else {
+        echo(_out);
+    }
+}

@@ -14,6 +14,7 @@ claim rift
 
 attach {ofswin}
 attach {F:oal_runtime.ofs}
+attach {xenolith:unistd.h}
 
 extern vein getenv(name: obsidian) -> obsidian
 extern vein atoi(s: obsidian) -> i32
@@ -31,6 +32,16 @@ vein oal_backend_log(text: obsidian) -> void { echo(text); }
 vein oal_backend_text_open(title: obsidian, text: obsidian, multiline: bool) -> bool { return false; }
 vein oal_backend_text_poll() -> stone { return 2; }
 vein oal_backend_text_get() -> obsidian { return ""; }
+
+// Primeira fonte que existe: OAL_FONT (ou OAL_FONT_BOLD), senao as candidatas na ordem
+vein _oal_font(env: obsidian, a: obsidian, b: obsidian, c: obsidian, d: obsidian) -> obsidian {
+    forge e = getenv(env);
+    if (e != null && ofs_str_len(e) > 0 && access(e, 4 as i32) == (0 as i32)) { return e; }
+    if (access(a, 4 as i32) == (0 as i32)) { return a; }
+    if (access(b, 4 as i32) == (0 as i32)) { return b; }
+    if (access(c, 4 as i32) == (0 as i32)) { return c; }
+    return d;
+}
 
 vein _oal_env_num(name: obsidian, def: stone) -> stone {
     forge v = getenv(name);
@@ -51,13 +62,27 @@ namespace oal_macos {
             w = h;
             h = t;
         }
-        oal.set_density((160 * sc) / 100);
-        oal.start("/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf");
         if (!ofswin.open(title + " (OAL desktop)", w, h)) {
             echo("oal_macos: nao abriu a janela (cocoa indisponivel)");
             return;
         }
-        oal.resize(w, h);
+        // DPI da tela (X11: Xft.dpi; Windows: GetDpiForWindow; OFS_DPI forca): a janela passa a
+        // ter o tamanho fisico certo e o app desenha na densidade certa (texto nitido, sem ampliar)
+        forge kd = (ofswin.dpi() * 100) / 96;
+        if (kd < 50) { kd = 100; }
+        if (kd != 100) {
+            ofswin.close();
+            ofswin.open(title + " (OAL desktop)", (w * kd) / 100, (h * kd) / 100);
+        }
+        // Wayland: escala HiDPI por buffer_scale (canvas = tamanho logico x escala)
+        forge s = ofswin.scale();
+        if (s < 1) { s = 1; }
+        oal.set_density((160 * sc * kd * s) / 10000);
+        // fonte: OAL_FONT/OAL_FONT_BOLD, senao Inter instalada pelo usuario, senao Arial
+        forge f_reg = _oal_font("OAL_FONT", "/Library/Fonts/Inter-Regular.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf");
+        forge f_bold = _oal_font("OAL_FONT_BOLD", "/Library/Fonts/Inter-SemiBold.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf");
+        oal.start(f_reg, f_bold, "/System/Library/Fonts/Supplemental/Arial.ttf");
+        oal.resize(ofswin.width() * s, ofswin.height() * s);
         forge shot = getenv("OAL_SHOT");
         if (shot != null && ofs_str_len(shot) > 0) {
             // em testes: mostra qual backend abriu (ver ofs/tests/wayland/)
@@ -65,29 +90,44 @@ namespace oal_macos {
         }
         forge shot_frames = 0;
         while (ofswin.is_open() && !_oal_mac_quit) {
+            // a escala do Wayland pode mudar com a janela aberta (outro monitor)
+            forge s2 = ofswin.scale();
+            if (s2 >= 1 && s2 != s) {
+                s = s2;
+                oal.set_density((160 * sc * kd * s) / 10000);
+                oal.resize(ofswin.width() * s, ofswin.height() * s);
+                oal.redraw();
+            }
+            // relogio da OAL a cada volta: expira o aviso (toast) e conta o toque longo
+            oal.frame(oal._clock_ms());
             forge ev = ofswin.poll();
             while (ev != 0) {
                 if (ev == ofswin.EV_CLOSE) { _oal_mac_quit = true; }
                 if (ev == ofswin.EV_RESIZE || ev == ofswin.EV_EXPOSE) {
-                    oal.resize(ofswin.width(), ofswin.height());
+                    oal.resize(ofswin.width() * s, ofswin.height() * s);
                     oal.redraw();
                 }
-                if (ev == ofswin.EV_MOUSE_DOWN && ofswin.ev_button == 1) { oal.touch_down(ofswin.ev_x, ofswin.ev_y); }
-                if (ev == ofswin.EV_MOUSE_MOVE) { oal.touch_move(ofswin.ev_x, ofswin.ev_y); }
-                if (ev == ofswin.EV_MOUSE_UP && ofswin.ev_button == 1) { oal.touch_up(ofswin.ev_x, ofswin.ev_y); }
+                if (ev == ofswin.EV_MOUSE_DOWN || ev == ofswin.EV_MOUSE_UP) { oal.set_mods(ofswin.ev_mods); }
+                if (ev == ofswin.EV_MOUSE_DOWN && ofswin.ev_button == 1) { oal.touch_down(ofswin.ev_x * s, ofswin.ev_y * s); }
+                if (ev == ofswin.EV_MOUSE_MOVE) { oal.touch_move(ofswin.ev_x * s, ofswin.ev_y * s); }
+                if (ev == ofswin.EV_MOUSE_UP && ofswin.ev_button == 1) { oal.touch_up(ofswin.ev_x * s, ofswin.ev_y * s); }
                 if (ev == ofswin.EV_WHEEL) { oal.wheel(ofswin.ev_button * oal.dp(48)); }
                 if (ev == ofswin.EV_KEY) {
                     forge k = ofswin.ev_key;
-                    if (k == 65307 || k == 65288) { oal.on_back(); }
-                    if (k == 114 || k == 82 || k == 65471) {
-                        // gira: troca largura e altura da janela
-                        forge nw = oal.height;
-                        forge nh = oal.width;
-                        ofswin.close();
-                        ofswin.open(title + " (OAL desktop)", nw, nh);
-                        oal.resize(nw, nh);
+                    // a OAL consome a tecla (atalhos, menus, tabela, editor, campo com foco); senao, voltar/girar
+                    if (!oal.key_event(k, ofswin.ev_mods, ofswin.ev_text)) {
+                        if (k == 65307 || k == 65288) { oal.on_back(); }
+                        if (k == 114 || k == 82 || k == 65471) {
+                            // gira: troca largura e altura da janela (tamanho de janela = canvas / escala)
+                            forge nw = oal.height / s;
+                            forge nh = oal.width / s;
+                            ofswin.close();
+                            ofswin.open(title + " (OAL desktop)", nw, nh);
+                            oal.resize(ofswin.width() * s, ofswin.height() * s);
+                        }
                     }
                 }
+                if (ev == ofswin.EV_DROP) { oal.drop_file(ofswin.ev_text); }
                 ev = ofswin.poll();
             }
             if (oal.render() || _oal_mac_frame_req) {

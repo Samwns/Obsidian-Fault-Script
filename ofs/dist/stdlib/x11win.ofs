@@ -39,6 +39,8 @@ extern vein shmctl(id: stone, cmd: stone, buf: stone) -> stone
 extern vein XDestroyImage(img: *stone) -> stone
 extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
 extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
 // handler de erro do X: trocado so durante o XShmAttach (erro chega assincrono)
 rift vein _shm_set_error_handler(h: stone) -> stone bind "XSetErrorHandler" abi c
 rift vein _shm_restore_error_handler(h: stone) -> stone bind "XSetErrorHandler" abi c
@@ -56,6 +58,8 @@ namespace x11win {
     forge EV_CLOSE: stone = 7;
     forge EV_EXPOSE: stone = 8;
     forge EV_LEAVE: stone = 9;
+    // arquivo solto na janela: caminho em ev_text (UTF-8), posicao em ev_x/ev_y; um evento por arquivo
+    forge EV_DROP: stone = 10;
 
     // Cursores
     forge CURSOR_ARROW: stone = 0;
@@ -76,6 +80,28 @@ namespace x11win {
     forge _img_w: stone = 0;
     forge _img_h: stone = 0;
     forge _wm_delete: stone = 0;
+    // XDND (arrastar arquivos do gerenciador de arquivos): atomos, origem do arrasto e fila
+    forge _xa_aware: stone = 0;
+    forge _xa_enter: stone = 0;
+    forge _xa_position: stone = 0;
+    forge _xa_status: stone = 0;
+    forge _xa_drop: stone = 0;
+    forge _xa_finished: stone = 0;
+    forge _xa_selection: stone = 0;
+    forge _xa_uri_list: stone = 0;
+    forge _xa_copy: stone = 0;
+    forge _xa_prop: stone = 0;
+    forge _xa_clip: stone = 0;        // CLIPBOARD, UTF8_STRING e a propriedade de destino
+    forge _xa_utf8: stone = 0;
+    forge _xa_cprop: stone = 0;
+    forge _xa_targets: stone = 0;
+    forge _clip_own: bool = false;    // a janela e dona do CLIPBOARD (set_clipboard)
+    forge _clip_text: obsidian = "";
+    forge _dnd_src: stone = 0;
+    forge _dnd_x: stone = 0;
+    forge _dnd_y: stone = 0;
+    forge _drops: Array<obsidian> = [];
+    forge _cm: *stone = null;
     forge _cursors: Array<stone> = [];
     forge _cur_cursor: stone = -1;
     forge _keybuf: *stone = null;
@@ -149,6 +175,7 @@ namespace x11win {
             *atom_cell = _wm_delete;
         }
         XSetWMProtocols(_disp, _win, atom_cell, 1);
+        _dnd_init();
         _gc = XCreateGC(_disp, _win, 0, null);
         XMapWindow(_disp, _win);
         XFlush(_disp);
@@ -186,6 +213,44 @@ namespace x11win {
         return _open;
     }
 
+    // Pontos por polegada da tela (96 = escala 1). Le Xft.dpi dos recursos do X
+    // (o que o GNOME/KDE configuram com a escala); sem ele, 96.
+    vein dpi() -> stone {
+        // OFS_DPI forca o valor (ex.: 144 = escala 1,5)
+        forge fd = getenv("OFS_DPI");
+        if (fd != null && ofs_str_len(fd) > 0) {
+            forge n = 0;
+            forge i = 0;
+            while (i < ofs_str_len(fd)) {
+                forge c = ofs_str_char_at(fd, i);
+                if (c >= 48 && c <= 57) { n = n * 10 + (c - 48); }
+                i++;
+            }
+            if (n >= 48 && n <= 960) { return n; }
+        }
+        if (_disp == null) { return 96; }
+        forge rs = XResourceManagerString(_disp);
+        if (rs == null) { return 96; }
+        forge s = rs as obsidian;
+        forge n2 = ofs_str_len(s);
+        forge k = 0;
+        while (k + 8 <= n2) {
+            if (ofs_str_eq(ofs_str_substr(s, k, 8), "Xft.dpi:")) {
+                forge j = k + 8;
+                forge v = 0;
+                while (j < n2 && (ofs_str_char_at(s, j) == 32 || ofs_str_char_at(s, j) == 9)) { j++; }
+                while (j < n2 && ofs_str_char_at(s, j) >= 48 && ofs_str_char_at(s, j) <= 57) {
+                    v = v * 10 + (ofs_str_char_at(s, j) - 48);
+                    j++;
+                }
+                if (v >= 48 && v <= 960) { return v; }
+                return 96;
+            }
+            k++;
+        }
+        return 96;
+    }
+
     vein width() -> stone {
         return _w;
     }
@@ -200,6 +265,25 @@ namespace x11win {
 
     vein mouse_y() -> stone {
         return _my;
+    }
+
+    // Tamanho minimo da janela em pixels (0 = sem limite): dica PMinSize ao gerenciador de janelas
+    vein set_min_size(w: stone, h: stone) -> void {
+        if (_disp == null || _win == 0) { return; }
+        fracture {
+            forge hints: *stone = XAllocSizeHints();
+            if (hints == null) { return; }
+            forge base = hints as stone;
+            forge pf: *stone = base as *stone;
+            *pf = 16;
+            forge pw: *i32 = (base + 24) as *i32;
+            forge ph: *i32 = (base + 28) as *i32;
+            *pw = w as i32;
+            *ph = h as i32;
+            XSetWMNormalHints(_disp, _win as u64, hints);
+            XFree(hints);
+            XFlush(_disp);
+        }
     }
 
     vein set_title(t: obsidian) -> void {
@@ -593,10 +677,317 @@ namespace x11win {
         }
     }
 
+    // ── XDND: soltar arquivos (versao 5 do protocolo; formato text/uri-list) ──
+    vein _dnd_init() -> void {
+        _xa_aware = XInternAtom(_disp, "XdndAware", 0) as stone;
+        _xa_enter = XInternAtom(_disp, "XdndEnter", 0) as stone;
+        _xa_position = XInternAtom(_disp, "XdndPosition", 0) as stone;
+        _xa_status = XInternAtom(_disp, "XdndStatus", 0) as stone;
+        _xa_drop = XInternAtom(_disp, "XdndDrop", 0) as stone;
+        _xa_finished = XInternAtom(_disp, "XdndFinished", 0) as stone;
+        _xa_selection = XInternAtom(_disp, "XdndSelection", 0) as stone;
+        _xa_uri_list = XInternAtom(_disp, "text/uri-list", 0) as stone;
+        _xa_copy = XInternAtom(_disp, "XdndActionCopy", 0) as stone;
+        _xa_prop = XInternAtom(_disp, "OFS_XDND", 0) as stone;
+        fracture {
+            forge ver: *stone = ofs_alloc(8);
+            *ver = 5;
+            // XdndAware = versao 5, tipo XA_ATOM (4), formato 32
+            XChangeProperty(_disp, _win as u64, _xa_aware as u64, 4 as u64, 32 as i32, 0 as i32, ver as *u8, 1 as i32);
+            _cm = ofs_alloc(192);
+        }
+    }
+
+    // grava uma palavra de 8 bytes no evento de saida (ClientMessage)
+    vein _cm_set(i: stone, v: stone) -> void {
+        fracture {
+            forge p: *stone = fault_step(_cm, i);
+            *p = v;
+        }
+    }
+
+    // ClientMessage para a janela de origem do arrasto: XdndStatus ou XdndFinished
+    vein _dnd_send(tipo: stone, l1: stone, l2: stone, l4: stone) -> void {
+        if (_dnd_src == 0) { return; }
+        forge i = 0;
+        while (i < 24) {
+            _cm_set(i, 0);
+            i++;
+        }
+        _cm_set(0, 33);
+        fracture {
+            _cm_set(3, _disp as stone);
+        }
+        _cm_set(4, _dnd_src);
+        _cm_set(5, tipo);
+        _cm_set(6, 32);
+        _cm_set(7, _win);
+        _cm_set(8, l1);
+        _cm_set(9, l2);
+        _cm_set(11, l4);
+        XSendEvent(_disp, _dnd_src as u64, 0 as i32, 0, _cm);
+        XFlush(_disp);
+    }
+
+    // valor de um digito hexadecimal (ou -1)
+    vein _hexv(c: stone) -> stone {
+        if (c >= 48 && c <= 57) { return c - 48; }
+        if (c >= 65 && c <= 70) { return c - 55; }
+        if (c >= 97 && c <= 102) { return c - 87; }
+        return 0 - 1;
+    }
+
+    // text/uri-list -> caminhos (so file://; %XX decodificado) na fila _drops
+    vein _dnd_parse(s: obsidian) -> void {
+        forge n = ofs_str_len(s);
+        forge i = 0;
+        while (i < n) {
+            forge j = i;
+            while (j < n && ofs_str_char_at(s, j) != 10 && ofs_str_char_at(s, j) != 13) { j++; }
+            forge linha = ofs_str_substr(s, i, j - i);
+            forge ln = ofs_str_len(linha);
+            if (ln > 7 && ofs_str_eq(ofs_str_substr(linha, 0, 7), "file://")) {
+                // file://host/caminho: pula ate a barra depois do host
+                forge k = 7;
+                while (k < ln && ofs_str_char_at(linha, k) != 47) { k++; }
+                forge buf = ofs_alloc(ln + 1);
+                forge o = 0;
+                fracture {
+                    forge base = buf as stone;
+                    while (k < ln) {
+                        forge c = ofs_str_char_at(linha, k);
+                        if (c == 37 && k + 2 < ln && _hexv(ofs_str_char_at(linha, k + 1)) >= 0 && _hexv(ofs_str_char_at(linha, k + 2)) >= 0) {
+                            c = _hexv(ofs_str_char_at(linha, k + 1)) * 16 + _hexv(ofs_str_char_at(linha, k + 2));
+                            k = k + 2;
+                        }
+                        forge pb: *u8 = (base + o) as *u8;
+                        *pb = (c & 255) as u8;
+                        o++;
+                        k++;
+                    }
+                    forge pz: *u8 = (base + o) as *u8;
+                    *pz = 0 as u8;
+                }
+                if (o > 0) {
+                    fracture {
+                        ofs_array_push(_drops, (buf as stone) as obsidian);
+                    }
+                }
+            }
+            i = j + 1;
+        }
+    }
+
+    // Primeiro arquivo da fila -> EV_DROP
+    vein _next_drop() -> stone {
+        ev_text = ofs_array_get(_drops, 0) as obsidian;
+        ev_x = _dnd_x;
+        ev_y = _dnd_y;
+        forge resto: Array<obsidian> = [];
+        forge k = 1;
+        while (k < ofs_array_len(_drops)) {
+            ofs_array_push(resto, ofs_array_get(_drops, k) as obsidian);
+            k++;
+        }
+        _drops = resto;
+        return EV_DROP;
+    }
+
+    // ClientMessage do XDND (Enter, Position, Drop). true = tratado.
+    vein _dnd_client(tipo: stone) -> bool {
+        if (_xa_enter == 0) { return false; }
+        if (tipo == _xa_enter) {
+            _dnd_src = _word(7);
+            return true;
+        }
+        if (tipo == _xa_position) {
+            _dnd_src = _word(7);
+            // l[2] = x << 16 | y na raiz: para coordenadas da janela
+            forge rxy = _word(9);
+            forge rx = (rxy >> 16) & 65535;
+            forge ry = rxy & 65535;
+            fracture {
+                forge ox: *i32 = ofs_alloc(8) as *i32;
+                forge oy: *i32 = ofs_alloc(8) as *i32;
+                forge ch: *stone = ofs_alloc(8);
+                XTranslateCoordinates(_disp, XDefaultRootWindow(_disp), _win as u64, rx as i32, ry as i32, ox, oy, ch);
+                forge vx: i32 = *ox;
+                forge vy: i32 = *oy;
+                _dnd_x = vx as stone;
+                _dnd_y = vy as stone;
+            }
+            // aceita (bit 0), sem retangulo; acao: copiar
+            _dnd_send(_xa_status, 1, 0, _xa_copy);
+            return true;
+        }
+        if (tipo == _xa_drop) {
+            _dnd_src = _word(7);
+            // pede os dados como text/uri-list na propriedade OFS_XDND (time em l[2])
+            XConvertSelection(_disp, _xa_selection as u64, _xa_uri_list as u64, _xa_prop as u64, _win as u64, _word(9) as u64);
+            XFlush(_disp);
+            return true;
+        }
+        return false;
+    }
+
+    // SelectionNotify da XdndSelection: le a lista, avisa o fim ao remetente
+    vein _dnd_selection() -> void {
+        if (_word(5) != _xa_selection) { return; }
+        forge prop = _word(7);
+        forge ok = 0;
+        if (prop != 0) {
+            fracture {
+                forge at: *stone = ofs_alloc(8);
+                forge af: *i32 = ofs_alloc(8) as *i32;
+                forge ni: *u64 = ofs_alloc(8) as *u64;
+                forge ba: *u64 = ofs_alloc(8) as *u64;
+                forge dp: **u8 = ofs_alloc(8) as **u8;
+                // le ate 1 MiB (262144 longs) e apaga a propriedade
+                if (XGetWindowProperty(_disp, _win as u64, prop as u64, 0, 262144, 1 as i32, 0 as u64, at, af, ni, ba, dp) == (0 as i32)) {
+                    forge data: *u8 = *dp;
+                    if (data != null) {
+                        _dnd_parse((data as stone) as obsidian);
+                        XFree(data as *stone);
+                        ok = 1;
+                    }
+                }
+            }
+        }
+        _dnd_send(_xa_finished, ok, _xa_copy, 0);
+        _dnd_src = 0;
+    }
+
+    // Texto da area de transferencia (selecao CLIPBOARD em UTF8_STRING); "" se vazia ou se o
+    // dono nao responder em 2 s. Textos muito grandes (transferencia INCR) nao sao lidos.
+    vein _clip_atoms() -> void {
+        if (_xa_clip == 0) {
+            _xa_clip = XInternAtom(_disp, "CLIPBOARD", 0) as stone;
+            _xa_utf8 = XInternAtom(_disp, "UTF8_STRING", 0) as stone;
+            _xa_cprop = XInternAtom(_disp, "OFS_CLIP", 0) as stone;
+            _xa_targets = XInternAtom(_disp, "TARGETS", 0) as stone;
+        }
+    }
+
+    // Poe texto na area de transferencia: a janela vira dona do CLIPBOARD e o poll() atende
+    // os pedidos dos outros programas enquanto ela estiver aberta. false se nao ganhou a posse.
+    vein set_clipboard(t: obsidian) -> bool {
+        if (_disp == null) { return false; }
+        _clip_atoms();
+        _clip_text = t;
+        XSetSelectionOwner(_disp, _xa_clip as u64, _win as u64, 0 as u64);
+        XFlush(_disp);
+        _clip_own = (XGetSelectionOwner(_disp, _xa_clip as u64) as stone) == _win;
+        return _clip_own;
+    }
+
+    // SelectionRequest (tipo 30): outro programa quer o texto. Responde UTF8_STRING/STRING/TEXT
+    // com o texto, TARGETS com a lista, e recusa o resto (property = None).
+    vein _clip_request() -> void {
+        forge req = _word(5);
+        forge sel = _word(6);
+        forge target = _word(7);
+        forge prop = _word(8);
+        forge tm = _word(9);
+        if (prop == 0) { prop = target; }
+        if (!_clip_own || sel != _xa_clip) {
+            prop = 0;
+        } else if (target == _xa_targets) {
+            fracture {
+                forge lst: *stone = ofs_alloc(16);
+                *lst = _xa_targets;
+                forge l2: *stone = fault_step(lst, 1);
+                *l2 = _xa_utf8;
+                // XA_ATOM = 4, formato 32 (longs), PropModeReplace = 0
+                XChangeProperty(_disp, req as u64, prop as u64, 4 as u64, 32 as i32, 0 as i32, lst as *u8, 2 as i32);
+            }
+        } else if (target == _xa_utf8 || target == 31 || ofs_str_eq(_atom_name(target), "TEXT")) {
+            // STRING (31) recebe os mesmos bytes: texto ASCII fica certo, o resto e best-effort
+            fracture {
+                XChangeProperty(_disp, req as u64, prop as u64, _xa_utf8 as u64, 8 as i32, 0 as i32, (_clip_text as stone) as *u8, ofs_str_len(_clip_text) as i32);
+            }
+        } else {
+            prop = 0;
+        }
+        if (_cm == null) { _cm = ofs_alloc(192); }
+        forge i = 0;
+        while (i < 24) {
+            _cm_set(i, 0);
+            i++;
+        }
+        _cm_set(0, 31);
+        _cm_set(2, 1);
+        fracture {
+            _cm_set(3, _disp as stone);
+        }
+        _cm_set(4, req);
+        _cm_set(5, sel);
+        _cm_set(6, target);
+        _cm_set(7, prop);
+        _cm_set(8, tm);
+        XSendEvent(_disp, req as u64, 0 as i32, 0, _cm);
+        XFlush(_disp);
+    }
+
+    vein _atom_name(a: stone) -> obsidian {
+        if (a == 0) { return ""; }
+        forge out = "";
+        fracture {
+            forge p: *u8 = XGetAtomName(_disp, a as u64);
+            if (p != null) {
+                forge cru = (p as stone) as obsidian;
+                out = ofs_str_substr(cru, 0, ofs_str_len(cru));
+                XFree(p as *stone);
+            }
+        }
+        return out;
+    }
+
+    vein clipboard() -> obsidian {
+        if (_disp == null) { return ""; }
+        _clip_atoms();
+        // somos os donos: pedir a nos mesmos esperaria um poll() que nao roda aqui
+        if (_clip_own) { return _clip_text; }
+        XConvertSelection(_disp, _xa_clip as u64, _xa_utf8 as u64, _xa_cprop as u64, _win as u64, 0 as u64);
+        XFlush(_disp);
+        forge fim = now_ms() + 2000;
+        while (now_ms() < fim) {
+            if (XCheckTypedWindowEvent(_disp, _win as u64, 31 as i32, _ev) != (0 as i32)) {
+                if (_word(5) != _xa_clip) {
+                    // SelectionNotify de um arrasto (XDND) que chegou junto: trata normalmente
+                    _dnd_selection();
+                } else {
+                    forge prop = _word(7);
+                    if (prop == 0) { return ""; }
+                    forge out = "";
+                    fracture {
+                        forge at: *stone = ofs_alloc(8);
+                        forge af: *i32 = ofs_alloc(8) as *i32;
+                        forge ni: *u64 = ofs_alloc(8) as *u64;
+                        forge ba: *u64 = ofs_alloc(8) as *u64;
+                        forge dp: **u8 = ofs_alloc(8) as **u8;
+                        if (XGetWindowProperty(_disp, _win as u64, prop as u64, 0, 4194304, 1 as i32, 0 as u64, at, af, ni, ba, dp) == (0 as i32)) {
+                            forge data: *u8 = *dp;
+                            if (data != null) {
+                                // copia antes do XFree (substr devolve texto novo)
+                                forge cru = (data as stone) as obsidian;
+                                out = ofs_str_substr(cru, 0, ofs_str_len(cru));
+                                XFree(data as *stone);
+                            }
+                        }
+                    }
+                    return out;
+                }
+            }
+            usleep(2000);
+        }
+        return "";
+    }
+
     // ── Eventos ──────────────────────────────────────────────────────────
     // Retorna o proximo evento (EV_*) ou EV_NONE se a fila estiver vazia.
     vein poll() -> stone {
         if (_disp == null) { return EV_NONE; }
+        if (ofs_array_len(_drops) > 0) { return _next_drop(); }
         while (XPending(_disp) > 0) {
             XNextEvent(_disp, _ev);
             forge t = _word(0) & 4294967295;
@@ -649,6 +1040,16 @@ namespace x11win {
                     _open = false;
                     return EV_CLOSE;
                 }
+                _dnd_client(_word(5));
+            } else if (t == 30) {
+                _clip_request();
+            } else if (t == 29) {
+                // SelectionClear: outro programa pegou a area de transferencia
+                if (_word(5) == _xa_clip) { _clip_own = false; }
+            } else if (t == 31) {
+                // SelectionNotify: resposta do XdndDrop
+                _dnd_selection();
+                if (ofs_array_len(_drops) > 0) { return _next_drop(); }
             }
         }
         return EV_NONE;

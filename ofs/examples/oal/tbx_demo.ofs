@@ -1,0 +1,43 @@
+// Logica da demonstracao TBX Translator (OAL desktop). Dados de exemplo em memoria.
+namespace tbx {
+    forge _orig: Array<obsidian> = ["Welcome, traveler!", "Save the game to continue.", "Press F1 for help.", "You found a hidden chest.", "The river is frozen.", "Level 2 - The Forest", "Quit to title screen?", "Damage: 15 points", "Equip the iron sword.", "Your inventory is full.", "The merchant waves at you.", "Night falls over the village."];
+    forge _trad: Array<obsidian> = ["Bem-vindo, viajante!", "Salve o jogo para continuar.", "", "", "O rio está congelado.", "", "Sair para a tela inicial?", "Dano: 15 pontos", "", "", "", ""];
+    forge _est: Array<obsidian> = ["ok", "ok", "pendente", "pendente", "revisar", "pendente", "revisar", "ok", "pendente", "pendente", "pendente", "pendente"];
+    forge sel: stone = 0;
+
+    vein linhas_count() -> stone { return ofs_array_len(_orig); }
+    vein linhas_original(i: stone) -> obsidian { return ofs_array_get(_orig, i); }
+    vein linhas_traducao(i: stone) -> obsidian { return ofs_array_get(_trad, i); }
+    vein linhas_estado(i: stone) -> obsidian { return ofs_array_get(_est, i); }
+
+    // a linha escolhida na tabela: o editor mostra a traducao dela
+    vein selecionar(i: stone) -> void {
+        sel = i;
+        oal.refresh();
+    }
+
+    vein traducao_atual() -> obsidian {
+        if (sel < 0 || sel >= ofs_array_len(_trad)) { return ""; }
+        return ofs_array_get(_trad, sel);
+    }
+
+    // o editor avisa cada alteracao: oal.edit_value e o texto novo
+    vein alterar(texto: obsidian) -> void {
+        ofs_array_set(_trad, sel, texto);
+        ofs_array_set(_est, sel, "editado");
+        oal.redraw();
+    }
+
+    vein abrir_linha(i: stone) -> void { oal.toast("Linha " + ofs_stone_to_obsidian(i + 1)); }
+
+    vein abrir_arquivo() -> void {
+        forge caminho = oal.open_file("Abrir arquivo", "*.txt");
+        if (ofs_str_len(caminho) > 0) { oal.toast("Abrir: " + caminho); }
+    }
+
+    vein salvar() -> void { oal.toast("Tradução salva"); }
+
+    vein soltar(caminho: obsidian) -> void { oal.toast("Arquivo solto: " + caminho); }
+
+    vein sobre() -> void { oal.toast("TBX Translator (demo OAL)"); }
+}

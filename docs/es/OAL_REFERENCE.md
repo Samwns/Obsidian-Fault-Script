@@ -1,6 +1,6 @@
 # Referencia OAL (v1)
 
-OAL (Obsidian Android Language, `.oal`) describe lo que es **propio de Android** en una app OFS: el manifiesto, las pantallas táctiles, los estilos, las acciones y el ciclo de vida. La lógica sigue en `.ofs`. Es hermana de ODL (documento → HTML), OES (estilo → CSS) y OLL (UI de escritorio), y también cumple el papel del CSS/OES en Android (bloque `style`).
+OAL (**Obsidian AnyVisual Language**, `.oal`): un lenguaje visual para cualquier plataforma. Describe la interfaz de una app OFS (pantallas, estilos, acciones, animación y ciclo de vida) y corre en Android, Linux, macOS y Windows con el mismo archivo; en Android, el bloque `app` también genera el manifiesto. La lógica sigue en `.ofs`. Es hermana de ODL (documento → HTML) y de OES (estilo → CSS), y está absorbiendo la OLL (UI de escritorio) en un solo motor. Hasta la versión 3.0 el nombre era "Obsidian Android Language"; la sigla y los archivos no cambiaron.
 
 ```
 app.oal ──oalc──► AndroidManifest.xml
@@ -253,6 +253,134 @@ Todo se dibuja por software en un buffer RGBA (`canvas` + `raster` + `ttf` + `ic
 ## Escritorio
 
 `ofs run app.oal` abre la app en una ventana del tamaño de un móvil (`oal_x11.ofs`): en Wayland si `WAYLAND_DISPLAY` está definido, si no en X11 (`OFS_WINDOW=wayland` u `x11` fuerza la elección). Es **experimental y sin soporte**: sirve solo para revisar el layout; el destino de OAL es Android.
+
+## Animación
+
+Motor declarativo, válido en todos los sistemas: el dibujo es del `oal_runtime` (canvas), y los backends solo presentan el cuadro. Sin ninguna de estas declaraciones el resultado es el de siempre. La demostración es `ofs/examples/oal/animacao.oal` (con `animacao.ofs`).
+
+| Declaración | Dónde | Efecto |
+|---|---|---|
+| `transition slide\|fade\|zoom 250ms [ease=x]` | arriba del archivo (valor del app) o `screen` (solo esa pantalla) | cambio de pantalla (`@pantalla`, `go`, `reset_to`); la pantalla que entra define la transición; `back` la hace al revés. La pantalla vieja y la nueva se componen en un cuadro fuera de pantalla. |
+| `enter slide_up\|fade\|scale 300ms ease=out stagger=40ms` | `screen` | cada elemento de primer nivel (widget de la pantalla, tarjeta de la cuadrícula, elemento de la lista) entra con un retardo creciente de `stagger` |
+| `transition 180ms ease=spring` | `style` | los colores de fondo y de texto, y la escala por estado, se interpolan en vez de cambiar de golpe |
+| `pressed scale 96` | `style` | escala mientras se presiona |
+| `hover scale 103` / `hover glow #color` / `hover fill #color` | `style` | con el ratón sobre el widget (`glow` es un halo; `fill` cambia el fondo). Solo con ratón: el backend de escritorio envía el movimiento; en el móvil no hay hover. |
+| `ripple` | `style` | onda que crece desde el punto tocado (450 ms) |
+| `shadow 8` | `style` | sombra suave bajo el widget (en dp) |
+| `scroll inertia` | arriba o `screen` | el desplazamiento continúa al soltar el dedo y se frena; al pasar el límite vuelve con resorte. Sin la declaración, el desplazamiento es el de siempre. |
+| `popup sheet ... blur` / `popup menu ... blur` | `popup` | desenfoca el fondo tras el popup (desenfoque aproximado y barato, a 1/4 de resolución) |
+
+Curvas: `ease=linear|in|out|in_out|spring|bounce` (valor por defecto `out`). `spring` pasa del destino y se asienta; `bounce` rebota al final.
+
+```oal
+transition fade 240ms ease=out
+scroll inertia
+
+screen vitrina
+  transition slide 280ms ease=out
+  enter slide_up 300ms ease=out stagger=40ms
+  grid juegos from datos.juegos columns=2 landscape=3
+    card title=item.nombre sub=item.sub -> demo.abrir(item)
+
+style card
+  transition 180ms ease=spring
+  hover scale 103
+  hover glow #8b6cff
+  pressed scale 96
+  shadow 8
+  ripple
+```
+
+Runtime (para el `.ofs`, además de `oal.go`/`back`/`reset_to`): `oal.app_transition(tipo, ms, curva)`, `oal.screen_transition(pantalla, tipo, ms, curva)`, `oal.screen_enter(pantalla, tipo, ms, curva, stagger)`, `oal.style_fx(estilo, aperto, hover_escala, hover_brillo, hover_fondo, ms, curva, onda, sombra)`, `oal.scroll_inertia(on)`, `oal.screen_inertia(pantalla, on)`, `oal.popup_blur(on)`. Escalas en %, tiempos en ms, colores `0xRRGGBB`; `-1` = no definido.
+
+Reloj: el motor usa el reloj del sistema. `oal.anim_clock(ms)` fija el instante (`-1` vuelve al real); con él, el mismo cuadro sale siempre igual (útil para pruebas y para grabar video cuadro a cuadro).
+
+El motor pide cuadros solo mientras hay una animación en curso; después la app vuelve a quedarse quieta (ahorro de batería).
+
+## Escritorio, tema y piezas OLL (AnyVisual)
+
+OAL absorbe OLL (etapa 3 de [plans/pendente/OAL_ANYVISUAL.md](../../plans/pendente/OAL_ANYVISUAL.md)). Declaraciones nuevas:
+
+| Declaración | Efecto |
+|---|---|
+| `desktop "Título"` + `size W H`, `min W H`, `fixed` o `resizable`, `icon "archivo.png"` | ventana de escritorio; en Android el bloque se ignora |
+| `theme NOMBRE` | tema de OLL: `dark_modern`, `gtk`, `windows`, `neon` (vale para el bloque OLL) |
+| `window "Título"` | dialecto OLL: `desktop` + la pantalla `principal` con el contenido |
+
+Piezas del bloque OLL: `column`, `stack`, `panel`, `badge "x"`, además de `row`, `text` (etiqueta), `title` (encabezado), `button`, `field`, `tabs`/`tab` y `progress`.
+
+Atributos (en cualquier pieza del bloque): `width`, `height`, `padding`, `margin`, `gap`, `bg`/`fill`, `fg`/`ink`, `border`, `border_color`, `radius`/`curve`, `elevation`, `hover_bg`, `hover_fg`, `hover_border`, `variant`, `icon`, `id`, `bind`, `center`, `state`, `value` (progreso) y `selected` (pestaña). Colores `#rrggbb`; medidas en píxeles (en escritorio 1 dp = 1 px).
+
+- Una pantalla con pieza nueva, atributo de arriba o dentro de un `desktop` pasa a ser un **bloque OLL**: toda la pantalla es un layout del núcleo `oll.ofs` (el mismo dibujo que `ofs ui`). Las pantallas sin estas declaraciones no cambian.
+- Dentro del bloque valen solo las piezas OLL; `bar`, `list`, `grid`, `card`, `fab`, `dpad` y las demás de la OAL de móvil todavía no entran.
+- `on_click` se dispara al soltar el toque; `field` dispara su `-> acción` al tocarlo.
+- La ventana de escritorio (`oal_desk_run`) abre con el tamaño físico correcto: aplica el DPI (96 = 100%; `OFS_DPI` fuerza el valor) y la escala de Wayland (canvas y ratón), y reacciona si la escala cambia con la ventana abierta.
+- Fuente: `OAL_FONT` y `OAL_FONT_BOLD` (si el archivo existe); si no, en Linux, Inter, Noto Sans, DejaVu y Droid; en Windows, Segoe UI, Arial y Tahoma (en wine, la Tahoma de wine); en macOS, Inter y Arial.
+- Todavía no aplicados: `min` (`ofswin` no tiene tamaño mínimo de ventana; falta `ofswin.set_min(w, h)` en los backends) e `icon`. El runtime recibe el título y el tamaño como `oal.desk_title`, `oal.desk_w`, `oal.desk_h`, `oal.desk_minw`, `oal.desk_minh` y `oal.desk_resizable` (dp; 0 = no definido).
+
+**Migración automática de `.oll`.** `ofs build` y `ofs run` reciben un `.oll`, lo convierten con `oll2oal` y comparan el árbol del `.oal` generado con el del `.oll` (volcado `OLL2OAL_DUMP` frente a `OALC_TREE`). Si coinciden, el archivo se reescribe en OAL y se **renombra** a `app.oal` (no queda `.oll` al lado) y sale `app.oll convertido para app.oal (OLL -> OAL AnyVisual)`. Si no coinciden, el `.oll` queda como está y la conversión se compila en memoria, con aviso. `OFS_MIGRAR=off` convierte solo en memoria. Si ya existe `app.oal` y piden `app.oll`, se usa `app.oal`.
+
+- El renombrado solo ocurre cuando ningún archivo `.ofs`, `.oal` o `.sh` de la carpeta del `.oll` o de la carpeta padre menciona su nombre (p. ej., los instaladores cargan el `.oll` con `oll.load`). Si alguien lo menciona, el `.oll` se queda, la conversión se hace en memoria y sale `app.oll é usado por X; não renomeado`.
+- `ofs ui` nunca renombra: convierte solo en memoria.
+
+- Las acciones de OLL (`on_click: f`, `on_change: f`) pasan a `-> f`. Si `f` no existe en la lógica de la app (`vein f(` o `vein ns.f(` en un archivo de `use`, `attach {F:...}` o `attach {módulo}` local junto al `.oal`), el build no se rompe: oalc avisa `ação f não definida (tela vinda da OLL); o botão não faz nada` y el botón no hace nada. Vale para `build`, `run` y `ui`.
+- `ofs ui app.oal -o salida.ppm` dibuja la app de escritorio con OAL (necesita ventana, X11 o Wayland). El `ofs ui` de `.oll` sigue en el motor de OLL hasta que ocurra la migración.
+
+## Modo escritorio: teclas, menús, tabla, editor y diseño
+
+Declaraciones nuevas. En escritorio funcionan como se describe; en Android la barra de menús se vuelve el botón ⋮ en la esquina de abajo, que abre el mismo menú como hoja, y los atajos valen como teclas de hardware.
+
+| Declaración | Dónde | Efecto |
+|---|---|---|
+| `key "Ctrl+S" -> accion` | nivel superior o `screen` | atajo. Modificadores `Ctrl`, `Shift`, `Alt`, `Super`; teclas: letra, dígito, `F1`–`F12`, `Enter`, `Esc`, `Tab`, flechas, `Home`, `End`, `PageUp`, `PageDown`, `Delete`, `BackSpace`, `Space` |
+| `menubar` / `menu "Título"` / `item "Rótulo" key="Ctrl+O" -> accion` / `separator` | `screen` | barra de menús arriba. Ratón: el clic abre; F10 abre el primer menú; Alt+letra abre el menú cuyo título empieza con la letra; flechas, Enter y Esc en el teclado |
+| `table from fuente` + `col "Título" field=item.campo width=200` | `screen` | tabla con encabezado fijo. Selección por clic, Shift+clic (rango), Ctrl+clic (alterna), flechas, PageUp/PageDown, Home/End, Ctrl+A y Ctrl+C (copia las filas con Tab). Desplazamiento; solo se leen las filas visibles. Atributos: `height=` (dp, por defecto 240), `width=` (dp; la última columna se estira), `-> accion(item)` (doble clic o Enter), `select=accion(item)` (cambia la selección) |
+| `editor value=expr -> accion(item)` | `screen` | editor de varias líneas, dibujado por el motor: cursor, selección con ratón y Shift+flechas, Ctrl+A/C/X/V, Ctrl+Z (deshace; escribir seguido es un solo paso) y Ctrl+Y o Ctrl+Shift+Z (rehace), Home/End, PageUp/PageDown, desplazamiento. Atributos: `height=` (dp, por defecto 200), `width=`, `wrap`, `mono` (fuente monoespaciada). En la acción, `item` pasa a ser el texto nuevo (`oal.edit_value`). `value=` solo se vuelve a aplicar cuando cambia, así que lo escrito no se pierde al reconstruir la pantalla |
+| `on drop -> accion(item)` | nivel superior | archivo soltado en la ventana; `item` es la ruta (`oal.drop_path`) |
+| `compact` / `medium` / `expanded` | `screen` | bloques por ancho: menos de 600 dp, de 600 a 1024 dp y más de 1024 dp. Se reevalúan al cambiar el tamaño de la ventana |
+
+Las pantallas con estas piezas usan la ruta nativa de la OAL aunque tengan bloque `desktop` (el bloque OLL no tiene tabla ni editor).
+
+```oal
+desktop "TBX Translator"
+  size 1100 700
+
+key "Ctrl+Q" -> @quit
+on drop -> tbx.soltar(item)
+
+screen principal
+  menubar
+    menu "Archivo"
+      item "Abrir..." key="Ctrl+O" -> tbx.abrir
+      separator
+      item "Guardar" key="Ctrl+S" -> tbx.guardar
+  expanded
+    row
+      table from tbx.lineas width=640 height=520 select=tbx.seleccionar(item) -> tbx.abrir_linea(item)
+        col "Original" field=item.original width=260
+        col "Traducción" field=item.traduccion width=260
+      editor value=tbx.traduccion_actual() height=520 wrap -> tbx.cambiar(item)
+  compact
+    table from tbx.lineas height=240 -> tbx.abrir_linea(item)
+      col "Original" field=item.original
+```
+
+Funciones del runtime (para el `.ofs` y para el backend):
+
+| Llamada | Efecto |
+|---|---|
+| `oal.key_event(keysym, mods, texto) -> bool` | el bucle de escritorio la llama con cada tecla; devuelve `true` si alguien usó la tecla. Esc y BackSpace no usados vuelven a la pantalla anterior |
+| `oal.set_mods(mods)` | modificadores del ratón (Shift y Ctrl para la selección de la tabla) |
+| `oal.drop_file(ruta) -> bool` | archivo soltado en la ventana; ejecuta el `on drop` |
+| `oal.open_file(titulo, filtro)`, `oal.save_file(titulo, nombre)`, `oal.pick_folder(titulo)` | diálogos del sistema (módulo `desktop`); devuelven la ruta, o `""` si se cancela. En Android devuelven `""` |
+| `oal.clipboard_get()`, `oal.clipboard_set(texto)` | portapapeles |
+| `oal.width_class()` | 0 compact, 1 medium, 2 expanded |
+| `oal.set_font_mono(ruta)` | fuente de la opción `mono` (por defecto: `OAL_FONT_MONO` o DejaVu Sans Mono) |
+| `oal.clip_sim_on`, `oal.clip_sim` | portapapeles simulado (para pruebas) |
+
+Modificadores: Shift 1, Ctrl 4, Alt 8, Super 64. Demostración: `ofs/examples/oal/tbx_demo.oal`.
+
+El editor parte la línea por palabra (una palabra más larga que la línea se parte por carácter); en Android el menú ⋮ muestra los separadores y una línea entre un menú y otro.
 
 ## Límites
 

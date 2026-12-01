@@ -39,6 +39,11 @@ extern vein dlopen(path: obsidian, flags: i32) -> *stone
 extern vein dlsym(handle: *stone, name: obsidian) -> *stone
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein getenv(name: obsidian) -> obsidian
+extern vein ofs_array_push(a: Array, value: stone) -> void
+extern vein ofs_array_get(a: Array, index: stone) -> stone
+extern vein ofs_array_len(a: Array) -> stone
 extern vein usleep(us: u32) -> i32
 extern vein clock_gettime(clk: i32, ts: *stone) -> i32
 
@@ -54,6 +59,8 @@ namespace cocoa_macos {
     forge EV_CLOSE: stone = 7;
     forge EV_EXPOSE: stone = 8;
     forge EV_LEAVE: stone = 9;
+    // arquivo solto na janela: caminho em ev_text (UTF-8), posicao em ev_x/ev_y; um evento por arquivo
+    forge EV_DROP: stone = 10;
 
     forge CURSOR_ARROW: stone = 0;
     forge CURSOR_HAND: stone = 1;
@@ -77,6 +84,14 @@ namespace cocoa_macos {
     forge _p_cgprov: stone = 0;
     forge _p_cfdata: stone = 0;
     forge _p_cfrel: stone = 0;
+    // runtime do Objective-C para a subclasse que recebe arquivos arrastados (0 = sem drop)
+    forge _p_allocpair: stone = 0;
+    forge _p_regpair: stone = 0;
+    forge _p_addmeth: stone = 0;
+    forge _p_setcls: stone = 0;
+    forge _p_clsof: stone = 0;
+    forge _drops: Array<obsidian> = [];
+    forge _drop_ok: bool = false;
 
     // Estado da janela
     forge _open: bool = false;
@@ -84,6 +99,7 @@ namespace cocoa_macos {
     forge _win: stone = 0;
     forge _view: stone = 0;
     forge _layer: stone = 0;
+    forge _layer_scale: stone = 1;
     forge _w: stone = 0;         // tamanho entregue ao programa (width/height)
     forge _h: stone = 0;
     forge _fw: stone = 0;        // ultimo tamanho medido do conteudo (poll ocioso)
@@ -115,6 +131,11 @@ namespace cocoa_macos {
         _p_cgprov = dlsym(cg, "CGDataProviderCreateWithCFData");
         _p_cfdata = dlsym(cf, "CFDataCreate");
         _p_cfrel = dlsym(cf, "CFRelease");
+        _p_allocpair = dlsym(objc, "objc_allocateClassPair");
+        _p_regpair = dlsym(objc, "objc_registerClassPair");
+        _p_addmeth = dlsym(objc, "class_addMethod");
+        _p_setcls = dlsym(objc, "object_setClass");
+        _p_clsof = dlsym(objc, "object_getClass");
         if (_p_send == 0 || _p_getcls == 0 || _p_selreg == 0 || _p_cgcs == 0) { return false; }
         if (_p_cgimg == 0 || _p_cgprov == 0 || _p_cfdata == 0 || _p_cfrel == 0) { return false; }
         if (_vb == null) { _vb = ofs_alloc(16); }
@@ -341,6 +362,7 @@ namespace cocoa_macos {
         _send1(_win, _sel("setReleasedWhenClosed:"), 0);
         _send1(_win, _sel("setTitle:"), _nsstr(title));
         _view = _send0(_win, _sel("contentView"));
+        _drop_setup();
         _send1(_view, _sel("setWantsLayer:"), 1);
         _layer = _send0(_view, _sel("layer"));
         _send1(_win, _sel("makeKeyAndOrderFront:"), 0);
@@ -381,8 +403,36 @@ namespace cocoa_macos {
     }
 
     // Escala de HiDPI: 1 (a apresentacao e em pixels logicos, como no X11)
-    vein scale() -> stone {
-        return 1;
+    // DPI: 96 nesta versao (sem HiDPI; ver scale())
+    vein dpi() -> stone {
+        // OFS_DPI forca o valor (ex.: 144 = escala 1,5)
+        forge fd = getenv("OFS_DPI");
+        if (fd != null && ofs_str_len(fd) > 0) {
+            forge n = 0;
+            forge i = 0;
+            while (i < ofs_str_len(fd)) {
+                forge c = ofs_str_char_at(fd, i);
+                if (c >= 48 && c <= 57) { n = n * 10 + (c - 48); }
+                i++;
+            }
+            if (n >= 48 && n <= 960) { return n; }
+        }
+        return 96;
+    }
+
+    // Escala da tela (Retina = 2): pixels por ponto da janela. O programa desenha o canvas
+    // com width()*scale() x height()*scale() pixels; a camada encaixa a imagem nos pontos.
+    abyss vein scale() -> stone {
+        if (!_open || _win == 0) { return 1; }
+        forge f = _sendf0(_win, _sel("backingScaleFactor"));
+        forge s = (f + 0.5) as stone;
+        if (s < 1) { s = 1; }
+        if (s > 4) { s = 4; }
+        if (_layer != 0 && s != _layer_scale) {
+            _sendf1(_layer, _sel("setContentsScale:"), s as crystal);
+            _layer_scale = s;
+        }
+        return s;
     }
 
     vein mouse_x() -> stone {
@@ -391,6 +441,52 @@ namespace cocoa_macos {
 
     vein mouse_y() -> stone {
         return _my;
+    }
+
+    // Tamanho minimo: sem efeito nesta versao (setContentMinSize: recebe NSSize por valor,
+    // que a chamada por endereco do objc_msgSend nao passa; ver o topo do arquivo)
+    // Tamanho minimo do conteudo da janela (pontos). setContentMinSize: recebe NSSize por
+    // valor: dois double, que no x86_64 e no arm64 vao em dois registradores de ponto flutuante.
+    abyss vein set_min_size(w: stone, h: stone) -> void {
+        if (!_open || _win == 0) { return; }
+        forge f = _p_send as vein(stone, stone, crystal, crystal) -> stone;
+        f(_win, _sel("setContentMinSize:"), w as crystal, h as crystal);
+    }
+
+    // copia um C string UTF-8 inteiro para texto OFS novo (a _utf8_copy e so para teclas, 63 bytes)
+    vein _utf8_dup(cs: stone) -> obsidian {
+        forge n: stone = 0;
+        while (_byte_at(cs, n) != 0) { n++; }
+        forge buf: stone = 0;
+        fracture { buf = ofs_alloc(n + 1) as stone; }
+        forge i: stone = 0;
+        while (i < n) {
+            _put_byte(buf, i, _byte_at(cs, i));
+            i++;
+        }
+        _put_byte(buf, n, 0);
+        return buf as obsidian;
+    }
+
+    // Area de transferencia (NSPasteboard geral, tipo public.utf8-plain-text)
+    abyss vein clipboard() -> obsidian {
+        if (_p_send == 0 && !_load()) { return ""; }
+        forge pb = _send0(_cls("NSPasteboard"), _sel("generalPasteboard"));
+        if (pb == 0) { return ""; }
+        forge st = _send1(pb, _sel("stringForType:"), _nsstr("public.utf8-plain-text"));
+        if (st == 0) { return ""; }
+        forge cs = _send0(st, _sel("UTF8String"));
+        if (cs == 0) { return ""; }
+        return _utf8_dup(cs);
+    }
+
+    abyss vein set_clipboard(t: obsidian) -> bool {
+        if (_p_send == 0 && !_load()) { return false; }
+        forge pb = _send0(_cls("NSPasteboard"), _sel("generalPasteboard"));
+        if (pb == 0) { return false; }
+        _send0(pb, _sel("clearContents"));
+        forge ok = _send2(pb, _sel("setString:forType:"), _nsstr(t), _nsstr("public.utf8-plain-text"));
+        return (ok & 255) != 0;
     }
 
     vein set_title(t: obsidian) -> void {
@@ -564,9 +660,84 @@ namespace cocoa_macos {
         return EV_NONE;
     }
 
+    // ── Arrastar e soltar arquivos ──────────────────────────────────────
+    // A view de conteudo ganha uma subclasse criada em tempo de execucao (OFSDropView) com
+    // draggingEntered:/draggingUpdated: (aceita como copia) e performDragOperation: (le os
+    // NSURL de arquivo do pasteboard do arrasto). Qualquer passo que falhe deixa a janela
+    // como estava, so sem drop.
+    abyss vein _dnd_entered(self: stone, cmd: stone, info: stone) -> stone {
+        return 1;   // NSDragOperationCopy
+    }
+
+    abyss vein _dnd_perform(self: stone, cmd: stone, info: stone) -> stone {
+        forge pb = _send0(info, _sel("draggingPasteboard"));
+        if (pb == 0) { return 0; }
+        forge classes = _send1(_cls("NSArray"), _sel("arrayWithObject:"), _cls("NSURL"));
+        forge arr = _send2(pb, _sel("readObjectsForClasses:options:"), classes, 0);
+        if (arr == 0) { return 0; }
+        forge n = _send0(arr, _sel("count"));
+        forge i = 0;
+        while (i < n) {
+            forge url = _send1(arr, _sel("objectAtIndex:"), i);
+            if (url != 0 && (_send0(url, _sel("isFileURL")) & 255) != 0) {
+                forge path = _send0(url, _sel("path"));
+                if (path != 0) {
+                    forge cs = _send0(path, _sel("UTF8String"));
+                    if (cs != 0) { ofs_array_push(_drops, _utf8_dup(cs) as stone); }
+                }
+            }
+            i++;
+        }
+        return 1;   // YES
+    }
+
+    abyss vein _drop_setup() -> void {
+        if (_p_allocpair == 0 || _p_regpair == 0 || _p_addmeth == 0 || _p_setcls == 0 || _p_clsof == 0 || _view == 0) { return; }
+        forge f_clsof = _p_clsof as vein(stone) -> stone;
+        forge f_alloc = _p_allocpair as vein(stone, obsidian, stone) -> stone;
+        forge f_reg = _p_regpair as vein(stone) -> void;
+        forge f_add = _p_addmeth as vein(stone, stone, stone, obsidian) -> stone;
+        forge f_set = _p_setcls as vein(stone, stone) -> stone;
+        forge cls = _cls("OFSDropView");
+        if (cls == 0) {
+            forge base = f_clsof(_view);
+            if (base == 0) { return; }
+            cls = f_alloc(base, "OFSDropView", 0);
+            if (cls == 0) { return; }
+            // tipos: NSDragOperation (Q) e BOOL (c), recebendo self, _cmd e o NSDraggingInfo
+            f_add(cls, _sel("draggingEntered:"), fault_addr(_dnd_entered), "Q@:@");
+            f_add(cls, _sel("draggingUpdated:"), fault_addr(_dnd_entered), "Q@:@");
+            f_add(cls, _sel("performDragOperation:"), fault_addr(_dnd_perform), "c@:@");
+            f_reg(cls);
+        }
+        f_set(_view, cls);
+        forge tipos = _send1(_cls("NSArray"), _sel("arrayWithObject:"), _nsstr("public.file-url"));
+        _send1(_view, _sel("registerForDraggedTypes:"), tipos);
+        _drop_ok = f_clsof(_view) == cls;
+    }
+
+    // a janela aceita arquivos arrastados (a subclasse OFSDropView entrou)
+    vein drop_ready() -> bool { return _drop_ok; }
+
+    // primeiro arquivo da fila -> EV_DROP (posicao: a ultima do mouse)
+    vein _next_drop() -> stone {
+        ev_text = ofs_array_get(_drops, 0) as obsidian;
+        ev_x = _mx;
+        ev_y = _my;
+        forge resto: Array<obsidian> = [];
+        forge k = 1;
+        while (k < ofs_array_len(_drops)) {
+            ofs_array_push(resto, ofs_array_get(_drops, k));
+            k++;
+        }
+        _drops = resto;
+        return EV_DROP;
+    }
+
     // Proximo evento (EV_*) ou EV_NONE. Bombeia a fila do AppKit sem bloquear.
     vein poll() -> stone {
         if (!_open) { return EV_NONE; }
+        if (ofs_array_len(_drops) > 0) { return _next_drop(); }
         abyss {
             forge n = 0;
             while (n < 64) {
@@ -577,6 +748,9 @@ namespace cocoa_macos {
                 _send1(_app, _sel("sendEvent:"), e);
                 forge t = _map(e);
                 if (t != EV_NONE) { return t; }
+                // o sendEvent: pode ter entregue um arrasto (performDragOperation:); se o evento
+                // valia algo, os arquivos saem no proximo poll() (verificado no inicio)
+                if (ofs_array_len(_drops) > 0) { return _next_drop(); }
             }
             // fila vazia: fechamento (isVisible cai, mas minimizada nao conta) e tamanho
             forge vis = _send0(_win, _sel("isVisible")) & 255;

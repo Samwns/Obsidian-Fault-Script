@@ -1,0 +1,33 @@
+// Logica da demonstracao de animacao (animacao.oal).
+namespace dados {
+    vein itens_count() -> stone { return 12; }
+    vein itens_nome(i: stone) -> obsidian { return "Jogo " + ofs_stone_to_obsidian(i + 1); }
+    vein itens_sub(i: stone) -> obsidian { return "Toque, segure ou arraste"; }
+}
+
+namespace demo {
+    forge _popup: bool = false;
+    forge ultimo: stone = -1;
+
+    vein popup() -> bool { return _popup; }
+
+    vein abrir_popup() -> void {
+        _popup = true;
+        oal.refresh();
+    }
+
+    vein fechar_popup() -> void {
+        _popup = false;
+        oal.refresh();
+    }
+
+    vein abrir(item: stone) -> void {
+        ultimo = item;
+        oal.go(1);
+    }
+
+    vein voltar() -> void {
+        _popup = false;
+        oal.back();
+    }
+}

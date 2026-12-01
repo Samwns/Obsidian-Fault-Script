@@ -1,0 +1,64 @@
+// Demonstracao do motor de animacao da OAL (video da OFS 3.0).
+// Logica em animacao.ofs. O mesmo app roda no PC (ofs run) e no celular.
+use "animacao.ofs"
+
+app "Animação OAL" "org.ofs.animacao"
+  version "1.0.0"
+  orientation any
+
+// padrao do app: troca de telas com fade; cada tela pode trocar o seu
+transition fade 240ms ease=out
+scroll inertia
+
+style card
+  fill #1d1b33
+  ink #f2efff
+  curve 18
+  pressed fill #2f2b57
+  transition 180ms ease=spring
+  hover scale 103
+  hover glow #8b6cff
+  pressed scale 96
+  shadow 8
+  ripple
+
+style button
+  transition 160ms ease=out
+  pressed scale 95
+  ripple
+
+style button.neon
+  fill #6c4cff
+  ink #ffffff
+  curve 24
+  pressed fill #4a2fd0
+  hover fill #7f63ff
+  shadow 6
+  ripple
+
+on back -> demo.voltar
+
+screen vitrine
+  transition slide 280ms ease=out
+  enter slide_up 300ms ease=out stagger=40ms
+  bar "Vitrine"
+    button.icon "menu" -> @lista
+  title "Jogos"
+  text "Cards entram em cascata; toque, segure o mouse em cima ou arraste a lista."
+  grid itens from dados.itens columns=2 landscape=3
+    card title=item.nome sub=item.sub -> demo.abrir(item)
+    empty "Sem jogos"
+  button.neon "Opções" -> demo.abrir_popup
+  if demo.popup()
+    popup sheet title="Opções" blur -> demo.fechar_popup
+      item title="Editar" icon=settings -> demo.fechar_popup
+      item title="Apagar" icon=trash -> demo.fechar_popup
+
+screen lista
+  transition zoom 260ms ease=out
+  enter fade 260ms ease=out stagger=30ms
+  bar "Lista"
+    button.icon "back" -> demo.voltar
+  list itens from dados.itens
+    item title=item.nome sub=item.sub -> demo.abrir(item)
+    empty "Sem jogos"

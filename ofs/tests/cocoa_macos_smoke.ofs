@@ -15,6 +15,11 @@ core main() {
         exit(1);
     }
     echo("OK open " + "64x48");
+    // escala da tela (1 normal, 2 Retina) e tamanho minimo (so registra; nao falha)
+    echo("INFO scale=" + ofs_stone_to_obsidian(cocoa_macos.scale()));
+    cocoa_macos.set_min_size(40, 30);
+    // arrastar arquivos: a view ganhou a subclasse OFSDropView (aviso, nao falha)
+    if (cocoa_macos.drop_ready()) { echo("OK drop"); } else { echo("WARN drop: subclasse OFSDropView nao entrou"); }
     forge cv = canvas.create(64, 48);
     canvas.clear(cv, 4294901760);
     cocoa_macos.present(cv);
