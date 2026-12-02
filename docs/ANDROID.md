@@ -115,15 +115,15 @@ Diferenças em relação ao Linux: o cache (`ofscc` com `OFSCC_TARGET` se o inst
 ```ofs
 attach {F:android.ofs}
 
-vein android_event(ev: stone) -> void {
+vein android_event(ev: ingot) -> dull {
     if (ev == android.EV_FRAME) {
         if (android.lock()) {
-            android.fill_rect(0, 0, android.buf_w, android.buf_h, 1052704)
-            android.unlock_post()
+            android.fill_rect(0, 0, android.buf_w, android.buf_h, 1052704);
+            android.unlock_post();
         }
     }
-    if (ev == android.EV_TOUCH_DOWN) { android.request_frame() }
-    if (ev == android.EV_BACK) { android.finish() }
+    if (ev == android.EV_TOUCH_DOWN) { android.request_frame(); }
+    if (ev == android.EV_BACK) { android.finish(); }
 }
 ```
 

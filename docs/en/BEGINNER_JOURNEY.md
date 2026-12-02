@@ -15,23 +15,23 @@ A step-by-step practical guide to learning Obsidian Fault Script (OFS) from the 
 
 ## Module 1: Variables and Primitive Types
 
-**Goal**: Understand `core main()`, variable declarations with `forge`, console output with `echo()`, and fundamental types.
+**Goal**: Understand `core main()`, variable declarations with `fog` (or `forge`), console output with `echo()`, and fundamental types.
 
 ```ofs
 core main() {
-    forge name: obsidian = "Alice"
-    forge age: stone = 24
-    forge rating: crystal = 9.8
-    forge active: bool = true
+    fog name: rune = "Alice";
+    fog age: ingot = 24;
+    fog rating: crystal = 9.8;
+    fog active: molten = true;
 
-    echo(name)
-    echo(age)
-    echo(rating)
-    echo(active)
+    echo(name);
+    echo(age);
+    echo(rating);
+    echo(active);
 }
 ```
 
-**Challenge**: Declare additional variables to hold a city name (`obsidian`) and an exchange rate (`crystal`).
+**Challenge**: Declare additional variables to hold a city name (`rune`) and an exchange rate (`crystal`).
 
 ---
 
@@ -41,15 +41,15 @@ core main() {
 
 ```ofs
 core main() {
-    forge energy: stone = 3
+    fog energy: ingot = 3;
 
     while (energy > 0) {
-        echo(energy)
-        energy = energy - 1
+        echo(energy);
+        energy = energy - 1;
     }
 
     if (energy == 0) {
-        echo("Recharge required")
+        echo("Recharge required");
     }
 }
 ```
@@ -63,36 +63,36 @@ core main() {
 **Goal**: Structure and reuse computational logic using the `vein` keyword.
 
 ```ofs
-vein double(n: stone) -> stone {
-    return n * 2
+vein double(n: ingot) -> ingot {
+    return n * 2;
 }
 
-vein add(a: stone, b: stone) -> stone {
-    return a + b
+vein add(a: ingot, b: ingot) -> ingot {
+    return a + b;
 }
 
 core main() {
-    echo(double(21))
-    echo(add(10, 32))
+    echo(double(21));
+    echo(add(10, 32));
 }
 ```
 
-**Challenge**: Write a function `average(a: stone, b: stone) -> stone` that returns the integer arithmetic mean of two numbers.
+**Challenge**: Write a function `average(a: ingot, b: ingot) -> ingot` that returns the integer arithmetic mean of two numbers.
 
 ---
 
 ## Module 4: Fixed-Width Integers
 
-**Goal**: Work with machine-sized integer types (`u8`, `u16`, `u32`, `i8`, `i32`).
+**Goal**: Work with machine-sized integer types (`glyph` (or `u8`), `u16`, `u32`, `i8`, `i32`).
 
 ```ofs
 core main() {
-    forge channel_r: u8 = 255
-    forge channel_g: u8 = 128
-    forge channel_b: u8 = 0
+    fog channel_r: glyph = 255;
+    fog channel_g: glyph = 128;
+    fog channel_b: glyph = 0;
 
-    forge pixel: u32 = (channel_r as u32 << 16) | (channel_g as u32 << 8) | (channel_b as u32)
-    echo(pixel)
+    fog pixel: u32 = (channel_r as u32 << 16) | (channel_g as u32 << 8) | (channel_b as u32);
+    echo(pixel);
 }
 ```
 
@@ -106,31 +106,31 @@ core main() {
 
 ```ofs
 monolith Rectangle {
-    width: stone
-    height: stone
+    width: ingot
+    height: ingot
 }
 
 impl Rectangle {
-    vein area(self: Rectangle) -> stone {
-        return self.width * self.height
+    vein area(self: Rectangle) -> ingot {
+        return self.width * self.height;
     }
 
-    vein perimeter(self: Rectangle) -> stone {
-        return (self.width + self.height) * 2
+    vein perimeter(self: Rectangle) -> ingot {
+        return (self.width + self.height) * 2;
     }
 }
 
 core main() {
-    forge r: Rectangle
-    r.width = 10
-    r.height = 20
+    fog r: Rectangle;
+    r.width = 10;
+    r.height = 20;
 
-    echo(r.area())
-    echo(r.perimeter())
+    echo(r.area());
+    echo(r.perimeter());
 }
 ```
 
-**Challenge**: Add an `is_square(self: Rectangle) -> bool` method that returns true when width equals height.
+**Challenge**: Add an `is_square(self: Rectangle) -> molten` method that returns true when width equals height.
 
 ---
 
@@ -140,18 +140,18 @@ core main() {
 
 ```ofs
 namespace math_utils {
-    vein square(x: stone) -> stone {
-        return x * x
+    vein square(x: ingot) -> ingot {
+        return x * x;
     }
 
-    vein cube(x: stone) -> stone {
-        return x * x * x
+    vein cube(x: ingot) -> ingot {
+        return x * x * x;
     }
 }
 
 core main() {
-    echo(math_utils.square(5))
-    echo(math_utils.cube(3))
+    echo(math_utils.square(5));
+    echo(math_utils.cube(3));
 }
 ```
 
@@ -163,8 +163,8 @@ core main() {
 
 Helper file `helper.ofs`:
 ```ofs
-vein greet(name: obsidian) -> obsidian {
-    return "Hello, " + name + "!"
+vein greet(name: rune) -> rune {
+    return "Hello, " + name + "!";
 }
 ```
 
@@ -173,7 +173,7 @@ Main file `main.ofs`:
 attach {F:./helper.ofs}
 
 core main() {
-    echo(greet("OFS"))
+    echo(greet("OFS"));
 }
 ```
 
@@ -185,12 +185,12 @@ core main() {
 
 ```ofs
 core main() {
-    forge scores: Array<stone> = [85, 92, 78]
-    echo(scores[0])
+    fog scores: Array<ingot> = [85, 92, 78];
+    echo(scores[0]);
 
-    scores[1] = 95
-    echo(scores[1])
-    echo(ofs_array_len(scores))
+    scores[1] = 95;
+    echo(scores[1]);
+    echo(ofs_array_len(scores));
 }
 ```
 
@@ -204,13 +204,13 @@ core main() {
 
 ```ofs
 core main() {
-    cycle (forge i = 0; i < 5; i++) {
-        echo(i)
+    cycle (fog i = 0; i < 5; i++) {
+        echo(i);
     }
 
-    forge items: Array<stone> = [10, 20, 30]
+    fog items: Array<ingot> = [10, 20, 30];
     cycle (val in items) {
-        echo(val)
+        echo(val);
     }
 }
 ```

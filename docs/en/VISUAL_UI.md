@@ -6,20 +6,20 @@ OFS provides native graphical user interface layers authored purely in OFS using
 attach {ui}
 
 core main() {
-    forge cv = canvas.create(96, 64)
-    forge style = ui.dark()
-    forge button = ui.rect(12, 14, 22, 16)
+    fog cv = canvas.create(96, 64);
+    fog style = ui.dark();
+    fog button = ui.rect(12, 14, 22, 16);
 
-    window.create("OFS UI", 96, 64)
+    window.create("OFS UI", 96, 64);
     while (window.poll()) {
-        canvas.clear(cv, style.bg)
-        ui.draw_button(cv, button, style, ui.contains(button, input.mouse_x(), input.mouse_y()), false)
-        ui.draw_plus_icon(cv, button.x + 7, button.y + 4, style.text)
-        ui.draw_text(cv, 12, 36, "OFS UI", style.text, 1)
-        canvas.present(cv)
+        canvas.clear(cv, style.bg);
+        ui.draw_button(cv, button, style, ui.contains(button, input.mouse_x(), input.mouse_y()), false);
+        ui.draw_plus_icon(cv, button.x + 7, button.y + 4, style.text);
+        ui.draw_text(cv, 12, 36, "OFS UI", style.text, 1);
+        canvas.present(cv);
     }
-    window.destroy()
-    canvas.destroy(cv)
+    window.destroy();
+    canvas.destroy(cv);
 }
 ```
 
@@ -115,18 +115,18 @@ attach {ttf}
 attach {icons}
 
 core main() {
-    if (!x11win.open("App", 800, 500)) { return }
-    forge font = ttf.load("/usr/share/fonts/rsms-inter-fonts/Inter-Regular.ttf")
-    forge cv: Canvas = canvas.create(800, 500)
+    if (!x11win.open("App", 800, 500)) { return; }
+    fog font = ttf.load("/usr/share/fonts/rsms-inter-fonts/Inter-Regular.ttf");
+    fog cv: Canvas = canvas.create(800, 500);
     while (x11win.is_open()) {
-        forge ev = x11win.poll()
-        while (ev != 0) { ev = x11win.poll() }
-        canvas.clear(cv, 1776415)
-        raster.fill_round_rect(cv, 24.0, 24.0, 320.0, 64.0, 14.0, 2829617)
-        icons.draw(cv, icons.HOME, 40, 44, 24, 9090296)
-        ttf.draw(cv, font, 18, 76, 63, "Hello, OFS!", 15264493)
-        x11win.present(cv)
-        x11win.sleep_ms(16)
+        fog ev = x11win.poll();
+        while (ev != 0) { ev = x11win.poll(); }
+        canvas.clear(cv, 1776415);
+        raster.fill_round_rect(cv, 24.0, 24.0, 320.0, 64.0, 14.0, 2829617);
+        icons.draw(cv, icons.HOME, 40, 44, 24, 9090296);
+        ttf.draw(cv, font, 18, 76, 63, "Hello, OFS!", 15264493);
+        x11win.present(cv);
+        x11win.sleep_ms(16);
     }
 }
 ```

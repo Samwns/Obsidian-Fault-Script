@@ -35,8 +35,8 @@ Operações e funções matemáticas implementadas em OFS puro:
 attach {math}
 
 core main() {
-    echo(square(12))
-    echo(is_prime(97))
+    echo(square(12));
+    echo(is_prime(97));
 }
 ```
 
@@ -63,11 +63,11 @@ Buffer de texto com capacidade que dobra quando enche (anexar é O(1) amortizado
 attach {strbuf}
 
 core main() {
-    forge b: StrBuf = strbuf.create(64)
-    strbuf.append(b, "total: ")
-    strbuf.append_int(b, 42)
-    echo(strbuf.to_obsidian(b))
-    strbuf.release(b)
+    fog b: StrBuf = strbuf.create(64);
+    strbuf.append(b, "total: ");
+    strbuf.append_int(b, 42);
+    echo(strbuf.to_obsidian(b));
+    strbuf.release(b);
 }
 ```
 
@@ -91,11 +91,11 @@ Entrada e saída no terminal:
 attach {io}
 
 core main() {
-    forge nome   = etch("Nome: ")
-    forge cidade = etch("Cidade: ", "Cabedelo")
-    forge idade  = etch_stone("Idade: ")
-    forge altura = etch_crystal("Altura: ")
-    echo(nome + " tem " + idade + " anos")
+    fog nome   = etch("Nome: ");
+    fog cidade = etch("Cidade: ", "Cabedelo");
+    fog idade  = etch_stone("Idade: ");
+    fog altura = etch_crystal("Altura: ");
+    echo(nome + " tem " + idade + " anos");
 }
 ```
 - `print_separator(caractere, tamanho)`: Imprime uma linha repetida com o caractere delimitador.
@@ -121,15 +121,15 @@ Para ordenar `stone` por uma chave, use `stones_by` com um comparador que olha a
 ```ofs
 attach {sort}
 
-vein por_len(a: obsidian, b: obsidian) -> stone { return ofs_str_len(a) - ofs_str_len(b) }
+vein por_len(a: rune, b: rune) -> ingot { return ofs_str_len(a) - ofs_str_len(b); }
 
 core main() {
-    forge v: Array<stone> = [5, 3, 9, 1];
+    fog v: Array<ingot> = [5, 3, 9, 1];
     sort.stones(v);  // [1, 3, 5, 9]
     echo(sort.search_stones(v, 5));  // 2
     echo(sort.search_stones(v, 4));  // -1
     echo(sort.lower_bound_stones(v, 4));  // 2
-    forge nomes: Array<obsidian> = ["gnaisse", "mica", "xisto"];
+    fog nomes: Array<rune> = ["gnaisse", "mica", "xisto"];
     sort.obsidians_by(nomes, por_len);  // mica, xisto, gnaisse (empates mantêm a ordem)
 }
 ```
@@ -153,7 +153,7 @@ Notas: strings OFS não guardam NUL, então `\u0000` é descartado; surrogate is
 attach {json}
 
 core main() {
-    forge v = json.parse("{\"a\": [1, 2.5, \"x\\u00e9\"]}");
+    fog v = json.parse("{\"a\": [1, 2.5, \"x\\u00e9\"]}");
     echo(json.stringify(v));
     echo(json.as_num(json.at(json.get(v, "a"), 1)));
     json.reset();
@@ -174,7 +174,7 @@ Mapa e conjunto com chave de texto (FNV-1a, sondagem linear com túmulos, cresce
 attach {textmap}
 
 core main() {
-    forge m = textmap.new();
+    fog m = textmap.new();
     textmap.set(m, "ana", 31);
     textmap.set_str(m, "cidade", "Recife");
     echo(textmap.get(m, "ana"));
@@ -234,12 +234,12 @@ Handles ficam num registro global do módulo: compilar o mesmo padrão em laço 
 attach {sieve}
 
 core main() {
-    forge re = sieve.compile("(\\d+)-(\\d+)")
+    fog re = sieve.compile("(\\d+)-(\\d+)");
     if (sieve.test(re, "tel 12-34")) {
-        echo(sieve.group(re, 2))                       // 34
+        echo(sieve.group(re, 2));                       // 34
     }
-    echo(sieve.replace(sieve.compile("(\\w+)@(\\w+)"), "joao@casa", "$2:$1"))  // casa:joao
-    forge partes = sieve.split(sieve.compile(",\\s*"), "a, b,c")  // [a, b, c]
+    echo(sieve.replace(sieve.compile("(\\w+)@(\\w+)"), "joao@casa", "$2:$1"));  // casa:joao
+    fog partes = sieve.split(sieve.compile(",\\s*"), "a, b,c");  // [a, b, c]
 }
 ```
 
@@ -262,10 +262,10 @@ Caracteres UTF-8 sobre strings de bytes. Um byte que não começa sequência vá
 attach {utf8}
 
 core main() {
-    echo(utf8.len("João ação"))        // 9
-    echo(utf8.sub("João", 1, 2))       // oã
-    echo(utf8.upper("ação"))           // AÇÃO
-    echo(utf8.valid("ok"))             // true
+    echo(utf8.len("João ação"));        // 9
+    echo(utf8.sub("João", 1, 2));       // oã
+    echo(utf8.upper("ação"));           // AÇÃO
+    echo(utf8.valid("ok"));             // true
 }
 ```
 
@@ -287,12 +287,12 @@ Tempo, datas e durações. A API é a mesma no Linux, Android e macOS (`chrono.o
 attach {chrono}
 
 core main() {
-    echo(chrono.format(951782400, "%Y-%m-%d %H:%M:%S %a"))   // 2000-02-29 00:00:00 Tue
-    echo(chrono.parse_iso("2024-03-01T12:00:00-03:00"))      // 1709305200
-    echo(chrono.fmt_duration(chrono.hours(1) + chrono.sec(2)))  // 1h 00m 02s
-    forge t0 = chrono.mono_ns()
-    chrono.sleep_ms(20)
-    echo((chrono.mono_ns() - t0) >= 20000000)                // true
+    echo(chrono.format(951782400, "%Y-%m-%d %H:%M:%S %a"));   // 2000-02-29 00:00:00 Tue
+    echo(chrono.parse_iso("2024-03-01T12:00:00-03:00"));      // 1709305200
+    echo(chrono.fmt_duration(chrono.hours(1) + chrono.sec(2)));  // 1h 00m 02s
+    fog t0 = chrono.mono_ns();
+    chrono.sleep_ms(20);
+    echo((chrono.mono_ns() - t0) >= 20000000);                // true
 }
 ```
 
@@ -311,7 +311,7 @@ attach {random}
 core main() {
     random.seed(42);
     echo(random.int(1, 6));                  // dado com semente fixa
-    forge baralho: Array<stone> = [1, 2, 3, 4, 5];
+    fog baralho: Array<ingot> = [1, 2, 3, 4, 5];
     random.shuffle(baralho);
     echo(random.chance(0.25));
     echo(ofs_str_len(random.secure_bytes(16)));   // 32
@@ -388,15 +388,15 @@ Desenho acelerado por GPU com uma API só (fase G1 do plano GPU; ver `plans/pend
 attach {gpu}
 
 core main() {
-forge g = gpu.open("Jogo", 800, 600);     // janela (X11 com DISPLAY); sem tela: headless
-forge tex = gpu.texture_png(g, "heroi.png"); // PNG (png.ofs) -> textura
+fog g = gpu.open("Jogo", 800, 600);     // janela (X11 com DISPLAY); sem tela: headless
+fog tex = gpu.texture_png(g, "heroi.png"); // PNG (png.ofs) -> textura
 while (gpu.frame_begin(g)) {              // false quando a janela fecha
     gpu.clear(g, 0x202030);
     gpu.triangle(g, 10.0, 10.0, 200.0, 10.0, 10.0, 200.0, 0xFF0000);
     gpu.sprite(g, tex, 100.0, 100.0, 1.0, 0.0);   // x, y, escala, graus (gira no centro)
     gpu.frame_end(g);                     // lote enviado, troca de buffer (vsync)
 }
-forge st = gpu.stats(g);                  // st.frames, st.avg_us, st.p99_us, st.max_us, st.draws
+fog st = gpu.stats(g);                  // st.frames, st.avg_us, st.p99_us, st.max_us, st.draws
 gpu.close(g);
 }
 ```
@@ -521,9 +521,9 @@ Carrega malhas e a textura base de glTF 2.0 (`.gltf` e `.glb`) para o `gpu3d` (f
 attach {gpu}
 attach {gpu3d}
 attach {gltf}
-forge g = gpu.open("modelo", 640, 480);
-forge malha = gltf.mesh("modelo.glb");       // id do gpu3d, ou -1
-forge tex = gltf.texture(g, "modelo.glb");   // id do gpu3d; 0 = sem textura base
+fog g = gpu.open("modelo", 640, 480);
+fog malha = gltf.mesh("modelo.glb");       // id do gpu3d, ou -1
+fog tex = gltf.texture(g, "modelo.glb");   // id do gpu3d; 0 = sem textura base
 if (malha < 0) { echo(gltf.last_error()); }
 ```
 

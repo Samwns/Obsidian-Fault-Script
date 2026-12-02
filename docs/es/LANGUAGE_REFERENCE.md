@@ -29,7 +29,7 @@ Todo programa ejecutable necesita un `core main()`:
 
 ```ofs
 core main() {
-    echo("inicio")
+    echo("inicio");
 }
 ```
 
@@ -56,7 +56,7 @@ Un archivo `.ofs` puede contener:
 /* Comentario
    de varias líneas */
 
-forge x = 42  // comentario al final de la línea
+fog x = 42;  // comentario al final de la línea
 ```
 
 ### Terminación de instrucciones
@@ -64,18 +64,18 @@ forge x = 42  // comentario al final de la línea
 Las instrucciones terminan con un **salto de línea** o un **punto y coma**. Los saltos de línea dentro de `()`, `[]` y `{}` se ignoran (continuación implícita).
 
 ```ofs
-forge x = 10; forge y = 20
+fog x = 10; fog y = 20;
 
-forge resultado = soma(
+fog resultado = soma(
     10,
     20
-)
+);
 ```
 
 Un `;` suelto (por ejemplo justo después de `}`) es un separador vacío, así que se pueden escribir varias instrucciones en la misma línea después de un bloque:
 
 ```ofs
-while (q < n) { o = f(o); if (o > 0) { o = o + 4 }; q++ }
+while (q < n) { o = f(o); if (o > 0) { o = o + 4; }; q++; }
 ```
 
 **`;` es el estándar.** El compilador sigue aceptando la instrucción sin `;`, pero avisa y agrega el `;` al archivo, en todos los archivos del programa, incluidos los anexados. Llevan `;`: `forge`/`fog`/`const`/`basalt`/`bast`, instrucción de expresión (llamada, asignación, `x++`), `return`, `break`/`shatter`, `continue`/`erode` y `throw`/`quake`. Los bloques (`vein`, `if`, `while`, `monolith`...) y las directivas (`attach`, `claim`, `stratum`) no.
@@ -197,9 +197,9 @@ vein limpiar() -> dull { }
 Ejemplo:
 
 ```ofs
-forge r: u8 = 255
-forge g: u8 = 128
-forge pixel: u32 = (r as u32 << 16) | (g as u32 << 8)
+fog r: glyph = 255;
+fog g: glyph = 128;
+fog pixel: u32 = (r as u32 << 16) | (g as u32 << 8);
 ```
 
 Los tipos `uN` son realmente **sin signo**, en el intérprete y en nativo:
@@ -221,10 +221,10 @@ Los tipos genéricos anidados pueden cerrar con `>>` junto, y el `=` puede ir pe
 ### Inferencia
 
 ```ofs
-forge n = 42
-forge nome = "Ana"
-forge ativo = true
-forge nums = [1, 2, 3]
+fog n = 42;
+fog nome = "Ana";
+fog ativo = true;
+fog nums = [1, 2, 3];
 ```
 
 Una lista literal cuyos elementos son todos del mismo tipo básico (`stone`, `obsidian`, `crystal` o `bool`) pasa a ser `Array<T>`: `nums` arriba es `Array<stone>`, y `ofs_array_get(nombres, i)` de `forge nombres = ["a", "b"]` es `obsidian`. Una lista vacía o con tipos mezclados necesita el tipo declarado (`forge l: Array<crystal> = [1, 2.5]`).
@@ -339,37 +339,37 @@ fracture {
 ### `forge`
 
 ```ofs
-forge nome = "Rex"
-forge idade: stone = 20
-forge saldo: crystal = 42.5
-forge canal: u8 = 255
+fog nome = "Rex";
+fog idade: ingot = 20;
+fog saldo: crystal = 42.5;
+fog canal: glyph = 255;
 ```
 
 ### `const`
 
 ```ofs
-const limite: stone = 10
+bast limite: ingot = 10;
 ```
 
 El inicializador de un global (`const` o `forge`, dentro o fuera de un `namespace`) puede ser una expresión; se calcula cuando el programa empieza, antes de `core main`:
 
 ```ofs
 namespace ipc {
-    const BOX_BYTES: stone = 32 + 8 * 256    // 2080
+    bast BOX_BYTES: ingot = 32 + 8 * 256;    // 2080
 }
-forge NOMBRE: obsidian = "o" + "fs"
+fog NOMBRE: rune = "o" + "fs";
 ```
 
 ### Asignaciones comunes
 
 ```ofs
-x = 10
-x += 2
-x -= 1
-x *= 3
-x /= 2
-x++
-x--
+x = 10;
+x += 2;
+x -= 1;
+x *= 3;
+x /= 2;
+x++;
+x--;
 ```
 
 ---
@@ -379,8 +379,8 @@ x--
 ### Funciones normales
 
 ```ofs
-vein soma(a: stone, b: stone) -> stone {
-    return a + b
+vein soma(a: ingot, b: ingot) -> ingot {
+    return a + b;
 }
 ```
 
@@ -390,7 +390,7 @@ vein soma(a: stone, b: stone) -> stone {
 
 ```ofs
 core main() {
-    echo("ok")
+    echo("ok");
 }
 ```
 
@@ -400,8 +400,8 @@ core main() {
 ### Intent
 
 ```ofs
-vein square(x: stone) -> stone intent pure {
-    return x * x
+vein square(x: ingot) -> ingot intent pure {
+    return x * x;
 }
 ```
 
@@ -416,16 +416,16 @@ Intents aceptados:
 Las funciones pueden invocar a otras funciones y admiten recursión directa:
 
 ```ofs
-vein quadrado(n: stone) -> stone {
-    return n * n
+vein quadrado(n: ingot) -> ingot {
+    return n * n;
 }
 
-vein soma_quadrados(a: stone, b: stone) -> stone {
-    return quadrado(a) + quadrado(b)
+vein soma_quadrados(a: ingot, b: ingot) -> ingot {
+    return quadrado(a) + quadrado(b);
 }
 
 core main() {
-    echo(soma_quadrados(3, 4))
+    echo(soma_quadrados(3, 4));
 }
 ```
 
@@ -435,36 +435,36 @@ Una `vein` declarada también es un **valor**: su nombre (sin llamarla) tiene el
 
 ```ofs
 monolith Operacao {
-    nome: obsidian
-    calc: vein(stone, stone) -> stone
+    nome: rune
+    calc: vein(ingot, ingot) -> ingot
 }
 
-vein dobro(x: stone) -> stone { return x * 2 }
-vein triplo(x: stone) -> stone { return x * 3 }
-vein soma(a: stone, b: stone) -> stone { return a + b }
+vein dobro(x: ingot) -> ingot { return x * 2; }
+vein triplo(x: ingot) -> ingot { return x * 3; }
+vein soma(a: ingot, b: ingot) -> ingot { return a + b; }
 
 // vein como argumento y como retorno
-vein aplicar(f: vein(stone) -> stone, x: stone) -> stone { return f(x) }
-vein escolher(grande: bool) -> vein(stone) -> stone {
-    if (grande) { return triplo }
-    return dobro
+vein aplicar(f: vein(ingot) -> ingot, x: ingot) -> ingot { return f(x); }
+vein escolher(grande: molten) -> vein(ingot) -> ingot {
+    if (grande) { return triplo; }
+    return dobro;
 }
 
 core main() {
-    forge f: vein(stone) -> stone = dobro   // o: forge f = dobro
-    echo(f(21))                  // 42
-    echo(aplicar(triplo, 4))     // 12
-    echo(escolher(true)(10))     // 30
+    fog f: vein(ingot) -> ingot = dobro;   // o: forge f = dobro
+    echo(f(21));                  // 42
+    echo(aplicar(triplo, 4));     // 12
+    echo(escolher(true)(10));     // 30
 
-    forge op: Operacao
-    op.calc = soma
-    echo(op.calc(3, 4))          // 7
+    fog op: Operacao;
+    op.calc = soma;
+    echo(op.calc(3, 4));          // 7
 
-    forge ops: Array<vein(stone, stone) -> stone> = [soma]
-    echo(ops[0](6, 7))           // 13
+    fog ops: Array<vein(ingot, ingot) -> ingot> = [soma];
+    echo(ops[0](6, 7));           // 13
 
-    echo(f == dobro)             // true
-    echo(f)                      // dobro
+    echo(f == dobro);             // true
+    echo(f);                      // dobro
 }
 ```
 
@@ -485,18 +485,18 @@ core main() {
 `geode (parámetros) -> R { cuerpo }` es una **expresión**: una vein sin nombre que lee las variables del ámbito de fuera. El valor tiene el tipo de función `vein(T...) -> R` de arriba y se usa como cualquier valor de vein: guardarlo en variable, campo o `Array`, pasarlo, devolverlo y llamarlo. Sin `-> R`, el retorno es `void`. El nombre viene de la geoda, la piedra hueca que guarda lo que capturó.
 
 ```ofs
-vein somador(base: stone) -> vein(stone) -> stone {
-    return geode (x: stone) -> stone { return x + base }
+vein somador(base: ingot) -> vein(ingot) -> ingot {
+    return geode (x: ingot) -> ingot { return x + base; };
 }
 
 core main() {
-    forge k = 10
-    forge mais_k = geode (x: stone) -> stone { return x + k }
-    k = 100
-    echo(mais_k(5))             // 15: k se copió cuando nació el geode
-    forge s7 = somador(7)
-    echo(s7(1))                // 8
-    echo(mais_k)                // <geode>
+    fog k = 10;
+    fog mais_k = geode (x: ingot) -> ingot { return x + k; };
+    k = 100;
+    echo(mais_k(5));             // 15: k se copió cuando nació el geode
+    fog s7 = somador(7);
+    echo(s7(1));                // 8
+    echo(mais_k);                // <geode>
 }
 ```
 
@@ -560,15 +560,15 @@ La prueba cubre solo ese programa sintético. Otras construcciones pueden traer 
 Un **`mineral`** es un tipo con regla: un tipo base más una o más **`grain`** (en la regla, `value` es el valor comprobado). Una vein puede tener **`bearing`** (precondición: quien llama la garantiza) y **`settle`** (poscondición: vale para el retorno; `result` es el valor devuelto), tantos como quiera, entre la firma y el cuerpo.
 
 ```ofs
-mineral UserId = stone grain value > 0
-mineral Email = obsidian grain contains("@")
-mineral Nota = stone grain value >= 0 grain value <= 10
+mineral UserId = ingot grain value > 0
+mineral Email = rune grain contains("@")
+mineral Nota = ingot grain value >= 0 grain value <= 10
 
-vein dividir(a: stone, b: stone) -> stone
+vein dividir(a: ingot, b: ingot) -> ingot
     bearing b != 0
     settle result * b + a % b == a
 {
-    return a / b
+    return a / b;
 }
 ```
 
@@ -610,8 +610,8 @@ Pruebas: `ofs/tests/regress/contract_*.ofs`. Pendiente: comprobación de mineral
 
 ```ofs
 monolith Rect {
-    w: stone
-    h: stone
+    w: ingot
+    h: ingot
 }
 ```
 
@@ -621,21 +621,21 @@ Un campo que el monolith no declara (`r.z` con `r: Rect`, que solo tiene `w` y `
 
 ```ofs
 monolith Vec3 {
-    x: stone
-    y: stone
-    z: stone
+    x: ingot
+    y: ingot
+    z: ingot
 }
 
 monolith Corpo {
-    id: stone
+    id: ingot
     pos: Vec3
-    massa: stone
+    massa: ingot
 }
 
 core main() {
-    forge c: Corpo
-    c.pos.z = 3
-    echo(c.pos.z)   // 3
+    fog c: Corpo;
+    c.pos.z = 3;
+    echo(c.pos.z);   // 3
 }
 ```
 
@@ -645,14 +645,14 @@ Un `monolith` pasado como argumento va **por referencia**: la `vein` recibe el m
 
 ```ofs
 vein zera(r: Rect) {
-    r.w = 0
+    r.w = 0;
 }
 
 core main() {
-    forge r: Rect
-    r.w = 7
-    zera(r)
-    echo(r.w)   // 0
+    fog r: Rect;
+    r.w = 7;
+    zera(r);
+    echo(r.w);   // 0
 }
 ```
 
@@ -660,8 +660,8 @@ core main() {
 
 ```ofs
 impl Rect {
-    vein area(self: Rect) -> stone {
-        return self.w * self.h
+    vein area(self: Rect) -> ingot {
+        return self.w * self.h;
     }
 }
 ```
@@ -669,10 +669,10 @@ impl Rect {
 Uso:
 
 ```ofs
-forge r: Rect
-r.w = 10
-r.h = 5
-echo(r.area())
+fog r: Rect;
+r.w = 10;
+r.h = 5;
+echo(r.area());
 ```
 
 ### Layout explícito
@@ -681,17 +681,17 @@ Un `monolith` puede declarar su disposición en memoria entre paréntesis justo 
 
 ```ofs
 monolith Paquete layout(packed) {
-    tipo: u8
-    valor: stone
+    tipo: glyph
+    valor: ingot
 }
 
 monolith Cabecera layout(c) {
-    tag: u8
-    tamano: stone
+    tag: glyph
+    tamano: ingot
 }
 
 monolith Pagina layout(align 64) {
-    cabeza: u8
+    cabeza: glyph
 }
 ```
 
@@ -732,13 +732,13 @@ Los alias temáticos (`ingot`, `rune`, `molten`, etc.) se resuelven a su tipo ca
 
 ```ofs
 habit Forma {
-    vein area(self) -> stone;
-    vein nombre(self) -> obsidian;
+    vein area(self) -> ingot;
+    vein nombre(self) -> rune;
 }
 
 impl Forma for Rect {
-    vein area(self) -> stone { return self.w * self.h; }
-    vein nombre(self) -> obsidian { return "rect"; }
+    vein area(self) -> ingot { return self.w * self.h; }
+    vein nombre(self) -> rune { return "rect"; }
 }
 ```
 
@@ -754,13 +754,13 @@ Use namespace para agrupar funciones y evitar colisiones de nombres.
 
 ```ofs
 namespace mathx {
-    vein square(x: stone) -> stone {
-        return x * x
+    vein square(x: ingot) -> ingot {
+        return x * x;
     }
 }
 
 core main() {
-    echo(mathx.square(4))
+    echo(mathx.square(4));
 }
 ```
 
@@ -769,19 +769,19 @@ core main() {
 ## 7. Arrays y colecciones
 
 ```ofs
-forge nums = [1, 2, 3]
-echo(nums[0])
+fog nums = [1, 2, 3];
+echo(nums[0]);
 ```
 
 Ejemplo con paso de función:
 
 ```ofs
-vein map_array(arr: Array<stone>, fn: vein(stone) -> stone) -> Array<stone> {
-    forge result: Array<stone> = []
+vein map_array(arr: Array<ingot>, fn: vein(ingot) -> ingot) -> Array<ingot> {
+    fog result: Array<ingot> = [];
     cycle (n in arr) {
-        ofs_array_push(result, fn(n))
+        ofs_array_push(result, fn(n));
     }
-    return result
+    return result;
 }
 ```
 
@@ -790,9 +790,9 @@ vein map_array(arr: Array<stone>, fn: vein(stone) -> stone) -> Array<stone> {
 La indexación es **base cero** y tiene **verificación de límites** en tiempo de ejecución:
 
 ```ofs
-forge nums = [10, 20, 30, 40, 50]
-forge primeiro = nums[0]   // 10
-nums[2] = 99               // modifica un elemento
+fog nums = [10, 20, 30, 40, 50];
+fog primeiro = nums[0];   // 10
+nums[2] = 99;               // modifica un elemento
 ```
 
 Fuera de límites (`nums[7]`, `ofs_array_get`/`ofs_array_set`), el programa se detiene con código 1 y un mensaje en stderr, igual en los dos modos:
@@ -813,9 +813,9 @@ La comprobación vale en `ofs run`, en el `ofs build` predeterminado y en `ofs b
 
 ```ofs
 if (x > 10) {
-    echo("alto")
+    echo("alto");
 } else {
-    echo("baixo")
+    echo("baixo");
 }
 ```
 
@@ -823,7 +823,7 @@ if (x > 10) {
 
 ```ofs
 while (energia > 0) {
-    energia -= 1
+    energia -= 1;
 }
 ```
 
@@ -832,8 +832,8 @@ while (energia > 0) {
 Forma tipo C:
 
 ```ofs
-cycle (forge i = 0; i < 10; i++) {
-    echo(i)
+cycle (fog i = 0; i < 10; i++) {
+    echo(i);
 }
 ```
 
@@ -841,7 +841,7 @@ Forma iterativa:
 
 ```ofs
 cycle (n in nums) {
-    echo(n)
+    echo(n);
 }
 ```
 
@@ -851,11 +851,11 @@ La selección de múltiples ramas se realiza mediante cadenas de `if / else if`:
 
 ```ofs
 if (code == 200) {
-    echo("ok")
+    echo("ok");
 } else if (code == 404) {
-    echo("nao encontrado")
+    echo("nao encontrado");
 } else {
-    echo("erro")
+    echo("erro");
 }
 ```
 
@@ -863,11 +863,11 @@ O con `match` (sinónimo: `assay`). El valor se compara con cada rama en orden; 
 
 ```ofs
 core main() {
-    forge code: stone = 404;
-    match (code) {
-        200 => { echo("ok") }
-        404 => { echo("nao encontrado") }
-        _ => { echo("erro") }
+    fog code: ingot = 404;
+    assay (code) {
+        200 => { echo("ok"); }
+        404 => { echo("nao encontrado"); }
+        _ => { echo("erro"); }
     }
 }
 ```
@@ -882,14 +882,14 @@ Patrones de una rama:
 Una rama puede tener una **guarda** (`if`): `Solid(v) if v > 3 => ...`. La guarda ve el `v` de la rama; si falla, el `match` pasa a la siguiente rama.
 
 ```ofs
-strata Resposta { Pronto(stone), Falhou }
+strata Resposta { Pronto(ingot), Falhou }
 
 core main() {
-    forge r = Pronto(42);
-    match (r) {
-        Pronto(v) if v > 40 => { echo("muito pronto " + v) }
-        Pronto(v) => { echo("pronto " + v) }
-        Falhou => { echo("falhou") }
+    fog r = Pronto(42);
+    assay (r) {
+        Pronto(v) if v > 40 => { echo("muito pronto " + v); }
+        Pronto(v) => { echo("pronto " + v); }
+        Falhou => { echo("falhou"); }
     }
 }
 ```
@@ -901,15 +901,15 @@ El discriminante se evalúa una vez. Un `break`/`continue` dentro de una rama va
 La instrucción `throw` termina la ejecución con código de salida 1. Cuando ningún `tremor` la captura, el mensaje va a la **salida de error** (stderr), y no a la salida estándar, en los dos modos (`ofs build` y `ofs run`). Lo que el programa imprimió antes sigue en la salida estándar:
 
 ```ofs
-vein dividir(dividendo: stone, divisor: stone) -> stone {
+vein dividir(dividendo: ingot, divisor: ingot) -> ingot {
     if (divisor == 0) {
-        throw "divisao por zero indefinida"
+        quake "divisao por zero indefinida";
     }
-    return dividendo / divisor
+    return dividendo / divisor;
 }
 
 core main() {
-    echo(dividir(10, 2))
+    echo(dividir(10, 2));
 }
 ```
 
@@ -921,7 +921,7 @@ core main() {
 core main() {
     seismic {
         quake "falhou";
-    } catch (e: obsidian) {
+    } catch (e: rune) {
         echo(e);
     }
 }
@@ -930,12 +930,12 @@ core main() {
 Dentro de un `tremor`, el `throw` (o `quake`) no termina el programa: sale de los bloques en los que está, ejecutando sus `seal`/`anchor`, y cae en el `catch` con el mensaje en la variable (siempre `obsidian`; el tipo anotado es opcional):
 
 ```ofs
-vein dividir(a: stone, b: stone) -> stone {
-    forge r = 0;
+vein dividir(a: ingot, b: ingot) -> ingot {
+    fog r = 0;
     tremor {
-        if (b == 0) { throw "division por cero"; }
+        if (b == 0) { quake "division por cero"; }
         r = a / b;
-    } catch (e: obsidian) {
+    } catch (e: rune) {
         echo("error: " + e);
         r = -1;
     }
@@ -952,7 +952,7 @@ vein dividir(a: stone, b: stone) -> stone {
 ### `strata` (enumeraciones de variantes)
 
 ```ofs
-strata Status { Idle, Running, Failed(stone) }
+strata Status { Idle, Running, Failed(ingot) }
 ```
 
 Cada variante tiene una **etiqueta**: su posición dentro de su propia `strata` (`Idle` = 0, `Running` = 1, `Failed` = 2; `v as stone` da la etiqueta). Los nombres de variante son únicos en el programa. Una variante puede llevar **un** valor (payload), declarado en el tipo: `Failed(stone)`, `Texto(obsidian)`, `Peso(crystal)` o `Ativo(bool)`. Por ahora los tipos de payload son `stone`, `crystal`, `bool` y `obsidian`. Dar un valor a una variante sin tipo declarado es un error de compilación: con `strata X { Solid }`, `Solid(7)` no compila; declare `Solid(stone)`.
@@ -978,21 +978,21 @@ El valor propagado es igual en los dos modos:
 - Con otro retorno, vuelve la **etiqueta** de la variante de fallo (su posición en su `strata`: con `strata Outcome { Solid(stone), Crack(obsidian) }`, `Crack` = 1), convertida al tipo de retorno: `echo` imprime `1` en un `-> stone`; con `obsidian`, el texto de la etiqueta; con `crystal`, el número; en `core main`, se convierte en el código de salida.
 
 ```ofs
-strata Outcome { Solid(stone), Crack(obsidian) }
+strata Outcome { Solid(ingot), Crack(rune) }
 
-vein ok() -> stone {
-    forge v = Solid(7)?      // 7
-    return v
+vein ok() -> ingot {
+    fog v = Solid(7)?;      // 7
+    return v;
 }
 
-vein bad() -> stone {
-    forge v = Crack("boom")? // sale aquí devolviendo 1
-    return v
+vein bad() -> ingot {
+    fog v = Crack("boom")?; // sale aquí devolviendo 1
+    return v;
 }
 
 core main() {
-    echo(ok())   // 7
-    echo(bad())  // 1
+    echo(ok());   // 7
+    echo(bad());  // 1
 }
 ```
 
@@ -1001,14 +1001,14 @@ Pruebas: `ofs/tests/regress/question_propagation.ofs`, `question_payload.ofs`, `
 ### `break` y `continue`
 
 ```ofs
-cycle (forge i = 0; i < 100; i++) {
+cycle (fog i = 0; i < 100; i++) {
     if (i == 50) {
-        break       // sale del bucle
+        shatter;       // sale del bucle
     }
     if (i % 2 == 0) {
-        continue    // salta los números pares
+        erode;    // salta los números pares
     }
-    echo(i)
+    echo(i);
 }
 ```
 
@@ -1019,13 +1019,13 @@ cycle (forge i = 0; i < 100; i++) {
 `seal { … }` y `anchor { … }` son **lo mismo** (el mismo token): registran una acción que se ejecuta cuando termina el ámbito actual, en cualquier salida (fin del bloque, `return`, `break`/`shatter`, `continue`/`erode`, propagación `?`). Varias acciones se ejecutan en orden inverso (la última registrada se ejecuta primero). `seal` es el nombre temático ("sella el recurso al salir"); `anchor` sigue siendo válido. Aceptan un bloque o un solo comando.
 
 ```ofs
-vein copiar(origem: obsidian) -> stone {
-    forge f = fopen(origem, "r")
-    seal { fclose(f) }          // se ejecuta en cualquier return de abajo
-    anchor echo("fim de copiar") // igual que seal; se ejecuta antes de fclose (LIFO)
-    if (f == null) { return 1 }
+vein copiar(origem: rune) -> ingot {
+    fog f = fopen(origem, "r");
+    seal { fclose(f); }          // se ejecuta en cualquier return de abajo
+    anchor echo("fim de copiar"); // igual que seal; se ejecuta antes de fclose (LIFO)
+    if (f == null) { return 1; }
     // ...
-    return 0
+    return 0;
 }
 ```
 
@@ -1048,17 +1048,17 @@ vein copiar(origem: obsidian) -> stone {
 ### Cast con `as`
 
 ```ofs
-forge r: u8 = 255
-forge x: u32 = r as u32
-forge y: stone = x as stone
-forge z: u8 = y as u8
+fog r: glyph = 255;
+fog x: u32 = r as u32;
+fog y: ingot = x as ingot;
+fog z: glyph = y as glyph;
 ```
 
 También funciona en conversiones entre entero y flotante:
 
 ```ofs
-forge c: crystal = 10.5
-forge n: u8 = c as u8
+fog c: crystal = 10.5;
+fog n: glyph = c as glyph;
 ```
 
 ### Precedencia de operadores (de menor a mayor)
@@ -1222,7 +1222,7 @@ Cuando ni el lector propio ni clang pueden leer una cabecera de sistema, el arch
 attach {xenolith:c:lib.c}
 
 core main() {
-    echo(fat(5))
+    echo(fat(5));
 }
 ```
 
@@ -1280,19 +1280,19 @@ El **Rift** (la grieta) es la frontera por la que OFS alcanza las bibliotecas na
 ### `extern vein`
 
 ```ofs
-extern vein puts(s: obsidian) -> stone
+extern vein puts(s: rune) -> ingot
 ```
 
 ### `rift vein`
 
 ```ofs
-rift vein ofs_window_create(title: obsidian, w: stone, h: stone) -> void abi c
+rift vein ofs_window_create(title: rune, w: ingot, h: ingot) -> dull abi c
 ```
 
 ### Metadatos de enlace
 
 ```ofs
-rift vein text_size(s: obsidian) -> stone bind "strlen" abi c
+rift vein text_size(s: rune) -> ingot bind "strlen" abi c
 ```
 
 ### Dirección de función y llamada indirecta (`fault_addr`, `fault_call`)
@@ -1302,34 +1302,34 @@ rift vein text_size(s: obsidian) -> stone bind "strlen" abi c
 La forma tipada de pasar una vein a C es el tipo de función (sección 4): declare el parámetro de la `rift vein` con la firma y pase el nombre de la vein, sin `abyss`:
 
 ```ofs
-rift vein c_qsort(base: *stone, n: stone, size: stone, cmp: vein(*stone, *stone) -> stone) -> void bind "qsort" abi c
+rift vein c_qsort(base: *ingot, n: ingot, size: ingot, cmp: vein(*ingot, *ingot) -> ingot) -> dull bind "qsort" abi c
 
 core main() {
-    forge v: Array<stone> = [42, 7, 19]
-    c_qsort(ofs_array_data(v), ofs_array_len(v), 8, crescente)   // crescente: abajo
+    fog v: Array<ingot> = [42, 7, 19];
+    c_qsort(ofs_array_data(v), ofs_array_len(v), 8, crescente);   // crescente: abajo
 }
 ```
 
 El caso crudo sigue existiendo: obtener la dirección de una `vein` como `stone` y llamar a una dirección mediante la convención de llamada del sistema. Sirve para tablas de funciones nativas (JNI) y para código antiguo con el parámetro declarado como `stone` (`ANativeActivity`, `ALooper`, `AChoreographer`).
 
 ```ofs
-rift vein c_qsort(base: *stone, n: stone, size: stone, cmp: stone) -> void bind "qsort" abi c
+rift vein c_qsort(base: *ingot, n: ingot, size: ingot, cmp: ingot) -> dull bind "qsort" abi c
 
-vein crescente(a: *stone, b: *stone) -> stone {
-    forge x = 0
-    forge y = 0
+vein crescente(a: *ingot, b: *ingot) -> ingot {
+    fog x = 0;
+    fog y = 0;
     fracture { x = *a; y = *b; }
-    if (x < y) { return -1 }
-    if (x > y) { return 1 }
-    return 0
+    if (x < y) { return -1; }
+    if (x > y) { return 1; }
+    return 0;
 }
 
 core main() {
-    forge buf = ofs_alloc(64)
+    fog buf = ofs_alloc(64);
     // ...llena 8 valores...
     abyss {
-        c_qsort(buf, 8, 8, fault_addr(crescente))
-        forge r = fault_call(fault_addr(crescente), buf, fault_step(buf, 1))
+        c_qsort(buf, 8, 8, fault_addr(crescente));
+        fog r = fault_call(fault_addr(crescente), buf, fault_step(buf, 1));
     }
 }
 ```
@@ -1419,11 +1419,11 @@ Ejemplo:
 attach {bedrock}
 
 core main() {
-    forge region = bedrock_region_new(4)
-    bedrock_region_write(region, 0, 10)
-    bedrock_region_write(region, 1, 20)
-    echo(bedrock_region_read(region, 1))
-    bedrock_region_drop(region)
+    fog region = bedrock_region_new(4);
+    bedrock_region_write(region, 0, 10);
+    bedrock_region_write(region, 1, 20);
+    echo(bedrock_region_read(region, 1));
+    bedrock_region_drop(region);
 }
 ```
 
@@ -1433,22 +1433,22 @@ Un bloque `bedrock { ... }` (también `tectonic bedrock { }` y `bedrock vein f()
 
 ```ofs
 core main() {
-    forge total = 0
-    forge ultimo = ""
-    forge i = 0
+    fog total = 0;
+    fog ultimo = "";
+    fog i = 0;
     while (i < 100000) {
         bedrock {
-            forge partes: Array<obsidian> = []
-            ofs_array_push(partes, "k" + ofs_stone_to_obsidian(i))
-            forge buf: *stone = ofs_alloc(1024)
-            fracture { *buf = ofs_str_len(partes[0]) }
-            fracture { total = total + *buf }
-            ultimo = partes[0]          // el texto sale copiado
+            fog partes: Array<rune> = [];
+            ofs_array_push(partes, "k" + ofs_stone_to_obsidian(i));
+            fog buf: *ingot = ofs_alloc(1024);
+            fracture { *buf = ofs_str_len(partes[0]); }
+            fracture { total = total + *buf; }
+            ultimo = partes[0];          // el texto sale copiado
         }                               // toda la arena se libera aquí
-        i++
+        i++;
     }
-    echo(total)
-    echo(ultimo)
+    echo(total);
+    echo(ultimo);
 }
 ```
 
@@ -1516,14 +1516,14 @@ Con `OFS_STRICT_FAULT=1` (el modo de las pruebas del repositorio) la misma líne
 
 ```ofs
 core main() {
-    forge x: stone = 10
+    fog x: ingot = 10;
 
     fracture {
-        shard p: *stone = &x   // p apunta a x
-        *p = 42
+        shard p: *ingot = &x;   // p apunta a x
+        *p = 42;
     }
 
-    echo(x)  // imprime 42
+    echo(x);  // imprime 42
 }
 ```
 
@@ -1580,19 +1580,19 @@ En `ofs run` son lecturas y escrituras normales, porque el intérprete ejecuta u
 `quartz` emite ensamblador directamente en el LLVM IR, con efecto secundario (`sideeffect`) por defecto. Solo se permite en `abyss { ... }` o `abyss vein`; `fracture` y `bedrock` solos no autorizan ensamblador. `asm` sigue siendo el comando CLI `ofs asm`, que genera un archivo `.s`.
 
 ```ofs
-abyss vein somar(a: stone, b: stone) -> stone {
-    forge total: stone = 0
+abyss vein somar(a: ingot, b: ingot) -> ingot {
+    fog total: ingot = 0;
     quartz {
         "movq $1, $0"
         "addq $2, $0"
         in "r" a
         in "r" b
     } -> total "=&r"
-    return total
+    return total;
 }
 
 core main() {
-    echo(somar(20, 22)) // 42 (x86-64)
+    echo(somar(20, 22)); // 42 (x86-64)
 }
 ```
 
@@ -1626,7 +1626,7 @@ Seguridad gradual (Idea 4) y permisos por módulo (A5.4), en una sola regla. Cad
 stratum fault          // opcional: fault es el predeterminado
 claim rift, abyss      // lo que usa el módulo
 
-extern vein getenv(name: obsidian) -> obsidian
+extern vein getenv(name: rune) -> rune
 ```
 
 | Estrato | Bajo nivel | Bloques | `claim` |
@@ -1669,16 +1669,16 @@ attach {magma}
 claim magma                       // cargar código en ejecución es un permiso
 
 core main() {
-    forge m = magma.cast("mods/forja.ofs")      // ruta, o el propio fuente (texto con \n)
+    fog m = magma.cast("mods/forja.ofs");      // ruta, o el propio fuente (texto con \n)
     if (!magma.cooled(m)) {
-        echo(magma.crack(m))                    // el mensaje del compilador; el programa sigue
-        return
+        echo(magma.crack(m));                    // el mensaje del compilador; el programa sigue
+        return;
     }
-    forge forjar: vein(stone) -> stone = magma.vent(m, "forjar")
-    echo(forjar(10))
-    forge erro: vein(crystal) -> stone = magma.vent(m, "forjar")
-    if (erro == null) { echo(magma.crack(m)) }  // firma del mod distinta de la pedida
-    magma.release(m)
+    fog forjar: vein(ingot) -> ingot = magma.vent(m, "forjar");
+    echo(forjar(10));
+    fog erro: vein(crystal) -> ingot = magma.vent(m, "forjar");
+    if (erro == null) { echo(magma.crack(m)); }  // firma del mod distinta de la pedida
+    magma.release(m);
 }
 ```
 
@@ -1799,8 +1799,8 @@ El módulo `oes` expone constructores de CSS, en el mismo estilo: cada función 
 attach {odl}
 attach {oes}
 
-forge corpo = odl.section("inicio", "hero", odl.h1("OFS") + odl.p("lead", "Uma linguagem só."))
-forge estilo = oes.rule(".hero", oes.prop("padding", "2rem") + oes.prop("color", oes.use("texto")))
+fog corpo = odl.section("inicio", "hero", odl.h1("OFS") + odl.p("lead", "Uma linguagem só."));
+fog estilo = oes.rule(".hero", oes.prop("padding", "2rem") + oes.prop("color", oes.use("texto")));
 ```
 
 El módulo `oll` expone:
@@ -1865,10 +1865,10 @@ El módulo `window` expone:
 ### Funciones matemáticas (`stdlib/core.ofs`)
 
 ```ofs
-vein abs(x: stone) -> stone
-vein max(a: stone, b: stone) -> stone
-vein min(a: stone, b: stone) -> stone
-vein clamp(val: stone, lo: stone, hi: stone) -> stone
+vein abs(x: ingot) -> ingot
+vein max(a: ingot, b: ingot) -> ingot
+vein min(a: ingot, b: ingot) -> ingot
+vein clamp(val: ingot, lo: ingot, hi: ingot) -> ingot
 ```
 
 ### Auxiliares de `bedrock.ofs`

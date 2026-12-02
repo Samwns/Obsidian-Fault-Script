@@ -33,8 +33,8 @@ A biblioteca padrão fornece um servidor HTTP de alta performance escrito e exec
 attach {webserver}
 
 core main() {
-    forge corpo = "<h1>Servidor Nativo OFS</h1><p>Execução sem dependências externas de runtime.</p>"
-    serve_html_forever(8080, corpo)
+    fog corpo = "<h1>Servidor Nativo OFS</h1><p>Execução sem dependências externas de runtime.</p>";
+    serve_html_forever(8080, corpo);
 }
 ```
 

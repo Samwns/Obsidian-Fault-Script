@@ -102,5 +102,21 @@ if (Test-Path (Join-Path $PackageDir "ofscc")) {
 
 Add-ToPath -Dir $InstallDir -TargetScope $Scope
 
+# LLVM (clang): o ofs build gera o .exe com ele (no Linux o pacote declara clang como
+# dependencia). Se faltar, instala pelo winget, como o pacote do Linux faria.
+$llvmClang = Join-Path $env:ProgramFiles 'LLVM\bin\clang.exe'
+if (-not (Get-Command clang -ErrorAction SilentlyContinue) -and -not (Test-Path $llvmClang)) {
+    if (Get-Command winget -ErrorAction SilentlyContinue) {
+        Write-Host "[OFS] Installing LLVM (clang) with winget, needed by 'ofs build'..."
+        & winget install --id LLVM.LLVM -e --silent --accept-package-agreements --accept-source-agreements
+    }
+    if (Test-Path $llvmClang) {
+        Write-Host "[OFS] LLVM installed."
+    } else {
+        Write-Host "[OFS] LLVM was not installed: 'ofs run' works, but 'ofs build' needs it."
+        Write-Host "[OFS] Install with: winget install LLVM.LLVM"
+    }
+}
+
 Write-Host "[OFS] Installed."
 & (Join-Path $InstallDir "ofs.cmd") version

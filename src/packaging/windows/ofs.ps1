@@ -41,6 +41,9 @@ function Get-LlvmIrFlags {
     if ($env:OFS_LLVM_IR_FLAGS) {
         return @($env:OFS_LLVM_IR_FLAGS -split '\s+')
     }
+    # sem clang no PATH nao ha o que ajustar: o `ofs run` (interpretado) nao precisa dele, e
+    # chamar um comando inexistente com $ErrorActionPreference = Stop derrubava qualquer comando
+    if (-not (Get-Command clang -ErrorAction SilentlyContinue)) { return @() }
     $clangVersion = (& clang --version 2>$null | Out-String)
     if ($clangVersion -match 'version 14\.') {
         return @("-mllvm", "-opaque-pointers")
@@ -663,7 +666,26 @@ function Get-WinRuntime {
 }
 
 # clang (LLVM) liga um .ll do host com o runtime. Devolve @(codigo, log): nao sai do script.
+# Garante o clang (LLVM): se faltar, instala pelo winget (como o pacote do Linux, que
+# declara clang como dependencia) e poe C:\Program Files\LLVM\bin no PATH desta sessao.
+function Confirm-Clang {
+    if (Get-Command clang -ErrorAction SilentlyContinue) { return $true }
+    $llvmBin = Join-Path $env:ProgramFiles 'LLVM\bin'
+    if (-not (Test-Path (Join-Path $llvmBin 'clang.exe')) -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+        [Console]::Error.WriteLine("ofs: o 'ofs build' precisa do LLVM (clang); instalando com o winget, so desta vez...")
+        & winget install --id LLVM.LLVM -e --silent --accept-package-agreements --accept-source-agreements | Out-Host
+    }
+    if (Test-Path (Join-Path $llvmBin 'clang.exe')) {
+        $env:PATH = "$llvmBin;$env:PATH"
+        return $true
+    }
+    return $false
+}
+
 function Invoke-HostLink([string] $Ll, [string] $Exe, [string] $Opt = 'O2') {
+    if (-not (Confirm-Clang)) {
+        return @(1, "ofs: o clang (LLVM) nao foi encontrado no PATH. O 'ofs run' funciona sem ele; o 'ofs build' (e o 'ofs run --native') precisa dele para gerar o .exe.`nInstale com: winget install LLVM.LLVM   (depois abra um terminal novo)`n")
+    }
     $libs = Get-WinLinkLibs $Ll
     # $Opt vazio = sem flag -O (o --debug do launcher Linux: o clang liga como esta)
     $optArgs = @()
@@ -1371,6 +1393,7 @@ if ($mode -eq "asm") {
     if (-not $output.EndsWith(".s")) { $output = "$output.s" }
     Invoke-OfsccEnv -InputPath $inputFile -Mode "ir" -IrOutput $ll
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if (-not (Confirm-Clang)) { Stop-Ofs "o clang (LLVM) nao foi encontrado no PATH: instale com winget install LLVM.LLVM" }
     & clang -Wno-override-module @LlvmIrFlags -S $ll -o $output
     Remove-Item $ll -ErrorAction SilentlyContinue
     Write-Output "ASM: $output"

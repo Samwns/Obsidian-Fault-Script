@@ -76,6 +76,20 @@ Section "Install"
 	WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ObsidianFaultScript" "DisplayIcon" "$INSTDIR\ofs.ico"
 	WriteUninstaller "$INSTDIR\uninstall.exe"
 
+	; LLVM (clang): o ofs build/run --native gera o .exe com ele. No Linux o pacote declara
+	; clang como dependencia; aqui o instalador traz o LLVM pelo winget, se faltar.
+	DetailPrint "Checking LLVM (clang), needed to build native programs"
+	IfFileExists "$PROGRAMFILES64\LLVM\bin\clang.exe" llvm_ok 0
+	nsExec::ExecToLog 'cmd /c where clang'
+	Pop $3
+	StrCmp $3 "0" llvm_ok 0
+	DetailPrint "Installing LLVM with winget (this can take a few minutes)..."
+	nsExec::ExecToLog 'winget install --id LLVM.LLVM -e --silent --accept-package-agreements --accept-source-agreements'
+	Pop $3
+	IfFileExists "$PROGRAMFILES64\LLVM\bin\clang.exe" llvm_ok 0
+	MessageBox MB_ICONEXCLAMATION|MB_OK "OFS is installed and 'ofs run' works.$\r$\nTo build native programs (ofs build) LLVM is also needed, and it could not be installed automatically.$\r$\nInstall it with:  winget install LLVM.LLVM$\r$\nor from https://github.com/llvm/llvm-project/releases"
+	llvm_ok:
+
 	ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Control\Session Manager\Environment" "Path"
 	StrCpy $1 "$0;$INSTDIR"
 	WriteRegExpandStr HKLM "SYSTEM\CurrentControlSet\Control\Session Manager\Environment" "Path" "$1"

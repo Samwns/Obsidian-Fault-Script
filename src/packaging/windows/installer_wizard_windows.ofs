@@ -267,7 +267,7 @@ vein render_installer(hwnd: *stone, rect_buf: *stone, step: stone, p1: stone, p2
         if (step == 0) {
             draw_text(mem_dc, font_h2, 52, 148, "Bem-vindo ao Assistente de Instalacao do OFS", 16430217);
             draw_text(mem_dc, font_regular, 52, 176, "Este assistente configurara o compilador self-hosted OFS v1.0.137 e a Stack Magma no seu computador.", 16250357);
-            draw_text(mem_dc, font_small, 52, 198, "O OFS e uma linguagem de sistemas deterministica com backend LLVM direto, sem dependencia de Clang ou C.", 13151654);
+            draw_text(mem_dc, font_small, 52, 198, "O OFS e uma linguagem de sistemas deterministica com backend LLVM (o instalador traz o LLVM se faltar).", 13151654);
 
             forge half_card_w = (usable_w - 60) / 2;
             draw_card(mem_dc, 52, 230, half_card_w, 160, 1839889, 4008486, 8);

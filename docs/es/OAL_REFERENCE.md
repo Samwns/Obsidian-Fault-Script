@@ -56,13 +56,13 @@ on pause -> quick_save
 ```ofs
 // biblioteca.ofs
 namespace biblioteca {
-    vein juegos_count() -> stone { return 0 }
-    vein juegos_nombre(i: stone) -> obsidian { return "" }
-    vein juegos_motor(i: stone) -> obsidian { return "" }
-    vein resumen() -> obsidian { return "0 juegos instalados" }
+    vein juegos_count() -> ingot { return 0; }
+    vein juegos_nombre(i: ingot) -> rune { return ""; }
+    vein juegos_motor(i: ingot) -> rune { return ""; }
+    vein resumen() -> rune { return "0 juegos instalados"; }
 }
-vein abrir_plugins() -> void { oal.go(1) }
-vein volver() -> void { oal.back() }
+vein abrir_plugins() -> dull { oal.go(1); }
+vein volver() -> dull { oal.back(); }
 ```
 
 ---

@@ -33,8 +33,8 @@ The standard library provides an HTTP server written in OFS and executed as a st
 attach {webserver}
 
 core main() {
-    forge body = "<h1>OFS Native Server</h1><p>Running without external runtime dependencies.</p>"
-    serve_html_forever(8080, body)
+    fog body = "<h1>OFS Native Server</h1><p>Running without external runtime dependencies.</p>";
+    serve_html_forever(8080, body);
 }
 ```
 

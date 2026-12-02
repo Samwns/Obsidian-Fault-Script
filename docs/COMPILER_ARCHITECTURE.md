@@ -66,14 +66,14 @@ source.ofs
 
 ### Entrada
 ```ofs
-forge x: stone = 42
+fog x: ingot = 42;
 ```
 
 ### Processamento
 
 1. **Classificação de caracteres** (`chars.ofs`):
    ```ofs
-   is_digit(c), is_alpha(c), is_alnum(c), is_space(c)
+   is_digit(c);, is_alpha(c);, is_alnum(c);, is_space(c);
    ```
 
 2. **Reconhecimento de tokens**:
@@ -186,15 +186,15 @@ Todos os nós ficam num array global, com IDs numéricos:
 
 ```ofs
 monolith Node {
-    kind: stone        // constante NK_*
-    val: obsidian      // nome ou valor literal
-    type_str: obsidian // vindo do verificador de tipos
-    line, col: stone   // posição no fonte
-    c0, c1, c2, c3: stone  // índices dos filhos (fixos)
-    extra: Array<stone>    // filhos adicionais
+    kind: ingot        // constante NK_*
+    val: rune      // nome ou valor literal
+    type_str: rune // vindo do verificador de tipos
+    line, col: ingot   // posição no fonte
+    c0, c1, c2, c3: ingot  // índices dos filhos (fixos)
+    extra: Array<ingot>    // filhos adicionais
 }
 
-forge _node_pool: Array<Node> = []
+fog _node_pool: Array<Node> = [];
 ```
 
 ### Exemplo: análise de `vein add(a: stone) -> stone { return a }`
@@ -276,30 +276,30 @@ Roda depois do typeck (usa os tipos), nos dois modos, no `ofs check` e em cada r
 
 ```ofs
 monolith Symbol {
-    name: obsidian       // nome da variável/função
-    type_str: obsidian   // "stone", "obsidian", "Array<stone>", etc.
-    kind: stone          // SYM_VAR, SYM_CONST, SYM_FN, SYM_PARAM
-    fn_arity: stone      // número de parâmetros
-    is_const: bool       // imutável?
+    name: rune       // nome da variável/função
+    type_str: rune   // "stone", "obsidian", "Array<stone>", etc.
+    kind: ingot          // SYM_VAR, SYM_CONST, SYM_FN, SYM_PARAM
+    fn_arity: ingot      // número de parâmetros
+    is_const: molten       // imutável?
 }
 ```
 
 ### Pilha de escopos
 
 ```ofs
-forge _scopes: Array<Array<Symbol>> = []
+fog _scopes: Array<Array<Symbol>> = [];
 
 // Empilha escopo ao entrar em bloco/função
-push_scope()
+push_scope();
 
 // Desempilha ao sair
-pop_scope()
+pop_scope();
 
 // Declara símbolo no escopo atual
-declare(sym)
+declare(sym);
 
 // Resolve símbolo (busca nos escopos externos)
-resolve(name)
+resolve(name);
 ```
 
 ### Regras de verificação de tipos
@@ -366,14 +366,14 @@ O backend de compilação da OFS gera diretamente LLVM Intermediate Representati
 ### Mapeamento de tipos (OFS → LLVM IR)
 
 ```ofs
-stone      → i64
-crystal    → double
-obsidian   → i8* (ponteiro para sequência UTF-8)
-bool       → i1
-void       → void
-u8, u16, u32, u64 → i8, i16, i32, i64
-i8, i32    → i8, i32
-Array<T>   → %struct.Array* (vetor dinâmico do Stack Magma)
+ingot;      → i64;
+crystal;    → double;
+rune;   → i8* (ponteiro para sequência UTF-8);
+molten;       → i1;
+dull;       → dull;
+glyph;, u16;, u32;, u64; → i8;, i16;, i32;, i64;
+i8;, i32;    → i8;, i32;
+Array<T>;   → %struct.Array* (vetor dinâmico do Stack Magma);
 vein(T) -> R → ptr (ponteiro de função; a chamada usa o tipo R (T))
 ```
 
@@ -531,17 +531,17 @@ O texto de assembly permanece específico do alvo. O LLVM não traduz instruçõ
 
 ```ofs
 core main() {
-    forge src = read_file(input_file)
-    src = expand_attaches(input_file, src)
+    fog src = read_file(input_file);
+    src = expand_attaches(input_file, src);
     
-    forge tokens = lexer.lex(src)
-    forge root_id = parser.parse(tokens)
-    typeck.check(root_id)
+    fog tokens = lexer.lex(src);
+    fog root_id = parser.parse(tokens);
+    typeck.check(root_id);
     
-    llvmgen.generate(root_id, ll_output)
+    llvmgen.generate(root_id, ll_output);
     
-    system("llc -filetype=obj " + ll_output + " -o " + obj_output)
-    system("ld " + obj_output + " ofs/dist/magma.o -lc -lm -o " + output_file)
+    system("llc -filetype=obj " + ll_output + " -o " + obj_output);
+    system("ld " + obj_output + " ofs/dist/magma.o -lc -lm -o " + output_file);
 }
 ```
 
@@ -558,8 +558,8 @@ core main() {
 ### Alocação dinâmica (via Rift)
 
 ```ofs
-extern vein ofs_alloc(size: stone) -> stone
-extern vein ofs_free(ptr: stone) -> void
+extern vein ofs_alloc(size: ingot) -> ingot
+extern vein ofs_free(ptr: ingot) -> dull
 ```
 
 Usada para:

@@ -44,8 +44,8 @@ namespace hashmap {
     // @returns el identificador de la tabla
     // @example
     //   forge m = hashmap.new(64)
-    vein new(cap: stone) -> stone {
-        return _alloc(cap)
+    vein new(cap: ingot) -> ingot {
+        return _alloc(cap);
     }
 }
 ```
