@@ -197,6 +197,7 @@ vein _emit_fancy(e: Event) -> void {
         return;
     }
     if (e.kind == EV_DIAGNOSTIC) {
+        anim_finish();
         forge sym = "ℹ";
         forge color = _ansi_run;
         if (e.level == LEVEL_WARN)  { sym = "⚠"; color = _ansi_warn; }
@@ -288,29 +289,33 @@ vein _clear_line_seq() -> obsidian {
     }
 }
 
-// Escreve uma string sem `\n` no stdout (echo sempre adiciona; usamos
-// ofício mais bruto: montar a sequência e dar echo mesmo assim — em
-// compilações curtas, o custo de duas linhas a mais é aceitável; a
-// limpeza visual final fica garantida pela presença do `\r`).
+// Escreve sem quebra de linha para o `\r` atualizar a mesma linha do terminal.
 vein _emit_raw(s: obsidian) -> void {
-    echo(s);
+    if (ofs_str_len(s) > 0) { write(1, s, ofs_str_len(s)); }
 }
 
-// Emite um frame de animação baseado no estágio corrente.
-// Se desabilitado, não faz nada.
-vein anim_tick(stage: stone) -> void {
+// Emite um frame do estágio corrente. Lexer, parser, typeck e llvmgen chamam
+// reporter_anim_pulse periodicamente durante as fases longas.
+vein anim_pulse() -> void {
     if (!_anim_enabled) { return; }
     if (!_use_color) { return; }
-    if (stage == 0) { return; }
+    if (_anim_last_stage == 0) { return; }
     _anim_frame = _anim_frame + 1;
-    _anim_last_stage = stage;
     forge frames_ascii = "-\\|/";
     forge idx = _anim_frame % 4;
     forge f = ofs_str_substr(frames_ascii, idx, 1);
-    forge verb = _pad(tr_stage(stage), 12);
+    forge verb = _pad(tr_stage(_anim_last_stage), 12);
     forge line = _clear_line_seq() + "  " + _colored(_ansi_run, "→") + " " + verb + " " + f;
     _emit_raw(line);
 }
+
+vein anim_tick(stage: stone) -> void {
+    if (stage == 0) { return; }
+    _anim_last_stage = stage;
+    anim_pulse();
+}
+
+vein reporter_anim_pulse() -> void { anim_pulse(); }
 
 // Finaliza a animação atual limpando a linha.
 vein anim_finish() -> void {

@@ -2,6 +2,7 @@
 
 attach {F:fileio.ofs}
 attach {F:ast.ofs}
+attach {F:reporter.ofs}
 
 // Layout do buffer dos trampolins FFI (ver emit_ffi_dispatch); o
 // interpretador usa as mesmas constantes.
@@ -3246,6 +3247,7 @@ namespace llvmgen {
     vein is_defined_fn(root_id: stone, name: obsidian) -> bool {
         forge i = 0;
         while (i < node_extra_len(root_id)) {
+            if (i % 8 == 0) { reporter_anim_pulse(); }
             forge decl_id = node_get_extra(root_id, i);
             forge n: Node = node_get(decl_id);
             if (n.kind == NK_CORE_DECL || n.kind == NK_FN_DECL) {

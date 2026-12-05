@@ -3,6 +3,7 @@
 
 attach {F:symbols.ofs}
 attach {F:ast.ofs}
+attach {F:reporter.ofs}
 
 namespace typeck {
     // ── Scope Stack ──────────────────────────────────────────────────
@@ -2315,6 +2316,7 @@ namespace typeck {
         if (id < 0) { return "void"; }
 
         _check_visits++;
+        if (_check_visits % 1024 == 0) { reporter_anim_pulse(); }
         if (_check_visits > node_pool_len() * 4 + 256) {
             _semantic_errors++;
             diag_plain("[fault E9001] typechecker traversal limit exceeded at node " + ofs_stone_to_obsidian(id), "ERRO E9001", "", 0, 0, LEVEL_FAULT,

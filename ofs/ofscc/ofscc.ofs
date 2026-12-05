@@ -1855,7 +1855,7 @@ core main() {
 
     // Phase 1: Read source
     forge t_total0: crystal = 0.0;
-    if (show_prog) { event_stage_start(STAGE_READ, input_file); }
+    if (show_prog) { event_stage_start(STAGE_READ, input_file); reporter_flush(); }
     forge t0 = clock();
     forge src: obsidian = "";
     // Fault Refract L3 (`ofs refract --remote`): o remendo le a lava (rascunho
@@ -1890,11 +1890,12 @@ core main() {
     if (show_prog) {
         forge ms: crystal = (t1 - t0) as crystal;
         event_stage_end(STAGE_READ, ms / 1000.0, ofs_stone_to_obsidian(ofs_str_len(src)));
+        reporter_flush();
     }
     t_total0 = (t1 - t0) as crystal;
     
     // Phase 2: Lexical analysis
-    if (show_prog) { event_stage_start(STAGE_LEX, ""); }
+    if (show_prog) { event_stage_start(STAGE_LEX, ""); reporter_flush(); }
     t0 = clock();
     forge tokens: Array<Token> = lexer.lex(src);
     forge token_count = ofs_array_len(tokens);
@@ -1902,6 +1903,7 @@ core main() {
     if (show_prog) {
         forge ms: crystal = (t1 - t0) as crystal;
         event_stage_end(STAGE_LEX, ms / 1000.0, ofs_stone_to_obsidian(token_count));
+        reporter_flush();
     }
 
     if (print_tokens) {
@@ -1917,7 +1919,7 @@ core main() {
     }
     
     // Phase 3: Parsing
-    if (show_prog) { event_stage_start(STAGE_PARSE, ""); }
+    if (show_prog) { event_stage_start(STAGE_PARSE, ""); reporter_flush(); }
     t0 = clock();
     forge root_id = parser.parse(tokens);
     forge node_count = node_pool_len();
@@ -1925,6 +1927,7 @@ core main() {
     if (show_prog) {
         forge ms: crystal = (t1 - t0) as crystal;
         event_stage_end(STAGE_PARSE, ms / 1000.0, ofs_stone_to_obsidian(node_count));
+        reporter_flush();
     }
     if (is_symbols) {
         // item 13: com o mono e o typeck, a chamada de metodo (`r.m()`) e as
@@ -1972,13 +1975,14 @@ core main() {
     }
     
     // Phase 4: Type checking
-    if (show_prog) { event_stage_start(STAGE_CHECK, ""); }
+    if (show_prog) { event_stage_start(STAGE_CHECK, ""); reporter_flush(); }
     t0 = clock();
     typeck.check(root_id);
     t1 = clock();
     if (show_prog) {
         forge ms: crystal = (t1 - t0) as crystal;
         event_stage_end(STAGE_CHECK, ms / 1000.0, "");
+        reporter_flush();
     }
     if (typeck.has_errors()) {
         reporter_flush();
@@ -2047,6 +2051,7 @@ core main() {
     
     // Phase 5: Code generation
     event_stage_start(STAGE_FORGE, "");
+    reporter_flush();
     t0 = clock();
     cg_open(c_output);
     // OFSCC_TARGET: "android" -> aarch64-unknown-linux-android26, ou triple LLVM completo.
@@ -2062,6 +2067,7 @@ core main() {
     {
         forge ms: crystal = (t1 - t0) as crystal;
         event_stage_end(STAGE_FORGE, ms / 1000.0, "1 module");
+        reporter_flush();
     }
 
     if (ofs_str_eq(compile_mode, "ir") || is_cast) {
@@ -2071,6 +2077,7 @@ core main() {
     
     // Phase 6: Native link from LLVM IR. The C backend is kept only behind OFSCC_MODE=c.
     event_stage_start(STAGE_LINK, "");
+    reporter_flush();
     t0 = clock();
     forge obj_file = c_output + ".o";
     // Localiza runtime OFS (magma.o / libofs_runtime.a) — necessário para echo_obsidian,

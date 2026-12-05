@@ -4,6 +4,7 @@
 attach {F:tokens.ofs}
 attach {F:nodes.ofs}
 attach {F:ast.ofs}
+attach {F:reporter.ofs}
 
 namespace parser {
     // ── Parser State ────────────────────────────────────────────────────
@@ -2153,8 +2154,11 @@ namespace parser {
     
     vein parse_program() -> stone {
         forge program = node_new(NK_PROGRAM, "", 1, 1);
+        forge pulse_count = 0;
         
         while (_cur_kind() != TOK_EOF) {
+            pulse_count++;
+            if (pulse_count % 16 == 0) { reporter_anim_pulse(); }
             forge t = _cur();
             
             // `;` solto no nivel do arquivo (ex.: `extern vein f() -> stone;`,

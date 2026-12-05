@@ -3,6 +3,7 @@
 
 attach {F:chars.ofs}
 attach {F:tokens.ofs}
+attach {F:reporter.ofs}
 
 namespace lexer {
     // ── Lexer State ─────────────────────────────────────────────────────
@@ -402,8 +403,13 @@ namespace lexer {
         _col = 1;
         _ccol = 1;
         _tokens = [];
+        forge pulse_at = 16384;
         
         while (_pos < _len) {
+            if (_pos >= pulse_at) {
+                reporter_anim_pulse();
+                pulse_at = _pos + 16384;
+            }
             forge c = _peek();
             _tcol = _ccol;
             
