@@ -19,6 +19,12 @@ if (-not $env:OFS_STDLIB) {
 if (-not $env:OFS_STDLIB_PATH -and $env:OFS_STDLIB) {
     $env:OFS_STDLIB_PATH = $env:OFS_STDLIB
 }
+# Alvo do ofscc no proprio Windows. Sem OFSCC_TARGET o ofscc nao pega as variantes
+# _windows da stdlib (fs_sys_windows, random_windows...): o attach {fs} do magma caia no
+# fs_sys POSIX e o link falhava (opendir/readdir/closedir sem simbolo). Com o triple do
+# host, o ofscc escolhe as variantes certas e aplica as regras de ABI do Windows.
+$script:HostTarget = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
+if (-not $env:OFSCC_TARGET) { $env:OFSCC_TARGET = $script:HostTarget }
 
 $dllDirs = @(
     $PSScriptRoot,
@@ -253,7 +259,7 @@ function Invoke-OfsccAndroid {
     $saved = @{}
     $vars = @{
         OFSCC_INPUT = $InputPath.Replace('\', '/'); OFSCC_MODE = 'ir'; OFSCC_C_OUT = $IrOut
-        OFSCC_TARGET = $Target
+        OFSCC_TARGET = $(if ($Target) { $Target } else { $script:HostTarget })
         OFS_STDLIB_PATH = $env:OFS_STDLIB; OFS_STDLIB = $env:OFS_STDLIB
     }
     foreach ($k in $vars.Keys) {
