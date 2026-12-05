@@ -34,6 +34,7 @@ claim rift
 
 attach {F:png.ofs}
 attach {F:sha256.ofs}
+attach {F:chrono.ofs}
 
 extern vein fopen(path: obsidian, mode: obsidian) -> *stone
 extern vein fclose(f: *stone) -> i32
@@ -51,7 +52,6 @@ extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
 extern vein time(t: *stone) -> stone
 extern vein clock_gettime(clk: i32, ts: *stone) -> i32
 extern vein remove(path: obsidian) -> i32
-extern vein localtime_r(t: *stone, tm: *stone) -> *stone
 
 namespace zip {
     forge last_error: obsidian = "";
@@ -528,23 +528,13 @@ namespace zip {
     }
 
     // ── escrita ──────────────────────────────────────────────────────────
+    // data e hora locais do DOS; pelo chrono (localtime_r no POSIX, chrono_windows no Windows:
+    // o msvcrt nao tem localtime_r)
     vein _dos_stamp() -> stone {
-        fracture {
-            forge tb: *stone = ofs_alloc(16);
-            forge tm: *stone = ofs_alloc(128);
-            time(tb);
-            localtime_r(tb, tm);
-            forge sec = _u32(tm as stone, 0);
-            forge mi = _u32(tm as stone, 4);
-            forge ho = _u32(tm as stone, 8);
-            forge da = _u32(tm as stone, 12);
-            forge mo = _u32(tm as stone, 16) + 1;
-            forge yr = _u32(tm as stone, 20) - 80;
-            ofs_free(tb);
-            ofs_free(tm);
-            if (yr < 0) { yr = 0; }
-            return (((yr << 9) | (mo << 5) | da) << 16) | (ho << 11) | (mi << 5) | (sec / 2);
-        }
+        forge dt = chrono.local(chrono.unix());
+        forge yr = dt.year - 1980;
+        if (yr < 0) { yr = 0; }
+        return (((yr << 9) | (dt.month << 5) | dt.day) << 16) | (dt.hour << 11) | (dt.min << 5) | (dt.sec / 2);
     }
 
     vein set_compress(on: bool) -> void {

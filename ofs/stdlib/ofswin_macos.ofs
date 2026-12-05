@@ -25,8 +25,35 @@ attach {F:canvas.ofs}
 extern vein getenv(name: obsidian) -> obsidian
 extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
 extern vein ofs_alloc(size: stone) -> *stone
+rift vein _ofw_exe_path(buf: *stone, size: *u32) -> i32 bind "_NSGetExecutablePath" abi c
 
 namespace ofswin {
+
+    // pasta de um caminho (sem a barra final); "" se nao houver barra
+    vein _exe_pai(p: obsidian) -> obsidian {
+        forge i = ofs_str_len(p) - 1;
+        while (i >= 0) {
+            forge c = ofs_str_char_at_known(p, i);
+            if (c == 47 || c == 92) { return ofs_str_substr(p, 0, i); }
+            i--;
+        }
+        return "";
+    }
+
+    // pasta do executavel (_NSGetExecutablePath), "" se nao der
+    vein exe_dir() -> obsidian {
+        forge out = "";
+        fracture {
+            forge buf: *stone = ofs_alloc(4104);
+            forge tam: *stone = ofs_alloc(8);
+            *(tam as *u32) = 4096 as u32;
+            if (_ofw_exe_path(buf, tam as *u32) == (0 as i32)) {
+                out = _exe_pai(((buf as stone) as obsidian) + "");
+            }
+        }
+        return out;
+    }
+
     // Tipos de evento (iguais aos de x11win, wlwin e cocoa_macos)
     forge EV_NONE: stone = 0;
     forge EV_KEY: stone = 1;

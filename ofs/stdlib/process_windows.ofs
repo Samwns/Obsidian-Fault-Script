@@ -169,7 +169,9 @@ namespace process {
             *(fault_step(si, 11)) = h_out_w;
             *(fault_step(si, 12)) = h_err_w;
 
-            forge ok = CreateProcessW(null, wcmd, null, null, 1 as i32, 0 as u32, null, null, si, pi);
+            // CREATE_NO_WINDOW (0x08000000): o filho de console nao abre janela (a saida vai pelos
+            // pipes); sem isso, um app GUI (sem console) abria uma janela preta por processo
+            forge ok = CreateProcessW(null, wcmd, null, null, 1 as i32, 134217728 as u32, null, null, si, pi);
             ofs_free(wcmd as *stone);
             ofs_free(si);
             CloseHandle(h_in_r as *stone);

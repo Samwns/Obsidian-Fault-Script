@@ -113,6 +113,10 @@ if [ -f "$RUNTIME_SRC" ]; then
   echo "[OFS] Installing native OFS runtime..."
   sudo install -d "$RUNTIME_TARGET_DIR"
   sudo install -m 0644 "$RUNTIME_SRC" "$RUNTIME_TARGET"
+  # runtime sem libc (o ofs build liga sem libc por padrao no Linux), quando vem junto
+  for nl in magma_nolibc.o magma_nolibc_aarch64.o; do
+    if [ -f "$SCRIPT_DIR/$nl" ]; then sudo install -m 0644 "$SCRIPT_DIR/$nl" "$RUNTIME_TARGET_DIR/$nl"; fi
+  done
 else
   echo "[OFS] Native OFS runtime not found: $RUNTIME_SRC" >&2
   exit 1

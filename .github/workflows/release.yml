@@ -109,6 +109,19 @@ jobs:
           ./selfhost/ofscc --help
           OFSCC_INPUT=ofs/tests/selfhost_stdlib_smoke.ofs OFSCC_MODE=check ./selfhost/ofscc
 
+      # Runtime sem libc (o `ofs build` liga sem libc por padrao no Linux): magma_nolibc.o (x86-64)
+      # e magma_nolibc_aarch64.o com o ofscc do selfhost. Vao para /usr/lib/ofs nos tres pacotes.
+      - name: Runtime sem libc (magma_nolibc)
+        env:
+          OFS_STDLIB: ${{ github.workspace }}/ofs/stdlib
+        run: |
+          set -eo pipefail
+          # clang 15: o clang 14 do ubuntu-22.04 quebra (segfault) no runtime AArch64 em -O2
+          sudo apt-get install -y clang-15
+          CLANG=clang-15 OFSCC="$PWD/selfhost/ofscc" OFS_NOLIBC_OUT=selfhost bash src/packaging/linux/regen_magma_nolibc.sh "$PWD" all
+          test -s selfhost/magma_nolibc.o
+          test -s selfhost/magma_nolibc_aarch64.o
+
       # Testes bloqueantes: se qualquer suite falhar, o job (e o release) falha.
       # Os scripts chamam `clang` direto, sem flags; no clang 14 do ubuntu-22.04 o IR
       # precisa de -opaque-pointers, entao um wrapper no PATH injeta a flag sem editar os scripts.
@@ -149,7 +162,26 @@ jobs:
           TAG="${{ needs.version.outputs.tag }}"
           VERSION="${TAG#v}"
           chmod +x src/packaging/linux/build-native-packages.sh
-          src/packaging/linux/build-native-packages.sh "$VERSION" "$TAG" selfhost/ofscc selfhost/magma.o native-installers
+          NOLIBC_DIR=selfhost src/packaging/linux/build-native-packages.sh "$VERSION" "$TAG" selfhost/ofscc selfhost/magma.o native-installers
+
+          # os tres pacotes levam o runtime sem libc
+          for nl in magma_nolibc.o magma_nolibc_aarch64.o; do
+            dpkg-deb -c "native-installers/ofs-debian-ubuntu-x64-installer-${TAG}.deb" | grep "/usr/lib/ofs/$nl\$" >/dev/null
+            rpm -qlp "native-installers/ofs-fedora-x64-installer-${TAG}.rpm" | grep -x "/usr/lib/ofs/$nl" >/dev/null
+            bsdtar -tf "native-installers/ofs-arch-x64-installer-${TAG}.pkg.tar.zst" | grep -x "usr/lib/ofs/$nl" >/dev/null
+          done
+
+          # pacote instalado de verdade: o hello do guia tem de ligar sem libc (relatorio e --nolibc)
+          sudo apt-get install -y "./native-installers/ofs-debian-ubuntu-x64-installer-${TAG}.deb"
+          mkdir -p "$RUNNER_TEMP/nolibc-pkg"
+          printf 'core main() {\n    echo("Ola, OFS!")\n}\n' > "$RUNNER_TEMP/nolibc-pkg/hello.ofs"
+          (cd "$RUNNER_TEMP/nolibc-pkg"
+           env -u OFS_RUNTIME -u OFS_RUNTIME_NOLIBC -u OFS_STDLIB /usr/bin/ofs build --relatorio hello.ofs -o hello 2>&1 | tee relatorio.txt
+           grep -F "Independencia: 100% OFS (sem libc)" relatorio.txt
+           test "$(./hello)" = "Ola, OFS!"
+           env -u OFS_RUNTIME -u OFS_RUNTIME_NOLIBC -u OFS_STDLIB /usr/bin/ofs build --nolibc hello.ofs -o hello_nl
+           test "$(./hello_nl)" = "Ola, OFS!"
+           if nm -u hello_nl | grep -q .; then echo "hello --nolibc ainda tem simbolos indefinidos:"; nm -u hello_nl; exit 1; fi)
 
           mkdir -p deb-test
           dpkg-deb -x "native-installers/ofs-debian-ubuntu-x64-installer-${TAG}.deb" deb-test

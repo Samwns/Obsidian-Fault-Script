@@ -201,7 +201,10 @@ ofs_opt_level() {
 # IR -> objeto: ir_to_obj_O <nivel> <in.ll> <out.o> [triple]
 ir_to_obj_O() {
   local lvl="$1" in_ll="$2" out_obj="$3" triple="${4:-}"
-  if [ "$lvl" = 0 ]; then
+  # -O0 tambem pelo clang (com OFS_LLVM_IR_FLAGS: no clang 14 o -opaque-pointers); o llc so sem
+  # clang. No Ubuntu 22.04 nao ha `llc` (so llc-14) e o llc-14 nao le o IR sem a flag: o objeto
+  # nao saia e o build sem libc caia para a libc
+  if [ "$lvl" = 0 ] && ! command -v clang >/dev/null 2>&1; then
     if [ -n "$triple" ]; then llc -filetype=obj -mtriple="$triple" "$in_ll" -o "$out_obj"
     else llc -filetype=obj "$in_ll" -o "$out_obj"; fi
     return

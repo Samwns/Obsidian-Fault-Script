@@ -444,7 +444,7 @@ A simple SVG icon (a single-colour drawing with `path`, `rect`, `circle`, `ellip
 
 ### Frameless window, app fonts and console
 
-- `desktop` accepts `font "file.ttf"`, `font_bold "file.ttf"` and `font_mono "file.ttf"` (path relative to the `.oal` or to the current directory). Without `font_bold`, bold text uses the `font` file. `OAL_FONT`, `OAL_FONT_BOLD` and `OAL_FONT_MONO` still override them.
+- `desktop` accepts `font "file.ttf"`, `font_bold "file.ttf"` and `font_mono "file.ttf"` (path relative to the `.oal`, to the current directory or to the executable's directory). Without `font_bold`, bold text uses the `font` file. `OAL_FONT`, `OAL_FONT_BOLD` and `OAL_FONT_MONO` still override them.
 - `table from source console [size=N] [ink=item.field]`: a table without header or row lines, in the mono font (`size` in dp, default 12). Each line's color comes from `source_field(i)` (`0xRRGGBB`); without `ink`, it is the theme text color. Scrolling follows the end while the user is at the end. Only the first `col` is used.
 - `row gap=N` accepts a negative number: children overlap (tabs with `border 1` and `gap=-1` share one border line).
 - A `row` inside a `row` takes its content width (it used to take a share of the leftover space, like a `spacer`).
@@ -453,6 +453,7 @@ A simple SVG icon (a single-colour drawing with `path`, `rect`, `circle`, `ellip
 - `shadow N` on a `frame` draws a soft shadow (N dp blur, offset 4 dp down).
 - `OAL_PERF=1` logs frames that take longer than 8 ms.
 - `desktop` + `icon "file.png"`: window icon (taskbar, Alt+Tab), scaled down to 128×128. Works on X11 (`_NET_WM_ICON`), on Wayland (the `xdg-toplevel-icon-v1` protocol: KWin 6.1+, wlroots) and on Windows. PNG only. In `ofs`: `ofswin.set_icon(oal.icon_canvas(path, 128))`.
+- Packaged app: the `desktop` icon and fonts are also looked up next to the executable, with leading `../` and `./` removed (`icon "../assets/x.png"` finds `<exe dir>/assets/x.png`). An installed app (`/opt/app`, AppImage, a Windows folder) finds its files from any current directory, without a launcher script. Order: absolute path at build time, relative to the current directory, next to the executable.
 - `desktop` + `app_id "com.example.app"`: the window's Wayland app_id (default `ofs`). The compositor finds the `.desktop` file with that name and groups the window with it in the taskbar. In `ofs`: `ofswin.set_app_id(id)` before `ofswin.open`.
 - `frame.x scroll`: area with its own scrolling (like egui's `ScrollArea`). The frame stretches to the end of the visible area and content beyond that scrolls inside it: mouse wheel, drag and a thin bar on the right edge. To the frames around it, it counts as only 40 dp, so a long list does not make the whole screen scroll.
 - `editor.class`: the editor takes a style (`fill`, `border`, `curve`, `ink`, `size`, `pad`); with focus, the border turns the accent color.

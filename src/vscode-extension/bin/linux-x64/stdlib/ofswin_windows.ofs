@@ -22,8 +22,44 @@ attach {F:canvas.ofs}
 
 extern vein getenv(name: obsidian) -> obsidian
 extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
+rift vein _ofw_GetModuleFileNameW(h: *stone, buf: *u16, n: u32) -> u32 bind "GetModuleFileNameW" abi c
+rift vein _ofw_W2M(cp: u32, flags: u32, src: *u16, srclen: i32, dst: *u8, dstlen: i32, def: *stone, used: *stone) -> i32 bind "WideCharToMultiByte" abi c
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_free(ptr: *stone) -> void
 
 namespace ofswin {
+
+    // pasta de um caminho (sem a barra final); "" se nao houver barra
+    vein _exe_pai(p: obsidian) -> obsidian {
+        forge i = ofs_str_len(p) - 1;
+        while (i >= 0) {
+            forge c = ofs_str_char_at_known(p, i);
+            if (c == 47 || c == 92) { return ofs_str_substr(p, 0, i); }
+            i--;
+        }
+        return "";
+    }
+
+    // pasta do executavel (GetModuleFileNameW, em UTF-8), "" se nao der
+    vein exe_dir() -> obsidian {
+        forge out = "";
+        abyss {
+            forge w: *stone = ofs_alloc(65536);
+            forge n = _ofw_GetModuleFileNameW(null, w as *u16, 32760 as u32) as stone;
+            if (n > 0 && n < 32760) {
+                forge tam = _ofw_W2M(65001 as u32, 0 as u32, w as *u16, -1 as i32, null, 0 as i32, null, null) as stone;
+                if (tam > 0) {
+                    forge b: *stone = ofs_alloc(tam + 4);
+                    _ofw_W2M(65001 as u32, 0 as u32, w as *u16, -1 as i32, b as *u8, tam as i32, null, null);
+                    out = _exe_pai(((b as stone) as obsidian) + "");
+                    ofs_free(b);
+                }
+            }
+            ofs_free(w);
+        }
+        return out;
+    }
+
     // Tipos de evento (iguais aos de x11win, wlwin e win32win)
     forge EV_NONE: stone = 0;
     forge EV_KEY: stone = 1;

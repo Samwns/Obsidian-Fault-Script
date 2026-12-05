@@ -2213,6 +2213,22 @@ vein desk_run_text(titulo: obsidian) -> obsidian {
     o = o + "    return fb\n"
     o = o + "}\n"
     o = o + "\n"
+    // recurso ao lado do executavel (app empacotado): pasta do exe + o caminho sem os ../ e ./
+    // do comeco ("../assets/x.png" -> "<pasta do exe>/assets/x.png"); "" para caminho absoluto
+    o = o + "vein oal_desk_beside(rel: obsidian) -> obsidian {\n"
+    o = o + "    forge d = ofswin.exe_dir()\n"
+    o = o + "    if (ofs_str_len(d) == 0 || ofs_str_len(rel) == 0) { return \"\" }\n"
+    o = o + "    forge r = rel\n"
+    o = o + "    forge mexeu = true\n"
+    o = o + "    while (mexeu) {\n"
+    o = o + "        mexeu = false\n"
+    o = o + "        if (ofs_str_len(r) >= 3 && (ofs_str_eq(ofs_str_substr(r, 0, 3), \"../\") || ofs_str_eq(ofs_str_substr(r, 0, 3), \"..\\\\\"))) { r = ofs_str_substr(r, 3, ofs_str_len(r) - 3)\n mexeu = true }\n"
+    o = o + "        if (ofs_str_len(r) >= 2 && (ofs_str_eq(ofs_str_substr(r, 0, 2), \"./\") || ofs_str_eq(ofs_str_substr(r, 0, 2), \".\\\\\"))) { r = ofs_str_substr(r, 2, ofs_str_len(r) - 2)\n mexeu = true }\n"
+    o = o + "    }\n"
+    o = o + "    if (ofs_str_len(r) == 0 || ofs_str_char_at_known(r, 0) == 47 || ofs_str_char_at_known(r, 0) == 92 || ofs_str_contains(r, \":\")) { return \"\" }\n"
+    o = o + "    return d + \"/\" + r\n"
+    o = o + "}\n"
+    o = o + "\n"
     o = o + "vein oal_desk_dpi() -> stone {\n"
     o = o + "    forge fd = getenv(\"OFS_DPI\")\n"
     o = o + "    if (fd != null && ofs_str_len(fd) > 0) {\n"
@@ -2260,7 +2276,7 @@ vein desk_run_text(titulo: obsidian) -> obsidian {
     // icone da janela (desktop { icon "x.png" }): caminho absoluto a partir do .oal, ou
     // relativo a pasta atual; X11 (_NET_WM_ICON), Wayland (xdg-toplevel-icon) e Windows
     if (ofs_str_len(_desk_icon) > 0) {
-        o = o + "    forge ic_path = oal_desk_first(\"" + abs_path(_desk_icon) + "\", \"" + _desk_icon + "\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\")\n"
+        o = o + "    forge ic_path = oal_desk_first(\"" + abs_path(_desk_icon) + "\", \"" + _desk_icon + "\", oal_desk_beside(\"" + _desk_icon + "\"), \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\")\n"
         o = o + "    if (ofs_str_len(ic_path) > 0) {\n"
         o = o + "        forge ic = oal.icon_canvas(ic_path, 128)\n"
         o = o + "        ofswin.set_icon(ic)\n"
@@ -2281,18 +2297,18 @@ vein desk_run_text(titulo: obsidian) -> obsidian {
     // fonte do proprio app (desktop { font ... }): caminho absoluto a partir do .oal, ou relativo
     // a pasta atual; OAL_FONT/OAL_FONT_BOLD continuam valendo por cima
     if (ofs_str_len(_desk_font) > 0) {
-        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT\")) == 0) { f_reg = oal_desk_first(\"" + abs_path(_desk_font) + "\", \"" + _desk_font + "\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_reg) }\n"
+        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT\")) == 0) { f_reg = oal_desk_first(\"" + abs_path(_desk_font) + "\", \"" + _desk_font + "\", oal_desk_beside(\"" + _desk_font + "\"), \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_reg) }\n"
         if (ofs_str_len(_desk_font_bold) == 0) {
             o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_BOLD\")) == 0) { f_bold = f_reg }\n"
         }
     }
     if (ofs_str_len(_desk_font_bold) > 0) {
-        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_BOLD\")) == 0) { f_bold = oal_desk_first(\"" + abs_path(_desk_font_bold) + "\", \"" + _desk_font_bold + "\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_bold) }\n"
+        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_BOLD\")) == 0) { f_bold = oal_desk_first(\"" + abs_path(_desk_font_bold) + "\", \"" + _desk_font_bold + "\", oal_desk_beside(\"" + _desk_font_bold + "\"), \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_bold) }\n"
     }
     o = o + "    oal.start(f_reg, f_bold, f_sym)\n"
     o = o + "    oal.set_font_mono(oal_desk_first(oal_desk_env(\"OAL_FONT_MONO\"), \"/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf\", \"/usr/share/fonts/liberation-mono-fonts/LiberationMono-Regular.ttf\", \"C:/Windows/Fonts/consola.ttf\", \"C:/Windows/Fonts/cour.ttf\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_reg))\n"
     if (ofs_str_len(_desk_font_mono) > 0) {
-        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_MONO\")) == 0) { forge fm = oal_desk_first(\"" + abs_path(_desk_font_mono) + "\", \"" + _desk_font_mono + "\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\")\n"
+        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_MONO\")) == 0) { forge fm = oal_desk_first(\"" + abs_path(_desk_font_mono) + "\", \"" + _desk_font_mono + "\", oal_desk_beside(\"" + _desk_font_mono + "\"), \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\")\n"
         o = o + "        if (ofs_str_len(fm) > 0) { oal.set_font_mono(fm) } }\n"
     }
     o = o + "    oal.resize(ofswin.width() * s, ofswin.height() * s)\n"

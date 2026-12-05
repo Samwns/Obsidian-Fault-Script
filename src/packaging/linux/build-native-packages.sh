@@ -6,6 +6,13 @@ TAG="${2:?usage: build-native-packages.sh <version> <tag> <ofscc> <runtime> <out
 OFSCC_BIN="${3:?usage: build-native-packages.sh <version> <tag> <ofscc> <runtime> <out-dir>}"
 RUNTIME_OBJ="${4:?usage: build-native-packages.sh <version> <tag> <ofscc> <runtime-object> <out-dir>}"
 OUT_DIR="${5:?usage: build-native-packages.sh <version> <tag> <ofscc> <runtime> <out-dir>}"
+# runtime sem libc (o `ofs build` liga sem libc por padrao no Linux): pasta com magma_nolibc.o
+# (x86-64, obrigatorio) e magma_nolibc_aarch64.o, gerados por regen_magma_nolibc.sh. Sem eles o
+# pacote instalado cai sempre para a libc (e --nolibc falha com "runtime nao encontrado").
+NOLIBC_DIR="${NOLIBC_DIR:?defina NOLIBC_DIR (pasta com magma_nolibc.o, de src/packaging/linux/regen_magma_nolibc.sh)}"
+for nl in magma_nolibc.o magma_nolibc_aarch64.o; do
+  [ -s "$NOLIBC_DIR/$nl" ] || { echo "falta $NOLIBC_DIR/$nl (rode src/packaging/linux/regen_magma_nolibc.sh)" >&2; exit 1; }
+done
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
@@ -39,6 +46,8 @@ install_payload() {
   sed "s/__OFS_VERSION__/${VERSION}/g" "$ROOT/src/packaging/linux/ofs" > "$dest/usr/bin/ofs"
   install -m 0755 "$OFSCC_BIN" "$dest/usr/lib/ofs/ofscc"
   install -m 0644 "$RUNTIME_OBJ" "$dest/usr/lib/ofs/magma.o"
+  install -m 0644 "$NOLIBC_DIR/magma_nolibc.o" "$dest/usr/lib/ofs/magma_nolibc.o"
+  install -m 0644 "$NOLIBC_DIR/magma_nolibc_aarch64.o" "$dest/usr/lib/ofs/magma_nolibc_aarch64.o"
   install -m 0644 "$ROOT/src/packaging/linux/ir_hoist.awk" "$dest/usr/lib/ofs/ir_hoist.awk"
   ln -s ../lib/ofs/ofscc "$dest/usr/bin/ofscc"
   chmod 0755 "$dest/usr/bin/ofs"
@@ -88,6 +97,9 @@ License:        $LICENSE_NAME
 URL:            https://github.com/Samwns/Obsidian-Fault-Script
 Source0:        %{name}-%{version}.tar.gz
 Requires:       clang
+# o strip do host nao le o objeto AArch64 (magma_nolibc_aarch64.o) e os .o sao runtime: sem strip
+%global __strip /bin/true
+%global __os_install_post %{nil}
 
 %description
 $DESCRIPTION
@@ -105,6 +117,8 @@ tar xzf %{SOURCE0} -C %{buildroot}
 /usr/bin/ofscc
 /usr/lib/ofs/ofscc
 /usr/lib/ofs/magma.o
+/usr/lib/ofs/magma_nolibc.o
+/usr/lib/ofs/magma_nolibc_aarch64.o
 /usr/lib/ofs/ir_hoist.awk
 /usr/share/ofs/stdlib
 /usr/share/ofs/tools

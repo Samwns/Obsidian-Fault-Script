@@ -455,7 +455,7 @@ Um SVG simples de ícone (desenho monocromático com `path`, `rect`, `circle`, `
 
 ### Janela sem borda, fontes do app e console
 
-- `desktop` aceita `font "arq.ttf"`, `font_bold "arq.ttf"` e `font_mono "arq.ttf"` (caminho relativo ao `.oal` ou à pasta atual). Sem `font_bold`, o negrito usa a mesma fonte de `font`. `OAL_FONT`, `OAL_FONT_BOLD` e `OAL_FONT_MONO` continuam valendo por cima.
+- `desktop` aceita `font "arq.ttf"`, `font_bold "arq.ttf"` e `font_mono "arq.ttf"` (caminho relativo ao `.oal`, à pasta atual ou à pasta do executável). Sem `font_bold`, o negrito usa a mesma fonte de `font`. `OAL_FONT`, `OAL_FONT_BOLD` e `OAL_FONT_MONO` continuam valendo por cima.
 - `table from fonte console [size=N] [ink=item.campo]`: tabela sem cabeçalho nem linhas, em fonte mono (`size` em dp, padrão 12). A cor de cada linha vem de `fonte_campo(i)` (`0xRRGGBB`); sem `ink`, é a cor do texto do tema. A rolagem acompanha o fim enquanto o usuário estiver no fim. Só a primeira `col` é usada.
 - `row gap=N` aceita número negativo: os filhos se sobrepõem (abas com `border 1` e `gap=-1` dividem a mesma linha de borda).
 - `row` dentro de `row` tem a largura do conteúdo (antes ganhava parte do espaço que sobra, como um `spacer`).
@@ -464,6 +464,7 @@ Um SVG simples de ícone (desenho monocromático com `path`, `rect`, `circle`, `
 - `shadow N` num `frame` desenha uma sombra difusa (desfoque de N dp, deslocada 4 dp para baixo).
 - `OAL_PERF=1` registra no terminal os quadros que levam mais de 8 ms.
 - `desktop` + `icon "arq.png"`: ícone da janela (barra de tarefas, Alt+Tab), reduzido para 128×128. Vale no X11 (`_NET_WM_ICON`), no Wayland (protocolo `xdg-toplevel-icon-v1`: KWin 6.1+, wlroots) e no Windows. Só PNG. Em `ofs`: `ofswin.set_icon(oal.icon_canvas(caminho, 128))`.
+- App empacotado: o ícone e as fontes do bloco `desktop` também são procurados ao lado do executável, com os `../` e `./` do começo tirados (`icon "../assets/x.png"` acha `<pasta do exe>/assets/x.png`). Assim o app instalado (`/opt/app`, AppImage, pasta do Windows) acha os arquivos de qualquer pasta atual, sem script de lançamento. A ordem é: caminho absoluto da compilação, relativo à pasta atual, ao lado do executável.
 - `desktop` + `app_id "com.exemplo.app"`: app_id da janela no Wayland (padrão `ofs`). O compositor acha o arquivo `.desktop` com esse nome e agrupa a janela com ele na barra de tarefas. Em `ofs`: `ofswin.set_app_id(id)` antes de `ofswin.open`.
 - `frame.x scroll`: área com rolagem própria (como o `ScrollArea` do egui). O frame estica até o fim da área visível e o conteúdo que passar disso rola dentro dele: roda do mouse, arrasto e uma barra fina na borda direita. Para os frames de fora ele conta só 40 dp, então uma lista longa não faz a tela inteira rolar.
 - `editor.classe`: o editor aceita estilo (`fill`, `border`, `curve`, `ink`, `size`, `pad`); com foco, a borda vira a cor de destaque.

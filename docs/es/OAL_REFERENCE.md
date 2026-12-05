@@ -444,7 +444,7 @@ Un SVG simple de icono (dibujo monocromo con `path`, `rect`, `circle`, `ellipse`
 
 ### Ventana sin borde, fuentes de la app y consola
 
-- `desktop` acepta `font "arch.ttf"`, `font_bold "arch.ttf"` y `font_mono "arch.ttf"` (ruta relativa al `.oal` o a la carpeta actual). Sin `font_bold`, la negrita usa la fuente de `font`. `OAL_FONT`, `OAL_FONT_BOLD` y `OAL_FONT_MONO` siguen teniendo prioridad.
+- `desktop` acepta `font "arch.ttf"`, `font_bold "arch.ttf"` y `font_mono "arch.ttf"` (ruta relativa al `.oal`, a la carpeta actual o a la carpeta del ejecutable). Sin `font_bold`, la negrita usa la fuente de `font`. `OAL_FONT`, `OAL_FONT_BOLD` y `OAL_FONT_MONO` siguen teniendo prioridad.
 - `table from fuente console [size=N] [ink=item.campo]`: tabla sin encabezado ni líneas, en fuente mono (`size` en dp, 12 por defecto). El color de cada línea viene de `fuente_campo(i)` (`0xRRGGBB`); sin `ink`, es el color de texto del tema. El desplazamiento sigue el final mientras el usuario esté en el final. Solo se usa la primera `col`.
 - `row gap=N` acepta un número negativo: los hijos se superponen (pestañas con `border 1` y `gap=-1` comparten la misma línea de borde).
 - Un `row` dentro de otro `row` tiene el ancho de su contenido (antes recibía parte del espacio sobrante, como un `spacer`).
@@ -453,6 +453,7 @@ Un SVG simple de icono (dibujo monocromo con `path`, `rect`, `circle`, `ellipse`
 - `shadow N` en un `frame` dibuja una sombra difusa (desenfoque de N dp, desplazada 4 dp hacia abajo).
 - `OAL_PERF=1` registra los cuadros que tardan más de 8 ms.
 - `desktop` + `icon "archivo.png"`: icono de la ventana (barra de tareas, Alt+Tab), reducido a 128×128. Funciona en X11 (`_NET_WM_ICON`), en Wayland (protocolo `xdg-toplevel-icon-v1`: KWin 6.1+, wlroots) y en Windows. Solo PNG. En `ofs`: `ofswin.set_icon(oal.icon_canvas(ruta, 128))`.
+- App empaquetada: el icono y las fuentes del bloque `desktop` también se buscan junto al ejecutable, sin los `../` y `./` del principio (`icon "../assets/x.png"` encuentra `<carpeta del exe>/assets/x.png`). Así la app instalada (`/opt/app`, AppImage, carpeta de Windows) encuentra sus archivos desde cualquier carpeta actual, sin script de lanzamiento. Orden: ruta absoluta de la compilación, relativa a la carpeta actual, junto al ejecutable.
 - `desktop` + `app_id "com.ejemplo.app"`: app_id de la ventana en Wayland (por defecto `ofs`). El compositor busca el archivo `.desktop` con ese nombre y agrupa la ventana con él en la barra de tareas. En `ofs`: `ofswin.set_app_id(id)` antes de `ofswin.open`.
 - `frame.x scroll`: área con desplazamiento propio (como el `ScrollArea` de egui). El frame se estira hasta el final del área visible y el contenido que pase de eso se desplaza dentro de él: rueda del ratón, arrastre y una barra fina en el borde derecho. Para los frames de fuera cuenta solo 40 dp, así que una lista larga no hace desplazar toda la pantalla.
 - `editor.clase`: el editor acepta estilo (`fill`, `border`, `curve`, `ink`, `size`, `pad`); con foco, el borde pasa al color de acento.
