@@ -88,6 +88,8 @@ vein voltar() -> dull { oal.back(); }
 | `screen nome` + widgets | uma tela; a primeira é a inicial |
 | `on evento -> ação` | ciclo de vida |
 
+Em apps de desktop, `screen nome modal width=480 title="Título"` abre essa tela como uma janela modal centralizada sobre a tela anterior. `width` é em dp (480 por padrão); `title` aceita texto ou uma expressão OFS. O botão × e o atalho Esc/Back fecham pela pilha normal da OAL. No Android, a declaração é ignorada e a tela continua ocupando o app inteiro.
+
 ### `app`
 
 | Propriedade | Exemplo | Manifesto |
@@ -113,7 +115,7 @@ O nome da `.so` (`android.app.lib_name`) é o último segmento do pacote. A acti
 | `button.icon "nome" -> ação` | | botão só com ícone |
 | `card "título" "sub" -> ação` | `title=`, `sub=` | cartão |
 | `list [id] [from fonte]` | filhos: `item`, `empty` | lista |
-| `grid [id] [from fonte] [columns=2] [landscape=4]` | filhos: `card`, `empty` | grade com colunas por orientação |
+| `grid [id] [from fonte] [columns=2] [landscape=4] [height=dp]` | filhos: `card`, `empty` | grade com colunas por orientação e altura opcional do card |
 | `row [wrap]` | filhos | widgets lado a lado; `wrap` quebra a linha quando não cabem |
 | `portrait` / `landscape` | filhos | só aparecem naquela orientação |
 | `fab "rótulo" -> ação` / `fab.icon "nome" -> ação` | `corner=` | botão flutuante (camada por cima, não rola) |
@@ -169,6 +171,7 @@ Atributos extras de `item`/`card` (literal ou `item.campo`):
 |---|---|
 | `image=item.capa` | capa do card (PNG, cortada para preencher) ou miniatura à esquerda do item |
 | `icon=item.icone` | ícone (nome do `icons.ofs`); no card sem imagem vira a "capa" |
+| `size=dp` | tamanho do título do card em dp |
 | `badge=item.motor` / `badge_icon=item.icone` | selo (ícone + texto curto) no canto do card ou à direita do item |
 
 As imagens ficam num cache (até 40, reduzidas a 480 px); `oal.image_forget(caminho)` esquece uma imagem regravada.
@@ -283,7 +286,7 @@ scroll inertia
 screen vitrine
   transition slide 280ms ease=out
   enter slide_up 300ms ease=out stagger=40ms
-  grid itens from dados.itens columns=2 landscape=3
+  grid itens from dados.itens columns=2 landscape=3 height=110
     card title=item.nome sub=item.sub -> demo.abrir(item)
 
 style card

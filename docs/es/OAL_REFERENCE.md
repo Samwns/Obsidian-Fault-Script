@@ -88,6 +88,8 @@ vein volver() -> dull { oal.back(); }
 | `screen nombre` + widgets | una pantalla; la primera es la inicial |
 | `on evento -> acción` | ciclo de vida |
 
+En apps de escritorio, `screen nombre modal width=480 title="Título"` abre esa pantalla como una ventana modal centrada sobre la pantalla anterior. `width` está en dp (480 por defecto); `title` acepta texto o una expresión OFS. El botón × y Esc/Back la cierran mediante la pila normal de pantallas OAL. Android ignora esta declaración y mantiene la pantalla a tamaño completo.
+
 ### `app`
 
 | Propiedad | Ejemplo | Manifiesto |
@@ -113,7 +115,7 @@ El nombre de la `.so` (`android.app.lib_name`) es el último segmento del paquet
 | `button.icon "nombre" -> acción` | | botón solo con icono |
 | `card "título" "sub" -> acción` | `title=`, `sub=` | tarjeta |
 | `list [id] [from fuente]` | hijos: `item`, `empty` | lista |
-| `grid [id] [from fuente] [columns=2] [landscape=4]` | hijos: `card`, `empty` | cuadrícula con columnas por orientación |
+| `grid [id] [from fuente] [columns=2] [landscape=4] [height=dp]` | hijos: `card`, `empty` | cuadrícula con columnas por orientación y altura opcional de tarjeta |
 | `row [wrap]` | hijos | widgets lado a lado; `wrap` pasa a la línea siguiente cuando no caben |
 | `portrait` / `landscape` | hijos | solo aparecen en esa orientación |
 | `fab "etiqueta" -> acción` / `fab.icon "nombre" -> acción` | `corner=` | botón flotante (capa encima, no se desplaza) |
@@ -172,6 +174,7 @@ Atributos extra de `item`/`card` (literal o `item.campo`):
 |---|---|
 | `image=item.portada` | portada del card (PNG, recortada para llenar) o miniatura a la izquierda del ítem |
 | `icon=item.icono` | icono (nombre de `icons.ofs`); en el card sin imagen pasa a ser la "portada" |
+| `size=dp` | tamaño del título del card en dp |
 | `badge=item.motor` / `badge_icon=item.icono` | sello (icono + texto corto) en la esquina del card o a la derecha del ítem |
 
 Las imágenes quedan en un caché (hasta 40, reducidas a 480 px); `oal.image_forget(ruta)` olvida una imagen regrabada.
@@ -286,7 +289,7 @@ scroll inertia
 screen vitrina
   transition slide 280ms ease=out
   enter slide_up 300ms ease=out stagger=40ms
-  grid juegos from datos.juegos columns=2 landscape=3
+  grid juegos from datos.juegos columns=2 landscape=3 height=110
     card title=item.nombre sub=item.sub -> demo.abrir(item)
 
 style card

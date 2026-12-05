@@ -428,6 +428,8 @@ namespace win32win {
         }
         // tamanho da janela para a area util ficar w x h
         forge style = 13565952;                  // WS_OVERLAPPEDWINDOW = 0x00CF0000
+        // sem borda: WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
+        if (_frameless) { style = 2148466688; }
         _w32(_rect, 0);
         _w32(_rect + 4, 0);
         _w32(_rect + 8, w);
@@ -446,7 +448,17 @@ namespace win32win {
         forge tw = _wide(title);
         // CreateWindowExW(exStyle, classe, titulo, estilo, x, y, w, h, pai, menu, hInstance, param)
         // CW_USEDEFAULT = 0x80000000
-        _hwnd = _c12(_fn(_u32, "CreateWindowExW"), 0, cname, tw, style, 2147483648, 2147483648, ww, wh, 0, 0, hinst, 0);
+        forge px = 2147483648;
+        forge py = 2147483648;
+        if (_frameless) {
+            // WS_POPUP nao aceita CW_USEDEFAULT: centraliza na tela (SM_CXSCREEN / SM_CYSCREEN)
+            forge p_gsm = _fn(_u32, "GetSystemMetrics");
+            px = (_s32(_c1(p_gsm, 0) & 4294967295) - ww) / 2;
+            py = (_s32(_c1(p_gsm, 1) & 4294967295) - wh) / 2;
+            if (px < 0) { px = 0; }
+            if (py < 0) { py = 0; }
+        }
+        _hwnd = _c12(_fn(_u32, "CreateWindowExW"), 0, cname, tw, style, px, py, ww, wh, 0, 0, hinst, 0);
         if (_hwnd == 0) {
             forge err2 = _c0(_fn(_k32, "GetLastError")) & 4294967295;
             echo("[win32win] CreateWindowExW falhou: " + ofs_stone_to_obsidian(err2));
@@ -574,6 +586,35 @@ namespace win32win {
     vein set_min_size(w: stone, h: stone) -> void {
         _min_w = w;
         _min_h = h;
+    }
+
+    // ── janela sem borda (barra de titulo do proprio app) ──
+    forge _frameless: bool = false;
+    vein set_frameless(on: bool) -> void { _frameless = on; }
+
+    // arrastar: o Windows trata como clique na barra de titulo (WM_NCLBUTTONDOWN, HTCAPTION)
+    abyss vein start_move() -> void {
+        if (_hwnd == 0) { return; }
+        _c0(_fn(_u32, "ReleaseCapture"));
+        _c4(_fn(_u32, "SendMessageW"), _hwnd, 161, 2, 0);
+    }
+
+    abyss vein minimize() -> void {
+        if (_hwnd != 0) { _c2(_fn(_u32, "ShowWindow"), _hwnd, 6); }    // SW_MINIMIZE
+    }
+
+    abyss vein is_maximized() -> bool {
+        if (_hwnd == 0) { return false; }
+        return (_c1(_fn(_u32, "IsZoomed"), _hwnd) & 4294967295) != 0;
+    }
+
+    abyss vein toggle_maximize() -> void {
+        if (_hwnd == 0) { return; }
+        if (is_maximized()) {
+            _c2(_fn(_u32, "ShowWindow"), _hwnd, 9);                    // SW_RESTORE
+        } else {
+            _c2(_fn(_u32, "ShowWindow"), _hwnd, 3);                    // SW_MAXIMIZE
+        }
     }
 
     // Icone: no-op nesta versao (a janela usa o icone padrao do Windows)

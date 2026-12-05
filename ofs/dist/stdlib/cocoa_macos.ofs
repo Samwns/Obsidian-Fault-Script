@@ -323,7 +323,8 @@ namespace cocoa_macos {
         _put_f64(rect, 3, h as crystal);
         // styleMask: Titled 1 | Closable 2 | Miniaturizable 4 | Resizable 8
         forge style = ofs_alloc(8);
-        _put_word(style, 0, 15);
+        // sem borda: + FullSizeContentView (1 << 15); a barra fica transparente e sem botoes
+        if (_frameless) { _put_word(style, 0, 32783); } else { _put_word(style, 0, 15); }
         // backing: NSBackingStoreBuffered = 2
         forge backing = ofs_alloc(8);
         _put_word(backing, 0, 2);
@@ -361,6 +362,17 @@ namespace cocoa_macos {
         // a janela nao libera a si mesma ao fechar: poll() le isVisible depois
         _send1(_win, _sel("setReleasedWhenClosed:"), 0);
         _send1(_win, _sel("setTitle:"), _nsstr(title));
+        if (_frameless) {
+            _send1(_win, _sel("setTitlebarAppearsTransparent:"), 1);
+            _send1(_win, _sel("setTitleVisibility:"), 1);      // NSWindowTitleHidden
+            forge b = 0;
+            while (b < 3) {
+                // fechar, minimizar e zoom: o app desenha os dele
+                forge btn = _send1(_win, _sel("standardWindowButton:"), b);
+                if (btn != 0) { _send1(btn, _sel("setHidden:"), 1); }
+                b++;
+            }
+        }
         _view = _send0(_win, _sel("contentView"));
         _drop_setup();
         _send1(_view, _sel("setWantsLayer:"), 1);
@@ -371,6 +383,29 @@ namespace cocoa_macos {
         _h = h;
         _open = true;
         return true;
+    }
+
+    // ── janela sem borda (barra de titulo do proprio app) ──
+    forge _frameless: bool = false;
+    forge _last_down: stone = 0;      // NSEvent do ultimo clique (para arrastar a janela)
+    vein set_frameless(on: bool) -> void { _frameless = on; }
+
+    abyss vein start_move() -> void {
+        if (_win == 0 || _last_down == 0) { return; }
+        _send1(_win, _sel("performWindowDragWithEvent:"), _last_down);
+    }
+
+    abyss vein minimize() -> void {
+        if (_win != 0) { _send1(_win, _sel("miniaturize:"), 0); }
+    }
+
+    abyss vein is_maximized() -> bool {
+        if (_win == 0) { return false; }
+        return (_send0(_win, _sel("isZoomed")) & 255) != 0;
+    }
+
+    abyss vein toggle_maximize() -> void {
+        if (_win != 0) { _send1(_win, _sel("zoom:"), 0); }
     }
 
     vein open(title: obsidian, w: stone, h: stone) -> bool {
@@ -747,6 +782,7 @@ namespace cocoa_macos {
                 if (e == 0) { break; }
                 _send1(_app, _sel("sendEvent:"), e);
                 forge t = _map(e);
+                if (t == EV_MOUSE_DOWN) { _last_down = e; }
                 if (t != EV_NONE) { return t; }
                 // o sendEvent: pode ter entregue um arrasto (performDragOperation:); se o evento
                 // valia algo, os arquivos saem no proximo poll() (verificado no inicio)

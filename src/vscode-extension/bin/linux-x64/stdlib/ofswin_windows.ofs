@@ -126,6 +126,14 @@ namespace ofswin {
         win32win.set_min_size(w, h);
     }
 
+    // janela sem borda (o app desenha a barra de titulo): chamar antes do open
+    vein set_frameless(on: bool) -> void { win32win.set_frameless(on); }
+    // comeca a arrastar a janela (no clique do botao esquerdo)
+    vein start_move() -> void { win32win.start_move(); }
+    vein minimize() -> void { win32win.minimize(); }
+    vein toggle_maximize() -> void { win32win.toggle_maximize(); }
+    vein is_maximized() -> bool { return win32win.is_maximized(); }
+
     vein set_title(t: obsidian) -> void {
         win32win.set_title(t);
     }

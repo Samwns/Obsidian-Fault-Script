@@ -133,6 +133,83 @@ namespace x11win {
     forge _mx: stone = 0;
     forge _my: stone = 0;
     forge _dead: stone = 0;
+    // janela sem borda (barra de titulo do proprio app): set_frameless antes do open
+    forge _frameless: bool = false;
+    forge _root: stone = 0;
+    forge _scr: stone = 0;
+    forge _rx: stone = 0;             // posicao do ultimo clique na tela (para mover a janela)
+    forge _ry: stone = 0;
+    forge _maxed: bool = false;
+
+    vein set_frameless(on: bool) -> void { _frameless = on; }
+
+    // _MOTIF_WM_HINTS: flags = 2 (decorations), decorations = 0
+    vein _no_decor() -> void {
+        forge a = XInternAtom(_disp, "_MOTIF_WM_HINTS", 0);
+        forge data: *stone = ofs_alloc(40);
+        fracture {
+            forge i = 0;
+            while (i < 5) {
+                forge p: *stone = fault_step(data, i);
+                *p = 0;
+                i++;
+            }
+            *data = 2;
+            XChangeProperty(_disp, _win as u64, a as u64, a as u64, 32 as i32, 0 as i32, data as *u8, 5 as i32);
+        }
+        ofs_free(data);
+    }
+
+    // mensagem do protocolo EWMH para a janela raiz (gerenciador de janelas)
+    vein _ewmh(nome: obsidian, l0: stone, l1: stone, l2: stone, l3: stone, l4: stone) -> void {
+        if (_cm == null) { _cm = ofs_alloc(192); }
+        forge i = 0;
+        while (i < 24) {
+            _cm_set(i, 0);
+            i++;
+        }
+        _cm_set(0, 33);
+        _cm_set(2, 1);
+        fracture {
+            _cm_set(3, _disp as stone);
+        }
+        _cm_set(4, _win);
+        _cm_set(5, XInternAtom(_disp, nome, 0) as stone);
+        _cm_set(6, 32);
+        _cm_set(7, l0);
+        _cm_set(8, l1);
+        _cm_set(9, l2);
+        _cm_set(10, l3);
+        _cm_set(11, l4);
+        // SubstructureRedirectMask | SubstructureNotifyMask
+        XSendEvent(_disp, _root as u64, 0 as i32, 1572864, _cm);
+        XFlush(_disp);
+    }
+
+    // comeca a mover a janela (chamar no clique do botao esquerdo, na area de arrastar)
+    vein start_move() -> void {
+        if (_disp == null) { return; }
+        XUngrabPointer(_disp, 0);
+        _ewmh("_NET_WM_MOVERESIZE", _rx, _ry, 8, 1, 1);
+    }
+
+    vein minimize() -> void {
+        if (_disp == null) { return; }
+        XIconifyWindow(_disp, _win as u64, _scr as i32);
+        XFlush(_disp);
+    }
+
+    vein toggle_maximize() -> void {
+        if (_disp == null) { return; }
+        _maxed = !_maxed;
+        forge acao = 0;
+        if (_maxed) { acao = 1; }
+        forge v = XInternAtom(_disp, "_NET_WM_STATE_MAXIMIZED_VERT", 0) as stone;
+        forge h = XInternAtom(_disp, "_NET_WM_STATE_MAXIMIZED_HORZ", 0) as stone;
+        _ewmh("_NET_WM_STATE", acao, v, h, 1, 0);
+    }
+
+    vein is_maximized() -> bool { return _maxed; }
 
     vein _word(i: stone) -> stone {
         fracture {
@@ -165,7 +242,10 @@ namespace x11win {
         _depth = XDefaultDepth(_disp, scr);
         _visual = XDefaultVisual(_disp, scr);
         forge root = XRootWindow(_disp, scr);
+        _root = root as stone;
+        _scr = scr as stone;
         _win = XCreateSimpleWindow(_disp, root, 60, 40, w, h, 0, 0, 1118481);
+        if (_frameless) { _no_decor(); }
         XStoreName(_disp, _win, title);
         // Key, Button, Motion, Leave, Exposure, StructureNotify, FocusChange
         XSelectInput(_disp, _win, 1 + 2 + 4 + 8 + 32 + 64 + 32768 + 131072 + 2097152);
@@ -1000,6 +1080,9 @@ namespace x11win {
                 ev_y = _hi32(xy);
                 _mx = ev_x;
                 _my = ev_y;
+                forge rxy = _word(9);
+                _rx = _lo32(rxy);
+                _ry = _hi32(rxy);
                 forge w10b = _word(10);
                 ev_mods = w10b & 4294967295;
                 ev_button = _hi32(w10b);

@@ -88,6 +88,8 @@ vein go_back() -> dull { oal.back(); }
 | `screen name` + widgets | a screen; the first one is the start screen |
 | `on event -> action` | lifecycle |
 
+In desktop apps, `screen name modal width=480 title="Title"` opens that screen as a centered modal over the previous screen. `width` is in dp (480 by default); `title` accepts text or an OFS expression. The × button and Esc/Back close it through the normal OAL screen stack. Android ignores this declaration and keeps the screen full size.
+
 ### `app`
 
 | Property | Example | Manifest |
@@ -113,7 +115,7 @@ The `.so` name (`android.app.lib_name`) is the last segment of the package. The 
 | `button.icon "name" -> action` | | icon-only button |
 | `card "title" "sub" -> action` | `title=`, `sub=` | card |
 | `list [id] [from source]` | children: `item`, `empty` | list |
-| `grid [id] [from source] [columns=2] [landscape=4]` | children: `card`, `empty` | grid with columns per orientation |
+| `grid [id] [from source] [columns=2] [landscape=4] [height=dp]` | children: `card`, `empty` | grid with columns per orientation and optional card height |
 | `row [wrap]` | children | side-by-side widgets; `wrap` moves to the next line when they do not fit |
 | `portrait` / `landscape` | children | shown only in that orientation |
 | `fab "label" -> action` / `fab.icon "name" -> action` | `corner=` | floating button (layer on top, does not scroll) |
@@ -172,6 +174,7 @@ Extra attributes of `item`/`card` (literal or `item.field`):
 |---|---|
 | `image=item.cover` | card cover (PNG, cropped to fill) or thumbnail on the left of the item |
 | `icon=item.icon` | icon (name from `icons.ofs`); on a card without an image it becomes the "cover" |
+| `size=dp` | card title size in dp |
 | `badge=item.engine` / `badge_icon=item.icon` | badge (icon + short text) in the corner of the card or on the right of the item |
 
 Images live in a cache (up to 40, shrunk to 480 px); `oal.image_forget(path)` drops a rewritten image.
@@ -286,7 +289,7 @@ scroll inertia
 screen showcase
   transition slide 280ms ease=out
   enter slide_up 300ms ease=out stagger=40ms
-  grid items from data.items columns=2 landscape=3
+  grid items from data.items columns=2 landscape=3 height=110
     card title=item.name sub=item.sub -> demo.open(item)
 
 style card

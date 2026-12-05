@@ -163,6 +163,14 @@ namespace ofswin {
         cocoa_macos.set_min_size(w, h);
     }
 
+    // janela sem borda (o app desenha a barra de titulo): chamar antes do open
+    vein set_frameless(on: bool) -> void { cocoa_macos.set_frameless(on); }
+    // comeca a arrastar a janela (no clique do botao esquerdo)
+    vein start_move() -> void { cocoa_macos.start_move(); }
+    vein minimize() -> void { cocoa_macos.minimize(); }
+    vein toggle_maximize() -> void { cocoa_macos.toggle_maximize(); }
+    vein is_maximized() -> bool { return cocoa_macos.is_maximized(); }
+
     vein set_title(t: obsidian) -> void {
         cocoa_macos.set_title(t);
     }

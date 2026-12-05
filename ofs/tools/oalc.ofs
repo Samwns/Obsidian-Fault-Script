@@ -25,8 +25,11 @@ forge _line_no: stone = 0;
 forge _code: Array<obsidian> = [];
 forge _actions: Array<obsidian> = [];
 forge _screens: Array<obsidian> = [];
+forge _screen_modal_w: Array<stone> = [];
+forge _screen_modal_title: Array<obsidian> = [];
 forge _styles: Array<obsidian> = [];      // nomes de classe; id = indice + 5
 forge _style_code: Array<obsidian> = [];
+forge _style_defd: Array<obsidian> = [];   // alvos ja definidos por `style` (aviso de repeticao)
 forge _uses: Array<obsidian> = [];
 forge _events: Array<obsidian> = [];      // "ON_BACK|chamada"
 forge _tmp: stone = 0;
@@ -151,6 +154,8 @@ vein kind_of(word: obsidian) -> obsidian {
     if (ofs_str_eq(k, "grade")) { return "grid"; }
     if (ofs_str_eq(k, "cartao")) { return "card"; }
     if (ofs_str_eq(k, "linha")) { return "row"; }
+    if (ofs_str_eq(k, "moldura")) { return "frame"; }
+    if (ofs_str_eq(k, "espaco")) { return "spacer"; }
     if (ofs_str_eq(k, "vazio")) { return "empty"; }
     if (ofs_str_eq(k, "tela")) { return "screen"; }
     if (ofs_str_eq(k, "retrato")) { return "portrait"; }
@@ -186,9 +191,45 @@ vein is_icon_word(word: obsidian) -> bool {
 
 // ── valores ──────────────────────────────────────────────────────────────
 // "texto" -> literal; item.campo -> <fonte>_campo(<idx>); outro -> expressao OFS.
+// pilha dos blocos `each from fonte` abertos (fonte e variavel do indice)
+forge _each_src: Array<obsidian> = [];
+forge _each_idx: Array<obsidian> = [];
+forge _each_n: stone = 0;
+
+// item.campo -> fonte_campo(i) dentro de `each` (em qualquer ponto da expressao)
+vein each_subst(e: obsidian) -> obsidian {
+    forge ne = ofs_array_len(_each_src);
+    if (ne == 0) { return e; }
+    forge src = ofs_array_get(_each_src, ne - 1);
+    forge idx = ofs_array_get(_each_idx, ne - 1);
+    forge out = "";
+    forge i = 0;
+    forge n = ofs_str_len(e);
+    while (i < n) {
+        forge prev = 32;
+        if (i > 0) { prev = ofs_str_char_at(e, i - 1); }
+        forge livre = !(prev == 95 || prev == 46 || (prev >= 48 && prev <= 57) || (prev >= 65 && prev <= 90) || (prev >= 97 && prev <= 122));
+        if (livre && i + 5 < n && ofs_str_eq(ofs_str_substr(e, i, 5), "item.")) {
+            forge j = i + 5;
+            while (j < n) {
+                forge c = ofs_str_char_at(e, j);
+                if (!(c == 95 || (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122))) { break; }
+                j++;
+            }
+            out = out + src + "_" + ofs_str_substr(e, i + 5, j - i - 5) + "(" + idx + ")";
+            i = j;
+        } else {
+            out = out + ofs_str_substr(e, i, 1);
+            i++;
+        }
+    }
+    return out;
+}
+
 vein value_expr(v: obsidian, src: obsidian, idx: obsidian) -> obsidian {
     if (is_str(v)) { return v; }
     if (ofs_str_len(v) == 0) { return "\"\""; }
+    if (ofs_str_len(src) == 0 && ofs_array_len(_each_src) > 0) { return each_subst(v); }
     if (wl_starts_with(v, "item.")) {
         if (ofs_str_len(src) == 0) {
             err("'" + v + "' fora de list/grid com 'from'");
@@ -275,6 +316,8 @@ vein screen_index(name: obsidian) -> stone {
 vein action_call(a: obsidian) -> obsidian {
     if (ofs_str_eq(a, "@back") || ofs_str_eq(a, "@voltar")) { return "oal.back()"; }
     if (ofs_str_eq(a, "@quit") || ofs_str_eq(a, "@sair")) { return "oal.quit()"; }
+    if (ofs_str_eq(a, "@minimize") || ofs_str_eq(a, "@minimizar")) { return "oal.window_minimize()"; }
+    if (ofs_str_eq(a, "@maximize") || ofs_str_eq(a, "@maximizar")) { return "oal.window_maximize()"; }
     if (ofs_str_eq(a, "@portrait") || ofs_str_eq(a, "@retrato")) { return "oal.set_orientation(oal.ORIENT_PORTRAIT)"; }
     if (ofs_str_eq(a, "@landscape") || ofs_str_eq(a, "@paisagem")) { return "oal.set_orientation(oal.ORIENT_LANDSCAPE)"; }
     if (ofs_str_eq(a, "@auto")) { return "oal.set_orientation(oal.ORIENT_AUTO)"; }
@@ -341,9 +384,23 @@ vein hex_digit(c: stone) -> stone {
 }
 
 // #rgb, #rrggbb -> 0xRRGGBB; numero decimal tambem vale.
+// cor do tema por nome (@surface_hi): referencia resolvida no desenho (segue o tema atual)
+vein palette_ref(name: obsidian) -> stone {
+    forge names: Array<obsidian> = ["bg", "bar", "surface", "surface_hi", "fg", "muted", "accent", "button", "button_hi", "divider", "badge", "accent_fg", "button_fg"];
+    forge i = 0;
+    while (i < ofs_array_len(names)) {
+        if (ofs_str_eq(ofs_array_get(names, i), name)) { return -100 - i; }
+        i++;
+    }
+    err("cor do tema desconhecida: @" + name + " (use bg, bar, surface, surface_hi, fg, muted, accent, button, button_hi, divider, badge, accent_fg, button_fg)");
+    return -1;
+}
+
 vein color_value(v: obsidian) -> stone {
     forge s = str_inner(v);
     forge n = ofs_str_len(s);
+    if (n > 1 && ofs_str_char_at(s, 0) == 64) { return palette_ref(ofs_str_substr(s, 1, n - 1)); }
+    if (ofs_str_eq(s, "none") || ofs_str_eq(s, "nenhum")) { return -113; }
     if (n > 0 && ofs_str_char_at(s, 0) == 35) {
         forge out = 0;
         if (n == 4) {
@@ -521,6 +578,14 @@ vein parse_style(start: stone) -> stone {
     forge sid = -1;
     if (ofs_str_len(cls) > 0) {
         sid = style_class_id(cls);
+        forge di = 0;
+        while (di < ofs_array_len(_style_defd)) {
+            if (ofs_str_eq(ofs_array_get(_style_defd, di), cls)) {
+                echo("oalc: aviso: linha " + ofs_stone_to_obsidian(start + 1) + ": a classe '" + cls + "' ja tinha estilo (vale para todos os tipos; a ultima definicao ganha)");
+            }
+            di++;
+        }
+        ofs_array_push(_style_defd, cls);
     } else {
         sid = style_base_id(kind);
         if (sid < 0) { sid = style_class_id(kind); }
@@ -539,6 +604,23 @@ vein parse_style(start: stone) -> stone {
     forge hfill = -1;
     forge ripple = -1;
     forge shadow = -1;
+    // caixa (desenho fino de desktop)
+    forge bw = -1;
+    forge bc = -1;
+    forge cnw = -1;
+    forge cne = -1;
+    forge cse = -1;
+    forge csw = -1;
+    forge padx = -1;
+    forge pady = -1;
+    forge fsize = -1;
+    forge bold = -1;
+    forge mono = -1;
+    forge minw = -1;
+    forge minh = -1;
+    forge left = -1;
+    forge isz = -1;
+    forge sgap = -1;
     forge base = ofs_array_get(_indents, start);
     forge i = start + 1;
     while (i < ofs_array_len(_lines) && ofs_array_get(_indents, i) > base) {
@@ -579,8 +661,48 @@ vein parse_style(start: stone) -> stone {
             ripple = 1;
         } else if (ofs_str_eq(key, "shadow") || ofs_str_eq(key, "sombra")) {
             shadow = num_value(val);
+        } else if (ofs_str_eq(key, "border") || ofs_str_eq(key, "borda")) {
+            bw = num_value(val);
+            if (ofs_str_len(tok(p, 2)) > 0) { bc = color_value(tok(p, 2)); }
+        } else if (ofs_str_eq(key, "corners") || ofs_str_eq(key, "cantos")) {
+            // nw ne se sw (um valor so = os quatro iguais)
+            cnw = num_value(val);
+            cne = cnw;
+            cse = cnw;
+            csw = cnw;
+            if (ofs_str_len(tok(p, 4)) > 0) {
+                cne = num_value(tok(p, 2));
+                cse = num_value(tok(p, 3));
+                csw = num_value(tok(p, 4));
+            } else if (ofs_str_len(tok(p, 2)) > 0) {
+                err("corners: use um valor ou quatro (nw ne se sw)");
+            }
+        } else if (ofs_str_eq(key, "pad") || ofs_str_eq(key, "margem")) {
+            padx = num_value(val);
+            pady = padx;
+            if (ofs_str_len(tok(p, 2)) > 0) { pady = num_value(tok(p, 2)); }
+        } else if (ofs_str_eq(key, "size") || ofs_str_eq(key, "tamanho")) {
+            fsize = num_value(val);
+        } else if (ofs_str_eq(key, "bold") || ofs_str_eq(key, "negrito")) {
+            bold = 1;
+        } else if (ofs_str_eq(key, "regular") || ofs_str_eq(key, "normal")) {
+            bold = 0;
+        } else if (ofs_str_eq(key, "mono")) {
+            mono = 1;
+        } else if (ofs_str_eq(key, "minw") || ofs_str_eq(key, "largura_min")) {
+            minw = num_value(val);
+        } else if (ofs_str_eq(key, "minh") || ofs_str_eq(key, "altura_min")) {
+            minh = num_value(val);
+        } else if (ofs_str_eq(key, "align") || ofs_str_eq(key, "alinhar")) {
+            if (ofs_str_eq(val, "left") || ofs_str_eq(val, "esquerda")) { left = 1; }
+            else if (ofs_str_eq(val, "center") || ofs_str_eq(val, "centro")) { left = 0; }
+            else { err("align: use left ou center"); }
+        } else if (ofs_str_eq(key, "icon") || ofs_str_eq(key, "icone")) {
+            isz = num_value(val);
+        } else if (ofs_str_eq(key, "gap") || ofs_str_eq(key, "espaco")) {
+            sgap = num_value(val);
         } else {
-            err("propriedade de estilo desconhecida: " + key + " (use fill, ink, curve, opacity, pressed fill, pressed ink, pressed scale, transition, hover, ripple, shadow)");
+            err("propriedade de estilo desconhecida: " + key + " (use fill, ink, curve, opacity, pressed fill, pressed ink, pressed scale, transition, hover, ripple, shadow, border, corners, pad, size, bold, regular, mono, minw, minh, align, icon, gap)");
         }
         i++;
     }
@@ -588,6 +710,17 @@ vein parse_style(start: stone) -> stone {
         ofs_array_push(_style_code, "    oal.style_opacity(" + ofs_stone_to_obsidian(sid) + ", " + ofs_stone_to_obsidian(opacity) + ")");
     }
     ofs_array_push(_style_code, "    oal.style_def(" + ofs_stone_to_obsidian(sid) + ", " + ofs_stone_to_obsidian(fill) + ", " + ofs_stone_to_obsidian(ink) + ", " + ofs_stone_to_obsidian(curve) + ", " + ofs_stone_to_obsidian(pfill) + ", " + ofs_stone_to_obsidian(pink) + ")");
+    if (bw >= 0 || cnw >= 0 || padx >= 0 || fsize >= 0 || bold >= 0 || mono >= 0 || minw >= 0 || minh >= 0 || left >= 0) {
+        forge sb = "    oal.style_box(" + ofs_stone_to_obsidian(sid);
+        sb = sb + ", " + ofs_stone_to_obsidian(bw) + ", " + ofs_stone_to_obsidian(bc);
+        sb = sb + ", " + ofs_stone_to_obsidian(cnw) + ", " + ofs_stone_to_obsidian(cne) + ", " + ofs_stone_to_obsidian(cse) + ", " + ofs_stone_to_obsidian(csw);
+        sb = sb + ", " + ofs_stone_to_obsidian(padx) + ", " + ofs_stone_to_obsidian(pady) + ", " + ofs_stone_to_obsidian(fsize);
+        sb = sb + ", " + ofs_stone_to_obsidian(bold) + ", " + ofs_stone_to_obsidian(mono) + ", " + ofs_stone_to_obsidian(minw) + ", " + ofs_stone_to_obsidian(minh) + ", " + ofs_stone_to_obsidian(left) + ")";
+        ofs_array_push(_style_code, sb);
+    }
+    if (isz >= 0 || sgap >= 0) {
+        ofs_array_push(_style_code, "    oal.style_icon(" + ofs_stone_to_obsidian(sid) + ", " + ofs_stone_to_obsidian(isz) + ", " + ofs_stone_to_obsidian(sgap) + ")");
+    }
     if (tms >= 0 || pscale >= 0 || hscale >= 0 || hglow >= 0 || hfill >= 0 || ripple >= 0 || shadow >= 0) {
         if (tease < 0) { tease = 2; }
         ofs_array_push(_style_code, "    oal.style_fx(" + ofs_stone_to_obsidian(sid) + ", " + ofs_stone_to_obsidian(pscale) + ", " + ofs_stone_to_obsidian(hscale) + ", " + ofs_stone_to_obsidian(hglow) + ", " + ofs_stone_to_obsidian(hfill) + ", " + ofs_stone_to_obsidian(tms) + ", " + ofs_stone_to_obsidian(tease) + ", " + ofs_stone_to_obsidian(ripple) + ", " + ofs_stone_to_obsidian(shadow) + ")");
@@ -728,6 +861,10 @@ vein item_extras(t: Array<obsidian>, src: obsidian, idx: obsidian, ind: obsidian
             icon_use(ic, ind);
         }
     }
+    forge cs = attr2(t, 1, "size", "tamanho");
+    if (ofs_str_len(cs) > 0 && (ofs_str_eq(kind_of(tok(t, 0)), "card") || ofs_str_eq(kind_of(tok(t, 0)), "item"))) {
+        emit(ind + "oal.use_card_size(" + value_expr(cs, src, idx) + ")");
+    }
     forge bt = attr2(t, 1, "badge", "selo");
     forge bi = attr2(t, 1, "badge_icon", "selo_icone");
     if (ofs_str_len(bt) > 0 || ofs_str_len(bi) > 0) {
@@ -749,6 +886,7 @@ vein corner_value(t: Array<obsidian>, def: obsidian) -> obsidian {
     if (ofs_str_eq(c, "top_right") || ofs_str_eq(c, "superior_direito")) { return "oal.TOP_RIGHT"; }
     if (ofs_str_eq(c, "top_left") || ofs_str_eq(c, "superior_esquerdo")) { return "oal.TOP_LEFT"; }
     if (ofs_str_eq(c, "bottom_row") || ofs_str_eq(c, "fileira_inferior")) { return "oal.BOTTOM_ROW"; }
+    if (ofs_str_eq(c, "bottom_right_row") || ofs_str_eq(c, "fileira_inferior_direita")) { return "oal.BOTTOM_RIGHT_ROW"; }
     if (ofs_str_eq(c, "top_row") || ofs_str_eq(c, "fileira_superior")) { return "oal.TOP_ROW"; }
     if (ofs_str_eq(c, "right_column") || ofs_str_eq(c, "coluna_direita")) { return "oal.RIGHT_COLUMN"; }
     if (ofs_str_eq(c, "left_column") || ofs_str_eq(c, "coluna_esquerda")) { return "oal.LEFT_COLUMN"; }
@@ -921,7 +1059,26 @@ vein pad(level: stone) -> obsidian {
 
 // enabled=, hint= e (opcional) width= de um widget: emitidos antes da chamada do widget,
 // que os consome em _push_node (ou nos proprios vetores, como o select).
+// ink=#cor, @tema ou expressao: cor do proximo widget
+vein emit_ink(t: Array<obsidian>, ind: obsidian) -> void {
+    forge ik = attr2(t, 1, "ink", "tinta");
+    if (ofs_str_len(ik) == 0) { return; }
+    forge c0 = ofs_str_char_at(str_inner(ik), 0);
+    if (c0 == 35 || c0 == 64) {
+        emit(ind + "oal.use_ink(" + ofs_stone_to_obsidian(color_value(ik)) + ")");
+    } else {
+        emit(ind + "oal.use_ink(" + value_expr(ik, "", "") + ")");
+    }
+}
+
+vein emit_each_item(ind: obsidian) -> void {
+    forge ne = ofs_array_len(_each_idx);
+    if (ne > 0) { emit(ind + "oal.use_item(" + ofs_array_get(_each_idx, ne - 1) + ")"); }
+}
+
 vein emit_common(t: Array<obsidian>, ind: obsidian, com_largura: bool) -> void {
+    emit_ink(t, ind);
+    emit_each_item(ind);
     forge en = attr2(t, 1, "enabled", "habilitado");
     if (ofs_str_len(en) > 0) { emit(ind + "oal.use_enabled(" + value_expr(en, "", "") + ")"); }
     forge hi = attr2(t, 1, "hint", "dica");
@@ -972,6 +1129,8 @@ vein gen_collection(start: stone, level: stone, is_grid: bool) -> stone {
         if (ofs_str_len(cp) == 0) { cp = "2"; }
         if (ofs_str_len(cl) == 0) { cl = "4"; }
         emit(ind + "oal.grid_begin(" + cp + ", " + cl + ")");
+        forge ch = attr2(t, 1, "height", "altura");
+        if (ofs_str_len(ch) > 0) { emit(ind + "oal.grid_card_height(" + ch + ")"); }
     } else {
         emit(ind + "oal.list_begin()");
     }
@@ -1079,6 +1238,11 @@ vein gen_block(start: stone, base: stone, level: stone) -> stone {
             forge tv = positional_str(t, 1, 0);
             if (ofs_str_len(tv) == 0) { tv = value_expr(tok(t, 1), "", ""); }
             style_prefix(w, ind);
+            forge tic = attr2(t, 1, "icon", "icone");
+            if (ofs_str_len(tic) > 0) { icon_use(tic, ind); }
+            emit_ink(t, ind);
+            forge twd = attr2(t, 1, "width", "largura");
+            if (ofs_str_len(twd) > 0) { emit(ind + "oal.use_width(" + value_expr(twd, "", "") + ")"); }
             emit(ind + "oal." + k + "(" + tv + ")");
             i++;
             continue;
@@ -1137,9 +1301,51 @@ vein gen_block(start: stone, base: stone, level: stone) -> stone {
             i = gen_collection(i, level, true);
             continue;
         }
+        if (ofs_str_eq(k, "frame")) {
+            // moldura: coluna com fundo, borda, cantos e margem da classe (frame.caixa)
+            style_prefix(w, ind);
+            forge fwd = attr2(t, 1, "width", "largura");
+            if (ofs_str_len(fwd) > 0) { emit(ind + "oal.use_width(" + value_expr(fwd, "", "") + ")"); }
+            if (has_word(t, "fill") || has_word(t, "resto")) { emit(ind + "oal.use_rest()"); }
+            if (has_word(t, "drag") || has_word(t, "arrastar")) { emit(ind + "oal.use_drag()"); }
+            emit(ind + "oal.frame_begin()");
+            i = gen_block(i + 1, my_indent, level);
+            emit(ind + "oal.frame_end()");
+            continue;
+        }
+        if (ofs_str_eq(k, "each") || ofs_str_eq(k, "cada")) {
+            // each from fonte: repete os filhos para i em 0..fonte_count()-1
+            forge esrc = "";
+            forge ek = 1;
+            while (ek < ofs_array_len(t)) {
+                if ((ofs_str_eq(tok(t, ek), "from") || ofs_str_eq(tok(t, ek), "de")) && ek + 1 < ofs_array_len(t)) { esrc = tok(t, ek + 1); }
+                ek++;
+            }
+            if (ofs_str_len(esrc) == 0) { err("each precisa da fonte: each from app.logs"); }
+            forge ev = "_each" + ofs_stone_to_obsidian(_each_n);
+            _each_n++;
+            emit(ind + "forge " + ev + ": stone = 0");
+            emit(ind + "while (" + ev + " < " + esrc + "_count()) {");
+            ofs_array_push(_each_src, esrc);
+            ofs_array_push(_each_idx, ev);
+            i = gen_block(i + 1, my_indent, level + 1);
+            ofs_array_pop(_each_src);
+            ofs_array_pop(_each_idx);
+            emit(ind + "    " + ev + "++");
+            emit(ind + "}");
+            continue;
+        }
+        if (ofs_str_eq(k, "spacer")) {
+            emit(ind + "oal.spacer()");
+            i++;
+            continue;
+        }
         if (ofs_str_eq(k, "row")) {
             forge rwrap = "false";
             if (has_word(t, "wrap") || has_word(t, "quebra")) { rwrap = "true"; }
+            forge rgap = attr2(t, 1, "gap", "espaco");
+            if (ofs_str_len(rgap) > 0) { emit(ind + "oal.use_gap(" + value_expr(rgap, "", "") + ")"); }
+            if (has_word(t, "top") || has_word(t, "topo")) { emit(ind + "oal.use_top()"); }
             emit(ind + "oal.row_begin(" + rwrap + ")");
             i = gen_block(i + 1, my_indent, level);
             emit(ind + "oal.row_end()");
@@ -1154,7 +1360,7 @@ vein gen_block(start: stone, base: stone, level: stone) -> stone {
                 ci++;
             }
             if (ofs_str_len(cond) == 0) { err("if precisa de condicao: if biblioteca.vazia()"); }
-            emit(ind + "if (" + cond + ") {");
+            emit(ind + "if (" + each_subst(cond) + ") {");
             i = gen_block(i + 1, my_indent, level + 1);
             // else / senao no mesmo nivel
             if (i < ofs_array_len(_lines) && ofs_array_get(_indents, i) == my_indent) {
@@ -1281,6 +1487,7 @@ vein gen_block(start: stone, base: stone, level: stone) -> stone {
             forge gl = label_of(t);
             icon_prefix(t, ind);
             forge gv = attr_expr(t, "value", "valor", "", "", "false");
+            style_prefix(w, ind);
             emit_common(t, ind, false);
             emit(ind + "oal.toggle(" + gl + ", " + gv + ", " + action_id(t) + ")");
             i++;
@@ -1289,6 +1496,7 @@ vein gen_block(start: stone, base: stone, level: stone) -> stone {
         if (ofs_str_eq(k, "progress") || ofs_str_eq(k, "progresso")) {
             forge pl = label_of(t);
             forge pv = attr_expr(t, "value", "valor", "", "", "0");
+            style_prefix(w, ind);
             emit(ind + "oal.progress(" + pl + ", " + pv + ")");
             i++;
             continue;
@@ -1310,6 +1518,7 @@ vein gen_block(start: stone, base: stone, level: stone) -> stone {
             if (ofs_str_len(iw) == 0) { iw = "0"; }
             forge ipw = "false";
             if (has_word(t, "password") || has_word(t, "senha")) { ipw = "true"; }
+            style_prefix(w, ind);
             emit_common(t, ind, false);
             emit(ind + "oal.input_field(" + ieid + ", " + ivalor + ", " + iact + ", " + iw + ", " + ipw + ")");
             i++;
@@ -1325,7 +1534,8 @@ vein gen_block(start: stone, base: stone, level: stone) -> stone {
             forge sval = attr_expr(t, "value", "valor", "", "", "0");
             ofs_array_push(_tcount_code, "    if (tid == " + stid + ") { return " + sfonte + "_count() }");
             ofs_array_push(_cell_code, "    if (tid == " + stid + " && col == 0) { return " + sfonte + "_nome(row) }");
-            emit_common(t, ind, false);
+            style_prefix(w, ind);
+            emit_common(t, ind, true);
             emit(ind + "oal.dropdown(" + stid + ", " + sval + ", " + action_id(t) + ")");
             i++;
             continue;
@@ -1449,6 +1659,7 @@ forge _desk_h: stone = 768;
 forge _desk_minw: stone = 0;
 forge _desk_minh: stone = 0;
 forge _desk_res: bool = true;
+forge _desk_frameless: bool = false;   // desktop sem borda do sistema (o app desenha a barra)
 forge _desk_icon: obsidian = "";
 forge _desk_title_set: bool = false;
 forge _theme_name: obsidian = "";
@@ -1919,8 +2130,10 @@ vein parse_desktop(start: stone) -> stone {
             _desk_res = true;
         } else if (ofs_str_eq(cw, "icon")) {
             _desk_icon = str_inner(tok(ct, 1));
+        } else if (ofs_str_eq(cw, "frameless") || ofs_str_eq(cw, "sem_borda")) {
+            _desk_frameless = true;
         } else {
-            err("desktop: propriedade desconhecida: " + cw + " (size, min, fixed, resizable, icon)");
+            err("desktop: propriedade desconhecida: " + cw + " (size, min, fixed, resizable, icon, frameless)");
         }
         i++;
     }
@@ -1982,8 +2195,25 @@ vein desk_run_text(titulo: obsidian) -> obsidian {
     o = o + "    return ofswin.dpi()\n"
     o = o + "}\n"
     o = o + "\n"
+    // pedidos da barra de titulo do app (frame drag, @minimize, @maximize) para a janela
+    o = o + "vein oal_desk_win() -> void {\n"
+    o = o + "    if (oal.win_req == 1) { ofswin.start_move() }\n"
+    o = o + "    if (oal.win_req == 2) { ofswin.minimize() }\n"
+    o = o + "    if (oal.win_req == 3) { ofswin.toggle_maximize() }\n"
+    o = o + "    oal.win_req = 0\n"
+    o = o + "    forge mx = ofswin.is_maximized()\n"
+    o = o + "    if (mx != oal.win_maxed) {\n"
+    o = o + "        oal.win_maxed = mx\n"
+    o = o + "        oal.refresh()\n"
+    o = o + "    }\n"
+    o = o + "}\n"
+    o = o + "\n"
     o = o + "vein oal_desk_run(title: obsidian) -> void {\n"
     o = o + "    oal.desk_title(@TQ@)\n"
+    if (_desk_frameless) {
+        o = o + "    ofswin.set_frameless(true)\n"
+        o = o + "    oal.win_frameless = true\n"
+    }
     o = o + "    oal.desk_set(@W@, @H@, @MW@, @MH@, @RES@)\n"
     o = o + "    if (!ofswin.open(title, @W@, @H@)) {\n"
     o = o + "        echo(\"oal: nao abriu a janela (Wayland e X11 indisponiveis)\")\n"
@@ -2045,6 +2275,7 @@ vein desk_run_text(titulo: obsidian) -> obsidian {
     o = o + "                }\n"
     o = o + "            }\n"
     o = o + "            if (ev == ofswin.EV_DROP) { oal.drop_file(ofswin.ev_text) }\n"
+    o = o + "            oal_desk_win()\n"
     o = o + "            ev = ofswin.poll()\n"
     o = o + "        }\n"
     // com OAL_SHOT, desenha sempre: no Windows o 2o quadro nao pode depender de um WM_PAINT
@@ -2438,7 +2669,7 @@ vein gen_extra_fns() -> obsidian {
 
 // largura: compact (< 600 dp), medium (600-1024), expanded (> 1024). Usado no bloco de tela.
 vein native_kind(k: obsidian) -> bool {
-    return ofs_str_eq(k, "table") || ofs_str_eq(k, "editor") || ofs_str_eq(k, "input") || ofs_str_eq(k, "select") || ofs_str_eq(k, "menubar") || ofs_str_eq(k, "compact") || ofs_str_eq(k, "medium") || ofs_str_eq(k, "expanded");
+    return ofs_str_eq(k, "frame") || ofs_str_eq(k, "spacer") || ofs_str_eq(k, "each") || ofs_str_eq(k, "table") || ofs_str_eq(k, "editor") || ofs_str_eq(k, "input") || ofs_str_eq(k, "select") || ofs_str_eq(k, "menubar") || ofs_str_eq(k, "compact") || ofs_str_eq(k, "medium") || ofs_str_eq(k, "expanded");
 }
 
 // a tela usa peca nova do modo desktop (caminho nativo da OAL, mesmo com bloco desktop)
@@ -2490,13 +2721,30 @@ core main() {
     // 1a passada: nomes de tela (para @tela antes da definicao)
     forge i = 0;
     while (i < ofs_array_len(_lines)) {
+        _line_no = ofs_array_get(_numbers, i);
         if (ofs_array_get(_indents, i) == 0) {
             forge t0 = tokens(ofs_array_get(_lines, i));
-            if (ofs_str_eq(kind_of(tok(t0, 0)), "screen")) { ofs_array_push(_screens, tok(t0, 1)); }
+            if (ofs_str_eq(kind_of(tok(t0, 0)), "screen")) {
+                ofs_array_push(_screens, tok(t0, 1));
+                forge mw: stone = 0;
+                forge mt: obsidian = "";
+                if (_target_desk && has_word(t0, "modal")) {
+                    forge mwv = attr2(t0, 2, "width", "largura");
+                    if (ofs_str_len(mwv) == 0) { mwv = "480"; }
+                    if (!is_int_word(mwv)) { err("a largura da screen modal deve ser um numero inteiro"); }
+                    else { mw = oll.parse_int(mwv); }
+                    mt = attr2(t0, 2, "title", "titulo");
+                    if (ofs_str_len(mt) == 0) { mt = "\"" + tok(t0, 1) + "\""; }
+                }
+                ofs_array_push(_screen_modal_w, mw);
+                ofs_array_push(_screen_modal_title, mt);
+            }
             if (ofs_str_eq(kind_of(tok(t0, 0)), "desktop")) { _desk_on = true; }
             if (ofs_str_eq(kind_of(tok(t0, 0)), "window")) {
                 _desk_on = true;
                 ofs_array_push(_screens, "principal");
+                ofs_array_push(_screen_modal_w, 0);
+                ofs_array_push(_screen_modal_title, "");
             }
         }
         i++;
@@ -2546,6 +2794,17 @@ core main() {
         } else if (ofs_str_eq(k, "screen")) {
             emit("vein _oal_screen_" + ofs_stone_to_obsidian(screen_n) + "() -> void {");
             emit("    // screen " + tok(t, 1));
+            if (screen_n < ofs_array_len(_screen_modal_w) && ofs_array_get(_screen_modal_w, screen_n) > 0) {
+                emit("    oal.screen_modal(" + ofs_stone_to_obsidian(screen_n) + ", " + ofs_stone_to_obsidian(ofs_array_get(_screen_modal_w, screen_n)) + ", " + ofs_array_get(_screen_modal_title, screen_n) + ")");
+            }
+            // margem e espaco da tela: screen nome pad=N gap=N
+            forge spd = attr2(t, 2, "pad", "margem");
+            forge sgp = attr2(t, 2, "gap", "espaco");
+            if (ofs_str_len(spd) > 0 || ofs_str_len(sgp) > 0) {
+                if (ofs_str_len(spd) == 0) { spd = "-1"; }
+                if (ofs_str_len(sgp) == 0) { sgp = "-1"; }
+                emit("    oal.screen_pad(" + spd + ", " + sgp + ")");
+            }
             screen_directives(i + 1, screen_n);
             if (screen_is_ol(i + 1)) {
                 i = gen_ol_screen(i, screen_n);
@@ -2632,6 +2891,14 @@ core main() {
     forge s = 0;
     while (s < ofs_array_len(_style_code)) {
         o = o + ofs_array_get(_style_code, s) + "\n";
+        s++;
+    }
+    s = 0;
+    while (s < ofs_array_len(_screen_modal_w)) {
+        forge mw = ofs_array_get(_screen_modal_w, s);
+        if (mw > 0) {
+            o = o + "    oal.screen_modal(" + ofs_stone_to_obsidian(s) + ", " + ofs_stone_to_obsidian(mw) + ", \"\")\n";
+        }
         s++;
     }
     o = o + "}\n\n";

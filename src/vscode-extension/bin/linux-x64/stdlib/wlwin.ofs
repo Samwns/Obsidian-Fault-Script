@@ -199,6 +199,8 @@ namespace wlwin {
     forge _ld_iface: stone = 0;       // struct libdecor_interface (callbacks de erro)
     forge _ld_fiface: stone = 0;      // struct libdecor_frame_interface (configure, close, commit, dismiss)
     forge _ld_cell: stone = 0;        // 16 bytes: largura e altura (int) da configuracao
+    forge _frameless: bool = false;   // sem barra do sistema (o app desenha a dele)
+    forge _maxed: bool = false;       // estado maximizado (do configure do toplevel)
     forge _ptr_serial: stone = 0;     // serial do ultimo wl_pointer.enter (usado no set_cursor)
     forge _ptr_in: bool = false;      // ponteiro dentro da janela (so aplica o cursor nesse caso)
     forge _acc_v: stone = 0;          // roda acumulada (fixed x256), vertical e horizontal
@@ -493,6 +495,19 @@ namespace wlwin {
             if (pw > 0 && ph > 0) {
                 _pend_w = pw;
                 _pend_h = ph;
+            }
+            // states (wl_array de u32): 1 = maximizada
+            forge arr = _rd(args + 16);
+            if (arr != 0) {
+                forge sz = _rd(arr);
+                forge dt = _rd(arr + 16);
+                forge mx = false;
+                forge k = 0;
+                while (k + 4 <= sz) {
+                    if ((_rd(dt + k) & 4294967295) == 1) { mx = true; }
+                    k = k + 4;
+                }
+                _maxed = mx;
             }
         } else if (op == 1) {
             // close
@@ -1259,7 +1274,7 @@ namespace wlwin {
         _aw(0, 0);
         _surface = _req(_compositor, 0, I_surface, _comp_ver, 0);
         _attach(_surface, 8);
-        if (_want_libdecor() && _ld_start(title, w, h)) {
+        if (!_frameless && _want_libdecor() && _ld_start(title, w, h)) {
             // libdecor criou xdg_surface/toplevel e a decoracao (ele faz o commit do map)
         } else {
             _aw(0, 0);
@@ -1277,8 +1292,8 @@ namespace wlwin {
                 _aw(1, _toplevel);
                 _deco = _req(_deco_mgr, 1, wl_xdg_shell.interface_zxdg_toplevel_decoration_v1(), 1, 0);
                 _attach(_deco, 11);
-                // set_mode(2 = servidor)
-                _aw(0, 2);
+                // set_mode(2 = servidor; 1 = cliente, quando o app desenha a propria barra)
+                if (_frameless) { _aw(0, 1); } else { _aw(0, 2); }
                 _req(_deco, 1, 0, 1, 0);
             }
             // primeiro commit sem buffer: o servidor responde com configure
@@ -1568,6 +1583,32 @@ namespace wlwin {
 
     // Tamanho minimo em pixels logicos (0 = sem limite): xdg_toplevel.set_min_size ou, com
     // libdecor, libdecor_frame_set_min_content_size; vale no proximo commit da superficie
+    vein set_frameless(on: bool) -> void { _frameless = on; }
+
+    // xdg_toplevel.move(seat, serial): o compositor move a janela enquanto o botao estiver preso
+    abyss vein start_move() -> void {
+        if (_ld_on || _toplevel == 0 || _seat == 0) { return; }
+        _aw(0, _seat);
+        _aw(1, _in_serial);
+        _req(_toplevel, 5, 0, 1, 0);
+        fault_call(F_flush, _display);
+    }
+
+    // xdg_toplevel.set_minimized (13), set_maximized (9) / unset_maximized (10)
+    abyss vein minimize() -> void {
+        if (_ld_on || _toplevel == 0) { return; }
+        _req(_toplevel, 13, 0, 1, 0);
+        fault_call(F_flush, _display);
+    }
+
+    abyss vein toggle_maximize() -> void {
+        if (_ld_on || _toplevel == 0) { return; }
+        if (_maxed) { _req(_toplevel, 10, 0, 1, 0); } else { _req(_toplevel, 9, 0, 1, 0); }
+        fault_call(F_flush, _display);
+    }
+
+    vein is_maximized() -> bool { return _maxed; }
+
     abyss vein set_min_size(w: stone, h: stone) -> void {
         if (_ld_on && _ld_frame != 0) {
             if (F_ld_frame_set_min != 0) { fault_call(F_ld_frame_set_min, _ld_frame, w, h); }

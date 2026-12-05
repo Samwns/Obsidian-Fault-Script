@@ -198,6 +198,39 @@ namespace ofswin {
         if (_kind == 3) { cocoa_macos.set_min_size(w, h); }
     }
 
+    // janela sem borda (o app desenha a barra de titulo): chamar antes do open
+    vein set_frameless(on: bool) -> void {
+        x11win.set_frameless(on);
+        wlwin.set_frameless(on);
+        cocoa_macos.set_frameless(on);
+    }
+
+    // comeca a arrastar a janela (no clique do botao esquerdo)
+    vein start_move() -> void {
+        if (_kind == 1) { x11win.start_move(); }
+        if (_kind == 2) { wlwin.start_move(); }
+        if (_kind == 3) { cocoa_macos.start_move(); }
+    }
+
+    vein minimize() -> void {
+        if (_kind == 1) { x11win.minimize(); }
+        if (_kind == 2) { wlwin.minimize(); }
+        if (_kind == 3) { cocoa_macos.minimize(); }
+    }
+
+    vein toggle_maximize() -> void {
+        if (_kind == 1) { x11win.toggle_maximize(); }
+        if (_kind == 2) { wlwin.toggle_maximize(); }
+        if (_kind == 3) { cocoa_macos.toggle_maximize(); }
+    }
+
+    vein is_maximized() -> bool {
+        if (_kind == 1) { return x11win.is_maximized(); }
+        if (_kind == 2) { return wlwin.is_maximized(); }
+        if (_kind == 3) { return cocoa_macos.is_maximized(); }
+        return false;
+    }
+
     // Texto da area de transferencia ("" se vazia ou sem texto)
     vein clipboard() -> obsidian {
         if (_kind == 1) { return x11win.clipboard(); }
