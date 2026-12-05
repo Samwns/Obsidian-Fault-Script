@@ -114,7 +114,7 @@ O nome da `.so` (`android.app.lib_name`) é o último segmento do pacote. A acti
 | `card "título" "sub" -> ação` | `title=`, `sub=` | cartão |
 | `list [id] [from fonte]` | filhos: `item`, `empty` | lista |
 | `grid [id] [from fonte] [columns=2] [landscape=4]` | filhos: `card`, `empty` | grade com colunas por orientação |
-| `row` | filhos | widgets lado a lado |
+| `row [wrap]` | filhos | widgets lado a lado; `wrap` quebra a linha quando não cabem |
 | `portrait` / `landscape` | filhos | só aparecem naquela orientação |
 | `fab "rótulo" -> ação` / `fab.icon "nome" -> ação` | `corner=` | botão flutuante (camada por cima, não rola) |
 | `dpad -> ação(item)` | `corner=` | D-pad virtual (camada flutuante) |
@@ -128,6 +128,8 @@ O nome da `.so` (`android.app.lib_name`) é o último segmento do pacote. A acti
 | `progress "rótulo" value=expr` | | barra de progresso 0–100 |
 | `field "dica" value=expr -> ação` | `icon=` | campo de texto (toque chama a ação) |
 | `keyboard -> ação(item)` | | teclado na tela; `item` = código Unicode, 8 = apagar, 10 = confirmar. Camada hex (`oal.kb_layer = 2`): teclas 0-9, A-F, apagar, `#` (abc) e ↵. |
+| `input value=expr -> ação(item)` | `hint=`, `width=`, `password`, `enabled=` | campo de **uma linha** editável no lugar (desktop): cursor, seleção, Ctrl+A/C/X/V, Home/End, Ctrl+Z e Ctrl+Y; Enter aciona a ação com o texto em `item`. No Android abre o teclado do sistema. Ver [Campo, lista suspensa e larguras](#campo-de-uma-linha-lista-suspensa-e-larguras). |
+| `select value=expr from fonte -> ação(item)` | `hint=`, `enabled=` | lista suspensa com as opções de `fonte_count()`/`fonte_nome(i)` (como `table`); `value` é o índice atual e `item` o índice escolhido. |
 
 **Entrada de texto do sistema (`oal.edit_open`).** `oal.edit_open(título, texto, multilinha) -> bool` abre um Dialog Android com um `EditText` nativo (stdlib `android_input.ofs`, só JNI): teclado padrão do aparelho (Gboard), cursor, rolagem do texto, colar e autocompletar. Botões OK/Cancelar (`oal.edit_ok_label`/`edit_cancel_label`). O resultado chega no `on frame`: `oal.edit_state` 2 = confirmado, 3 = cancelado, com `oal.edit_text`; chame `oal.edit_done()` ao tratar. Devolve `false` fora do Android: use `keyboard`, que continua disponível como alternativa (ex.: gamepad).
 
@@ -177,6 +179,10 @@ Depois de mudar os dados, chame `oal.refresh()` para reconstruir a tela.
 
 `button.icon "nome"`, `fab.icon "nome"` e `icon=nome` usam os ícones vetoriais do stdlib `icons.ofs`: `back`, `forward`, `reload`, `home`, `plus`, `close`, `lock`, `info`, `star`, `menu` (três pontos), `hamburger`, `search`, `globe`, `download`/`import`, `history`, `settings`/`config`, `profile`, `stop`, `file`, `bookmark`, `shield`, `plugin`/`plugins`, `save`, `folder`/`load`, `play`, `gamepad`.
 
+### Ícones SVG e atributos novos
+
+Ver [Campo de uma linha, lista suspensa e larguras](#campo-de-uma-linha-lista-suspensa-e-larguras): `icon="arquivo.svg"`, `enabled=`, `hint=`.
+
 ## Ações (`->`)
 
 | Ação | Efeito |
@@ -218,6 +224,7 @@ Alvos sem classe mudam o padrão do tipo: `style button`, `style card`, `style l
 | `oal.dpad_dir`, `oal.dpad_x`, `oal.dpad_y` | direção (`DIR_NONE/UP/RIGHT/DOWN/LEFT`) e vetor (-100..100) do D-pad |
 | `oal.width`, `oal.height`, `oal.is_portrait()`, `oal.dp(v)` | tamanho em px e conversão dp → px |
 | `oal.log(texto)` | logcat (tag `oal`) |
+| `oal.open_url(url)` | abre o endereço no navegador (desktop ou Intent VIEW no Android); `false` se não conseguir |
 | `oal.toast(texto)` | mensagem curta por cima de tudo (some sozinha) |
 | `oal.set_animating(bool)`, `oal.now_ms` | quadros contínuos (`on frame`) e relógio em ms |
 | `oal.reset_to(n)`, `oal.replace(n)`, `oal.stack_depth()` | navegação sem empilhar / esvaziando a pilha |
@@ -392,6 +399,56 @@ Funções do runtime (para o `.ofs` e para o backend):
 Modificadores: Shift 1, Ctrl 4, Alt 8, Super 64. Demonstração: `ofs/examples/oal/tbx_demo.oal`.
 
 O editor quebra a linha por palavra (palavra maior que a linha é quebrada por caractere); no Android o menu ⋮ mostra os separadores e uma linha entre um menu e outro.
+
+## Campo de uma linha, lista suspensa e larguras
+
+Estes widgets valem no desktop. No Android, o campo abre o teclado do sistema e a lista abre como folha de baixo.
+
+### `input` (campo de uma linha)
+
+```oal
+input value=tbx.termo() hint="Digite o termo" -> tbx.buscar(item)
+input value=cofre.senha() hint="Senha" password -> cofre.gravar(item)
+```
+
+- Edição no lugar: clique põe o cursor; arrastar ou Shift+setas selecionam; Ctrl+A seleciona tudo; Ctrl+C, Ctrl+X e Ctrl+V usam a área de transferência (colar tira as quebras de linha); Home e End; Ctrl+Z desfaz e Ctrl+Y (ou Ctrl+Shift+Z) refaz.
+- A ação **não** roda a cada tecla: roda com **Enter**, e `item` vira o texto (`oal.edit_value`). Um `value=` que muda de fora atualiza o campo sem perder o que foi digitado.
+- `hint=` é o texto de fundo enquanto o campo está vazio.
+- `password` mostra bolinhas e não copia nem recorta.
+- Android: tocar abre o teclado do sistema (`oal.edit_open`); a ação roda com o texto quando o diálogo é confirmado.
+
+### `select` (lista suspensa)
+
+```oal
+select value=cfg.motor from cfg.motores -> cfg.trocar_motor(item)
+```
+
+- As opções vêm de `cfg.motores_count()` e `cfg.motores_nome(i)`, como em `table`.
+- `value=` é o índice atual; `item` é o índice escolhido.
+- Desktop: a caixa abre um popup logo abaixo (acima, se não couber), com rolagem. Setas movem o destaque; PageUp, PageDown, Home e End também. Uma letra pula para o próximo item que começa com ela. Enter escolhe; Esc, ou um clique fora, fecha sem escolher.
+- Android: abre como folha de baixo.
+
+### Larguras em `row` e `wrap`
+
+Dentro de `row`, botões e campos têm a largura do conteúdo e não esticam. `width=N` (dp) continua valendo. `row wrap` (ou `row quebra`) passa a linha de widgets que não cabe para a linha de baixo. Fora de `row`, nada muda.
+
+A largura natural vale para apps com bloco `desktop`. Em apps de celular, a `row` continua dividindo a largura igualmente, para não mudar o que já existe.
+
+### Atributos comuns
+
+| Atributo | Onde | Efeito |
+|---|---|---|
+| `enabled=expr` | `button`, `field`, `input`, `select`, `toggle`, `item` | verdadeiro: habilitado; falso: esmaecido e sem reação |
+| `hint="texto"` | `button`, `toggle`, `select`; `input` (placeholder) | desktop: caixinha com o texto depois de ~600 ms com o mouse parado sobre o widget; mexer o mouse a esconde |
+| `icon="arquivo.svg"` | `button`, `tab`, `item`, `card`, `bar logo=` e onde já vale `icon=` | ícone SVG (caminho relativo ao `.oal` ou absoluto) |
+
+### Ícones SVG
+
+Um SVG simples de ícone (desenho monocromático com `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `g`, `transform` e `viewBox`, com `fill`, `stroke`, `stroke-width` e opacidade) é lido na compilação e embutido no app. Assim funciona no desktop e no Android, sem caminho em tempo de execução. Como os ícones de `icons.ofs`, o desenho sai na cor do tema: o SVG define só a forma e a opacidade. Não há gradientes, máscaras, recortes, texto nem imagens dentro do SVG, e as pontas e as junções dos traços são sempre arredondadas.
+
+### Abrir links
+
+`oal.open_url(url) -> bool` abre o endereço no navegador: no desktop, pelo `desktop.open_url`; no Android, por um Intent VIEW. Devolve `false` se não conseguir.
 
 ## Limites
 

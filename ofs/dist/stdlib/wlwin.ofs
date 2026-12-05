@@ -54,7 +54,6 @@ extern vein ofs_array_set(a: Array, index: stone, value: stone) -> void
 // libc entra pelo nome _c_close
 rift vein _c_close(fd: i32) -> i32 bind "close" abi c
 rift vein _c_poll(fds: stone, n: stone, timeout: stone) -> stone bind "poll" abi c
-rift vein _c_pipe(fds: stone) -> i32 bind "pipe" abi c
 
 // Ponteiro (de mmap, do xenolith) <-> stone. O `as` de ponteiro so vale dentro
 // de fracture.
@@ -881,7 +880,9 @@ namespace wlwin {
     // wl_data_offer.receive(mime, fd) por um pipe: le tudo o que a origem escrever (ate 2 s parado)
     abyss vein _receive(o: stone, mime: obsidian) -> obsidian {
         if (_pipebuf == 0) { _pipebuf = ofs_alloc(4096) as stone; }
-        if (_c_pipe(_pipebuf) != 0) { return ""; }
+        forge rp: i32 = 0 as i32;
+        fracture { rp = pipe(_pipebuf as *i32); }
+        if (rp != (0 as i32)) { return ""; }
         forge fds = _rd(_pipebuf);
         forge rfd = fds & 4294967295;
         forge wfd = (fds >> 32) & 4294967295;

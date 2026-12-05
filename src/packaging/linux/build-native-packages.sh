@@ -138,8 +138,19 @@ arch = $ARCH_ARCH
 license = $LICENSE_NAME
 depend = clang
 EOF
-  (cd "$work" && bsdtar --format=mtree --options='!all,use-set,type,uid,gid,mode,time,size,sha256,link' -cf .MTREE $(find . -mindepth 1 ! -name .MTREE ! -name .PKGINFO | sort))
-  (cd "$work" && bsdtar --zstd -cf "$OUT_DIR/ofs-arch-x64-installer-${TAG}.pkg.tar.zst" .)
+  # Igual ao makepkg: o pacman le os membros pelo nome exato (".PKGINFO", "usr/bin/ofs"), entao o
+  # tar recebe os nomes um a um, SEM o "./" que `bsdtar -cf pacote .` poe em todos (com ele o
+  # pacman dava "faltando metadados do pacote"). Donos root (uid/gid 0), .MTREE em gzip com
+  # md5 e sha256, e .MTREE/.PKGINFO como primeiros membros.
+  local own=(--uid 0 --gid 0 --uname root --gname root)
+  (cd "$work" && find . -mindepth 1 ! -name .MTREE -print0 | LC_ALL=C sort -z \
+    | LANG=C bsdtar "${own[@]}" -cnf - --format=mtree \
+        --options='!all,use-set,type,uid,gid,mode,time,size,md5,sha256,link' --null --files-from - \
+    | gzip -c -f -n > .MTREE)
+  # lista completa (pastas e arquivos) sem o "./"; -n: so o que esta na lista, sem recursao
+  (cd "$work" && { printf '.MTREE\0.PKGINFO\0'; find . -mindepth 1 ! -name .MTREE ! -name .PKGINFO -printf '%P\0' | LC_ALL=C sort -z; } \
+    | LANG=C bsdtar "${own[@]}" -cnf - --null --files-from - \
+    | zstd -c -q -T0 -19 > "$OUT_DIR/ofs-arch-x64-installer-${TAG}.pkg.tar.zst")
 }
 
 mkdir -p "$OUT_DIR"

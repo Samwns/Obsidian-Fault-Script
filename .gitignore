@@ -17,6 +17,8 @@ build-debug/
 *.dSYM/
 core
 core.*
+# core.* e para core dumps; o runtime sem libc tem um core.ofs que precisa ir para o git
+!core.ofs
 vgcore.*
 *.stackdump
 
