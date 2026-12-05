@@ -618,7 +618,23 @@ namespace win32win {
     }
 
     // Icone: no-op nesta versao (a janela usa o icone padrao do Windows)
-    vein set_icon(icon: Canvas) -> void {
+    // Icone da janela (barra de tarefas e Alt+Tab): canvas com pixels 0xAARRGGBB crus
+    // (alfa nao pre-multiplicado). CreateIcon de 32 bits (BGRA, mascara AND zerada) e
+    // WM_SETICON (0x80) grande (1) e pequeno (0).
+    abyss vein set_icon(icon: Canvas) -> void {
+        if (_hwnd == 0 || icon.width <= 0 || icon.height <= 0 || icon.buffer == null) { return; }
+        forge p_create = _fn(_u32, "CreateIcon");
+        forge p_send = _fn(_u32, "SendMessageW");
+        if (p_create == 0 || p_send == 0) { return; }
+        forge w = icon.width;
+        forge h = icon.height;
+        // mascara AND monocromatica: linhas alinhadas a 16 bits
+        forge mask = _zalloc(((w + 15) / 16) * 2 * h);
+        forge hinst = _c1(_fn(_k32, "GetModuleHandleW"), 0);
+        forge hic = _c12(p_create, hinst, w, h, 1, 32, mask, icon.buffer as stone, 0, 0, 0, 0, 0);
+        if (hic == 0) { return; }
+        _c4(p_send, _hwnd, 128, 1, hic);
+        _c4(p_send, _hwnd, 128, 0, hic);
     }
 
     abyss vein now_ms() -> stone {

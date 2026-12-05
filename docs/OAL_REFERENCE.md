@@ -337,7 +337,7 @@ screen principal title="Exemplo"
 - `on_click` dispara ao soltar o toque; `field` dispara `-> ação` ao toque.
 - A janela de desktop (`oal_desk_run`) abre no tamanho físico certo: aplica o DPI (96 = 100%; `OFS_DPI` força o valor) e a escala do Wayland (canvas e mouse), e reage se a escala mudar com a janela aberta.
 - Fonte: `OAL_FONT` e `OAL_FONT_BOLD` (se o arquivo existir); senão, no Linux, Inter, Noto Sans, DejaVu e Droid; no Windows, Segoe UI, Arial e Tahoma (no wine, a Tahoma do wine); no macOS, Inter e Arial.
-- Ainda não aplicados: `min` (o `ofswin` não tem tamanho mínimo de janela; falta `ofswin.set_min(w, h)` nos backends) e `icon`. O runtime recebe o título e o tamanho em `oal.desk_title`, `oal.desk_w`, `oal.desk_h`, `oal.desk_minw`, `oal.desk_minh` e `oal.desk_resizable` (dp; 0 = não definido).
+- `min` vira o tamanho mínimo da janela e `icon` vira o ícone da janela (ver [Janela sem borda, fontes do app e console](#janela-sem-borda-fontes-do-app-e-console)). O runtime recebe o título e o tamanho em `oal.desk_title`, `oal.desk_w`, `oal.desk_h`, `oal.desk_minw`, `oal.desk_minh` e `oal.desk_resizable` (dp; 0 = não definido).
 
 **Migração de `.oll`.** `ofs build` e `ofs run` recebem um `.oll` e o convertem com o `oll2oal`. Se a árvore do `.oal` gerado for igual à do `.oll` (despejo `OLL2OAL_DUMP` contra `OALC_TREE`), o arquivo é reescrito em OAL e **renomeado** para `app.oal` (não sobra `.oll` ao lado) e sai `app.oll convertido para app.oal (OLL -> OAL AnyVisual)`. Se não for igual, o `.oll` fica como está e a conversão é compilada em memória, com aviso. `OFS_MIGRAR=off` converte só em memória. Se `app.oal` já existe e pedem `app.oll`, o `app.oal` é usado.
 
@@ -452,6 +452,24 @@ Um SVG simples de ícone (desenho monocromático com `path`, `rect`, `circle`, `
 ### Abrir links
 
 `oal.open_url(url) -> bool` abre o endereço no navegador: no desktop, pelo `desktop.open_url`; no Android, por um Intent VIEW. Devolve `false` se não conseguir.
+
+### Janela sem borda, fontes do app e console
+
+- `desktop` aceita `font "arq.ttf"`, `font_bold "arq.ttf"` e `font_mono "arq.ttf"` (caminho relativo ao `.oal` ou à pasta atual). Sem `font_bold`, o negrito usa a mesma fonte de `font`. `OAL_FONT`, `OAL_FONT_BOLD` e `OAL_FONT_MONO` continuam valendo por cima.
+- `table from fonte console [size=N] [ink=item.campo]`: tabela sem cabeçalho nem linhas, em fonte mono (`size` em dp, padrão 12). A cor de cada linha vem de `fonte_campo(i)` (`0xRRGGBB`); sem `ink`, é a cor do texto do tema. A rolagem acompanha o fim enquanto o usuário estiver no fim. Só a primeira `col` é usada.
+- `row gap=N` aceita número negativo: os filhos se sobrepõem (abas com `border 1` e `gap=-1` dividem a mesma linha de borda).
+- `row` dentro de `row` tem a largura do conteúdo (antes ganhava parte do espaço que sobra, como um `spacer`).
+- `screen nome modal height=N`: altura máxima do conteúdo da modal, em dp; o que passar disso rola.
+- `oal.window_transparent(true)` deixa transparente o fundo fora dos widgets (cantos arredondados e `shadow` da moldura). Vale onde a janela mostra alfa (hoje no Wayland). No X11, no Windows e no macOS, e com a janela maximizada, a moldura da janela (o `frame` com `shadow` direto na tela) fica reta: sem a margem da tela, cantos, borda nem sombra.
+- `shadow N` num `frame` desenha uma sombra difusa (desfoque de N dp, deslocada 4 dp para baixo).
+- `OAL_PERF=1` registra no terminal os quadros que levam mais de 8 ms.
+- `desktop` + `icon "arq.png"`: ícone da janela (barra de tarefas, Alt+Tab), reduzido para 128×128. Vale no X11 (`_NET_WM_ICON`), no Wayland (protocolo `xdg-toplevel-icon-v1`: KWin 6.1+, wlroots) e no Windows. Só PNG. Em `ofs`: `ofswin.set_icon(oal.icon_canvas(caminho, 128))`.
+- `desktop` + `app_id "com.exemplo.app"`: app_id da janela no Wayland (padrão `ofs`). O compositor acha o arquivo `.desktop` com esse nome e agrupa a janela com ele na barra de tarefas. Em `ofs`: `ofswin.set_app_id(id)` antes de `ofswin.open`.
+- `frame.x scroll`: área com rolagem própria (como o `ScrollArea` do egui). O frame estica até o fim da área visível e o conteúdo que passar disso rola dentro dele: roda do mouse, arrasto e uma barra fina na borda direita. Para os frames de fora ele conta só 40 dp, então uma lista longa não faz a tela inteira rolar.
+- `editor.classe`: o editor aceita estilo (`fill`, `border`, `curve`, `ink`, `size`, `pad`); com foco, a borda vira a cor de destaque.
+- `editor` dentro de `each`: um editor por linha, cada um com o próprio texto, cursor e rolagem. A ação recebe o texto novo em `item` e a linha em `oal.edit_row` (ex.: `-> dados.alterar(oal.edit_row, item)`). A roda sobre um editor sem nada para rolar rola o frame `scroll` de fora.
+- `oal.focus_next_editor()`: o próximo `editor` montado ganha o foco, com o cursor no fim.
+- `progress bar [permil=expr | value=expr] [text=expr]`: barra de progresso animada (24 dp). `permil` vai de 0 a 1000 (`value`, de 0 a 100). O preenchimento pulsa na cor de destaque; com 0 a barra inteira pulsa devagar (esperando). O `text` (ex.: `"12.3%"`) fica na ponta do preenchimento, em branco, ou fora dele quando o preenchimento ainda é estreito.
 
 ## Limites
 

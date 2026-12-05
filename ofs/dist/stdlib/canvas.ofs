@@ -20,9 +20,11 @@ extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
 
 rift vein ofs_window_present_pixels(buf: *stone) -> void bind "ofs_window_present_stone_rgba" abi c
 
-// Pixel do buffer: 4 bytes (u32), ja na ordem da janela e com alfa 0xFF:
+// Pixel opaco do buffer: 4 bytes (u32), ja na ordem da janela e com alfa 0xFF:
 //   ordem padrao (X11, XImage BGRA): 0xFFRRGGBB
 //   ordem RGBA (Android RGBA_8888, ligada pelo oal_android): 0xFFBBGGRR
+// clear_transparent usa 0x00000000 nas areas sem desenho da janela; o que se mistura
+// por cima guarda alfa PRE-MULTIPLICADO (RGB ja multiplicado pelo alfa).
 // A API continua recebendo e devolvendo cores 0xRRGGBB (pixel_of/rgb_of
 // convertem uma vez por chamada); a mistura alfa trata os 3 canais igual e
 // nao depende da ordem. Antes: 1 stone (8 bytes) por pixel, convertido a
@@ -100,6 +102,21 @@ namespace canvas {
 
     vein destroy(cv: Canvas) -> void {
         ofs_free(cv.buffer);
+    }
+
+    // Limpa para transparencia real (alfa zero), para superficies RGBA.
+    vein clear_transparent(cv: Canvas) -> void {
+        forge n = cv.width * cv.height;
+        if (n <= 0 || cv.buffer == null) { return; }
+        fracture {
+            forge p: *u32 = cv.buffer as *u32;
+            forge i = 0;
+            while (i < n) {
+                *p = 0;
+                p = fault_step(p, 1);
+                i++;
+            }
+        }
     }
 
     vein index_of(cv: Canvas, x: stone, y: stone) -> stone {
@@ -466,7 +483,9 @@ namespace canvas {
                             forge mr = _div255(a2 * sr + inv * ((dst >> 16) & 255));
                             forge mg = _div255(a2 * sg + inv * ((dst >> 8) & 255));
                             forge mb = _div255(a2 * sb + inv * (dst & 255));
-                            *drow = (4278190080 | (mr << 16) | (mg << 8) | mb) as u32;
+                            // alfa pre-multiplicado: sobre pixel opaco da 255 (igual a antes)
+                            forge ma = a2 + _div255(inv * ((dst >> 24) & 255));
+                            *drow = ((ma << 24) | (mr << 16) | (mg << 8) | mb) as u32;
                         }
                     }
                     mrow = fault_step(mrow, 1);
@@ -494,16 +513,24 @@ namespace canvas {
         }
         forge dst = read_px(cv.buffer, idx);
         forge inv = 255 - a2;
-        forge sr = (pc >> 16) & 255;
-        forge sg = (pc >> 8) & 255;
-        forge sb = pc & 255;
-        forge dr = (dst >> 16) & 255;
-        forge dg = (dst >> 8) & 255;
-        forge db = dst & 255;
+        forge dst_a = (dst >> 24) & 255;
+        forge out_a = a2 + _div255(dst_a * inv);
+        if (out_a <= 0) { write_px(cv.buffer, idx, 0); return; }
+        forge srgb = rgb_of(pc);
+        forge drgb = rgb_of(dst);
+        forge sr = (srgb >> 16) & 255;
+        forge sg = (srgb >> 8) & 255;
+        forge sb = srgb & 255;
+        forge dr = (drgb >> 16) & 255;
+        forge dg = (drgb >> 8) & 255;
+        forge db = drgb & 255;
+        // alfa pre-multiplicado (o que o Wayland ARGB e o X11 de 32 bits esperam): o RGB do
+        // destino ja vem multiplicado pelo alfa dele; sobre pixel opaco da o mesmo de antes
         forge out_r = (a2 * sr + inv * dr) / 255;
         forge out_g = (a2 * sg + inv * dg) / 255;
         forge out_b = (a2 * sb + inv * db) / 255;
-        write_px(cv.buffer, idx, 4278190080 | (out_r << 16) | (out_g << 8) | out_b);
+        forge packed = pixel_of((out_r << 16) | (out_g << 8) | out_b);
+        write_px(cv.buffer, idx, (out_a << 24) | (packed & 16777215));
     }
 
     // SDF de retangulo arredondado: retorna distancia assinalada em pixels

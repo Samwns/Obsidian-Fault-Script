@@ -27,6 +27,7 @@ forge _actions: Array<obsidian> = [];
 forge _screens: Array<obsidian> = [];
 forge _screen_modal_w: Array<stone> = [];
 forge _screen_modal_title: Array<obsidian> = [];
+forge _screen_modal_h: Array<stone> = [];   // altura maxima do conteudo da modal (dp; 0 = ate a janela)
 forge _styles: Array<obsidian> = [];      // nomes de classe; id = indice + 5
 forge _style_code: Array<obsidian> = [];
 forge _style_defd: Array<obsidian> = [];   // alvos ja definidos por `style` (aviso de repeticao)
@@ -41,6 +42,7 @@ forge _tbl_n: stone = 0;                    // ids de tabela (table from ...)
 forge _ed_n: stone = 0;                     // ids de editor
 forge _tcount_code: Array<obsidian> = [];   // oal_app_tcount: uma linha por tabela
 forge _cell_code: Array<obsidian> = [];     // oal_app_cell: uma linha por coluna
+forge _tink_code: Array<obsidian> = [];     // oal_app_tink: cor por linha (table ... console ink=item.cor)
 forge _gkeys: Array<obsidian> = [];         // key do topo: registrados em oal_app_build
 forge _drop_body: obsidian = "";            // on drop -> acao(item)
 forge _ks_sym: stone = 0;                   // resultado de key_spec
@@ -1308,6 +1310,8 @@ vein gen_block(start: stone, base: stone, level: stone) -> stone {
             if (ofs_str_len(fwd) > 0) { emit(ind + "oal.use_width(" + value_expr(fwd, "", "") + ")"); }
             if (has_word(t, "fill") || has_word(t, "resto")) { emit(ind + "oal.use_rest()"); }
             if (has_word(t, "drag") || has_word(t, "arrastar")) { emit(ind + "oal.use_drag()"); }
+            // scroll: area com rolagem propria, esticada ate o fim da tela (ScrollArea)
+            if (has_word(t, "scroll") || has_word(t, "rolagem")) { emit(ind + "oal.use_scroll_area()"); }
             emit(ind + "oal.frame_begin()");
             i = gen_block(i + 1, my_indent, level);
             emit(ind + "oal.frame_end()");
@@ -1497,7 +1501,18 @@ vein gen_block(start: stone, base: stone, level: stone) -> stone {
             forge pl = label_of(t);
             forge pv = attr_expr(t, "value", "valor", "", "", "0");
             style_prefix(w, ind);
-            emit(ind + "oal.progress(" + pl + ", " + pv + ")");
+            if (has_word(t, "bar") || has_word(t, "barra")) {
+                // barra animada: value em % (0..100) ou permil= (0..1000); text= vai na ponta
+                forge ptx = attr_expr(t, "text", "texto", "", "", "\"\"");
+                forge ppm = attr2(t, 1, "permil", "pormil");
+                if (ofs_str_len(ppm) > 0) {
+                    emit(ind + "oal.progress_bar(" + ptx + ", " + value_expr(ppm, "", "") + ")");
+                } else {
+                    emit(ind + "oal.progress_bar(" + ptx + ", (" + pv + ") * 10)");
+                }
+            } else {
+                emit(ind + "oal.progress(" + pl + ", " + pv + ")");
+            }
             i++;
             continue;
         }
@@ -1661,6 +1676,10 @@ forge _desk_minh: stone = 0;
 forge _desk_res: bool = true;
 forge _desk_frameless: bool = false;   // desktop sem borda do sistema (o app desenha a barra)
 forge _desk_icon: obsidian = "";
+forge _desk_app_id: obsidian = "";      // app_id do Wayland (acha o .desktop e o icone)
+forge _desk_font: obsidian = "";        // desktop { font "arq.ttf" }: fonte do app (relativa ao .oal)
+forge _desk_font_bold: obsidian = "";
+forge _desk_font_mono: obsidian = "";
 forge _desk_title_set: bool = false;
 forge _theme_name: obsidian = "";
 forge _target_desk: bool = false;    // alvo desktop (o bloco desktop so vale aqui)
@@ -2130,10 +2149,18 @@ vein parse_desktop(start: stone) -> stone {
             _desk_res = true;
         } else if (ofs_str_eq(cw, "icon")) {
             _desk_icon = str_inner(tok(ct, 1));
+        } else if (ofs_str_eq(cw, "app_id")) {
+            _desk_app_id = str_inner(tok(ct, 1));
         } else if (ofs_str_eq(cw, "frameless") || ofs_str_eq(cw, "sem_borda")) {
             _desk_frameless = true;
+        } else if (ofs_str_eq(cw, "font") || ofs_str_eq(cw, "fonte")) {
+            _desk_font = str_inner(tok(ct, 1));
+        } else if (ofs_str_eq(cw, "font_bold") || ofs_str_eq(cw, "fonte_negrito")) {
+            _desk_font_bold = str_inner(tok(ct, 1));
+        } else if (ofs_str_eq(cw, "font_mono") || ofs_str_eq(cw, "fonte_mono")) {
+            _desk_font_mono = str_inner(tok(ct, 1));
         } else {
-            err("desktop: propriedade desconhecida: " + cw + " (size, min, fixed, resizable, icon, frameless)");
+            err("desktop: propriedade desconhecida: " + cw + " (size, min, fixed, resizable, icon, app_id, frameless, font, font_bold, font_mono)");
         }
         i++;
     }
@@ -2215,6 +2242,9 @@ vein desk_run_text(titulo: obsidian) -> obsidian {
         o = o + "    oal.win_frameless = true\n"
     }
     o = o + "    oal.desk_set(@W@, @H@, @MW@, @MH@, @RES@)\n"
+    if (ofs_str_len(_desk_app_id) > 0) {
+        o = o + "    ofswin.set_app_id(\"" + _desk_app_id + "\")\n"
+    }
     o = o + "    if (!ofswin.open(title, @W@, @H@)) {\n"
     o = o + "        echo(\"oal: nao abriu a janela (Wayland e X11 indisponiveis)\")\n"
     o = o + "        return\n"
@@ -2227,6 +2257,19 @@ vein desk_run_text(titulo: obsidian) -> obsidian {
     o = o + "        ofswin.close()\n"
     o = o + "        ofswin.open(title, (@W@ * kd) / 100, (@H@ * kd) / 100)\n"
     o = o + "    }\n"
+    // icone da janela (desktop { icon "x.png" }): caminho absoluto a partir do .oal, ou
+    // relativo a pasta atual; X11 (_NET_WM_ICON), Wayland (xdg-toplevel-icon) e Windows
+    if (ofs_str_len(_desk_icon) > 0) {
+        o = o + "    forge ic_path = oal_desk_first(\"" + abs_path(_desk_icon) + "\", \"" + _desk_icon + "\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\")\n"
+        o = o + "    if (ofs_str_len(ic_path) > 0) {\n"
+        o = o + "        forge ic = oal.icon_canvas(ic_path, 128)\n"
+        o = o + "        ofswin.set_icon(ic)\n"
+        o = o + "    }\n"
+    }
+    o = o + "    // a janela mostra alfa? (sem alfa, a moldura sem borda fica reta, como maximizada)\n"
+    o = o + "    oal.win_alpha = ofswin.alpha_ok()\n"
+    o = o + "    // OAL_PERF=1: loga os quadros que levam mais de 8 ms (perf render_lento ...)\n"
+    o = o + "    if (ofs_str_eq(oal_desk_env(\"OAL_PERF\"), \"1\")) { oal.prof = true }\n"
     o = o + "    forge s = ofswin.scale()\n"
     o = o + "    if (s < 1) { s = 1 }\n"
     o = o + "    oal.set_density((160 * 100 * kd * s) / 10000)\n"
@@ -2235,8 +2278,23 @@ vein desk_run_text(titulo: obsidian) -> obsidian {
     o = o + "    forge f_reg = oal_desk_first(oal_desk_env(\"OAL_FONT\"), \"/usr/share/fonts/rsms-inter-fonts/Inter-Regular.ttf\", \"/usr/share/fonts/google-noto/NotoSans-Regular.ttf\", \"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf\", \"/usr/share/fonts/google-droid-sans-fonts/DroidSans.ttf\", \"C:/Windows/Fonts/segoeui.ttf\", \"C:/Windows/Fonts/arial.ttf\", \"C:/Windows/Fonts/tahoma.ttf\", \"Z:/opt/wine-staging/share/wine/fonts/tahoma.ttf\", \"/Library/Fonts/Inter-Regular.ttf\", \"/System/Library/Fonts/Supplemental/Arial.ttf\", \"/usr/share/fonts/google-droid-sans-fonts/DroidSans.ttf\")\n"
     o = o + "    forge f_bold = oal_desk_first(oal_desk_env(\"OAL_FONT_BOLD\"), \"/usr/share/fonts/rsms-inter-fonts/Inter-SemiBold.ttf\", \"/usr/share/fonts/google-noto/NotoSans-Bold.ttf\", \"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf\", \"/usr/share/fonts/google-droid-sans-fonts/DroidSans-Bold.ttf\", \"C:/Windows/Fonts/segoeuib.ttf\", \"C:/Windows/Fonts/arialbd.ttf\", \"C:/Windows/Fonts/tahomabd.ttf\", \"Z:/opt/wine-staging/share/wine/fonts/tahomabd.ttf\", \"/Library/Fonts/Inter-SemiBold.ttf\", \"/System/Library/Fonts/Supplemental/Arial Bold.ttf\", \"/usr/share/fonts/google-droid-sans-fonts/DroidSans-Bold.ttf\", f_reg)\n"
     o = o + "    forge f_sym = oal_desk_first(\"\", \"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf\", \"C:/Windows/Fonts/segoeui.ttf\", \"C:/Windows/Fonts/arial.ttf\", \"/System/Library/Fonts/Supplemental/Arial.ttf\", \"\", \"\", \"\", \"\", \"\", \"\", f_reg)\n"
+    // fonte do proprio app (desktop { font ... }): caminho absoluto a partir do .oal, ou relativo
+    // a pasta atual; OAL_FONT/OAL_FONT_BOLD continuam valendo por cima
+    if (ofs_str_len(_desk_font) > 0) {
+        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT\")) == 0) { f_reg = oal_desk_first(\"" + abs_path(_desk_font) + "\", \"" + _desk_font + "\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_reg) }\n"
+        if (ofs_str_len(_desk_font_bold) == 0) {
+            o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_BOLD\")) == 0) { f_bold = f_reg }\n"
+        }
+    }
+    if (ofs_str_len(_desk_font_bold) > 0) {
+        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_BOLD\")) == 0) { f_bold = oal_desk_first(\"" + abs_path(_desk_font_bold) + "\", \"" + _desk_font_bold + "\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_bold) }\n"
+    }
     o = o + "    oal.start(f_reg, f_bold, f_sym)\n"
     o = o + "    oal.set_font_mono(oal_desk_first(oal_desk_env(\"OAL_FONT_MONO\"), \"/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf\", \"/usr/share/fonts/liberation-mono-fonts/LiberationMono-Regular.ttf\", \"C:/Windows/Fonts/consola.ttf\", \"C:/Windows/Fonts/cour.ttf\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_reg))\n"
+    if (ofs_str_len(_desk_font_mono) > 0) {
+        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_MONO\")) == 0) { forge fm = oal_desk_first(\"" + abs_path(_desk_font_mono) + "\", \"" + _desk_font_mono + "\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\")\n"
+        o = o + "        if (ofs_str_len(fm) > 0) { oal.set_font_mono(fm) } }\n"
+    }
     o = o + "    oal.resize(ofswin.width() * s, ofswin.height() * s)\n"
     o = o + "    // tamanho minimo (min), no mesmo DPI da janela (0 = sem limite)\n"
     o = o + "    if (@MW@ > 0 || @MH@ > 0) { ofswin.set_min_size((@MW@ * kd) / 100, (@MH@ * kd) / 100) }\n"
@@ -2255,6 +2313,8 @@ vein desk_run_text(titulo: obsidian) -> obsidian {
     o = o + "            oal.resize(ofswin.width() * s, ofswin.height() * s)\n"
     o = o + "            oal.redraw()\n"
     o = o + "        }\n"
+    o = o + "        // fundo transparente (cantos e sombra da janela sem borda): so onde o backend mostra alfa\n"
+    o = o + "        ofswin.set_alpha(oal.window_alpha_wanted())\n"
     o = o + "        oal.frame(oal._clock_ms())\n"
     o = o + "        forge ev = ofswin.poll()\n"
     o = o + "        while (ev != 0) {\n"
@@ -2477,6 +2537,18 @@ vein gen_table(start: stone, ind: obsidian) -> stone {
     if (ofs_str_len(wv) == 0) { wv = "0"; }
     emit(ind + "oal.table_begin(" + tid + ", " + hv + ", " + act + ", " + sel + ", " + wv + ")");
     ofs_array_push(_tcount_code, "    if (tid == " + tid + ") { return " + fonte + "_count() }");
+    // console: sem cabecalho, fonte mono (size=dp), cor por linha com ink=item.campo, segue o fim
+    if (has_word(t, "console")) {
+        forge csz = attr2(t, 1, "size", "tamanho");
+        if (ofs_str_len(csz) == 0) { csz = "12"; }
+        emit(ind + "oal.table_console(" + tid + ", " + csz + ")");
+        forge ik = attr2(t, 1, "ink", "tinta");
+        if (wl_starts_with(ik, "item.")) {
+            ofs_array_push(_tink_code, "    if (tid == " + tid + ") { return " + fonte + "_" + ofs_str_substr(ik, 5, ofs_str_len(ik) - 5) + "(row) }");
+        } else if (ofs_str_len(ik) > 0) {
+            err("table console: ink precisa ser item.campo (achei '" + ik + "')");
+        }
+    }
     forge i = start + 1;
     forge c = 0;
     while (i < ofs_array_len(_lines) && ofs_array_get(_indents, i) > base) {
@@ -2511,6 +2583,9 @@ vein gen_table(start: stone, ind: obsidian) -> stone {
 vein gen_editor(t: Array<obsidian>, ind: obsidian) -> void {
     forge eid = ofs_stone_to_obsidian(_ed_n);
     _ed_n++;
+    // dentro de `each`: um editor por linha (a acao le oal.edit_row para saber qual)
+    forge ne = ofs_array_len(_each_idx);
+    if (ne > 0) { eid = "oal.each_eid(" + eid + ", " + ofs_array_get(_each_idx, ne - 1) + ")"; }
     forge valor = attr_expr(t, "value", "valor", "", "", "\"\"");
     forge act = action_id_rep(t, "oal.edit_value");
     forge hv = attr2(t, 1, "height", "altura");
@@ -2521,6 +2596,9 @@ vein gen_editor(t: Array<obsidian>, ind: obsidian) -> void {
     if (has_word(t, "wrap") || has_word(t, "quebra")) { wr = "1"; }
     forge mo = "0";
     if (has_word(t, "mono")) { mo = "1"; }
+    // estilo da classe (editor.x: fill, border, curve, ink, size, pad) e ink=
+    style_prefix(tok(t, 0), ind);
+    emit_common(t, ind, false);
     emit(ind + "oal.editor(" + eid + ", " + valor + ", " + act + ", " + hv + ", " + wv + ", " + wr + ", " + mo + ")");
 }
 
@@ -2644,6 +2722,13 @@ vein gen_extra_fns() -> obsidian {
         c++;
     }
     o = o + "    return \"\"\n}\n\n";
+    o = o + "vein oal_app_tink(tid: stone, row: stone) -> stone {\n";
+    c = 0;
+    while (c < ofs_array_len(_tink_code)) {
+        o = o + ofs_array_get(_tink_code, c) + "\n";
+        c++;
+    }
+    o = o + "    return -1\n}\n\n";
     o = o + "vein oal_app_drop() -> void {\n";
     if (ofs_str_len(_drop_body) > 0) { o = o + "    " + _drop_body + "\n"; }
     o = o + "}\n\n";
@@ -2736,8 +2821,17 @@ core main() {
                     mt = attr2(t0, 2, "title", "titulo");
                     if (ofs_str_len(mt) == 0) { mt = "\"" + tok(t0, 1) + "\""; }
                 }
+                forge mh: stone = 0;
+                if (_target_desk && has_word(t0, "modal")) {
+                    forge mhv = attr2(t0, 2, "height", "altura");
+                    if (ofs_str_len(mhv) > 0) {
+                        if (!is_int_word(mhv)) { err("a altura da screen modal deve ser um numero inteiro"); }
+                        else { mh = oll.parse_int(mhv); }
+                    }
+                }
                 ofs_array_push(_screen_modal_w, mw);
                 ofs_array_push(_screen_modal_title, mt);
+                ofs_array_push(_screen_modal_h, mh);
             }
             if (ofs_str_eq(kind_of(tok(t0, 0)), "desktop")) { _desk_on = true; }
             if (ofs_str_eq(kind_of(tok(t0, 0)), "window")) {
@@ -2745,6 +2839,7 @@ core main() {
                 ofs_array_push(_screens, "principal");
                 ofs_array_push(_screen_modal_w, 0);
                 ofs_array_push(_screen_modal_title, "");
+                ofs_array_push(_screen_modal_h, 0);
             }
         }
         i++;
@@ -2898,6 +2993,8 @@ core main() {
         forge mw = ofs_array_get(_screen_modal_w, s);
         if (mw > 0) {
             o = o + "    oal.screen_modal(" + ofs_stone_to_obsidian(s) + ", " + ofs_stone_to_obsidian(mw) + ", \"\")\n";
+            forge mhh = ofs_array_get(_screen_modal_h, s);
+            if (mhh > 0) { o = o + "    oal.screen_modal_height(" + ofs_stone_to_obsidian(s) + ", " + ofs_stone_to_obsidian(mhh) + ")\n"; }
         }
         s++;
     }

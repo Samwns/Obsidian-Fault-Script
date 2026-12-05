@@ -330,7 +330,7 @@ namespace wlscan {
         if (idx >= 0) {
             _wr(off, "b + " + ofs_stone_to_obsidian(40 * idx));
         } else {
-            _o("        x = dlsym(lib, \"" + name + "_interface\");\n");
+            _o("        x = _wlxdg_dl(lib, \"" + name + "_interface\");\n");
             _o("        if (x == 0) { return false; }\n");
             _wr(off, "x");
         }
@@ -342,6 +342,10 @@ namespace wlscan {
         _o("// Tabelas wl_interface / wl_message em memoria crua (layout C de 64 bits).\n");
         _o("// Uso: wl_xdg_shell.build(lib) com lib = dlopen(\"libwayland-client.so.0\"), uma vez.\n\n");
         _o("claim rift, abyss\n\n");
+        _o("// F3: dlsym com o identificador (inteiro) como ponteiro: o `as *stone` so vale dentro de fracture\n");
+        _o("vein _wlxdg_dl(h: stone, name: obsidian) -> *stone {\n");
+        _o("    fracture { return dlsym(h as *stone, name); }\n");
+        _o("}\n\n");
         _o("extern vein ofs_alloc(size: stone) -> *stone\n");
         _o("extern vein ofs_str_len(s: obsidian) -> stone\n");
         _o("extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone\n");
@@ -497,6 +501,14 @@ core main() {
     forge txt2 = wlscan._read(deco_path);
     if (ofs_str_len(txt2) > 0) {
         wlscan._parse(txt2);
+    }
+    // icone da janela (xdg-toplevel-icon-v1, staging): opcional
+    forge icon_path = getenv("WLSCAN_ICON");
+    if (icon_path == null) { icon_path = "/usr/share/qt6/wayland/protocols/xdg-toplevel-icon/xdg-toplevel-icon-v1.xml"; }
+    forge txt3 = wlscan._read(icon_path);
+    if (ofs_str_len(txt3) > 0) {
+        wlscan._parse(txt3);
+        deco_path = deco_path + " e " + icon_path;
     }
     wlscan._layout();
     wlscan._emit_header(xdg_path, deco_path);

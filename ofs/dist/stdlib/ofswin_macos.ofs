@@ -165,6 +165,11 @@ namespace ofswin {
 
     // janela sem borda (o app desenha a barra de titulo): chamar antes do open
     vein set_frameless(on: bool) -> void { cocoa_macos.set_frameless(on); }
+    // app_id (Wayland): sem efeito no macOS
+    vein set_app_id(id: obsidian) -> void { }
+    // fundo transparente ainda nao suportado: o runtime pinta o fundo do tema
+    vein set_alpha(on: bool) -> void { }
+    vein alpha_ok() -> bool { return false; }
     // comeca a arrastar a janela (no clique do botao esquerdo)
     vein start_move() -> void { cocoa_macos.start_move(); }
     vein minimize() -> void { cocoa_macos.minimize(); }

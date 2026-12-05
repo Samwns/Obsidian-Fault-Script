@@ -326,7 +326,7 @@ Attributes (on any piece in the block): `width`, `height`, `padding`, `margin`, 
 - `on_click` fires on touch release; `field` fires its `-> action` on touch.
 - The desktop window (`oal_desk_run`) opens at the right physical size: it applies the DPI (96 = 100%; `OFS_DPI` forces the value) and the Wayland scale (canvas and mouse), and reacts if the scale changes while the window is open.
 - Font: `OAL_FONT` and `OAL_FONT_BOLD` (if the file exists); otherwise, on Linux, Inter, Noto Sans, DejaVu and Droid; on Windows, Segoe UI, Arial and Tahoma (under wine, wine's Tahoma); on macOS, Inter and Arial.
-- Not applied yet: `min` (`ofswin` has no minimum window size; `ofswin.set_min(w, h)` is missing in the backends) and `icon`. The runtime receives the title and size as `oal.desk_title`, `oal.desk_w`, `oal.desk_h`, `oal.desk_minw`, `oal.desk_minh` and `oal.desk_resizable` (dp; 0 = not set).
+- `min` becomes the minimum window size and `icon` the window icon (see [Frameless window, app fonts and console](#frameless-window-app-fonts-and-console)). The runtime receives the title and size as `oal.desk_title`, `oal.desk_w`, `oal.desk_h`, `oal.desk_minw`, `oal.desk_minh` and `oal.desk_resizable` (dp; 0 = not set).
 
 **Automatic `.oll` migration.** `ofs build` and `ofs run` take a `.oll`, convert it with `oll2oal`, and compare the tree of the generated `.oal` with the tree of the `.oll` (`OLL2OAL_DUMP` against `OALC_TREE`). If they match, the file is rewritten in OAL and **renamed** to `app.oal` (no `.oll` left beside it) and `app.oll convertido para app.oal (OLL -> OAL AnyVisual)` is printed. If they differ, the `.oll` stays as it is and the conversion is compiled in memory, with a warning. `OFS_MIGRAR=off` converts in memory only. If `app.oal` already exists and `app.oll` is requested, `app.oal` is used.
 
@@ -441,6 +441,24 @@ A simple SVG icon (a single-colour drawing with `path`, `rect`, `circle`, `ellip
 ### Opening links
 
 `oal.open_url(url) -> bool` opens the address in the browser: on desktop through `desktop.open_url`; on Android through a VIEW Intent. It returns `false` if it cannot.
+
+### Frameless window, app fonts and console
+
+- `desktop` accepts `font "file.ttf"`, `font_bold "file.ttf"` and `font_mono "file.ttf"` (path relative to the `.oal` or to the current directory). Without `font_bold`, bold text uses the `font` file. `OAL_FONT`, `OAL_FONT_BOLD` and `OAL_FONT_MONO` still override them.
+- `table from source console [size=N] [ink=item.field]`: a table without header or row lines, in the mono font (`size` in dp, default 12). Each line's color comes from `source_field(i)` (`0xRRGGBB`); without `ink`, it is the theme text color. Scrolling follows the end while the user is at the end. Only the first `col` is used.
+- `row gap=N` accepts a negative number: children overlap (tabs with `border 1` and `gap=-1` share one border line).
+- A `row` inside a `row` takes its content width (it used to take a share of the leftover space, like a `spacer`).
+- `screen name modal height=N`: maximum height of the modal content, in dp; anything taller scrolls.
+- `oal.window_transparent(true)` makes the background outside the widgets transparent (rounded corners and the frame `shadow`). It works where the window shows alpha (Wayland for now). On X11, Windows and macOS, and when the window is maximized, the window frame (the `frame` with `shadow` directly on the screen) is drawn flat: no screen margin, corners, border or shadow.
+- `shadow N` on a `frame` draws a soft shadow (N dp blur, offset 4 dp down).
+- `OAL_PERF=1` logs frames that take longer than 8 ms.
+- `desktop` + `icon "file.png"`: window icon (taskbar, Alt+Tab), scaled down to 128×128. Works on X11 (`_NET_WM_ICON`), on Wayland (the `xdg-toplevel-icon-v1` protocol: KWin 6.1+, wlroots) and on Windows. PNG only. In `ofs`: `ofswin.set_icon(oal.icon_canvas(path, 128))`.
+- `desktop` + `app_id "com.example.app"`: the window's Wayland app_id (default `ofs`). The compositor finds the `.desktop` file with that name and groups the window with it in the taskbar. In `ofs`: `ofswin.set_app_id(id)` before `ofswin.open`.
+- `frame.x scroll`: area with its own scrolling (like egui's `ScrollArea`). The frame stretches to the end of the visible area and content beyond that scrolls inside it: mouse wheel, drag and a thin bar on the right edge. To the frames around it, it counts as only 40 dp, so a long list does not make the whole screen scroll.
+- `editor.class`: the editor takes a style (`fill`, `border`, `curve`, `ink`, `size`, `pad`); with focus, the border turns the accent color.
+- `editor` inside `each`: one editor per row, each with its own text, cursor and scroll. The action gets the new text in `item` and the row in `oal.edit_row` (e.g. `-> data.change(oal.edit_row, item)`). The wheel over an editor with nothing to scroll scrolls the enclosing `scroll` frame.
+- `oal.focus_next_editor()`: the next `editor` built gets the focus, with the cursor at the end.
+- `progress bar [permil=expr | value=expr] [text=expr]`: animated progress bar (24 dp). `permil` goes from 0 to 1000 (`value`, from 0 to 100). The fill pulses in the accent color; at 0 the whole bar pulses slowly (waiting). The `text` (e.g. `"12.3%"`) sits at the tip of the fill, in white, or outside it while the fill is still narrow.
 
 ## Limits
 

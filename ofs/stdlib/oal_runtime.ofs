@@ -32,6 +32,8 @@ extern vein oal_app_touch(canvas: stone, kind: stone, finger: stone, x: stone, y
 // tabela, drop, area de transferencia e dialogos: o oalc gera (desktop usa o modulo desktop; android devolve "")
 extern vein oal_app_tcount(tid: stone) -> stone
 extern vein oal_app_cell(tid: stone, col: stone, row: stone) -> obsidian
+extern vein oal_app_tink(tid: stone, row: stone) -> stone
+extern vein sin(x: crystal) -> crystal
 extern vein oal_app_drop() -> void
 extern vein oal_app_clip_get() -> obsidian
 extern vein oal_app_clip_set(texto: obsidian) -> void
@@ -47,6 +49,7 @@ attach {F:ttf.ofs}
 attach {F:icons.ofs}
 attach {F:svg.ofs}
 attach {F:png.ofs}
+attach {F:hashmap.ofs}
 
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
@@ -195,6 +198,7 @@ namespace oal {
     forge c_button_fg: stone = 1052704;    // texto do botao (contraste automatico em set_palette_full)
     forge c_badge: stone = 1513768;        // fundo do selo (motor)
     forge _window_backdrop: stone = -1;    // fundo fora do quadro desktop (-1 usa o tema)
+    forge _window_transparent: bool = false;
 
     // Estilos (papel do CSS/OES): fill = fundo, ink = texto, curve = raio
     // em dp, pressed_* = estado pressionado. -1 = herda do tema.
@@ -230,6 +234,7 @@ namespace oal {
     // quadro que fica atras da modal enquanto ela estiver aberta.
     forge _scr_modal_w: Array<stone> = [];
     forge _scr_modal_title: Array<obsidian> = [];
+    forge _scr_modal_h: Array<stone> = [];   // altura maxima do conteudo (dp; 0 = ate a janela), height= da modal
     forge _modal_active: bool = false;
     forge _modal_bgs: Array<stone> = []; // snapshot por nivel da pilha modal
     forge _modal_x: stone = 0;
@@ -552,7 +557,7 @@ namespace oal {
     forge _sb_isz: Array<stone> = [];     // tamanho do icone (dp)
     forge _sb_gap: Array<stone> = [];     // espaco entre filhos de row/frame (dp)
     forge _frames: Array<stone> = [];     // frames da tela (ajuste da margem vertical)
-    forge _next_gap: stone = -1;          // gap da proxima row (row gap=N)
+    forge _next_gap: stone = -100000;     // gap da proxima row (row gap=N; negativo sobrepoe, ex.: abas com borda)
 
     vein style_icon(sid: stone, isz: stone, gap: stone) -> void {
         _sb_put(_sb_isz, sid, isz);
@@ -582,9 +587,20 @@ namespace oal {
         return def;
     }
 
+    forge _scr_mod_now: bool = false;     // a tela em construcao e modal
+    // janela sem borda maximizada: a moldura encosta nas bordas (sem margem, cantos, borda e sombra)
+    // (tambem quando o app pediu fundo transparente e a janela nao mostra alfa: X11, Windows, macOS)
+    vein _maxed_flat() -> bool { return win_frameless && (win_maxed || (_window_transparent && !win_alpha)); }
+    // moldura da janela: frame com sombra direto na tela (filho da raiz)
+    vein _is_win_frame(id: stone) -> bool {
+        if (_st(_st_shadow, ofs_array_get(_style, id)) <= 0) { return false; }
+        return oll.get_node(id).parent == _root;
+    }
+
     // margem e espaco da tela (screen nome pad=N gap=N); padrao 16 e 12
     vein screen_pad(p: stone, g: stone) -> void {
         if (_root < 0) { return; }
+        if (_maxed_flat() && !_scr_mod_now && p > 0) { p = 0; }
         forge n = oll.get_node(_root);
         if (p >= 0) { n.padding = dp(p); }
         if (g >= 0) { n.gap = dp(g); }
@@ -596,6 +612,7 @@ namespace oal {
     forge win_req: stone = 0;
     forge win_maxed: bool = false;        // a janela esta maximizada (o backend atualiza)
     forge win_frameless: bool = false;    // o desktop abriu sem a borda do sistema
+    forge win_alpha: bool = false;        // a janela mostra alfa (o laco do desktop preenche; sem isso, window_transparent pinta o fundo)
     vein window_minimize() -> void { win_req = 2; }
     vein window_maximize() -> void { win_req = 3; }
     vein window_move() -> void { win_req = 1; }
@@ -622,6 +639,145 @@ namespace oal {
     forge _frame_rest: Array<stone> = []; // frames que esticam ate o fim da area visivel
     forge _next_rest: bool = false;
     vein use_rest() -> void { _next_rest = true; }
+
+    // ── frame `scroll`: area com rolagem propria (ScrollArea do egui) ──
+    // O frame estica ate o fim da area visivel (como `fill`) e o conteudo que passar
+    // disso rola dentro dele: roda do mouse, arrasto e barra fina na borda direita.
+    // Para os frames de fora ele mede so 40 dp, entao a tela nao cresce com a lista.
+    forge _next_sa: bool = false;
+    forge _sa_par: Array<stone> = [];     // por no: frame de rolagem mais proximo que o contem (-1)
+    forge _sa_stack: Array<stone> = [];   // frames de rolagem abertos na montagem
+    forge _sa_ids: Array<stone> = [];     // frames de rolagem desta montagem (na ordem)
+    forge _sa_ch: Array<stone> = [];      // altura do conteudo de cada um (px)
+    forge _sa_k: Array<stone> = [];       // por no do frame: posicao em _sa_ids
+    forge _sa_off: Array<stone> = [];     // rolagem de cada posicao (fica entre montagens)
+    forge _sa_scr: stone = -1;            // tela das rolagens guardadas (troca de tela zera)
+    forge _f_sa: Array<stone> = [];       // por dedo: posicao do frame de rolagem arrastado (-1)
+    forge _f_sa0: Array<stone> = [];      // por dedo: rolagem do frame quando o dedo desceu
+
+    vein use_scroll_area() -> void { _next_sa = true; }
+
+    vein _sa_top() -> stone {
+        forge n = ofs_array_len(_sa_stack);
+        if (n == 0) { return -1; }
+        return ofs_array_get(_sa_stack, n - 1);
+    }
+
+    // rolagem do frame de rolagem (no) fid
+    vein _sa_off_of(fid: stone) -> stone {
+        forge k = _arr_get(_sa_k, fid, -1);
+        if (k < 0) { return 0; }
+        return _arr_get(_sa_off, k, 0);
+    }
+
+    // deslocamento vertical extra de um no dentro de frame de rolagem (0 fora)
+    vein _sa_dy(id: stone) -> stone {
+        forge a = _arr_get(_sa_par, id, -1);
+        if (a < 0) { return 0; }
+        return 0 - _sa_off_of(a);
+    }
+
+    vein _sa_max(k: stone) -> stone {
+        forge fid = ofs_array_get(_sa_ids, k);
+        forge m = ofs_array_get(_sa_ch, k) - oll.get_node(fid).box_h;
+        if (m < 0) { m = 0; }
+        return m;
+    }
+
+    vein _sa_set(k: stone, v: stone) -> void {
+        while (ofs_array_len(_sa_off) <= k) { ofs_array_push(_sa_off, 0); }
+        forge m = _sa_max(k);
+        if (v > m) { v = m; }
+        if (v < 0) { v = 0; }
+        ofs_array_set(_sa_off, k, v);
+    }
+
+    // frame de rolagem (posicao) sob o ponto da tela, o mais interno; -1 se nenhum
+    vein _sa_at(x: stone, y: stone) -> stone {
+        forge best = -1;
+        forge k = 0;
+        while (k < ofs_array_len(_sa_ids)) {
+            forge fid = ofs_array_get(_sa_ids, k);
+            if (ofs_array_get(_layer, fid) == 0) {
+                forge n = oll.get_node(fid);
+                forge fy = n.box_y + _node_oy(fid);
+                if (x >= n.box_x && x < n.box_x + n.box_w && y >= fy && y < fy + n.box_h) { best = k; }
+            }
+            k++;
+        }
+        return best;
+    }
+
+    // o ponto esta na parte visivel do frame de rolagem que contem o no? (fora dele: sim)
+    vein _sa_visible(id: stone, y: stone) -> bool {
+        forge a = _arr_get(_sa_par, id, -1);
+        while (a >= 0) {
+            forge n = oll.get_node(a);
+            forge fy = n.box_y + _node_oy(a);
+            if (y < fy || y >= fy + n.box_h) { return false; }
+            a = _arr_get(_sa_par, a, -1);
+        }
+        return true;
+    }
+
+    // depois do layout: altura visivel ja esticada; prende as rolagens no limite
+    vein _sa_fix() -> void {
+        if (screen != _sa_scr) {
+            _sa_off = [];
+            _sa_scr = screen;
+        }
+        forge k = 0;
+        while (k < ofs_array_len(_sa_ids)) {
+            _sa_set(k, _arr_get(_sa_off, k, 0));
+            k++;
+        }
+    }
+
+    // desenha um no da camada 0 (dentro de frame de rolagem: deslocado e recortado)
+    vein _draw_l0(cv: Canvas, i: stone, oy: stone) -> void {
+        forge a = _arr_get(_sa_par, i, -1);
+        if (a < 0) {
+            _draw_node(cv, i, oy);
+            return;
+        }
+        forge an = oll.get_node(a);
+        forge cy0 = an.box_y + _node_oy(a);
+        forge cy1 = cy0 + an.box_h;
+        // recorte de todos os frames de rolagem de fora (o mais interno manda no topo/fundo)
+        forge b = _arr_get(_sa_par, a, -1);
+        while (b >= 0) {
+            forge bn = oll.get_node(b);
+            forge by0 = bn.box_y + _node_oy(b);
+            if (by0 > cy0) { cy0 = by0; }
+            if (by0 + bn.box_h < cy1) { cy1 = by0 + bn.box_h; }
+            b = _arr_get(_sa_par, b, -1);
+        }
+        forge n = oll.get_node(i);
+        forge ny = n.box_y + _node_oy(i);
+        if (ny >= cy1 || ny + n.box_h <= cy0 || cy1 <= cy0) { return; }
+        canvas.push_clip(cv, an.box_x, cy0, an.box_w, cy1 - cy0);
+        _draw_node(cv, i, _node_oy(i));
+        canvas.pop_clip(cv);
+    }
+
+    // barra fina de cada frame de rolagem com conteudo maior que a area
+    vein _sa_bars(cv: Canvas) -> void {
+        forge k = 0;
+        while (k < ofs_array_len(_sa_ids)) {
+            forge fid = ofs_array_get(_sa_ids, k);
+            forge ch = ofs_array_get(_sa_ch, k);
+            forge n = oll.get_node(fid);
+            forge vh = n.box_h;
+            if (ofs_array_get(_layer, fid) == 0 && ch > vh && vh > 0) {
+                forge fy = n.box_y + _node_oy(fid);
+                forge th = (vh * vh) / ch;
+                if (th < dp(24)) { th = dp(24); }
+                forge ty = fy + ((vh - th) * _arr_get(_sa_off, k, 0)) / (ch - vh);
+                raster.fill_round_rect(cv, (n.box_x + n.box_w - dp(6)) as crystal, ty as crystal, dp(4) as crystal, th as crystal, dp(2) as crystal, c_muted);
+            }
+            k++;
+        }
+    }
 
     vein _sb_put(arr: Array<stone>, sid: stone, v: stone) -> void {
         while (ofs_array_len(arr) <= sid) { ofs_array_push(arr, -1); }
@@ -759,10 +915,17 @@ namespace oal {
         ofs_array_push(_pad_stack, px);
         ofs_array_push(_parents, id);
         ofs_array_push(_frames, id);
-        if (_next_rest) { ofs_array_push(_frame_rest, id); }
+        if (_next_rest || _next_sa) { ofs_array_push(_frame_rest, id); }
         _next_rest = false;
         if (_next_drag) { ofs_array_push(_frame_drag, id); }
         _next_drag = false;
+        if (_next_sa) {
+            _set_st(_sa_k, id, ofs_array_len(_sa_ids));
+            ofs_array_push(_sa_ids, id);
+            ofs_array_push(_sa_ch, 0);
+            ofs_array_push(_sa_stack, id);
+        }
+        _next_sa = false;
     }
 
     vein frame_end() -> void {
@@ -778,6 +941,12 @@ namespace oal {
         if (row_natural && _row_here() && n.width < 0) {
             forge mw = _sb(_sb_minw, id);
             if (mw > 0) { n.width = dp(mw); }
+        }
+        if (_sa_top() == id) {
+            // frame de rolagem: guarda a altura do conteudo e mede 40 dp para quem o contem
+            ofs_array_pop(_sa_stack);
+            ofs_array_set(_sa_ch, _arr_get(_sa_k, id, 0), n.height);
+            n.height = dp(40);
         }
         oll.set_node(id, n);
     }
@@ -907,6 +1076,7 @@ namespace oal {
         ofs_array_push(_item, -1);
         ofs_array_push(_sub, "");
         ofs_array_push(_layer, _build_mode);
+        ofs_array_push(_sa_par, _sa_top());
         ofs_array_push(_style, _next_style);
         ofs_array_push(_icon, _next_icon);
         ofs_array_push(_corner, 0);
@@ -1292,8 +1462,8 @@ namespace oal {
     vein row_begin(wrap: bool) -> void {
         forge id = _push_node(K_ROW, oll.OLL_ROW, "", 0);
         forge g = dp(12);
-        if (_next_gap >= 0) { g = dp(_next_gap); }
-        _next_gap = -1;
+        if (_next_gap > -100000) { g = dp(_next_gap); }
+        _next_gap = -100000;
         _set_gap(id, g, 0);
         if (wrap) {
             ofs_array_set(_rw, id, 1);
@@ -1313,6 +1483,12 @@ namespace oal {
         ofs_array_pop(_parents);
         if (ofs_array_get(_rw, id) == 1 || ofs_array_get(_rw, id) == 2 || ofs_array_get(_rw, id) == 4) {
             _wrap_layout(id);
+            // row dentro de row (sem wrap e sem filho elastico): largura natural; sem isso a
+            // row de fora a tratava como elastica e ela ganhava parte do espaco que sobra
+            forge par = _top();
+            if (ofs_array_get(_rw, id) != 1 && _wl_nflex == 0 && par >= 0 && ofs_array_get(_k, par) == K_ROW && oll.get_node(id).width < 0) {
+                _set_w(id, _wl_nat);
+            }
         } else {
             _fit(id, false);
         }
@@ -1320,8 +1496,13 @@ namespace oal {
 
     // Posiciona os filhos de um row com wrap em linhas (larguras naturais; gap de 12 dp).
     // A altura do row e a soma das linhas; _wrap_fix ajusta as caixas depois do layout.
+    forge _wl_nat: stone = 0;     // largura natural da ultima row (soma dos filhos e gaps da 1a linha)
+    forge _wl_nflex: stone = 0;   // quantos filhos elasticos ela tinha
+
     vein _wrap_layout(row: stone) -> void {
         forge avail = _avail_in();
+        _wl_nat = 0;
+        _wl_nflex = 0;
         forge wrap = ofs_array_get(_rw, row) == 1;
         forge gap = oll.get_node(row).gap;
         forge cnt = oll.child_count(row);
@@ -1346,6 +1527,11 @@ namespace oal {
                 x = x + cw + gap;
                 end = end + 1;
             }
+            if (start == 0) {
+                _wl_nat = fixed + gap * (end - start - 1);
+                if (_wl_nat < 0) { _wl_nat = 0; }
+            }
+            _wl_nflex = _wl_nflex + nflex;
             forge rem = avail - fixed - gap * (end - start - 1);
             forge fw = 0;
             if (nflex > 0 && rem > 0) { fw = rem / nflex; }
@@ -2015,6 +2201,79 @@ namespace oal {
     }
 
     // Barra de progresso (0-100) com rotulo.
+    // Barra animada (progress ... bar): 24 dp, o preenchimento pulsa devagar e o texto
+    // (text=) acompanha a ponta; com 0% a barra inteira pulsa (ainda sem total)
+    forge _pbar_ids: Array<stone> = [];
+    forge _pbar_last: stone = 0;
+    vein progress_bar(text: obsidian, pct: stone) -> void {
+        forge id = _push_node(K_PROGRESS, oll.OLL_LABEL, "", dp(24));
+        if (pct < 0) { pct = 0; }
+        if (pct > 1000) { pct = 1000; }
+        ofs_array_set(_vmin, id, pct);
+        ofs_array_set(_vmax, id, 1);
+        ofs_array_set(_sub, id, text);
+        ofs_array_push(_pbar_ids, id);
+    }
+
+    // pulso: 1000 * (base + amp * sen(t * vel)), t em segundos
+    vein _pulse_k(base: crystal, amp: crystal, vel: crystal) -> stone {
+        forge t = (now_ms as crystal) / 1000.0;
+        return ((base + amp * sin(t * vel)) * 1000.0) as stone;
+    }
+    vein _scale_rgb(c: stone, k: stone) -> stone {
+        forge r = (((c >> 16) & 255) * k) / 1000;
+        forge g = (((c >> 8) & 255) * k) / 1000;
+        forge b = ((c & 255) * k) / 1000;
+        if (r > 255) { r = 255; }
+        if (g > 255) { g = 255; }
+        if (b > 255) { b = 255; }
+        return (r << 16) | (g << 8) | b;
+    }
+
+    vein _draw_pbar(cv: Canvas, id: stone, text: obsidian, x: stone, y: stone, w: stone, h: stone) -> void {
+        forge pm = ofs_array_get(_vmin, id);     // por mil
+        forge r = dp(4);
+        raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, r as crystal, c_bar);
+        forge fw = (w * pm) / 1000;
+        if (pm > 0) {
+            if (fw > 0) {
+                forge fc = _scale_rgb(c_accent, _pulse_k(0.85, 0.15, 3.0));
+                raster.fill_round_rect(cv, x as crystal, y as crystal, fw as crystal, h as crystal, r as crystal, fc);
+            }
+        } else {
+            forge ic = _scale_rgb(c_button, _pulse_k(0.5, 0.5, 4.0));
+            raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, r as crystal, ic);
+        }
+        if (ofs_str_len(text) > 0) {
+            forge ps = _fs(14);
+            forge tw = ttf.width(_font, ps, text);
+            forge tx = x + fw - tw - dp(8);
+            forge tc = 16777215;
+            if (fw < tw + dp(16)) {
+                tx = x + fw + dp(8);
+                tc = c_fg;
+            }
+            ttf.draw(cv, _font, ps, tx, _baseline(_font, ps, y, h), text, tc);
+        }
+    }
+
+    // a cada ~33 ms, marca as barras animadas para redesenhar
+    vein _pbar_tick() -> void {
+        if (ofs_array_len(_pbar_ids) == 0) { return; }
+        if (now_ms - _pbar_last < 33) {
+            oal_backend_request_frame();
+            return;
+        }
+        _pbar_last = now_ms;
+        forge i = 0;
+        while (i < ofs_array_len(_pbar_ids)) {
+            _cc_press(ofs_array_get(_pbar_ids, i));
+            i++;
+        }
+        _dirty = true;
+        oal_backend_request_frame();
+    }
+
     vein progress(label: obsidian, pct: stone) -> void {
         forge id = _push_node(K_PROGRESS, oll.OLL_LABEL, label, dp(52));
         if (pct < 0) { pct = 0; }
@@ -2150,6 +2409,63 @@ namespace oal {
         desktop_title = t;
     }
 
+    // Icone da janela (desktop { icon "x.png" }): le o PNG e reduz para n x n pela media
+    // da area (com peso do alfa). O canvas guarda 0xAARRGGBB cru (alfa nao
+    // pre-multiplicado), o formato que ofswin.set_icon espera. Largura 0 se nao abrir.
+    vein icon_canvas(path: obsidian, n: stone) -> Canvas {
+        forge cv = canvas.create(n, n);
+        forge im = png.load(path);
+        if (im < 0 || png.width(im) <= 0 || png.height(im) <= 0) {
+            cv.width = 0;
+            cv.height = 0;
+            return cv;
+        }
+        forge w = png.width(im);
+        forge h = png.height(im);
+        forge src = png.pixels(im);
+        forge y = 0;
+        while (y < n) {
+            forge y0 = (y * h) / n;
+            forge y1 = ((y + 1) * h) / n;
+            if (y1 <= y0) { y1 = y0 + 1; }
+            forge x = 0;
+            while (x < n) {
+                forge x0 = (x * w) / n;
+                forge x1 = ((x + 1) * w) / n;
+                if (x1 <= x0) { x1 = x0 + 1; }
+                forge sa = 0;
+                forge sr = 0;
+                forge sg = 0;
+                forge sb = 0;
+                forge cnt = 0;
+                forge yy = y0;
+                while (yy < y1) {
+                    forge xx = x0;
+                    while (xx < x1) {
+                        forge px = png._rw(src, yy * w + xx);
+                        forge a = (px >> 24) & 255;
+                        sa = sa + a;
+                        sr = sr + ((px >> 16) & 255) * a;
+                        sg = sg + ((px >> 8) & 255) * a;
+                        sb = sb + (px & 255) * a;
+                        cnt++;
+                        xx++;
+                    }
+                    yy++;
+                }
+                forge v = 0;
+                if (sa > 0) {
+                    v = ((sa / cnt) << 24) | ((sr / sa) << 16) | ((sg / sa) << 8) | (sb / sa);
+                }
+                canvas.write_px(cv.buffer, y * n + x, v);
+                x++;
+            }
+            y++;
+        }
+        _free_png(im);
+        return cv;
+    }
+
     // Monta o bloco: a raiz ocupa a area da tela (ou a janela do desktop, 1024x768 se o
     // bloco nao der tamanho, como o ofs ui)
     vein _ol_build() -> void {
@@ -2212,9 +2528,24 @@ namespace oal {
         refresh();
     }
 
+    // Deixa transparente a area externa aos widgets, para janelas frameless.
+    // So vale se o backend mostra alfa (win_alpha; hoje o Wayland): nos outros o fundo e pintado
+    // com a cor do tema, para os cantos e a sombra nao ficarem pretos.
+    vein window_transparent(on: bool) -> void {
+        _window_transparent = on;
+        _need_build = true;
+        _cc_invalidate();
+        refresh();
+    }
+
+    // o app pediu fundo transparente? (o laco do desktop repassa a janela)
+    vein window_alpha_wanted() -> bool { return _window_transparent; }
+
+    vein _transparent_on() -> bool { return _window_transparent && win_alpha; }
+
     // O backend deve pedir quadros continuos? (animacao ou toast na tela)
     vein wants_frames() -> bool {
-        return animating || ofs_str_len(_toast_text) > 0 || _lp_fid >= 0 || edit_state == 1 || _anim_busy || (_tip_node >= 0 && !_tip_on);
+        return animating || ofs_array_len(_pbar_ids) > 0 || ofs_str_len(_toast_text) > 0 || _lp_fid >= 0 || edit_state == 1 || _anim_busy || (_tip_node >= 0 && !_tip_on);
     }
 
     // Chamado pelo backend no inicio de cada quadro.
@@ -2225,6 +2556,7 @@ namespace oal {
             _dirty = true;
         }
         if (_lp_fid >= 0) { _long_tick(); }
+        _pbar_tick();
         if (edit_state == 1) {
             forge er = oal_backend_text_poll();
             edit_text = oal_backend_text_get();
@@ -2430,12 +2762,18 @@ namespace oal {
 
     // Declarado pelo oalc no init para que go()/back() possam preservar o fundo.
     vein screen_modal(sid: stone, w: stone, title: obsidian) -> void {
+        _scr_mod_now = true;
         while (ofs_array_len(_scr_modal_w) <= sid) {
             ofs_array_push(_scr_modal_w, 0);
             ofs_array_push(_scr_modal_title, "");
         }
         ofs_array_set(_scr_modal_w, sid, w);
         ofs_array_set(_scr_modal_title, sid, title);
+    }
+
+    vein screen_modal_height(sid: stone, h: stone) -> void {
+        while (ofs_array_len(_scr_modal_h) <= sid) { ofs_array_push(_scr_modal_h, 0); }
+        ofs_array_set(_scr_modal_h, sid, h);
     }
 
     vein _modal_ptr_to_stone(ptr: *stone) -> stone {
@@ -2523,7 +2861,7 @@ namespace oal {
             if (ofs_array_get(_k, i) == K_CANVAS) { has_cv = true; }
             i++;
         }
-        _cc_ok = content_cache && _window_backdrop < 0 && _canvas_full < 0 && !has_cv && _content_h > 0 && width * _content_h <= 6000000;
+        _cc_ok = content_cache && !_transparent_on() && _window_backdrop < 0 && _canvas_full < 0 && !has_cv && ofs_array_len(_sa_ids) == 0 && _content_h > 0 && width * _content_h <= 6000000;
     }
 
     vein _cc_canvas() -> Canvas {
@@ -2631,6 +2969,12 @@ namespace oal {
         _item = [];
         _sub = [];
         _layer = [];
+        _sa_par = [];
+        _sa_stack = [];
+        _sa_ids = [];
+        _sa_ch = [];
+        _sa_k = [];
+        _next_sa = false;
         _style = [];
         _icon = [];
         _corner = [];
@@ -2652,9 +2996,11 @@ namespace oal {
         _frame_drag = [];
         _next_drag = false;
         _pad_stack = [];
-        _next_gap = -1;
+        _next_gap = -100000;
         _next_top = false;
+        _scr_mod_now = false;
         _nink = [];
+        _pbar_ids = [];
         _nitem = [];
         _next_ink = -1;
         _next_item = -1;
@@ -2720,6 +3066,10 @@ namespace oal {
         _content_h = rn.height;
         if (_modal_active) {
             forge maxh = height - inset_top - inset_bottom - dp(24) - dp(MODAL_TITLE_H + MODAL_MARGIN * 2);
+            if (screen < ofs_array_len(_scr_modal_h)) {
+                forge mhd = ofs_array_get(_scr_modal_h, screen);
+                if (mhd > 0 && dp(mhd) < maxh) { maxh = dp(mhd); }
+            }
             if (maxh < dp(48)) { maxh = dp(48); }
             _modal_view_h = _content_h;
             if (_modal_view_h > maxh) { _modal_view_h = maxh; }
@@ -2736,6 +3086,7 @@ namespace oal {
         }
         _wrap_fix();
         _frame_fix();
+        _sa_fix();
         if (_bar >= 0) {
             oll.layout_node(_bar, inset_left, inset_top + _menu_h, width - inset_left - inset_right, _bar_h);
         }
@@ -3062,6 +3413,66 @@ namespace oal {
         }
     }
 
+    // Sombra difusa de um frame (shadow N = desfoque de N dp), como a do egui: retangulo
+    // arredondado deslocado 4 dp para baixo, 1 dp maior, preto com alfa 150 que some num
+    // degrade suave ao longo do desfoque. So pinta a faixa em volta do frame (o miolo
+    // fica coberto por ele).
+    vein _draw_soft_shadow(cv: Canvas, x: stone, y: stone, w: stone, h: stone, blur: stone, r: stone) -> void {
+        if (blur <= 0 || w <= 0 || h <= 0) { return; }
+        forge sp = dp(1);
+        forge off = dp(4);
+        forge half = (blur as crystal) / 2.0;
+        forge rx = x - sp;
+        forge ry = y - sp + off;
+        forge rw = w + 2 * sp;
+        forge rh = h + 2 * sp;
+        forge cx = (rx as crystal) + (rw as crystal) / 2.0;
+        forge cy = (ry as crystal) + (rh as crystal) / 2.0;
+        forge hw = (rw as crystal) / 2.0;
+        forge hh = (rh as crystal) / 2.0;
+        forge rr = (r + sp) as crystal;
+        if (rr > hw) { rr = hw; }
+        if (rr > hh) { rr = hh; }
+        forge ext = blur / 2 + 2;
+        forge x0 = rx - ext;
+        forge x1 = rx + rw + ext;
+        forge y0 = ry - ext;
+        forge y1 = ry + rh + ext;
+        if (x0 < 0) { x0 = 0; }
+        if (y0 < 0) { y0 = 0; }
+        if (x1 > cv.width) { x1 = cv.width; }
+        if (y1 > cv.height) { y1 = cv.height; }
+        // miolo coberto pelo proprio frame: pula
+        forge ix0 = x + r;
+        forge ix1 = x + w - r;
+        forge iy0 = y + r;
+        forge iy1 = y + h - r;
+        forge yy = y0;
+        while (yy < y1) {
+            forge xx = x0;
+            while (xx < x1) {
+                if (yy >= iy0 && yy < iy1 && xx >= x && xx < x + w) {
+                    xx = x + w;
+                    continue;
+                }
+                if (yy >= y && yy < y + h && xx >= ix0 && xx < ix1) {
+                    xx = ix1;
+                    continue;
+                }
+                forge d = canvas._rrect_dist((xx as crystal) + 0.5, (yy as crystal) + 0.5, cx, cy, hw, hh, rr);
+                forge t = (half - d) / (blur as crystal);
+                if (t > 0.0) {
+                    if (t > 1.0) { t = 1.0; }
+                    t = t * t * (3.0 - 2.0 * t);
+                    forge a = (150.0 * t) as stone;
+                    if (a > 0) { canvas.blend_pixel(cv, xx, yy, a * 16777216, 255); }
+                }
+                xx++;
+            }
+            yy++;
+        }
+    }
+
     // Janela modal de uma tela desktop: painel fixo, titulo e botao de fechar.
     vein _draw_modal_panel(cv: Canvas) -> void {
         if (!_modal_active) { return; }
@@ -3070,16 +3481,17 @@ namespace oal {
         forge w = _modal_w;
         forge h = _modal_h;
         forge r = dp(8);
-        _draw_shadow(cv, x, y, w, h, dp(8));
+        _draw_soft_shadow(cv, x, y, w, h, dp(16), r);
         raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, r as crystal, c_surface);
         raster.stroke_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, r as crystal, dp(1) as crystal, c_divider);
         forge th = dp(MODAL_TITLE_H);
         canvas.fill_rect(cv, x + dp(8), y + th - 1, w - dp(16), 1, c_divider);
-        forge fs = _fs(16);
+        // titulo em peso normal (como a janela do egui)
+        forge fs = _fs(15);
         forge tx = x + dp(16);
-        forge tw = ttf.width(_font_bold, fs, _modal_title);
+        forge tw = ttf.width(_font, fs, _modal_title);
         if (tx + tw > x + w - dp(54)) { tx = x + dp(10); }
-        ttf.draw(cv, _font_bold, fs, tx, _baseline(_font_bold, fs, y, th), _modal_title, c_fg);
+        ttf.draw(cv, _font, fs, tx, _baseline(_font, fs, y, th), _modal_title, c_fg);
         forge bx = x + w - dp(40);
         forge by = y + dp(4);
         raster.fill_round_rect(cv, bx as crystal, by as crystal, dp(32) as crystal, dp(32) as crystal, dp(6) as crystal, c_surface_hi);
@@ -3111,7 +3523,7 @@ namespace oal {
         if (_st(_st_ripple, _fx_sid(id)) <= 0) { return; }
         forge n = oll.get_node(id);
         forge oyy = 0;
-        if (ofs_array_get(_layer, id) == 0) { oyy = _top_h() - scroll; }
+        if (ofs_array_get(_layer, id) == 0) { oyy = _node_oy(id); }
         ofs_array_push(_rip, id);
         ofs_array_push(_rip, x - n.box_x);
         ofs_array_push(_rip, y - (n.box_y + oyy));
@@ -3287,9 +3699,9 @@ namespace oal {
             if (k == K_FRAME) {
                 forge sid0 = ofs_array_get(_style, id);
                 forge shd0 = _st(_st_shadow, sid0);
-                if (shd0 > 0) {
+                if (shd0 > 0 && !(_maxed_flat() && _is_win_frame(id))) {
                     forge fn0 = oll.get_node(id);
-                    _draw_shadow(cv, fn0.box_x, fn0.box_y + oy, fn0.box_w, fn0.box_h, dp(shd0));
+                    _draw_soft_shadow(cv, fn0.box_x, fn0.box_y + oy, fn0.box_w, fn0.box_h, dp(shd0), _curve(id, -1, 8));
                 }
             }
             _draw_node_raw(cv, id, oy);
@@ -3673,7 +4085,7 @@ namespace oal {
         forge n = oll.get_node(id);
         if (which == 0) { return n.box_x; }
         if (which == 1) {
-            if (ofs_array_get(_layer, id) == 0) { return n.box_y + _top_h() - scroll; }
+            if (ofs_array_get(_layer, id) == 0) { return n.box_y + _node_oy(id); }
             return n.box_y;
         }
         if (which == 2) { return n.box_w; }
@@ -3742,9 +4154,13 @@ namespace oal {
             canvas.fill_rect(cv, cx0 + cw0, cy0, width - cx0 - cw0, ch0, 0);
             oal_app_paint(ofs_array_get(_item, _canvas_full), cx0, cy0, cw0, ch0);
         } else if (!_cc_ok && (!_modal_active || ofs_array_len(_modal_bgs) == 0)) {
-            forge clear_col = c_bg;
-            if (_window_backdrop >= 0) { clear_col = _window_backdrop; }
-            canvas.fill_rect(cv, 0, 0, width, height, clear_col);
+            if (_transparent_on()) {
+                canvas.clear_transparent(cv);
+            } else {
+                forge clear_col = c_bg;
+                if (_window_backdrop >= 0) { clear_col = _window_backdrop; }
+                canvas.fill_rect(cv, 0, 0, width, height, clear_col);
+            }
         }
         if (_modal_active) {
             _draw_modal_panel(cv);
@@ -3764,17 +4180,18 @@ namespace oal {
                 if (ofs_array_get(_layer, i) == 0) {
                     if (prof) {
                         forge tk0 = _pr_now();
-                        _draw_node(cv, i, oy);
+                        _draw_l0(cv, i, oy);
                         forge kk = ofs_array_get(_k, i);
                         forge dtk = _pr_now() - tk0;
                         while (ofs_array_len(pr_kt) <= kk) { ofs_array_push(pr_kt, 0); }
                         ofs_array_set(pr_kt, kk, ofs_array_get(pr_kt, kk) + dtk);
                     } else {
-                        _draw_node(cv, i, oy);
+                        _draw_l0(cv, i, oy);
                     }
                 }
                 i++;
             }
+            _sa_bars(cv);
         }
         forge pr3 = 0;
         if (prof) { pr3 = _pr_now(); }
@@ -3946,6 +4363,12 @@ namespace oal {
             return;
         }
         if (k == K_FRAME) {
+            if (_maxed_flat() && _is_win_frame(id)) {
+                // moldura da janela maximizada: retangulo reto, sem borda
+                forge mfc = _sv(_st_fill, id, -1, -1);
+                if (mfc >= 0) { canvas.fill_rect(cv, x, y, w, h, mfc); }
+                return;
+            }
             _box_paint(cv, id, x, y, w, h, _sv(_st_fill, id, -1, -1), _curve(id, -1, 8));
             return;
         }
@@ -4448,6 +4871,10 @@ namespace oal {
             return;
         }
         if (k == K_PROGRESS) {
+            if (ofs_array_get(_vmax, id) == 1) {
+                _draw_pbar(cv, id, ofs_array_get(_sub, id), x, y, w, h);
+                return;
+            }
             forge pct = ofs_array_get(_vmin, id);
             forge ps = _fs(14);
             ttf.draw(cv, _font, ps, x, y + dp(18), ttf.ellipsize(_font, ps, text, w - dp(56)), c_fg);
@@ -4614,7 +5041,7 @@ namespace oal {
         forge n = oll.get_node(id);
         forge cv0 = _canvas();
         forge oy = 0;
-        if (ofs_array_get(_layer, id) == 0) { oy = _top_h() - scroll; }
+        if (ofs_array_get(_layer, id) == 0) { oy = _node_oy(id); }
         _kb_walk(cv0, id, n.box_x, n.box_y + oy, n.box_w, n.box_h, false, px, py);
         forge key = _kb_hit_key;
         if (ofs_str_len(key) == 0) { return; }
@@ -4685,10 +5112,10 @@ namespace oal {
                 forge layer = ofs_array_get(_layer, i);
                 forge n = oll.get_node(i);
                 forge ny = n.box_y;
-                if (layer == 0) { ny = ny + _top_h() - scroll; }
+                if (layer == 0) { ny = ny + _top_h() - scroll + _sa_dy(i); }
                 forge same = (layer == 0 && !in_bar) || (layer == 1 && in_bar);
                 if (same) {
-                    if (x >= n.box_x && x < n.box_x + n.box_w && y >= ny && y < ny + n.box_h) {
+                    if (x >= n.box_x && x < n.box_x + n.box_w && y >= ny && y < ny + n.box_h && (layer != 0 || _sa_visible(i, y))) {
                         if (ofs_array_get(_dis, i) == 1) { return -1; }
                         return i;
                     }
@@ -4722,6 +5149,8 @@ namespace oal {
             ofs_array_set(_f_y, i, ofs_array_get(_f_y, i + 1));
             ofs_array_set(_f_drag, i, ofs_array_get(_f_drag, i + 1));
             ofs_array_set(_f_scroll, i, ofs_array_get(_f_scroll, i + 1));
+            ofs_array_set(_f_sa, i, ofs_array_get(_f_sa, i + 1));
+            ofs_array_set(_f_sa0, i, ofs_array_get(_f_sa0, i + 1));
             i++;
         }
         ofs_array_pop(_f_id);
@@ -4730,10 +5159,12 @@ namespace oal {
         ofs_array_pop(_f_y);
         ofs_array_pop(_f_drag);
         ofs_array_pop(_f_scroll);
+        ofs_array_pop(_f_sa);
+        ofs_array_pop(_f_sa0);
     }
 
     vein _node_oy(id: stone) -> stone {
-        if (ofs_array_get(_layer, id) == 0) { return _top_h() - scroll; }
+        if (ofs_array_get(_layer, id) == 0) { return _top_h() - scroll + _sa_dy(id); }
         return 0;
     }
 
@@ -4958,6 +5389,9 @@ namespace oal {
         ofs_array_push(_f_y, y);
         ofs_array_push(_f_drag, 0);
         ofs_array_push(_f_scroll, scroll);
+        forge fsa = _sa_at(x, y);
+        ofs_array_push(_f_sa, fsa);
+        ofs_array_push(_f_sa0, _arr_get(_sa_off, fsa, 0));
         if (node >= 0) {
             forge k = ofs_array_get(_k, node);
             if (ofs_array_get(_lact, node) >= 0) {
@@ -5036,7 +5470,10 @@ namespace oal {
                 if (_lp_fid == fid) { _lp_fid = -1; }
             }
         }
-        if (ofs_array_get(_f_drag, fi) == 1) {
+        if (ofs_array_get(_f_drag, fi) == 1 && ofs_array_get(_f_sa, fi) >= 0) {
+            // arrasto dentro de frame de rolagem: rola so ele
+            _sa_set(ofs_array_get(_f_sa, fi), ofs_array_get(_f_sa0, fi) - dy);
+        } else if (ofs_array_get(_f_drag, fi) == 1) {
             if (_inertia_on()) {
                 // com inercia: passa do limite com resistencia (a mola volta ao soltar)
                 forge raw = ofs_array_get(_f_scroll, fi) - dy;
@@ -5133,8 +5570,10 @@ namespace oal {
             redraw();
             return;
         }
-        // roda sobre tabela ou editor: rola o proprio widget
+        // roda sobre tabela ou editor: rola o proprio widget (editor sem nada para rolar
+        // deixa a roda para o frame de rolagem de fora)
         forge hn = hit(_ptr_x, _ptr_y);
+        forge sak = _sa_at(_ptr_x, _ptr_y);
         if (hn >= 0) {
             forge hk = ofs_array_get(_k, hn);
             if (hk == K_TABLE) {
@@ -5144,17 +5583,29 @@ namespace oal {
                 _redraw_press();
                 return;
             }
-            if (hk == K_EDITOR) {
+            if (hk == K_EDITOR && (sak < 0 || _ed_can_scroll(ofs_array_get(_item, hn)))) {
                 forge he = ofs_array_get(_item, hn);
-                forge lhe = _ed_lh();
+                forge lhe = _ed_lh_e(he);
                 _set_st(_ed_top, he, _arr_get(_ed_top, he, 0) + dy / lhe);
                 _redraw_press();
                 return;
             }
         }
+        if (sak >= 0) {
+            _sa_set(sak, _arr_get(_sa_off, sak, 0) + dy);
+            _redraw_press();
+            return;
+        }
         scroll = scroll + dy;
         _clamp_scroll();
         _redraw_press();
+    }
+
+    // o texto do editor passa da area visivel?
+    vein _ed_can_scroll(eid: stone) -> bool {
+        forge txt = _obs_get(_ed_txt, eid);
+        forge lines = _ed_lines_e(eid, txt, _arr_get(_ed_tw, eid, dp(300)), _ed_font(eid), _ed_size(eid), _arr_get(_ed_wrap, eid, 0));
+        return ofs_array_len(lines) / 2 > _arr_get(_ed_vis, eid, 5);
     }
 
     // ── ciclo de vida vindo do backend ───────────────────────────────────
@@ -5175,6 +5626,7 @@ namespace oal {
 
     forge key_mods: stone = 0;            // modificadores do ultimo evento (oal.set_mods): 1 Shift, 4 Ctrl, 8 Alt, 64 Super
     forge drop_path: obsidian = "";       // ultimo arquivo solto na janela (on drop -> acao(item) le oal.drop_path)
+    forge edit_row: stone = -1;           // linha do `each` do editor que mudou (-1 fora de each)
     forge edit_value: obsidian = "";      // texto novo do editor (a acao do editor le oal.edit_value)
     forge _kb_sym: Array<stone> = [];     // atalhos (key): keysym minusculo
     forge _kb_mod: Array<stone> = [];     // modificadores (1, 4, 8, 64)
@@ -5354,8 +5806,36 @@ namespace oal {
     forge _tc_w: Array<stone> = [];     // largura em px (0 = automatica)
     forge _tc_cur: stone = -1;          // tabela que recebe as colunas agora
 
-    vein _tb_rh() -> stone { return dp(26); }
-    vein _tb_hh() -> stone { return dp(30); }
+    // modo console (table ... console): sem cabecalho nem linhas, fonte mono, cor por linha
+    // (oal_app_tink) e rolagem que acompanha o fim enquanto o usuario esta no fim
+    forge _tb_con: Array<stone> = [];   // por tid: 0 tabela, 1 console
+    forge _tb_csz: Array<stone> = [];   // por tid: tamanho da fonte do console (dp)
+    forge _tb_end: Array<stone> = [];   // por tid: 1 = estava no fim (segue o fim)
+
+    vein table_console(tid: stone, size_dp: stone) -> void {
+        _set_st(_tb_con, tid, 1);
+        _set_st(_tb_csz, tid, size_dp);
+        if (_arr_get(_tb_end, tid, -1) < 0) { _set_st(_tb_end, tid, 1); }
+    }
+    vein _tb_is_con(t: stone) -> bool { return _arr_get(_tb_con, t, 0) == 1; }
+    vein _tb_cfont() -> stone {
+        if (_font_mono >= 0) { return _font_mono; }
+        return _font;
+    }
+
+    vein _tb_rh(t: stone) -> stone {
+        if (_tb_is_con(t)) {
+            forge fs = _fs(_arr_get(_tb_csz, t, 12));
+            forge lh = ttf.line_height(_tb_cfont(), fs);
+            if (lh < fs) { lh = (fs * 13) / 10; }
+            return lh + dp(2);
+        }
+        return dp(26);
+    }
+    vein _tb_hh(t: stone) -> stone {
+        if (_tb_is_con(t)) { return 0; }
+        return dp(30);
+    }
 
     vein table_begin(tid: stone, h_dp: stone, act: stone, sel: stone, w_dp: stone) -> void {
         _set_st(_tb_act, tid, act);
@@ -5387,7 +5867,7 @@ namespace oal {
 
     vein _tb_clamp(t: stone) -> void {
         forge n = oal_app_tcount(t);
-        forge mx = n * _tb_rh() - _arr_get(_tb_bh, t, dp(200));
+        forge mx = n * _tb_rh(t) - _arr_get(_tb_bh, t, dp(200));
         if (mx < 0) { mx = 0; }
         forge tp = _arr_get(_tb_top, t, 0);
         if (tp > mx) { tp = mx; }
@@ -5397,7 +5877,7 @@ namespace oal {
 
     // rola para a linha r ficar visivel
     vein _tb_show(t: stone, r: stone) -> void {
-        forge rh = _tb_rh();
+        forge rh = _tb_rh(t);
         forge bh = _arr_get(_tb_bh, t, dp(200));
         forge tp = _arr_get(_tb_top, t, 0);
         if (r * rh < tp) { tp = r * rh; }
@@ -5505,7 +5985,7 @@ namespace oal {
         forge t = _focus_id;
         forge n = oal_app_tcount(t);
         forge cur = _arr_get(_tb_cur, t, -1);
-        forge page = _arr_get(_tb_bh, t, dp(200)) / _tb_rh();
+        forge page = _arr_get(_tb_bh, t, dp(200)) / _tb_rh(t);
         if (page < 1) { page = 1; }
         if (kk == 65362 || kk == 65364 || kk == 65365 || kk == 65366 || kk == 65360 || kk == 65367) {
             if (n <= 0) { return true; }
@@ -5553,8 +6033,8 @@ namespace oal {
         forge ly = y - (nd.box_y + _node_oy(id));
         forge fi = ofs_array_len(_f_scroll) - 1;
         if (fi >= 0) { ofs_array_set(_f_scroll, fi, _arr_get(_tb_top, t, 0)); }
-        if (ly < _tb_hh()) { return; }
-        forge r = (ly - _tb_hh() + _arr_get(_tb_top, t, 0)) / _tb_rh();
+        if (ly < _tb_hh(t)) { return; }
+        forge r = (ly - _tb_hh(t) + _arr_get(_tb_top, t, 0)) / _tb_rh(t);
         if (r < 0 || r >= n) { return; }
         forge now = _clock_ms();
         forge dbl = _arr_get(_tb_clr, t, -1) == r && now - _arr_get(_tb_clk, t, -1000000) < 400;
@@ -5572,11 +6052,61 @@ namespace oal {
     }
 
     // desenho: cabecalho fixo; so as linhas inteiramente visiveis (o cabecalho cobre o topo)
+    vein _draw_console(cv: Canvas, t: stone, x: stone, y: stone, w: stone, h: stone) -> void {
+        forge n = oal_app_tcount(t);
+        forge rh = _tb_rh(t);
+        forge fnt = _tb_cfont();
+        forge fs = _fs(_arr_get(_tb_csz, t, 12));
+        forge old_bh = _arr_get(_tb_bh, t, -1);
+        _set_st(_tb_bh, t, h);
+        // segue o fim: se estava no fim (ou a altura mudou), vai para o fim de novo
+        forge total = n * rh;
+        if (_arr_get(_tb_end, t, 1) == 1 || old_bh != h) {
+            if (_arr_get(_tb_end, t, 1) == 1) {
+                forge mx0 = total - h;
+                if (mx0 < 0) { mx0 = 0; }
+                _set_st(_tb_top, t, mx0);
+            }
+        }
+        _tb_clamp(t);
+        forge top = _arr_get(_tb_top, t, 0);
+        forge mx = total - h;
+        if (mx < 0) { mx = 0; }
+        if (top >= mx) { _set_st(_tb_end, t, 1); } else { _set_st(_tb_end, t, 0); }
+        canvas.push_clip(cv, x, y, w, h);
+        forge r = top / rh;
+        while (r < n) {
+            forge ry = r * rh - top;
+            if (ry >= h) { break; }
+            if (ry + rh > 0) {
+                forge col = oal_app_tink(t, r);
+                if (col < 0) { col = c_fg; }
+                if (_sel_has(t, r)) {
+                    canvas.fill_rect(cv, x, y + ry, w, rh, c_accent);
+                    col = c_accent_fg;
+                }
+                ttf.draw(cv, fnt, fs, x + dp(2), _baseline(fnt, fs, y + ry, rh), ttf.ellipsize(fnt, fs, oal_app_cell(t, 0, r), w - dp(10)), col);
+            }
+            r++;
+        }
+        canvas.pop_clip(cv);
+        if (total > h) {
+            forge th = h * h / total;
+            if (th < dp(24)) { th = dp(24); }
+            forge ty = y + (h - th) * top / (total - h);
+            canvas.fill_rect(cv, x + w - dp(4), ty, dp(3), th, c_muted);
+        }
+    }
+
     vein _draw_table(cv: Canvas, id: stone, x: stone, y: stone, w: stone, h: stone) -> void {
         forge t = ofs_array_get(_item, id);
+        if (_tb_is_con(t)) {
+            _draw_console(cv, t, x, y, w, h);
+            return;
+        }
         forge n = oal_app_tcount(t);
-        forge hh = _tb_hh();
-        forge rh = _tb_rh();
+        forge hh = _tb_hh(t);
+        forge rh = _tb_rh(t);
         forge bh = h - hh;
         if (bh < 1) { bh = 1; }
         _set_st(_tb_bh, t, bh);
@@ -5680,6 +6210,14 @@ namespace oal {
     forge _ed_vis: Array<stone> = [];      // linhas visiveis (ultimo desenho)
     forge _ed_tw: Array<stone> = [];       // largura do texto em px (ultimo desenho)
     forge _ed_ver: Array<stone> = [];      // versao do texto (sobe a cada mudanca): chave da cache de linhas
+    forge _ed_sz: Array<stone> = [];       // tamanho da fonte em px (do estilo; <= 0 = padrao)
+    forge _ed_px: Array<stone> = [];       // margem horizontal em px (do estilo; < 0 = padrao)
+    forge _ed_py: Array<stone> = [];       // margem vertical em px
+    forge _ed_grab: bool = false;          // o proximo editor montado ganha o foco (focus_next_editor)
+    forge _ed_row: Array<stone> = [];      // linha do each de cada editor (-1 = fora de each)
+    // editores dentro de `each`: um id proprio por (editor da tela, linha), a partir de 4096
+    forge _ee_map: stone = -1;
+    forge _ee_next: stone = 4096;
     // cache das linhas visuais do ultimo editor medido (o calculo percorre o texto todo)
     forge _lc_eid: stone = -1;
     forge _lc_ver: stone = -1;
@@ -5712,6 +6250,10 @@ namespace oal {
         _set_st(_ed_act, eid, act);
         _set_st(_ed_wrap, eid, wrap);
         _set_st(_ed_mono, eid, mono);
+        // estilo (size, pad): guardado aqui para teclado e toque medirem como o desenho
+        _set_st(_ed_sz, eid, _bsize(id, _fs(15)));
+        _set_st(_ed_px, eid, _bpx(id, dp(8)));
+        _set_st(_ed_py, eid, _bpy(id, dp(8)));
         if (!ofs_str_eq(valor, _obs_get(_ed_seen, eid))) {
             _obs_put(_ed_seen, eid, valor);
             _ed_set_txt(eid, valor);
@@ -5721,6 +6263,13 @@ namespace oal {
             _set_st(_ed_top, eid, 0);
             _set_st(_ed_wx, eid, -1);
         }
+        if (_ed_grab) {
+            _ed_grab = false;
+            _focus_k = 2;
+            _focus_id = eid;
+            _set_st(_ed_cur, eid, ofs_str_len(_obs_get(_ed_txt, eid)));
+            _set_st(_ed_anc, eid, ofs_str_len(_obs_get(_ed_txt, eid)));
+        }
     }
 
     vein _ed_font(eid: stone) -> stone {
@@ -5729,6 +6278,43 @@ namespace oal {
     }
 
     vein _ed_lh() -> stone { return _fs(15) + dp(5); }
+
+    // tamanho da fonte, altura da linha e margens de um editor (o estilo vale: size, pad)
+    vein _ed_size(eid: stone) -> stone {
+        forge v = _arr_get(_ed_sz, eid, -1);
+        if (v <= 0) { return _fs(15); }
+        return v;
+    }
+    vein _ed_lh_e(eid: stone) -> stone { return _ed_size(eid) + dp(5); }
+    vein _ed_padx(eid: stone) -> stone {
+        forge v = _arr_get(_ed_px, eid, -1);
+        if (v < 0) { return dp(8); }
+        return v;
+    }
+    vein _ed_pady(eid: stone) -> stone {
+        forge v = _arr_get(_ed_py, eid, -1);
+        if (v < 0) { return dp(8); }
+        return v;
+    }
+
+    // O proximo `editor` montado ganha o foco, com o cursor no fim (ex.: cartao clicado
+    // que vira editor: o usuario ja pode digitar)
+    vein focus_next_editor() -> void { _ed_grab = true; }
+
+    // id de editor/campo para a linha i de um `each` (o oalc gera oal.each_eid(base, i)):
+    // cada cartao guarda o proprio texto, cursor e rolagem
+    vein each_eid(base: stone, i: stone) -> stone {
+        if (_ee_map < 0) { _ee_map = hashmap.new(256); }
+        forge key = base * 16777216 + i;
+        forge v = hashmap.get(_ee_map, key, -1);
+        if (v < 0) {
+            v = _ee_next;
+            _ee_next++;
+            hashmap.set(_ee_map, key, v);
+            _set_st(_ed_row, v, i);
+        }
+        return v;
+    }
 
     // linhas visuais: pares (inicio, fim) em bytes; o \n nao entra na linha
     vein _ed_lines(txt: obsidian, tw: stone, font: stone, size: stone, wrap: stone) -> Array<stone> {
@@ -5966,7 +6552,7 @@ namespace oal {
     // rola o editor para o cursor ficar visivel
     vein _ed_show(eid: stone) -> void {
         forge font = _ed_font(eid);
-        forge size = _fs(15);
+        forge size = _ed_size(eid);
         forge lines = _ed_lines_e(eid, _obs_get(_ed_txt, eid), _arr_get(_ed_tw, eid, dp(300)), font, size, _arr_get(_ed_wrap, eid, 0));
         forge v = _ed_vline(lines, _arr_get(_ed_cur, eid, 0));
         forge vis = _arr_get(_ed_vis, eid, 5);
@@ -5987,6 +6573,7 @@ namespace oal {
         _ed_show(eid);
         if (_arr_get(_ed_one, eid, 0) != 1) {
             edit_value = txt;
+            edit_row = _arr_get(_ed_row, eid, -1);
             forge a = _arr_get(_ed_act, eid, -1);
             if (a >= 0) { oal_app_action(a, -1); }
         }
@@ -6054,7 +6641,7 @@ namespace oal {
     // subir/descer uma linha visual, mantendo a coluna
     vein _ed_vert(eid: stone, dir: stone, extend: bool) -> void {
         forge font = _ed_font(eid);
-        forge size = _fs(15);
+        forge size = _ed_size(eid);
         forge txt = _obs_get(_ed_txt, eid);
         forge lines = _ed_lines_e(eid, txt, _arr_get(_ed_tw, eid, dp(300)), font, size, _arr_get(_ed_wrap, eid, 0));
         forge cur = _arr_get(_ed_cur, eid, 0);
@@ -6108,7 +6695,7 @@ namespace oal {
         if (kk == 65364) { _ed_vert(eid, 1, shift); return true; }
         if (kk == 65360 || kk == 65367) {
             forge font = _ed_font(eid);
-            forge size = _fs(15);
+            forge size = _ed_size(eid);
             forge lines = _ed_lines_e(eid, body, _arr_get(_ed_tw, eid, dp(300)), font, size, _arr_get(_ed_wrap, eid, 0));
             forge v = _ed_vline(lines, cur);
             forge np = ofs_array_get(lines, 2 * v);
@@ -6161,17 +6748,18 @@ namespace oal {
     // toque/arrasto no editor: point = posiciona (extend: so move o cursor, mantem a ancora)
     vein _ed_point(id: stone, x: stone, y: stone, eid: stone, extend: bool) -> void {
         forge nd = oll.get_node(id);
-        forge pad = dp(8);
+        forge pad = _ed_padx(eid);
+        forge pady = _ed_pady(eid);
         forge tw = nd.box_w - 2 * pad;
         if (tw < 1) { tw = 1; }
         _set_st(_ed_tw, eid, tw);
         forge font = _ed_font(eid);
-        forge size = _fs(15);
+        forge size = _ed_size(eid);
         forge txt = _obs_get(_ed_txt, eid);
         forge lines = _ed_lines_e(eid, txt, tw, font, size, _arr_get(_ed_wrap, eid, 0));
         forge lx = x - nd.box_x - pad;
-        forge ly = y - (nd.box_y + _node_oy(id)) - pad;
-        forge v = _arr_get(_ed_top, eid, 0) + ly / _ed_lh();
+        forge ly = y - (nd.box_y + _node_oy(id)) - pady;
+        forge v = _arr_get(_ed_top, eid, 0) + ly / _ed_lh_e(eid);
         if (ly < 0) { v = _arr_get(_ed_top, eid, 0) - 1; }
         forge np = _ed_pos(txt, lines, v, lx, font, size);
         _set_st(_ed_wx, eid, -1);
@@ -6347,6 +6935,7 @@ namespace oal {
             _set_st(_ed_cur, eid, ofs_str_len(edit_text));
             _set_st(_ed_anc, eid, ofs_str_len(edit_text));
             edit_value = edit_text;
+            edit_row = _arr_get(_ed_row, eid, -1);
             forge a = _arr_get(_ed_act, eid, -1);
             if (a >= 0) { oal_app_action(a, -1); }
         }
@@ -6356,6 +6945,7 @@ namespace oal {
 
     vein _in_fire(eid: stone) -> void {
         edit_value = _obs_get(_ed_txt, eid);
+        edit_row = _arr_get(_ed_row, eid, -1);
         forge a = _arr_get(_ed_act, eid, -1);
         if (a >= 0) { oal_app_action(a, -1); }
         redraw();
@@ -6773,18 +7363,32 @@ namespace oal {
     vein _draw_editor(cv: Canvas, id: stone, x: stone, y: stone, w: stone, h: stone) -> void {
         forge eid = ofs_array_get(_item, id);
         forge focused = _focus_k == 2 && _focus_id == eid;
-        forge pad = dp(8);
-        raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, dp(8) as crystal, c_divider);
-        if (focused) {
-            raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, dp(8) as crystal, c_accent);
+        forge pad = _ed_padx(eid);
+        forge pady = _ed_pady(eid);
+        forge eink = _sv(_st_ink, id, -1, c_fg);
+        if (_has_fill(id)) {
+            // caixa do estilo (fill, border, curve); com foco a borda vira destaque
+            forge er = _curve(id, -1, 8);
+            if (focused && _sb(_sb_nw, id) < 0) {
+                raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, er as crystal, c_accent);
+                forge efc = _sv(_st_fill, id, -1, -1);
+                if (efc >= 0) { raster.fill_round_rect(cv, (x + 1) as crystal, (y + 1) as crystal, (w - 2) as crystal, (h - 2) as crystal, er as crystal, efc); }
+            } else {
+                _box_paint(cv, id, x, y, w, h, _sv(_st_fill, id, -1, -1), er);
+            }
+        } else {
+            raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, dp(8) as crystal, c_divider);
+            if (focused) {
+                raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, dp(8) as crystal, c_accent);
+            }
+            raster.fill_round_rect(cv, (x + 1) as crystal, (y + 1) as crystal, (w - 2) as crystal, (h - 2) as crystal, dp(8) as crystal, c_surface);
         }
-        raster.fill_round_rect(cv, (x + 1) as crystal, (y + 1) as crystal, (w - 2) as crystal, (h - 2) as crystal, dp(8) as crystal, c_surface);
         forge font = _ed_font(eid);
-        forge size = _fs(15);
-        forge lh = _ed_lh();
+        forge size = _ed_size(eid);
+        forge lh = _ed_lh_e(eid);
         forge tw = w - 2 * pad;
         if (tw < 1) { tw = 1; }
-        forge th = h - 2 * pad;
+        forge th = h - 2 * pady;
         _set_st(_ed_tw, eid, tw);
         _set_st(_ed_vis, eid, th / lh);
         forge txt = _obs_get(_ed_txt, eid);
@@ -6808,7 +7412,7 @@ namespace oal {
         while (v < nl && (v - top) * lh < th) {
             forge ls = ofs_array_get(lines, 2 * v);
             forge le = ofs_array_get(lines, 2 * v + 1);
-            forge ly = y + pad + (v - top) * lh;
+            forge ly = y + pady + (v - top) * lh;
             if (a != b) {
                 forge lo = a;
                 if (lo < ls) { lo = ls; }
@@ -6821,11 +7425,11 @@ namespace oal {
                 }
             }
             if (le > ls) {
-                ttf.draw(cv, font, size, x + pad, _baseline(font, size, ly, lh), ofs_str_substr(txt, ls, le - ls), c_fg);
+                ttf.draw(cv, font, size, x + pad, _baseline(font, size, ly, lh), ofs_str_substr(txt, ls, le - ls), eink);
             }
             if (focused && v == cv_line) {
                 forge cx = x + pad + _ed_w(txt, ls, cur, font, size);
-                canvas.fill_rect(cv, cx, ly, dp(2), lh, c_fg);
+                canvas.fill_rect(cv, cx, ly, dp(2), lh, eink);
             }
             v++;
         }

@@ -199,11 +199,23 @@ namespace ofswin {
     }
 
     // janela sem borda (o app desenha a barra de titulo): chamar antes do open
+    // app_id da janela (antes de open): no Wayland o compositor acha o .desktop (e o icone)
+    // por ele; no X11 e no Windows/macOS ainda sem efeito
+    vein set_app_id(id: obsidian) -> void {
+        wlwin.set_app_id(id);
+    }
+
     vein set_frameless(on: bool) -> void {
         x11win.set_frameless(on);
         wlwin.set_frameless(on);
         cocoa_macos.set_frameless(on);
     }
+
+    // fundo transparente: so o Wayland mostra alfa por enquanto (X11 usa o visual de 24 bits)
+    vein set_alpha(on: bool) -> void {
+        if (_kind == 2) { wlwin.set_alpha(on); }
+    }
+    vein alpha_ok() -> bool { return _kind == 2; }
 
     // comeca a arrastar a janela (no clique do botao esquerdo)
     vein start_move() -> void {

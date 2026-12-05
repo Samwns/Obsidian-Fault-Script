@@ -326,7 +326,7 @@ Atributos (en cualquier pieza del bloque): `width`, `height`, `padding`, `margin
 - `on_click` se dispara al soltar el toque; `field` dispara su `-> acción` al tocarlo.
 - La ventana de escritorio (`oal_desk_run`) abre con el tamaño físico correcto: aplica el DPI (96 = 100%; `OFS_DPI` fuerza el valor) y la escala de Wayland (canvas y ratón), y reacciona si la escala cambia con la ventana abierta.
 - Fuente: `OAL_FONT` y `OAL_FONT_BOLD` (si el archivo existe); si no, en Linux, Inter, Noto Sans, DejaVu y Droid; en Windows, Segoe UI, Arial y Tahoma (en wine, la Tahoma de wine); en macOS, Inter y Arial.
-- Todavía no aplicados: `min` (`ofswin` no tiene tamaño mínimo de ventana; falta `ofswin.set_min(w, h)` en los backends) e `icon`. El runtime recibe el título y el tamaño como `oal.desk_title`, `oal.desk_w`, `oal.desk_h`, `oal.desk_minw`, `oal.desk_minh` y `oal.desk_resizable` (dp; 0 = no definido).
+- `min` pasa a ser el tamaño mínimo de la ventana e `icon`, el icono de la ventana (ver [Ventana sin borde, fuentes de la app y consola](#ventana-sin-borde-fuentes-de-la-app-y-consola)). El runtime recibe el título y el tamaño como `oal.desk_title`, `oal.desk_w`, `oal.desk_h`, `oal.desk_minw`, `oal.desk_minh` y `oal.desk_resizable` (dp; 0 = no definido).
 
 **Migración automática de `.oll`.** `ofs build` y `ofs run` reciben un `.oll`, lo convierten con `oll2oal` y comparan el árbol del `.oal` generado con el del `.oll` (volcado `OLL2OAL_DUMP` frente a `OALC_TREE`). Si coinciden, el archivo se reescribe en OAL y se **renombra** a `app.oal` (no queda `.oll` al lado) y sale `app.oll convertido para app.oal (OLL -> OAL AnyVisual)`. Si no coinciden, el `.oll` queda como está y la conversión se compila en memoria, con aviso. `OFS_MIGRAR=off` convierte solo en memoria. Si ya existe `app.oal` y piden `app.oll`, se usa `app.oal`.
 
@@ -441,6 +441,24 @@ Un SVG simple de icono (dibujo monocromo con `path`, `rect`, `circle`, `ellipse`
 ### Abrir enlaces
 
 `oal.open_url(url) -> bool` abre la dirección en el navegador: en escritorio, por `desktop.open_url`; en Android, por un Intent VIEW. Devuelve `false` si no lo consigue.
+
+### Ventana sin borde, fuentes de la app y consola
+
+- `desktop` acepta `font "arch.ttf"`, `font_bold "arch.ttf"` y `font_mono "arch.ttf"` (ruta relativa al `.oal` o a la carpeta actual). Sin `font_bold`, la negrita usa la fuente de `font`. `OAL_FONT`, `OAL_FONT_BOLD` y `OAL_FONT_MONO` siguen teniendo prioridad.
+- `table from fuente console [size=N] [ink=item.campo]`: tabla sin encabezado ni líneas, en fuente mono (`size` en dp, 12 por defecto). El color de cada línea viene de `fuente_campo(i)` (`0xRRGGBB`); sin `ink`, es el color de texto del tema. El desplazamiento sigue el final mientras el usuario esté en el final. Solo se usa la primera `col`.
+- `row gap=N` acepta un número negativo: los hijos se superponen (pestañas con `border 1` y `gap=-1` comparten la misma línea de borde).
+- Un `row` dentro de otro `row` tiene el ancho de su contenido (antes recibía parte del espacio sobrante, como un `spacer`).
+- `screen nombre modal height=N`: altura máxima del contenido de la modal, en dp; lo que sobre se desplaza.
+- `oal.window_transparent(true)` deja transparente el fondo fuera de los widgets (esquinas redondeadas y `shadow` del marco). Funciona donde la ventana muestra alfa (por ahora en Wayland). En X11, Windows y macOS, y con la ventana maximizada, el marco de la ventana (el `frame` con `shadow` directamente en la pantalla) queda recto: sin margen de pantalla, esquinas, borde ni sombra.
+- `shadow N` en un `frame` dibuja una sombra difusa (desenfoque de N dp, desplazada 4 dp hacia abajo).
+- `OAL_PERF=1` registra los cuadros que tardan más de 8 ms.
+- `desktop` + `icon "archivo.png"`: icono de la ventana (barra de tareas, Alt+Tab), reducido a 128×128. Funciona en X11 (`_NET_WM_ICON`), en Wayland (protocolo `xdg-toplevel-icon-v1`: KWin 6.1+, wlroots) y en Windows. Solo PNG. En `ofs`: `ofswin.set_icon(oal.icon_canvas(ruta, 128))`.
+- `desktop` + `app_id "com.ejemplo.app"`: app_id de la ventana en Wayland (por defecto `ofs`). El compositor busca el archivo `.desktop` con ese nombre y agrupa la ventana con él en la barra de tareas. En `ofs`: `ofswin.set_app_id(id)` antes de `ofswin.open`.
+- `frame.x scroll`: área con desplazamiento propio (como el `ScrollArea` de egui). El frame se estira hasta el final del área visible y el contenido que pase de eso se desplaza dentro de él: rueda del ratón, arrastre y una barra fina en el borde derecho. Para los frames de fuera cuenta solo 40 dp, así que una lista larga no hace desplazar toda la pantalla.
+- `editor.clase`: el editor acepta estilo (`fill`, `border`, `curve`, `ink`, `size`, `pad`); con foco, el borde pasa al color de acento.
+- `editor` dentro de `each`: un editor por fila, cada uno con su propio texto, cursor y desplazamiento. La acción recibe el texto nuevo en `item` y la fila en `oal.edit_row` (ej.: `-> datos.cambiar(oal.edit_row, item)`). La rueda sobre un editor sin nada que desplazar desplaza el frame `scroll` de fuera.
+- `oal.focus_next_editor()`: el próximo `editor` construido recibe el foco, con el cursor al final.
+- `progress bar [permil=expr | value=expr] [text=expr]`: barra de progreso animada (24 dp). `permil` va de 0 a 1000 (`value`, de 0 a 100). El relleno pulsa en el color de acento; con 0 toda la barra pulsa despacio (esperando). El `text` (ej.: `"12.3%"`) va en la punta del relleno, en blanco, o fuera de él mientras el relleno es estrecho.
 
 ## Límites
 

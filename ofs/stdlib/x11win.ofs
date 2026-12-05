@@ -379,10 +379,11 @@ namespace x11win {
         _cur_cursor = kind;
     }
 
-    // Define o icone da janela (_NET_WM_ICON) a partir de um canvas quadrado.
+    // Define o icone da janela (_NET_WM_ICON) a partir de um canvas com pixels 0xAARRGGBB
+    // crus (alfa nao pre-multiplicado, como o png.* entrega).
     vein set_icon(icon: Canvas) -> void {
         fracture {
-            if (_disp == null) { return; }
+            if (_disp == null || icon.width <= 0 || icon.height <= 0) { return; }
             forge n = icon.width * icon.height;
             forge data: *stone = ofs_alloc((n + 2) * 8);
             forge p0: *stone = data;
@@ -393,7 +394,7 @@ namespace x11win {
             }
             forge i = 0;
             while (i < n) {
-                forge px = canvas.get_pixel(icon, i % icon.width, i / icon.width);
+                forge px = canvas.read_px(icon.buffer, i) & 4294967295;
                 forge q: *stone = fault_step(data, i + 2);
                 fracture {
                     *q = px;
