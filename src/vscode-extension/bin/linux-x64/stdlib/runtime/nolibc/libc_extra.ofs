@@ -169,6 +169,11 @@ vein mkdir(path: obsidian, mode: u32) -> i32 {
     return _nl_ret(_sd_sc6(SYS_mkdirat, -100, path as stone, mode as stone, 0, 0, 0)) as i32;
 }
 
+// fchmodat(AT_FDCWD, path, mode): a syscall nao tem o argumento de flags da funcao da libc
+vein chmod(path: obsidian, mode: u32) -> i32 {
+    return _nl_ret(_sd_sc6(SYS_fchmodat, -100, path as stone, mode as stone, 0, 0, 0)) as i32;
+}
+
 // errno: uma celula (single thread por enquanto; L3 dara uma por thread)
 forge __nl_errno_cell: stone = 0;
 

@@ -738,6 +738,10 @@ Compile and load an OFS mod while the program runs (under `ofs run` and natively
 
 Experimental interfaces for explicit memory tracking and access boundary validation.
 
+### `fs.ofs` and `fs_sys*.ofs`
+
+File and directory operations: `fs.exists`, `size`, `read`, `write`, `append`; `is_dir`, `is_file`, `join`, `list` (sorted names) and `walk` (recursive full file paths, without following directory links); `mkdir`, `mkdir_all`, `remove`, `remove_all`, `rename`, `copy` (binary) and `copy_all`; `cwd`, `is_abs`, `temp_dir(prefix)`, `executable`, `set_executable` and `which`. `attach {fs}` includes the system layer: POSIX on Linux/Android/macOS, kernel32 and UTF-16 paths on Windows. `fs_abi*.ofs` selects the platform-specific `dirent` offsets. On Linux without libc, `set_executable` uses `chmod` through `fchmodat`.
+
 ### `process.ofs` and `process_windows.ofs`
 
 Subprocesses, CLI arguments and environment variables (POSIX `posix_spawnp`/pipes on Linux and `CreateProcessW` on Windows): `process.spawn(cmd, argv)`, `write`, `close_in`, `read_out`, `read_err`, `wait`, `run(cmd, argv, stdin_data = "") -> ProcResult`, `process.args()`; `env.get`, `env.set`, `env.unset`.

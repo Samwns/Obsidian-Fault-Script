@@ -34,6 +34,7 @@ KERNEL32.dll GetProcAddress
 KERNEL32.dll GetProcessHeap
 KERNEL32.dll GetStdHandle
 KERNEL32.dll GetSystemTimeAsFileTime
+KERNEL32.dll GetTempPathW
 KERNEL32.dll GetTimeZoneInformation
 KERNEL32.dll HeapAlloc
 KERNEL32.dll HeapFree
@@ -47,6 +48,7 @@ KERNEL32.dll QueryPerformanceFrequency
 KERNEL32.dll ReadFile
 KERNEL32.dll ReleaseSRWLockExclusive
 KERNEL32.dll SetEnvironmentVariableA
+KERNEL32.dll SetFileAttributesW
 KERNEL32.dll SetFilePointerEx
 KERNEL32.dll SetHandleInformation
 KERNEL32.dll Sleep

@@ -4,7 +4,7 @@ claim rift
 // preenchem o struct stat do proprio kernel (igual ao da glibc nas duas arquiteturas), entao o
 // chamador le os campos com os deslocamentos do cabecalho. opendir/readdir/closedir leem
 // getdents64: o struct dirent de readdir e o dirent64 do kernel (d_name em +19).
-// mkdir, remove e getrandom ficam em libc_extra.ofs.
+// mkdir, chmod, remove e getrandom ficam em libc_extra.ofs.
 // O_DIRECTORY depende da arquitetura (_nl_o_directory, nos arch_*.ofs).
 // Limites declarados: sem scandir/fts, sem chdir (o cwd do processo nao muda por OFS) e sem
 // O_CLOEXEC em opendir (o diretorio aberto herda para os filhos do posix_spawn).

@@ -738,6 +738,10 @@ Compilar y cargar un mod OFS con el programa en ejecución (en `ofs run` y en na
 
 Declaración de interfaces experimentales para controlar patrones de acceso a búferes y asignaciones del sistema.
 
+### `fs.ofs` y `fs_sys*.ofs`
+
+Operaciones con archivos y carpetas: `fs.exists`, `size`, `read`, `write`, `append`; `is_dir`, `is_file`, `join`, `list` (nombres ordenados) y `walk` (rutas completas de archivos, recursivo y sin seguir enlaces a carpetas); `mkdir`, `mkdir_all`, `remove`, `remove_all`, `rename`, `copy` (binaria) y `copy_all`; `cwd`, `is_abs`, `temp_dir(prefix)`, `executable`, `set_executable` y `which`. `attach {fs}` incluye la capa del sistema: POSIX en Linux/Android/macOS, kernel32 y rutas UTF-16 en Windows. `fs_abi*.ofs` elige los offsets de `dirent` según la plataforma. En Linux sin libc, `set_executable` usa `chmod` mediante `fchmodat`.
+
 ### `process.ofs` y `process_windows.ofs`
 
 Subprocesos, argumentos y variables de entorno (POSIX `posix_spawnp`/pipes en Linux y `CreateProcessW` en Windows): `process.spawn(cmd, argv)`, `write`, `close_in`, `read_out`, `read_err`, `wait`, `run(cmd, argv, stdin_data = "") -> ProcResult`, `process.args()`; `env.get`, `env.set`, `env.unset`.

@@ -42,7 +42,7 @@ extern vein dlsym(handle: *stone, name: obsidian) -> *stone
 extern vein dlerror() -> obsidian
 extern vein mkdtemp(template: obsidian) -> obsidian
 extern vein remove(path: obsidian) -> stone
-extern vein rmdir(path: obsidian) -> stone
+extern vein rmdir(path: obsidian) -> i32
 
 namespace magma {
     // um registro por magma.cast (o handle e indice + 1)

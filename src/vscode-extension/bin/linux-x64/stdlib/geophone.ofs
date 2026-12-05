@@ -51,9 +51,8 @@ vein _geo_read(fd: i32, buf: *stone, n: stone) -> stone { return read(fd, buf, n
 vein _geo_write(fd: i32, buf: *stone, n: stone) -> stone { return write(fd, buf, n); }
 vein _geo_close(fd: i32) -> i32 { return close(fd); }
 rift vein _geo_open(path: obsidian, flags: i32, mode: i32) -> i32 bind "open" abi c
-// mkdir fica como rift: o zip.ofs o declara com (obsidian, stone) e o xenolith daria (obsidian, u32); no
-// mesmo programa (regress extern_xen_todos_modulos) as duas assinaturas nao podem coexistir.
-rift vein _geo_mkdir(path: obsidian, mode: stone) -> stone bind "mkdir" abi c
+// mkdir fica com a assinatura C POSIX compartilhada por fs e zip.
+rift vein _geo_mkdir(path: obsidian, mode: i32) -> i32 bind "mkdir" abi c
 vein _geo_getpid() -> i32 { return getpid(); }
 vein _geo_getuid() -> u32 { return getuid(); }
 vein _geo_usleep(us: u32) -> i32 { return usleep(us); }

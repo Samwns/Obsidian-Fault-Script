@@ -41,7 +41,7 @@ extern vein fread(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
 extern vein fwrite(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
 extern vein fseek(f: *stone, offset: stone, whence: i32) -> i32
 extern vein ftell(f: *stone) -> stone
-extern vein mkdir(path: obsidian, mode: stone) -> stone
+extern vein mkdir(path: obsidian, mode: i32) -> i32
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
 extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone

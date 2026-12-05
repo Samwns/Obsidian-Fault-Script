@@ -193,6 +193,9 @@ skip_reason() { # skip_reason <arquivo>
   # leem arquivos relativos a pasta do teste (mods/, gltf/): rodam no cwd certo em
   # ofs/tests/regress/run.sh (magma) e ofs/tests/gpu/gpu3d.sh (gltf); aqui o cwd e temporario
   case "$f" in */ofs/tests/xenolith_pe/peb_win.ofs) echo "so Windows (PEB): roda no wine em ofs/tests/xenolith_pe/run.sh"; return;; esac
+  # Testes do alvo Windows sem C runtime: no Linux, comandos como cmd.exe/findstr
+  # produzem uma saida diferente do .expected. A cobertura real roda no Wine.
+  case "$f" in */ofs/tests/windows_nocrt/*) echo "so Windows sem C runtime: roda em ofs/tests/windows_nocrt/run.sh"; return;; esac
   case "$f" in */ofs/tests/regress/magma/*|*/ofs/tests/gpu/gltf_malha.ofs) echo "le arquivos da pasta do teste (coberto por regress/run.sh e gpu/gpu3d.sh)"; return;; esac
   return 1
 }
