@@ -1291,6 +1291,7 @@ if ($mode -notin @("check", "tokens", "ast", "symbols", "ir", "asm", "build", "r
 
 $runNative = $false
 
+$progArgs = @()
 for ($i = 0; $i -lt $rest.Count; $i++) {
     if ($rest[$i] -in @("-o", "--output")) {
         $i++
@@ -1322,6 +1323,8 @@ for ($i = 0; $i -lt $rest.Count; $i++) {
     } elseif (-not $inputFile) {
         $inputFile = $rest[$i]
     }
+    } else {
+        $progArgs += $rest[$i]
 }
 
 if (-not $inputFile) {
@@ -1413,6 +1416,12 @@ if ($mode -eq "assay") {
 }
 
 if ($mode -eq "run" -and -not $runNative) {
+# programa com interface (attach {F:app.oal}): o interpretador nao abre janelas,
+# entao o run compila e abre (como --native)
+if ($mode -eq "run" -and -not $runNative -and $inputExt -eq ".ofs" -and (Test-Path $inputFile)) {
+    if (Select-String -Path $inputFile -Pattern '^\s*[#$]?attach\s*\{F:[^}]*\.oal\s*\}' -Quiet) { $runNative = $true }
+}
+
     Invoke-OfsccEnv -InputPath $inputFile -Mode "run"
     exit $LASTEXITCODE
 }
@@ -1425,7 +1434,7 @@ if ($mode -in @("build", "run")) {
     Remove-Item $ll -ErrorAction SilentlyContinue
     if ($lk[0] -ne 0) { [Console]::Error.Write($lk[1]); exit $lk[0] }
     if ($mode -eq "run") {
-        & ".\$output"
+        & ".\$output" @progArgs
         exit $LASTEXITCODE
     }
     Write-Output "Built: $output"

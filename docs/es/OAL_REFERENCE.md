@@ -260,9 +260,28 @@ Cada dedo se sigue por separado (`android.touch_id`): se puede mantener el D-pad
 
 Todo se dibuja por software en un buffer RGBA (`canvas` + `raster` + `ttf` + `icons`) y se copia al `ANativeWindow`. La fuente es la Roboto del sistema. El layout usa el núcleo neutro de OLL (`oll.new_node`/`add_child`/`layout_node`); las medidas son en dp (densidad leída de `AConfiguration`). Se respeta el área de las barras del sistema (`onContentRectChanged`) en vertical y horizontal. El contenido se desplaza arrastrando.
 
+## La interfaz dentro del programa (`attach {F:app.oal}`)
+
+La OAL es parte del lenguaje: un programa OFS adjunta la interfaz como cualquier archivo, y el `ofscc` compila el `.oal` junto (el mismo compilador de la CLI `oalc`, dentro del proceso).
+
+```ofs
+// main.ofs
+attach {F:app.oal}
+```
+
+`ofs run main.ofs` compila y abre la ventana (el intérprete no abre ventanas, así que el `run` de un programa con interfaz es nativo, como el de un `.oal`); `ofs build main.ofs -o app` genera el ejecutable, también con `--target windows`. El `main`:
+
+| Programa | Qué pasa |
+|---|---|
+| sin `core main` | el `ofscc` crea un `main` que solo abre la ventana |
+| con `core main()` | el `main` corre y, al final, la ventana se abre si él no la abrió |
+| con `core main() -> stone` | igual; un código distinto de 0 sale sin abrir la ventana |
+
+En el código, `oal.abrir()` abre la ventana en el momento (una sola vez: la segunda llamada no hace nada) y `oal.aberta()` dice si ya se abrió. Un programa tiene una sola interfaz `.oal`; adjuntar el mismo `.oal` otra vez se ignora, y un segundo `.oal` es un error. Los errores del `.oal` salen como `app.oal:12: erro de OAL: ...`. Las formas antiguas siguen valiendo: `ofs run app.oal`, `ofs build app.oal` y la CLI `oalc`. El destino Android sigue por el `.oal` (`ofs build --target android app.oal`).
+
 ## Escritorio
 
-`ofs run app.oal` abre la app en una ventana del tamaño de un móvil (`oal_x11.ofs`): en Wayland si `WAYLAND_DISPLAY` está definido, si no en X11 (`OFS_WINDOW=wayland` u `x11` fuerza la elección). Es **experimental y sin soporte**: sirve solo para revisar el layout; el destino de OAL es Android.
+`ofs run app.oal` abre la app en una ventana del tamaño de un móvil (`oal_x11.ofs`): en Wayland si `WAYLAND_DISPLAY` está definido, si no en X11 (`OFS_WINDOW=wayland` u `x11` fuerza la elección). Sin bloque `desktop`, la ventana tiene el tamaño de un móvil; con el bloque `desktop` (sección abajo), la app es de escritorio de verdad (Linux X11/Wayland, Windows Win32, macOS). Lo mismo vale para un programa con `attach {F:app.oal}` (sección de arriba).
 
 ## Animación
 

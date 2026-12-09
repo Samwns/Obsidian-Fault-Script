@@ -4499,11 +4499,46 @@ namespace interpreter {
         return ffi_type_class(t);
     }
 
+    // Campos Array de objetos interpretados podem conter -(handle + 1).
+    // A ABI nativa espera um ponteiro nesse slot. Tipos recursivos podem
+    // conter esses campos indiretamente por outro monolith.
+    vein hy_object_has_array(t: obsidian, seen: Array<stone>) -> bool {
+        forge mi = mono_index(t);
+        if (mi < 0 || rf_has_id(seen, mi)) { return false; }
+        ofs_array_push(seen, mi);
+        forge first: stone = ofs_array_get(_mono_ffirst, mi);
+        forge count: stone = ofs_array_get(_mono_fcount, mi);
+        forge i = first;
+        while (i < first + count) {
+            forge c: stone = ofs_array_get(_mono_field_cls, i);
+            if (c == MC_ARRAY) { return true; }
+            if (c == MC_OBJ && hy_object_has_array(ofs_array_get(_mono_field_types, i), seen)) { return true; }
+            i++;
+        }
+        return false;
+    }
+
+    vein cr_touches_unsafe_monolith(id: stone) -> bool {
+        if (id < 0) { return false; }
+        forge t: obsidian = ntype(id);
+        if (mono_index(t) >= 0 && hy_object_has_array(t, [])) { return true; }
+        if (cr_touches_unsafe_monolith(nc0(id)) || cr_touches_unsafe_monolith(nc1(id)) ||
+            cr_touches_unsafe_monolith(nc2(id)) || cr_touches_unsafe_monolith(nc3(id))) { return true; }
+        forge i = 0;
+        while (i < nx_len(id)) {
+            if (cr_touches_unsafe_monolith(nx_at(id, i))) { return true; }
+            i++;
+        }
+        return false;
+    }
+
     // A ponte passa escalares/ponteiros/agregados por endereco e f32/f64 em
     // registrador float (ate quatro parametros quando ha ponto flutuante).
     vein cr_supported(fid: stone) -> bool {
         if (ofs_array_len(_hab_vt_habit) > 0) { return false; }
         if (ast_line_is_runtime(node_line_of(fid))) { return false; }
+        if (cr_touches_unsafe_monolith(nc0(fid)) || cr_touches_unsafe_monolith(nc1(fid)) ||
+            cr_touches_unsafe_monolith(nc2(fid))) { return false; }
         forge params = nc0(fid);
         forge np = nx_len(params);
         forge mask = 0;
@@ -4513,6 +4548,7 @@ namespace interpreter {
             forge pt = "stone";
             if (nc0(pid) >= 0) { pt = type_node_str(nc0(pid)); }
             forge c = hy_type_class(pt);
+            if (mono_index(pt) >= 0 && hy_object_has_array(pt, [])) { return false; }
             if (c == TC_F64 || c == TC_F32) { mask = mask | (1 << j); }
             j++;
         }
@@ -5160,6 +5196,16 @@ namespace interpreter {
         }
     }
 
+    vein hy_object_arg_safe(num_args: stone, arg_base: stone) -> bool {
+        forge i = 0;
+        while (i < num_args) {
+            forge pos = arg_base + i;
+            if (arg_kind(pos) == VAL_OBJECT && hy_object_has_array(arg_t(pos), [])) { return false; }
+            i++;
+        }
+        return true;
+    }
+
     // chamada interpretado -> vein nativa hi; resultado nos registradores
     vein hy_call(hi: stone, num_args: stone, arg_base: stone) -> void {
         forge addr: stone = ofs_array_get(_hy_addr, hi);
@@ -5498,7 +5544,7 @@ namespace interpreter {
                     } else if (_rk != VAL_NULL) { ok = false; }
                     mem_wr(slot, MC_I64, p);
                 } else if (c == MC_OBJ) {
-                    if (_rk != VAL_OBJECT || _rr <= 0) { ok = false; }
+                    if (_rk != VAL_OBJECT || _rr <= 0 || hy_object_has_array(_rt, [])) { ok = false; }
                     else { mem_wr(slot, MC_I64, _rr); }
                 } else {
                     mem_wr(slot, MC_I64, 0);
@@ -7220,10 +7266,14 @@ namespace interpreter {
             forge haddr = 0;
             if (hi >= 0) { haddr = ofs_array_get(_hy_addr, hi); }
             // endereco 0: raiz nativa em recristalizacao (roda interpretada)
-            if (haddr != 0) {
+            if (haddr != 0 && hy_object_arg_safe(num_args, arg_base)) {
                 if (_rf_on) { rf_frame(fn_id, 1); }
                 hy_call(hi, num_args, arg_base);
                 if (_rf_on) { rf_frame(fn_id, -1); }
+                return;
+            }
+            if (haddr != 0 && needs_quartz) {
+                fault_runtime_error("quartz: monolith com campos Array nao pode atravessar a ponte nativa; use `ofs build`");
                 return;
             }
         }

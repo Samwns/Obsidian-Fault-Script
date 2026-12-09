@@ -2416,6 +2416,13 @@ EOF
     esac
     if [ "$run_native" = true ]; then
       run_tmp="$(mktemp -d "${TMPDIR:-/tmp}/ofs-run-XXXXXX")"
+      *.ofs)
+        # programa com interface (attach {F:app.oal}): o interpretador nao abre janelas,
+        # entao o run compila e abre, como o run de um .oal
+        if [ -f "$input" ] && grep -Eq '^[[:space:]]*[#$]?attach[[:space:]]*\{F:[^}]*\.oal[[:space:]]*\}' "$input"; then
+          run_native=true
+        fi
+        ;;
       run_bin="$run_tmp/$name"
       run_ll="$run_tmp/$name.ll"
       trap 'rm -rf "$run_tmp"' EXIT INT TERM
@@ -2442,7 +2449,7 @@ EOF
       native_link "$run_ll" "$run_bin" "linux"
       chmod +x "$run_bin"
       rm -f "$run_ll"
-      "$run_bin"
+      "$run_bin" ${prog_args[@]+"${prog_args[@]}"}
     else
       OFSCC_INPUT="$input" OFSCC_MODE="run" "$OFSCC" ${prog_args[@]+"${prog_args[@]}"}
     fi

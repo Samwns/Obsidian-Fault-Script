@@ -257,9 +257,28 @@ Cada dedo é seguido separado (`android.touch_id`): dá para segurar o D-pad e t
 
 Tudo é desenhado em software num buffer RGBA (`canvas` + `raster` + `ttf` + `icons`) e copiado para o `ANativeWindow`. A fonte é a Roboto do sistema. O layout usa o núcleo neutro do OLL (`oll.new_node`/`add_child`/`layout_node`); as medidas são em dp (densidade lida do `AConfiguration`). A área das barras do sistema (`onContentRectChanged`) é respeitada em retrato e paisagem. O conteúdo rola com arrasto.
 
+## A interface dentro do programa (`attach {F:app.oal}`)
+
+A OAL faz parte da linguagem: um programa OFS anexa a interface como anexa qualquer arquivo, e o `ofscc` compila o `.oal` junto (o mesmo compilador da CLI `oalc`, dentro do processo).
+
+```ofs
+// main.ofs
+attach {F:app.oal}
+```
+
+`ofs run main.ofs` compila e abre a janela (o interpretador não abre janelas, então o `run` de um programa com interface é nativo, como o de um `.oal`); `ofs build main.ofs -o app` gera o executável, também com `--target windows`. O `main`:
+
+| Programa | O que acontece |
+|---|---|
+| sem `core main` | o `ofscc` cria um `main` que só abre a janela |
+| com `core main()` | o `main` roda e, no fim, a janela abre se ele não abriu |
+| com `core main() -> stone` | idem; um código diferente de 0 sai sem abrir a janela |
+
+No código, `oal.abrir()` abre a janela na hora (uma vez só: a segunda chamada não faz nada) e `oal.aberta()` diz se ela já abriu. Um programa tem uma interface `.oal` só; anexar o mesmo `.oal` de novo é ignorado, e um segundo `.oal` é erro. Os erros do `.oal` saem como `app.oal:12: erro de OAL: ...`. As formas antigas continuam valendo: `ofs run app.oal`, `ofs build app.oal` e a CLI `oalc`. O alvo Android segue pelo `.oal` (`ofs build --target android app.oal`).
+
 ## Desktop
 
-`ofs run app.oal` abre o app numa janela do tamanho de um celular (`oal_x11.ofs`): no Wayland se `WAYLAND_DISPLAY` existir, senão no X11 (`OFS_WINDOW=wayland` ou `x11` força a escolha). É **experimental e não suportado**: serve só para conferir layout; o alvo da OAL é o Android.
+`ofs run app.oal` abre o app numa janela do tamanho de um celular (`oal_x11.ofs`): no Wayland se `WAYLAND_DISPLAY` existir, senão no X11 (`OFS_WINDOW=wayland` ou `x11` força a escolha). Sem bloco `desktop`, a janela tem o tamanho de um celular; com o bloco `desktop` (seção abaixo), o app é de desktop de verdade (Linux X11/Wayland, Windows Win32, macOS). O mesmo vale para um programa com `attach {F:app.oal}` (seção acima).
 
 ## Animação
 

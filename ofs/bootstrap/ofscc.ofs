@@ -23,6 +23,9 @@ attach {F:reporter.ofs}
 attach {F:xenolith.ofs}
 attach {F:cread.ofs}
 attach {F:xlate.ofs}
+// `attach {F:app.oal}`: o compilador da OAL roda aqui dentro (oal_attach.ofs)
+attach {F:../tools/oalc_lib.ofs}
+attach {F:oal_attach.ofs}
 
 extern vein getenv(name: obsidian) -> obsidian
 extern vein clock() -> stone
@@ -914,7 +917,10 @@ vein expand_attaches_body(path: obsidian, src: obsidian) -> obsidian {
             } else if (is_attach_line(line)) {
                 forge rel = attach_path_from_line(line);
                 forge child_path = resolve_attach(path, file_line, base, rel, false, "F:" + rel);
-                if (!ofs_str_eq(child_path, "")) {
+                if (!ofs_str_eq(child_path, "") && oal_is_iface(child_path)) {
+                    // attach {F:app.oal}: a interface compilada entra aqui como codigo OFS
+                    ofs_array_push(out_parts, oal_expand(path, file_line, child_path));
+                } else if (!ofs_str_eq(child_path, "")) {
                     forge child_src = lava_read(child_path);
                     ofs_array_push(out_parts, expand_attaches(child_path, child_src));
                 }
@@ -1867,6 +1873,17 @@ core main() {
     forge rf3_on = !is_run && (ofs_str_eq(rf3, "cells") || ofs_str_eq(rf3, "patch"));
     if (rf3_on) { src = src + "\nattach {geophone}\n"; }
     src = expand_program(input_file, src);
+    // attach {F:app.oal}: main que abre a janela (oal_attach.ofs); o interpretador nao abre janelas
+    if (oal_has_iface() && _attach_errors == 0) {
+        if (is_run) {
+            diag_emit("ERRO DE OAL", input_file, input_file, 0, 0, LEVEL_FAULT,
+                "o programa tem interface ('" + _oal_iface + "') e precisa de build nativo", "",
+                "use 'ofs run' pelo launcher (ele compila e abre) ou 'ofs build'", false);
+            reporter_flush();
+            exit(1);
+        }
+        src = oal_main_policy(src);
+    }
     // Ideia 5: teto do programa que carrega o mod (magma.caprock), que vale
     // para o mod inteiro (inclusive o arquivo dele); com o caprock do proprio
     // mod, vale a intersecao
