@@ -86,3 +86,6 @@ bench/c/
 
 # matriz de paridade: gerada por tests/parity/run.sh a cada suite (decisao de 29/11)
 tests/parity/MATRIZ.md
+
+# Local checkout for the OFS community catalog
+/ofs-libs/

@@ -22,7 +22,12 @@
 
 attach {F:quarry_json.ofs}
 
-forge Q_DEFAULT_REGISTRY: obsidian = "https://raw.githubusercontent.com/Samwns/Obsidian-Fault-Script/main/src/packages/registry.json";
+forge Q_DEFAULT_REGISTRY: obsidian = "https://adamgabriel1.github.io/ofs-libs/registry.json";
+forge Q_CORE_REGISTRY: obsidian = "https://raw.githubusercontent.com/Samwns/Obsidian-Fault-Script/main/src/packages/registry.json";
+forge Q_COMMUNITY_REGISTRY: obsidian = "https://adamgabriel1.github.io/ofs-libs/registry.json";
+forge Q_COMMUNITY_RAW_REGISTRY: obsidian = "https://raw.githubusercontent.com/AdamGabriel1/ofs-libs/main/registry.json";
+forge Q_COMMUNITY_RELEASES: obsidian = "https://github.com/AdamGabriel1/ofs-libs/releases/download/";
+forge Q_COMMUNITY_SIGNER: obsidian = "ofs-libs ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGMkWupMlcKFHKxAnDdDYcyPiyWsusWqnEYgAEAaMn5C ofs-libs release signing\n";
 forge Q_CLAIM: obsidian = "ofs.claim";
 forge Q_LODE: obsidian = "ofs.lode";
 
@@ -372,19 +377,56 @@ vein q_resolve_url(u: obsidian) -> obsidian {
     return q_reg_base + u;
 }
 
+// A chave é distribuída com Quarry e serve somente para os artefatos ofs-libs.
+vein q_community_verify(dir: obsidian, file: obsidian, sig: obsidian, ns: obsidian) -> bool {
+    forge allowed = dir + "/allowed_signers";
+    if (ofs_str_len(qt_sh("command -v ssh-keygen")) == 0) { return false; }
+    return qt_write(allowed, Q_COMMUNITY_SIGNER) &&
+        system("ssh-keygen -Y verify -f " + qt_sq(allowed) +
+            " -I ofs-libs -n " + qt_sq(ns) + " -s " + qt_sq(sig) +
+            " < " + qt_sq(file) + " >/dev/null 2>&1") == 0;
+}
+
+vein q_read_community_registry() -> obsidian {
+    forge dir = fs.temp_dir("ofs-quarry-registry");
+    if (ofs_str_len(dir) == 0) { return ""; }
+    forge file = dir + "/registry.json";
+    forge sig = file + ".sig";
+    forge text = "";
+    if (q_fetch(Q_COMMUNITY_REGISTRY, file) && q_fetch(Q_COMMUNITY_REGISTRY + ".sig", sig) &&
+        q_community_verify(dir, file, sig, "ofs-quarry-registro")) {
+        text = qt_read(file);
+    }
+    qt_rm(dir);
+    return text;
+}
+
 vein q_load_registry() -> bool {
     if (q_reg >= 0) { return true; }
     forge src = q_opt("--registry");
     if (ofs_str_len(src) == 0) { src = qt_env("OFS_QUARRY_REGISTRY"); }
     if (ofs_str_len(src) == 0) { src = Q_DEFAULT_REGISTRY; }
+    if (ofs_str_eq(src, "ofs-libs")) { src = Q_COMMUNITY_REGISTRY; }
+    if (ofs_str_eq(src, "ofs-core")) { src = Q_CORE_REGISTRY; }
+    if (ofs_str_eq(src, Q_COMMUNITY_RAW_REGISTRY)) { src = Q_COMMUNITY_REGISTRY; }
     if (qt_starts(src, "file://")) { src = qt_tail(src, 7); }
     forge text = "";
     if (q_is_url(src)) {
         q_registry_src = src;
         q_reg_base = qt_sub(src, 0, qt_rfind_char(src, 47) + 1);
-        forge dest = q_cache + "/registry.json";
-        if (!q_fetch(src, dest)) { return q_err(qm("nao consegui baixar o registro ", "could not download the registry ", "no pude descargar el registro ") + src); }
-        text = qt_read(dest);
+        if (ofs_str_eq(src, Q_COMMUNITY_REGISTRY)) {
+            text = q_read_community_registry();
+            if (ofs_str_len(text) == 0) {
+                if (ofs_str_len(qt_sh("command -v ssh-keygen")) == 0) {
+                    return q_err(qm("ssh-keygen nao encontrado; instale OpenSSH para verificar o registro ofs-libs", "ssh-keygen was not found; install OpenSSH to verify the ofs-libs registry", "no se encontro ssh-keygen; instale OpenSSH para verificar el registro ofs-libs"));
+                }
+                return q_err(qm("falha ao baixar ou verificar o registro assinado ofs-libs", "could not download or verify the signed ofs-libs registry", "no se pudo descargar o verificar el registro firmado ofs-libs"));
+            }
+        } else {
+            forge dest = q_cache + "/registry.json";
+            if (!q_fetch(src, dest)) { return q_err(qm("nao consegui baixar o registro ", "could not download the registry ", "no pude descargar el registro ") + src); }
+            text = qt_read(dest);
+        }
     } else {
         src = q_abs(src);
         if (qt_is_dir(src)) { src = src + "/registry.json"; }
@@ -637,9 +679,29 @@ vein q_allow_unsigned() -> bool {
     return q_flag("--allow-unsigned") || ofs_str_eq(qt_env("OFS_QUARRY_ALLOW_UNSIGNED"), "1");
 }
 
+vein q_community_package(url: obsidian) -> bool {
+    return ofs_str_eq(q_registry_src, Q_COMMUNITY_REGISTRY) || qt_starts(url, Q_COMMUNITY_RELEASES);
+}
+
 vein q_verify_sig(name: obsidian, ver: obsidian, archive: obsidian, used: obsidian) -> bool {
     forge sig = archive + ".sig";
     if (!qt_exists(sig) && ofs_str_len(used) > 0) { q_fetch(used + ".sig", sig); }
+    if (q_community_package(used)) {
+        forge dir = fs.temp_dir("ofs-quarry-ofs-libs");
+        forge verified = false;
+        if (ofs_str_len(dir) > 0) {
+            verified = q_community_verify(dir, archive, sig, "ofs-quarry");
+            qt_rm(dir);
+        }
+        if (!verified) {
+            if (ofs_str_len(qt_sh("command -v ssh-keygen")) == 0) {
+                return q_err(name + "@" + ver + qm(": ssh-keygen nao encontrado; instale OpenSSH para verificar o pacote", ": ssh-keygen was not found; install OpenSSH to verify the package", ": no se encontro ssh-keygen; instale OpenSSH para verificar el paquete"));
+            }
+            return q_err(name + "@" + ver + qm(": assinatura ofs-libs ausente ou invalida", ": missing or invalid ofs-libs signature", ": firma ofs-libs ausente o invalida"));
+        }
+        q_say(qm("assinatura conferida: ", "signature verified: ", "firma verificada: ") + name + "@" + ver + " (ofs-libs)");
+        return true;
+    }
     if (!qt_exists(sig)) {
         if (q_allow_unsigned()) {
             q_say(qm("aviso: pacote sem assinatura aceito: ", "warning: unsigned package accepted: ", "aviso: paquete sin firma aceptado: ") + name + "@" + ver);
@@ -705,10 +767,13 @@ vein q_install_pkg(name: obsidian, ver: obsidian, sha: obsidian, mainf: obsidian
     if (ofs_str_eq(q_installed(name, "version"), ver) && ofs_str_eq(q_installed(name, "sha256"), sha) && qt_exists(q_libhome + "/" + name + "/" + mainf) && qt_exists(q_stub_path(name))) {
         return q_installed(name, "url");
     }
-    forge archive = q_cache + "/" + name + "-" + ver + ".tar.gz";
+    forge cache_key = name + "-" + ver;
+    forge community = ofs_array_len(urls) > 0 && q_community_package(urls[0]);
+    if (community) { cache_key = "ofs-libs-" + sha; }
+    forge archive = q_cache + "/" + cache_key + ".tar.gz";
     forge used = "";
     if (qt_exists(archive) && ofs_str_eq(sha256.file(archive), sha)) {
-        used = q_installed(name, "url");
+        if (!community) { used = q_installed(name, "url"); }
         if (ofs_str_len(used) == 0 && ofs_array_len(urls) > 0) { used = urls[0]; }
     } else {
         forge part = archive + ".part";

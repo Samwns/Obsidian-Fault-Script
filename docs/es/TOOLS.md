@@ -381,9 +381,23 @@ ofs quarry install                # reproduce el proyecto: instala lo que dice o
 ofs quarry publish [--out dist] [--origin <url>] [--deposit registry.json] [--sign <clave>]
 ```
 
+### Catálogo comunitario OFS Libs
+
+Usa directamente el catálogo comunitario firmado desde Quarry:
+
+```bash
+ofs quarry add regex
+ofs quarry search regex --registry ofs-libs
+ofs quarry add regex --registry ofs-libs --project
+ofs quarry update --registry ofs-libs --project
+ofs quarry install --project
+```
+
+`OFS_QUARRY_REGISTRY=ofs-libs` selecciona el catálogo durante la sesión. Quarry verifica las firmas del registro y de las versiones con la clave pública de OFS Libs, comprueba el SHA-256 de cada paquete y guarda las URL de las versiones en `ofs.lode` para reinstalaciones reproducibles. OpenSSH (`ssh-keygen`) es necesario para verificar las firmas.
+
 **Dónde instala:** en `$OFS_LIB_HOME`, o en `~/.ofs/libs`, donde `attach` ya busca. Cada paquete va a `~/.ofs/libs/<paquete>/` (el contenido del `.tar.gz` más `.assay`, con la versión y el hash verificados) y recibe una "veta" de una línea, `~/.ofs/libs/<modulo>.ofs` (`attach {F:<paquete>/<main>}`). Así `attach {granito}` lo encuentra sin configuración, tanto en `ofs build` como en `ofs run` (el guion pasa a guion bajo: `terminal-colors` → `attach {terminal_colors}`). La instalación es por usuario, con `--project` va a `./.ofs/libs` de la carpeta actual (el proyecto), y `attach` busca allí **antes** que en la biblioteca global: sube por las carpetas padre del archivo que hace el `attach` y toma el primer `.ofs/libs/<módulo>.ofs`. Sin `--project`, la instalación es por usuario; proyectos con versiones distintas del mismo paquete usan `--project` o alternan con `ofs quarry install`. Si el stdlib tiene un módulo con el mismo nombre (`core`, `fmt`, `io`...), ese gana la búsqueda; `quarry` avisa y sugiere `attach {F:<paquete>/<main>}`.
 
-**De dónde descarga:** del registro en `OFS_QUARRY_REGISTRY` (o `--registry`): una URL `http(s)://`, `file://` o una ruta (archivo `.json` o carpeta con `registry.json`). Por defecto: `src/packages/registry.json` del repositorio en GitHub (raw). Cada versión apunta a una release de GitHub `quarry-<paquete>-<versión>` (la publica el workflow `publish-libraries.yml`, sin npm ni `NPM_TOKEN`); si falla, prueba `<carpeta del registro>/dist/<archivo>`. Con un registro local, el archivo de al lado va primero, así que no hace falta red. La descarga usa el `curl` del sistema (el `tls.ofs` del stdlib no sigue redirecciones y requiere `-lssl`), y la extracción usa `tar`. El sha256 se calcula en OFS (`sha256.ofs`).
+**De dónde descarga:** del registro en `OFS_QUARRY_REGISTRY` (o `--registry`): una URL `http(s)://`, `file://` o una ruta (archivo `.json` o carpeta con `registry.json`). Por defecto: el catálogo comunitario OFS Libs en `https://adamgabriel1.github.io/ofs-libs/registry.json`. Usa `--registry ofs-core` para el registro anterior de OFS. Cada versión apunta a una release de GitHub `quarry-<paquete>-<versión>` (la publica el workflow `publish-libraries.yml`, sin npm ni `NPM_TOKEN`); si falla, prueba `<carpeta del registro>/dist/<archivo>`. Con un registro local, el archivo de al lado va primero, así que no hace falta red. La descarga usa el `curl` del sistema (el `tls.ofs` del stdlib no sigue redirecciones y requiere `-lssl`), y la extracción usa `tar`. El sha256 se calcula en OFS (`sha256.ofs`).
 
 ### Firma e instalación por proyecto
 

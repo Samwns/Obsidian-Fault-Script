@@ -1814,7 +1814,8 @@ uso: ofs quarry <subcomando> [...]
   update [pacote]               sobe versoes dentro das faixas do ofs.claim
   install                       instala o que o ofs.claim/ofs.lode pedem (sha256 conferido)
   publish [--out d] [--origin url] [--deposit registry.json]  gera .tar.gz + entrada de registro
-Opcao: --registry <url|caminho>   Env: OFS_QUARRY_REGISTRY, OFS_LIB_HOME
+Opcao: --registry <ofs-libs|url|caminho>   Env: OFS_QUARRY_REGISTRY, OFS_LIB_HOME
+O OFS Libs e o registro padrao; use --registry ofs-core para o registro anterior da OFS
 EOF2
         ;;
         es*) cat <<'EOF2'
@@ -1826,7 +1827,8 @@ uso: ofs quarry <subcomando> [...]
   update [paquete]                sube versiones dentro de los rangos de ofs.claim
   install                         instala lo que piden ofs.claim/ofs.lode (sha256 verificado)
   publish [--out d] [--origin url] [--deposit registry.json]  genera .tar.gz + entrada de registro
-Opcion: --registry <url|ruta>   Env: OFS_QUARRY_REGISTRY, OFS_LIB_HOME
+Opcion: --registry <ofs-libs|url|ruta>   Env: OFS_QUARRY_REGISTRY, OFS_LIB_HOME
+OFS Libs es el registro predeterminado; use --registry ofs-core para el registro anterior de OFS
 EOF2
         ;;
         *) cat <<'EOF2'
@@ -1838,7 +1840,8 @@ usage: ofs quarry <subcommand> [...]
   update [package]                  raise versions within the ofs.claim ranges
   install                           install what ofs.claim/ofs.lode ask for (sha256 verified)
   publish [--out d] [--origin url] [--deposit registry.json]  build .tar.gz + registry entry
-Option: --registry <url|path>   Env: OFS_QUARRY_REGISTRY, OFS_LIB_HOME
+Option: --registry <ofs-libs|url|path>   Env: OFS_QUARRY_REGISTRY, OFS_LIB_HOME
+OFS Libs is the default registry; use --registry ofs-core for the previous OFS registry
 EOF2
         ;;
       esac
@@ -2413,9 +2416,6 @@ EOF
       *.oll|*.oal)
         run_native=true
         ;;
-    esac
-    if [ "$run_native" = true ]; then
-      run_tmp="$(mktemp -d "${TMPDIR:-/tmp}/ofs-run-XXXXXX")"
       *.ofs)
         # programa com interface (attach {F:app.oal}): o interpretador nao abre janelas,
         # entao o run compila e abre, como o run de um .oal
@@ -2423,6 +2423,9 @@ EOF
           run_native=true
         fi
         ;;
+    esac
+    if [ "$run_native" = true ]; then
+      run_tmp="$(mktemp -d "${TMPDIR:-/tmp}/ofs-run-XXXXXX")"
       run_bin="$run_tmp/$name"
       run_ll="$run_tmp/$name.ll"
       trap 'rm -rf "$run_tmp"' EXIT INT TERM

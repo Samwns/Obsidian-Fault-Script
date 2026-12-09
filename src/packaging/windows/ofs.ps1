@@ -1012,7 +1012,8 @@ function Invoke-QuarryCommand([string[]] $QArgs) {
         Write-Host '  update [package]                  raise versions within the ofs.claim ranges'
         Write-Host '  install                           install what ofs.claim/ofs.lode ask for (sha256 verified)'
         Write-Host '  publish [--out d] [--origin url] [--deposit registry.json]  build .tar.gz + registry entry'
-        Write-Host 'Option: --registry <url|path>   Env: OFS_QUARRY_REGISTRY, OFS_LIB_HOME'
+        Write-Host 'Option: --registry <ofs-libs|url|path>   Env: OFS_QUARRY_REGISTRY, OFS_LIB_HOME'
+        Write-Host 'OFS Libs is the default registry; use --registry ofs-core for the previous OFS registry'
         return 0
     }
     $sub = $QArgs[0]
@@ -1290,8 +1291,8 @@ if ($mode -notin @("check", "tokens", "ast", "symbols", "ir", "asm", "build", "r
 }
 
 $runNative = $false
-
 $progArgs = @()
+
 for ($i = 0; $i -lt $rest.Count; $i++) {
     if ($rest[$i] -in @("-o", "--output")) {
         $i++
@@ -1322,9 +1323,9 @@ for ($i = 0; $i -lt $rest.Count; $i++) {
         $env:OFS_CONTRACTS = "0"
     } elseif (-not $inputFile) {
         $inputFile = $rest[$i]
-    }
     } else {
         $progArgs += $rest[$i]
+    }
 }
 
 if (-not $inputFile) {
@@ -1415,13 +1416,13 @@ if ($mode -eq "assay") {
     exit $LASTEXITCODE
 }
 
-if ($mode -eq "run" -and -not $runNative) {
 # programa com interface (attach {F:app.oal}): o interpretador nao abre janelas,
 # entao o run compila e abre (como --native)
 if ($mode -eq "run" -and -not $runNative -and $inputExt -eq ".ofs" -and (Test-Path $inputFile)) {
     if (Select-String -Path $inputFile -Pattern '^\s*[#$]?attach\s*\{F:[^}]*\.oal\s*\}' -Quiet) { $runNative = $true }
 }
 
+if ($mode -eq "run" -and -not $runNative) {
     Invoke-OfsccEnv -InputPath $inputFile -Mode "run"
     exit $LASTEXITCODE
 }
