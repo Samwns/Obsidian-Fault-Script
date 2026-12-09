@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Obsidian Fault Script — Referencia del lenguaje · OFS Referencia</title><link rel="icon" type="image/png" href="../../ofs-256.png"><script>try{var m=/[?&]theme=(dark|light)/.exec(location.search),t=m?m[1]:localStorage.getItem('ofsdoc-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script><link rel="stylesheet" href="../ofsdoc.css"></head><body data-root=""><header class="top"><a id="menu" class="ib" href="#side" aria-label="Menú"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a><a class="brand sm" href="index.html"><img class="gem" src="../../ofs-256.png" width="26" height="26" alt=""><b>OFS</b></a><button id="theme" class="ib" type="button" aria-label="Cambiar tema"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button></header><div class="shell"><aside id="side" aria-label="Navegación"><a class="brand" href="index.html"><img class="gem" src="../../ofs-256.png" width="26" height="26" alt=""><span><b>OFS</b><i>Referencia</i></span></a><form class="search" role="search" onsubmit="return false"><input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar funciones, módulos, guías…" aria-label="Buscar"><kbd>/</kbd></form><ul id="res" class="res" hidden></ul><nav class="grp"><ul class="lnk"><li><a href="index.html">Inicio</a></li><li><a href="cobertura.html">Cobertura</a></li></ul></nav><nav class="grp" aria-label="Guía"><h2>Guía</h2><details><summary>Primeros pasos</summary><ul><li><a href="Primeros_pasos.html">Guía de inicio de OFS</a></li><li><a href="Ruta_del_principiante.html">OFS — Beginner's Journey</a></li></ul></details><details open><summary>Lenguaje</summary><ul><li><a class="on" aria-current="page" href="Referencia_del_lenguaje.html">Obsidian Fault Script — Referencia del lenguaje</a></li><li><a href="Lenguaje_compilado.html">OFS: Lenguaje híbrido y compilado nativo</a></li></ul></details><details><summary>Biblioteca y herramientas</summary><ul><li><a href="Biblioteca_estandar.html">Referencia de la biblioteca estándar de OFS</a></li><li><a href="Herramientas.html">Herramientas de OFS</a></li></ul></details><details><summary>Compilador</summary><ul><li><a href="Arquitectura_del_compilador.html">OFS Compiler Architecture</a></li><li><a href="Bootstrap.html">OFS Self-Hosting Bootstrap Guide</a></li><li><a href="Rendimiento.html">Análisis de rendimiento de OFS</a></li><li><a href="Arquitectura_del_IDLE.html">Architectural Guide — OFS IDLE (Obsidian Integrated Development &amp; Learning Environment)</a></li></ul></details><details><summary>Lenguajes de dominio</summary><ul><li><a href="ODL.html">ODL Reference</a></li><li><a href="OES.html">OES Reference</a></li><li><a href="Interfaz_visual.html">OFS Native Visual Library</a></li><li><a href="OAL.html">Referencia OAL (v1)</a></li><li><a href="Interfaz_web.html">OFS Web Stack Architecture</a></li></ul></details><details><summary>Android</summary><ul><li><a href="Android.html">OFS en Android (aarch64)</a></li></ul></details><details><summary>Proyecto</summary><ul><li><a href="Lenguaje_del_sitio.html">ODL and OES</a></li><li><a href="Registro_en_GitHub.html">GitHub Recognition</a></li><li><a href="Cambios_recientes.html">Registro de cambios</a></li></ul></details></nav><nav class="grp" aria-label="API"><h2>API</h2><ul class="lnk"><li><a href="api/index.html">Visión general</a></li></ul><details><summary>stdlib</summary><ul class="mods"><li><a href="api/android_http.html">android_http</a></li><li><a href="api/android_input.html">android_input</a></li><li><a href="api/android.html">android</a></li><li><a href="api/android_webview.html">android_webview</a></li><li><a href="api/audio_android.html">audio_android</a></li><li><a href="api/avi.html">avi</a></li><li><a href="api/bedrock.html">bedrock</a></li><li><a href="api/bedrock_packet.html">bedrock_packet</a></li><li><a href="api/canvas.html">canvas</a></li><li><a href="api/chrono.html">chrono</a></li><li><a href="api/chrono_windows.html">chrono_windows</a></li><li><a href="api/cocoa_macos.html">cocoa_macos</a></li><li><a href="api/conduit.html">conduit</a></li><li><a href="api/core.html">core</a></li><li><a href="api/desktop.html">desktop</a></li><li><a href="api/desktop_windows.html">desktop_windows</a></li><li><a href="api/fs.html">fs</a></li><li><a href="api/geophone.html">geophone</a></li><li><a href="api/gpu3d_gles.html">gpu3d_gles</a></li><li><a href="api/gpu3d.html">gpu3d</a></li><li><a href="api/gpu_gles.html">gpu_gles</a></li><li><a href="api/gpu.html">gpu</a></li><li><a href="api/gpu_vulkan.html">gpu_vulkan</a></li><li><a href="api/gpu_vulkan_spv.html">gpu_vulkan_spv</a></li><li><a href="api/hashmap.html">hashmap</a></li><li><a href="api/http.html">http</a></li><li><a href="api/icons.html">icons</a></li><li><a href="api/io.html">io</a></li><li><a href="api/json.html">json</a></li><li><a href="api/magma.html">magma</a></li><li><a href="api/map.html">map</a></li><li><a href="api/math.html">math</a></li><li><a href="api/memory_modes.html">memory_modes</a></li><li><a href="api/mpeg4v.html">mpeg4v</a></li><li><a href="api/net.html">net</a></li><li><a href="api/net_windows.html">net_windows</a></li><li><a href="api/oal_android.html">oal_android</a></li><li><a href="api/oal_macos.html">oal_macos</a></li><li><a href="api/oal_runtime.html">oal_runtime</a></li><li><a href="api/oal_x11.html">oal_x11</a></li><li><a href="api/odl.html">odl</a></li><li><a href="api/oes.html">oes</a></li><li><a href="api/ofshtml.html">ofshtml</a></li><li><a href="api/ofswin.html">ofswin</a></li><li><a href="api/oll_macos.html">oll_macos</a></li><li><a href="api/oll.html">oll</a></li><li><a href="api/oll_x11.html">oll_x11</a></li><li><a href="api/png.html">png</a></li><li><a href="api/process.html">process</a></li><li><a href="api/process_windows.html">process_windows</a></li><li><a href="api/random.html">random</a></li><li><a href="api/random_windows.html">random_windows</a></li><li><a href="api/raster.html">raster</a></li><li><a href="api/rift.html">rift</a></li><li><a href="api/runtime-facet.html">runtime/facet</a></li><li><a href="api/runtime-foundation.html">runtime/foundation</a></li><li><a href="api/runtime-frame.html">runtime/frame</a></li><li><a href="api/runtime-impulse.html">runtime/impulse</a></li><li><a href="api/runtime-input.html">runtime/input</a></li><li><a href="api/runtime-magma.html">runtime/magma</a></li><li><a href="api/runtime-magma_windows.html">runtime/magma_windows</a></li><li><a href="api/runtime-matrix.html">runtime/matrix</a></li><li><a href="api/runtime-outlet.html">runtime/outlet</a></li><li><a href="api/runtime-plume.html">runtime/plume</a></li><li><a href="api/runtime-prism.html">runtime/prism</a></li><li><a href="api/runtime-pulse.html">runtime/pulse</a></li><li><a href="api/runtime-reservoir.html">runtime/reservoir</a></li><li><a href="api/runtime-webserver.html">runtime/webserver</a></li><li><a href="api/runtime-webserver_windows.html">runtime/webserver_windows</a></li><li><a href="api/sha256.html">sha256</a></li><li><a href="api/sieve.html">sieve</a></li><li><a href="api/sort.html">sort</a></li><li><a href="api/sqlite.html">sqlite</a></li><li><a href="api/strbuf.html">strbuf</a></li><li><a href="api/string.html">string</a></li><li><a href="api/terminal_colors.html">terminal_colors</a></li><li><a href="api/test_lib.html">test_lib</a></li><li><a href="api/textmap.html">textmap</a></li><li><a href="api/tls.html">tls</a></li><li><a href="api/tls_windows.html">tls_windows</a></li><li><a href="api/ttf.html">ttf</a></li><li><a href="api/ui.html">ui</a></li><li><a href="api/utf8.html">utf8</a></li><li><a href="api/vecmath.html">vecmath</a></li><li><a href="api/wav.html">wav</a></li><li><a href="api/webserver.html">webserver</a></li><li><a href="api/webui.html">webui</a></li><li><a href="api/window.html">window</a></li><li><a href="api/wlwin.html">wlwin</a></li><li><a href="api/wl_xdg_shell.html">wl_xdg_shell</a></li><li><a href="api/x11win.html">x11win</a></li><li><a href="api/zip.html">zip</a></li></ul></details><details><summary>tools</summary><ul class="mods"><li><a href="api/fileio.html">fileio</a></li><li><a href="api/oalc.html">oalc</a></li><li><a href="api/odlc.html">odlc</a></li><li><a href="api/oesc.html">oesc</a></li><li><a href="api/ofsdoc_html.html">ofsdoc_html</a></li><li><a href="api/ofsdoc.html">ofsdoc</a></li><li><a href="api/ofsdoc_scan.html">ofsdoc_scan</a></li><li><a href="api/ofsfmt.html">ofsfmt</a></li><li><a href="api/quarry_json.html">quarry_json</a></li><li><a href="api/quarry.html">quarry</a></li><li><a href="api/spirvc.html">spirvc</a></li><li><a href="api/web_language_common.html">web_language_common</a></li><li><a href="api/wlscan.html">wlscan</a></li></ul></details><details><summary>ofscc</summary><ul class="mods"><li><a href="api/ast.html">ast</a></li><li><a href="api/_attach_probe.html">_attach_probe</a></li><li><a href="api/chars.html">chars</a></li><li><a href="api/codegen.html">codegen</a></li><li><a href="api/contracts.html">contracts</a></li><li><a href="api/events.html">events</a></li><li><a href="api/fileio.html">fileio</a></li><li><a href="api/fossil.html">fossil</a></li><li><a href="api/interpreter.html">interpreter</a></li><li><a href="api/lexer.html">lexer</a></li><li><a href="api/llvmgen.html">llvmgen</a></li><li><a href="api/mono.html">mono</a></li><li><a href="api/nodes.html">nodes</a></li><li><a href="api/ofscc.html">ofscc</a></li><li><a href="api/parser.html">parser</a></li><li><a href="api/reporter.html">reporter</a></li><li><a href="api/sediment.html">sediment</a></li><li><a href="api/symbols.html">symbols</a></li><li><a href="api/symindex.html">symindex</a></li><li><a href="api/test_lexer_basic.html">test_lexer_basic</a></li><li><a href="api/test_lexer_parser.html">test_lexer_parser</a></li><li><a href="api/test_lexer_units.html">test_lexer_units</a></li><li><a href="api/tokens.html">tokens</a></li><li><a href="api/typeck.html">typeck</a></li></ul></details></nav><div class="links"><a href="../../book/es/index.html">Libro</a><a href="https://github.com/Samwns/Obsidian-Fault-Script">GitHub</a></div><div class="langs"><a href="../Referencia_da_linguagem.html" hreflang="pt">PT</a><a href="../en/Language_reference.html" hreflang="en">EN</a><a href="Referencia_del_lenguaje.html" hreflang="es" aria-current="true">ES</a></div></aside><main id="main"><article class="art"><p class="eyebrow">Lenguaje</p><h1>Obsidian Fault Script — Referencia del lenguaje</h1><details class="toc" open><summary>En esta página</summary><ul><li class="tl2"><a href="#s1">Índice</a></li>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Obsidian Fault Script — Referencia del lenguaje · OFS Referencia</title><link rel="icon" type="image/png" href="../../ofs-256.png"><script>try{var m=/[?&]theme=(dark|light)/.exec(location.search),t=m?m[1]:localStorage.getItem('ofsdoc-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script><link rel="stylesheet" href="../ofsdoc.css"></head><body data-root=""><header class="top"><a id="menu" class="ib" href="#side" aria-label="Menú"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a><a class="brand sm" href="index.html"><img class="gem" src="../../ofs-256.png" width="26" height="26" alt=""><b>OFS</b></a><button id="theme" class="ib" type="button" aria-label="Cambiar tema"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button></header><div class="shell"><aside id="side" aria-label="Navegación"><a class="brand" href="index.html"><img class="gem" src="../../ofs-256.png" width="26" height="26" alt=""><span><b>OFS</b><i>Referencia</i></span></a><form class="search" role="search" onsubmit="return false"><input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar funciones, módulos, guías…" aria-label="Buscar"><kbd>/</kbd></form><ul id="res" class="res" hidden></ul><nav class="grp"><ul class="lnk"><li><a href="index.html">Inicio</a></li><li><a href="cobertura.html">Cobertura</a></li></ul></nav><nav class="grp" aria-label="Guía"><h2>Guía</h2><details><summary>Primeros pasos</summary><ul><li><a href="Primeros_pasos.html">Guía de inicio de OFS</a></li><li><a href="Ruta_del_principiante.html">OFS — Beginner's Journey</a></li></ul></details><details open><summary>Lenguaje</summary><ul><li><a class="on" aria-current="page" href="Referencia_del_lenguaje.html">Obsidian Fault Script — Referencia del lenguaje</a></li><li><a href="Lenguaje_compilado.html">OFS: Lenguaje híbrido y compilado nativo</a></li></ul></details><details><summary>Biblioteca y herramientas</summary><ul><li><a href="Biblioteca_estandar.html">Referencia de la biblioteca estándar de OFS</a></li><li><a href="Herramientas.html">Herramientas de OFS</a></li></ul></details><details><summary>Compilador</summary><ul><li><a href="Arquitectura_del_compilador.html">OFS Compiler Architecture</a></li><li><a href="Bootstrap.html">OFS Self-Hosting Bootstrap Guide</a></li><li><a href="Rendimiento.html">Análisis de rendimiento de OFS</a></li><li><a href="Arquitectura_del_IDLE.html">Architectural Guide — OFS IDLE (Obsidian Integrated Development &amp; Learning Environment)</a></li></ul></details><details><summary>Lenguajes de dominio</summary><ul><li><a href="ODL.html">ODL Reference</a></li><li><a href="OES.html">OES Reference</a></li><li><a href="Interfaz_visual.html">OFS Native Visual Library</a></li><li><a href="OAL.html">Referencia OAL (v1)</a></li><li><a href="Interfaz_web.html">OFS Web Stack Architecture</a></li></ul></details><details><summary>Android</summary><ul><li><a href="Android.html">OFS en Android (aarch64)</a></li></ul></details><details><summary>Proyecto</summary><ul><li><a href="Lenguaje_del_sitio.html">ODL and OES</a></li><li><a href="Registro_en_GitHub.html">GitHub Recognition</a></li><li><a href="Cambios_recientes.html">Registro de cambios</a></li></ul></details></nav><nav class="grp" aria-label="API"><h2>API</h2><ul class="lnk"><li><a href="api/index.html">Visión general</a></li></ul><details><summary>stdlib</summary><ul class="mods"><li><a href="api/android_http.html">android_http</a></li><li><a href="api/android_input.html">android_input</a></li><li><a href="api/android.html">android</a></li><li><a href="api/android_webview.html">android_webview</a></li><li><a href="api/audio_android.html">audio_android</a></li><li><a href="api/audio_desktop.html">audio_desktop</a></li><li><a href="api/avi.html">avi</a></li><li><a href="api/bedrock.html">bedrock</a></li><li><a href="api/bedrock_packet.html">bedrock_packet</a></li><li><a href="api/canvas.html">canvas</a></li><li><a href="api/chrono.html">chrono</a></li><li><a href="api/chrono_windows.html">chrono_windows</a></li><li><a href="api/cocoa_macos.html">cocoa_macos</a></li><li><a href="api/conduit.html">conduit</a></li><li><a href="api/core.html">core</a></li><li><a href="api/desktop.html">desktop</a></li><li><a href="api/desktop_windows.html">desktop_windows</a></li><li><a href="api/fs_abi_macos.html">fs_abi_macos</a></li><li><a href="api/fs_abi_macos_x86_64.html">fs_abi_macos_x86_64</a></li><li><a href="api/fs_abi.html">fs_abi</a></li><li><a href="api/fs.html">fs</a></li><li><a href="api/fs_sys.html">fs_sys</a></li><li><a href="api/fs_sys_windows.html">fs_sys_windows</a></li><li><a href="api/geophone.html">geophone</a></li><li><a href="api/gltf.html">gltf</a></li><li><a href="api/gpu3d_gles.html">gpu3d_gles</a></li><li><a href="api/gpu3d.html">gpu3d</a></li><li><a href="api/gpu3d_vulkan.html">gpu3d_vulkan</a></li><li><a href="api/gpu_gles.html">gpu_gles</a></li><li><a href="api/gpu.html">gpu</a></li><li><a href="api/gpu_vulkan.html">gpu_vulkan</a></li><li><a href="api/gpu_vulkan_spv.html">gpu_vulkan_spv</a></li><li><a href="api/hashmap.html">hashmap</a></li><li><a href="api/http.html">http</a></li><li><a href="api/icons.html">icons</a></li><li><a href="api/io.html">io</a></li><li><a href="api/json.html">json</a></li><li><a href="api/magma.html">magma</a></li><li><a href="api/map.html">map</a></li><li><a href="api/math.html">math</a></li><li><a href="api/memory_modes.html">memory_modes</a></li><li><a href="api/mpeg4v.html">mpeg4v</a></li><li><a href="api/net_none.html">net_none</a></li><li><a href="api/net.html">net</a></li><li><a href="api/net_windows.html">net_windows</a></li><li><a href="api/oal_android.html">oal_android</a></li><li><a href="api/oal_macos.html">oal_macos</a></li><li><a href="api/oal_runtime.html">oal_runtime</a></li><li><a href="api/oal_windows.html">oal_windows</a></li><li><a href="api/oal_x11.html">oal_x11</a></li><li><a href="api/oal_x11_windows.html">oal_x11_windows</a></li><li><a href="api/odl.html">odl</a></li><li><a href="api/oes.html">oes</a></li><li><a href="api/ofshtml.html">ofshtml</a></li><li><a href="api/ofswin_macos.html">ofswin_macos</a></li><li><a href="api/ofswin.html">ofswin</a></li><li><a href="api/ofswin_windows.html">ofswin_windows</a></li><li><a href="api/oll_macos.html">oll_macos</a></li><li><a href="api/oll.html">oll</a></li><li><a href="api/oll_x11.html">oll_x11</a></li><li><a href="api/png.html">png</a></li><li><a href="api/process_android.html">process_android</a></li><li><a href="api/process.html">process</a></li><li><a href="api/process_windows.html">process_windows</a></li><li><a href="api/random.html">random</a></li><li><a href="api/random_windows.html">random_windows</a></li><li><a href="api/raster.html">raster</a></li><li><a href="api/rift.html">rift</a></li><li><a href="api/runtime-facet.html">runtime/facet</a></li><li><a href="api/runtime-foundation.html">runtime/foundation</a></li><li><a href="api/runtime-frame.html">runtime/frame</a></li><li><a href="api/runtime-impulse.html">runtime/impulse</a></li><li><a href="api/runtime-input.html">runtime/input</a></li><li><a href="api/runtime-magma_nolibc_aarch64.html">runtime/magma_nolibc_aarch64</a></li><li><a href="api/runtime-magma_nolibc.html">runtime/magma_nolibc</a></li><li><a href="api/runtime-magma.html">runtime/magma</a></li><li><a href="api/runtime-magma_windows_nocrt.html">runtime/magma_windows_nocrt</a></li><li><a href="api/runtime-magma_windows.html">runtime/magma_windows</a></li><li><a href="api/runtime-matrix.html">runtime/matrix</a></li><li><a href="api/runtime-nocrt_win-libc_win.html">runtime/nocrt_win/libc_win</a></li><li><a href="api/runtime-nocrt_win-printf_win.html">runtime/nocrt_win/printf_win</a></li><li><a href="api/runtime-nocrt_win-win_arch.html">runtime/nocrt_win/win_arch</a></li><li><a href="api/runtime-nocrt_win-win_fs.html">runtime/nocrt_win/win_fs</a></li><li><a href="api/runtime-nocrt_win-win_libc.html">runtime/nocrt_win/win_libc</a></li><li><a href="api/runtime-nocrt_win-win_sys.html">runtime/nocrt_win/win_sys</a></li><li><a href="api/runtime-nocrt_win-win_thread.html">runtime/nocrt_win/win_thread</a></li><li><a href="api/runtime-nocrt_win-win_time.html">runtime/nocrt_win/win_time</a></li><li><a href="api/runtime-nolibc-alloc.html">runtime/nolibc/alloc</a></li><li><a href="api/runtime-nolibc-alloc_windows.html">runtime/nolibc/alloc_windows</a></li><li><a href="api/runtime-nolibc-arch_aarch64.html">runtime/nolibc/arch_aarch64</a></li><li><a href="api/runtime-nolibc-arch_x86_64.html">runtime/nolibc/arch_x86_64</a></li><li><a href="api/runtime-nolibc-base_libc.html">runtime/nolibc/base_libc</a></li><li><a href="api/runtime-nolibc-core.html">runtime/nolibc/core</a></li><li><a href="api/runtime-nolibc-core_windows.html">runtime/nolibc/core_windows</a></li><li><a href="api/runtime-nolibc-dl_elf.html">runtime/nolibc/dl_elf</a></li><li><a href="api/runtime-nolibc-facet.html">runtime/nolibc/facet</a></li><li><a href="api/runtime-nolibc-fmt.html">runtime/nolibc/fmt</a></li><li><a href="api/runtime-nolibc-foundation.html">runtime/nolibc/foundation</a></li><li><a href="api/runtime-nolibc-frame.html">runtime/nolibc/frame</a></li><li><a href="api/runtime-nolibc-fs_libc.html">runtime/nolibc/fs_libc</a></li><li><a href="api/runtime-nolibc-impulse.html">runtime/nolibc/impulse</a></li><li><a href="api/runtime-nolibc-input.html">runtime/nolibc/input</a></li><li><a href="api/runtime-nolibc-libc_extra.html">runtime/nolibc/libc_extra</a></li><li><a href="api/runtime-nolibc-libm.html">runtime/nolibc/libm</a></li><li><a href="api/runtime-nolibc-math.html">runtime/nolibc/math</a></li><li><a href="api/runtime-nolibc-matrix.html">runtime/nolibc/matrix</a></li><li><a href="api/runtime-nolibc-outlet.html">runtime/nolibc/outlet</a></li><li><a href="api/runtime-nolibc-printf.html">runtime/nolibc/printf</a></li><li><a href="api/runtime-nolibc-prism.html">runtime/nolibc/prism</a></li><li><a href="api/runtime-nolibc-proc_libc.html">runtime/nolibc/proc_libc</a></li><li><a href="api/runtime-nolibc-pulse.html">runtime/nolibc/pulse</a></li><li><a href="api/runtime-nolibc-reservoir.html">runtime/nolibc/reservoir</a></li><li><a href="api/runtime-nolibc-sock_libc.html">runtime/nolibc/sock_libc</a></li><li><a href="api/runtime-nolibc-sortc.html">runtime/nolibc/sortc</a></li><li><a href="api/runtime-nolibc-thread.html">runtime/nolibc/thread</a></li><li><a href="api/runtime-nolibc-tz_libc.html">runtime/nolibc/tz_libc</a></li><li><a href="api/runtime-nolibc-xen_str.html">runtime/nolibc/xen_str</a></li><li><a href="api/runtime-nolibc-xen_sys.html">runtime/nolibc/xen_sys</a></li><li><a href="api/runtime-outlet.html">runtime/outlet</a></li><li><a href="api/runtime-plume.html">runtime/plume</a></li><li><a href="api/runtime-plume_win32.html">runtime/plume_win32</a></li><li><a href="api/runtime-prism.html">runtime/prism</a></li><li><a href="api/runtime-pulse.html">runtime/pulse</a></li><li><a href="api/runtime-reservoir.html">runtime/reservoir</a></li><li><a href="api/runtime-webserver.html">runtime/webserver</a></li><li><a href="api/runtime-webserver_windows.html">runtime/webserver_windows</a></li><li><a href="api/runtime-xen_alloc.html">runtime/xen_alloc</a></li><li><a href="api/runtime-xen_mem.html">runtime/xen_mem</a></li><li><a href="api/runtime-xen_str.html">runtime/xen_str</a></li><li><a href="api/runtime-xen_sys_direta_linux_aarch64.html">runtime/xen_sys_direta_linux_aarch64</a></li><li><a href="api/runtime-xen_sys_direta_linux_x86_64.html">runtime/xen_sys_direta_linux_x86_64</a></li><li><a href="api/runtime-xen_sys_direta.html">runtime/xen_sys_direta</a></li><li><a href="api/runtime-xen_sys_direta_wrap.html">runtime/xen_sys_direta_wrap</a></li><li><a href="api/runtime-xen_sys.html">runtime/xen_sys</a></li><li><a href="api/runtime-xen_sys_windows.html">runtime/xen_sys_windows</a></li><li><a href="api/runtime-xen_vdso.html">runtime/xen_vdso</a></li><li><a href="api/sha256.html">sha256</a></li><li><a href="api/sieve.html">sieve</a></li><li><a href="api/sort.html">sort</a></li><li><a href="api/sqlite.html">sqlite</a></li><li><a href="api/strbuf.html">strbuf</a></li><li><a href="api/string.html">string</a></li><li><a href="api/svg.html">svg</a></li><li><a href="api/terminal_colors.html">terminal_colors</a></li><li><a href="api/test_lib.html">test_lib</a></li><li><a href="api/textmap.html">textmap</a></li><li><a href="api/tls.html">tls</a></li><li><a href="api/tls_windows.html">tls_windows</a></li><li><a href="api/ttf.html">ttf</a></li><li><a href="api/ui.html">ui</a></li><li><a href="api/utf8.html">utf8</a></li><li><a href="api/vecmath.html">vecmath</a></li><li><a href="api/wav.html">wav</a></li><li><a href="api/webserver.html">webserver</a></li><li><a href="api/webui.html">webui</a></li><li><a href="api/win32win.html">win32win</a></li><li><a href="api/window.html">window</a></li><li><a href="api/wlwin.html">wlwin</a></li><li><a href="api/wl_xdg_shell.html">wl_xdg_shell</a></li><li><a href="api/x11win.html">x11win</a></li><li><a href="api/xenolith_macho.html">xenolith_macho</a></li><li><a href="api/xenolith.html">xenolith</a></li><li><a href="api/xenolith_pe.html">xenolith_pe</a></li><li><a href="api/xenolith_pe_win.html">xenolith_pe_win</a></li><li><a href="api/xenolith_reserva-aaudio_AAudio.h.html">xenolith_reserva/aaudio_AAudio.h</a></li><li><a href="api/xenolith_reserva-android_asset_manager.h.html">xenolith_reserva/android_asset_manager.h</a></li><li><a href="api/xenolith_reserva-android_choreographer.h.html">xenolith_reserva/android_choreographer.h</a></li><li><a href="api/xenolith_reserva-android_configuration.h.html">xenolith_reserva/android_configuration.h</a></li><li><a href="api/xenolith_reserva-android_input.h.html">xenolith_reserva/android_input.h</a></li><li><a href="api/xenolith_reserva-android_log.h.html">xenolith_reserva/android_log.h</a></li><li><a href="api/xenolith_reserva-android_looper.h.html">xenolith_reserva/android_looper.h</a></li><li><a href="api/xenolith_reserva-android_native_activity.h.html">xenolith_reserva/android_native_activity.h</a></li><li><a href="api/xenolith_reserva-android_native_window.h.html">xenolith_reserva/android_native_window.h</a></li><li><a href="api/xenolith_reserva-arpa_inet.h.html">xenolith_reserva/arpa_inet.h</a></li><li><a href="api/xenolith_reserva-dlfcn.h.html">xenolith_reserva/dlfcn.h</a></li><li><a href="api/xenolith_reserva-fcntl.h.html">xenolith_reserva/fcntl.h</a></li><li><a href="api/xenolith_reserva-netdb.h.html">xenolith_reserva/netdb.h</a></li><li><a href="api/xenolith_reserva-netinet_in.h.html">xenolith_reserva/netinet_in.h</a></li><li><a href="api/xenolith_reserva-spawn.h.html">xenolith_reserva/spawn.h</a></li><li><a href="api/xenolith_reserva-stdio.h.html">xenolith_reserva/stdio.h</a></li><li><a href="api/xenolith_reserva-stdlib.h.html">xenolith_reserva/stdlib.h</a></li><li><a href="api/xenolith_reserva-string.h.html">xenolith_reserva/string.h</a></li><li><a href="api/xenolith_reserva-sys_linux_aarch64.html">xenolith_reserva/sys_linux_aarch64</a></li><li><a href="api/xenolith_reserva-sys_linux_x86_64.html">xenolith_reserva/sys_linux_x86_64</a></li><li><a href="api/xenolith_reserva-sys_mman.h.html">xenolith_reserva/sys_mman.h</a></li><li><a href="api/xenolith_reserva-sys_socket.h.html">xenolith_reserva/sys_socket.h</a></li><li><a href="api/xenolith_reserva-sys_system_properties.h.html">xenolith_reserva/sys_system_properties.h</a></li><li><a href="api/xenolith_reserva-sys_wait.h.html">xenolith_reserva/sys_wait.h</a></li><li><a href="api/xenolith_reserva-time.h.html">xenolith_reserva/time.h</a></li><li><a href="api/xenolith_reserva-unistd.h.html">xenolith_reserva/unistd.h</a></li><li><a href="api/zip.html">zip</a></li></ul></details><details><summary>tools</summary><ul class="mods"><li><a href="api/fileio.html">fileio</a></li><li><a href="api/oalc_lib.html">oalc_lib</a></li><li><a href="api/oalc.html">oalc</a></li><li><a href="api/odlc.html">odlc</a></li><li><a href="api/oesc.html">oesc</a></li><li><a href="api/ofsdoc_html.html">ofsdoc_html</a></li><li><a href="api/ofsdoc.html">ofsdoc</a></li><li><a href="api/ofsdoc_scan.html">ofsdoc_scan</a></li><li><a href="api/ofsfmt.html">ofsfmt</a></li><li><a href="api/oll2oal.html">oll2oal</a></li><li><a href="api/quarry_json.html">quarry_json</a></li><li><a href="api/quarry.html">quarry</a></li><li><a href="api/spirvc.html">spirvc</a></li><li><a href="api/web_language_common.html">web_language_common</a></li><li><a href="api/wlscan.html">wlscan</a></li><li><a href="api/xenolith_macho.html">xenolith_macho</a></li><li><a href="api/xenolith_pe.html">xenolith_pe</a></li><li><a href="api/xenolith_sys.html">xenolith_sys</a></li></ul></details><details><summary>ofscc</summary><ul class="mods"><li><a href="api/ast.html">ast</a></li><li><a href="api/_attach_probe.html">_attach_probe</a></li><li><a href="api/chars.html">chars</a></li><li><a href="api/codegen.html">codegen</a></li><li><a href="api/contracts.html">contracts</a></li><li><a href="api/cread.html">cread</a></li><li><a href="api/events.html">events</a></li><li><a href="api/fileio.html">fileio</a></li><li><a href="api/fossil.html">fossil</a></li><li><a href="api/interpreter.html">interpreter</a></li><li><a href="api/lexer.html">lexer</a></li><li><a href="api/llvmgen.html">llvmgen</a></li><li><a href="api/mono.html">mono</a></li><li><a href="api/nodes.html">nodes</a></li><li><a href="api/oal_attach.html">oal_attach</a></li><li><a href="api/ofscc.html">ofscc</a></li><li><a href="api/parser.html">parser</a></li><li><a href="api/reporter.html">reporter</a></li><li><a href="api/sediment.html">sediment</a></li><li><a href="api/symbols.html">symbols</a></li><li><a href="api/symindex.html">symindex</a></li><li><a href="api/test_lexer_basic.html">test_lexer_basic</a></li><li><a href="api/test_lexer_parser.html">test_lexer_parser</a></li><li><a href="api/test_lexer_units.html">test_lexer_units</a></li><li><a href="api/tokens.html">tokens</a></li><li><a href="api/typeck.html">typeck</a></li><li><a href="api/xenolith.html">xenolith</a></li><li><a href="api/xlate.html">xlate</a></li></ul></details></nav><div class="links"><a href="../../book/es/index.html">Libro</a><a href="https://github.com/Samwns/Obsidian-Fault-Script">GitHub</a></div><div class="langs"><a href="../Referencia_da_linguagem.html" hreflang="pt">PT</a><a href="../en/Language_reference.html" hreflang="en">EN</a><a href="Referencia_del_lenguaje.html" hreflang="es" aria-current="true">ES</a></div></aside><main id="main"><article class="art"><p class="eyebrow">Lenguaje</p><h1>Obsidian Fault Script — Referencia del lenguaje</h1><details class="toc" open><summary>En esta página</summary><ul><li class="tl2"><a href="#s1">Índice</a></li>
 <li class="tl2"><a href="#s2">1. Estructura de programa</a></li>
 <li class="tl3"><a href="#s2.1">Comentarios</a></li>
 <li class="tl3"><a href="#s2.2">Terminación de instrucciones</a></li>
@@ -24,13 +24,15 @@
 <li class="tl3"><a href="#s5.5">Tipos de función y valores de vein</a></li>
 <li class="tl3"><a href="#s5.6"><code>geode</code>: vein que captura (closure)</a></li>
 <li class="tl3"><a href="#s5.7"><code>plume</code>: hilos (Onda 4)</a></li>
-<li class="tl3"><a href="#s5.8">Contratos y tipos con regla (<code>mineral</code>, <code>grain</code>, <code>bearing</code>, <code>settle</code>)</a></li>
+<li class="tl3"><a href="#s5.8">Contrato de la runtime en el destino <code>-none</code></a></li>
+<li class="tl3"><a href="#s5.9">Contratos y tipos con regla (<code>mineral</code>, <code>grain</code>, <code>bearing</code>, <code>settle</code>)</a></li>
 <li class="tl2"><a href="#s6">5. <code>monolith</code>, <code>impl</code> y layouts</a></li>
 <li class="tl3"><a href="#s6.1">Estructura</a></li>
-<li class="tl3"><a href="#s6.2">Métodos con <code>impl</code></a></li>
-<li class="tl3"><a href="#s6.3">Layout explícito</a></li>
-<li class="tl3"><a href="#s6.4">Genéricos (<code>&lt;T&gt;</code>)</a></li>
-<li class="tl3"><a href="#s6.5">Interfaces <code>habit</code> (despacho estático y dinámico)</a></li>
+<li class="tl3"><a href="#s6.2">Paso a una <code>vein</code></a></li>
+<li class="tl3"><a href="#s6.3">Métodos con <code>impl</code></a></li>
+<li class="tl3"><a href="#s6.4">Layout explícito</a></li>
+<li class="tl3"><a href="#s6.5">Genéricos (<code>&lt;T&gt;</code>)</a></li>
+<li class="tl3"><a href="#s6.6">Interfaces <code>habit</code> (despacho estático y dinámico)</a></li>
 <li class="tl2"><a href="#s7">6. <code>namespace</code></a></li>
 <li class="tl2"><a href="#s8">7. Arrays y colecciones</a></li>
 <li class="tl2"><a href="#s9">8. Control de flujo</a></li>
@@ -53,7 +55,10 @@
 <li class="tl3"><a href="#s11.1">Biblioteca estándar o paquete instalado</a></li>
 <li class="tl3"><a href="#s11.2">Archivo local</a></li>
 <li class="tl3"><a href="#s11.3">Dónde busca <code>attach</code></a></li>
-<li class="tl3"><a href="#s11.4">Nombres indefinidos</a></li>
+<li class="tl3"><a href="#s11.4">Sistema sin libc: reserva de syscalls, vía directa y Metamorfosis (L0 y L1)</a></li>
+<li class="tl3"><a href="#s11.5">Cabecera de C: <code>attach {xenolith:...}</code> (X1)</a></li>
+<li class="tl3"><a href="#s11.6">Módulo C completo: <code>attach {xenolith:c:...}</code> (X3)</a></li>
+<li class="tl3"><a href="#s11.7">Nombres indefinidos</a></li>
 <li class="tl2"><a href="#s12">11. <code>extern vein</code> y <code>rift vein</code></a></li>
 <li class="tl3"><a href="#s12.1"><code>extern vein</code></a></li>
 <li class="tl3"><a href="#s12.2"><code>rift vein</code></a></li>
@@ -62,6 +67,7 @@
 <li class="tl3"><a href="#s12.5">En el intérprete (<code>ofs run</code>): el Rift</a></li>
 <li class="tl3"><a href="#s12.6">Dirección de la interoperabilidad</a></li>
 <li class="tl3"><a href="#s12.7">Patrón híbrido</a></li>
+<li class="tl3"><a href="#s12.8">Declaraciones en conflicto</a></li>
 <li class="tl2"><a href="#s13">12. Bloques de bajo nivel</a></li>
 <li class="tl3"><a href="#s13.1"><code>fracture</code></a></li>
 <li class="tl3"><a href="#s13.2"><code>abyss</code></a></li>
@@ -91,7 +97,7 @@
 <h2 id="s2">1. Estructura de programa</h2>
 <p>Todo programa ejecutable necesita un <code>core main()</code>: </p>
 <pre><code>core main() {
-    echo(&quot;inicio&quot;)
+    echo(&quot;inicio&quot;);
 }
 </code></pre>
 <p><code>core</code> es palabra reservada: solo marca el punto de entrada. Usarla como nombre (<code>vein core()</code>, <code>core(1)</code>, también dentro de un <code>namespace</code>) es <strong>error de compilación</strong> (&quot;<code>core</code> e palavra reservada…&quot;); renombre la función (p. ej. <code>core_fn</code>). Cualquier error sintáctico detiene la compilación con código 1. </p>
@@ -103,19 +109,19 @@
 /* Comentario
    de varias líneas */
 
-forge x = 42  // comentario al final de la línea
+fog x = 42;  // comentario al final de la línea
 </code></pre>
 <h3 id="s2.2">Terminación de instrucciones</h3>
 <p>Las instrucciones terminan con un <strong>salto de línea</strong> o un <strong>punto y coma</strong>. Los saltos de línea dentro de <code>()</code>, <code>[]</code> y <code>{}</code> se ignoran (continuación implícita). </p>
-<pre><code>forge x = 10; forge y = 20
+<pre><code>fog x = 10; fog y = 20;
 
-forge resultado = soma(
+fog resultado = soma(
     10,
     20
-)
+);
 </code></pre>
 <p>Un <code>;</code> suelto (por ejemplo justo después de <code>}</code>) es un separador vacío, así que se pueden escribir varias instrucciones en la misma línea después de un bloque: </p>
-<pre><code>while (q &lt; n) { o = f(o); if (o &gt; 0) { o = o + 4 }; q++ }
+<pre><code>while (q &lt; n) { o = f(o); if (o &gt; 0) { o = o + 4; }; q++; }
 </code></pre>
 <p><strong>`;` es el estándar.</strong> El compilador sigue aceptando la instrucción sin <code>;</code>, pero avisa y agrega el <code>;</code> al archivo, en todos los archivos del programa, incluidos los anexados. Llevan <code>;</code>: <code>forge</code>/<code>fog</code>/<code>const</code>/<code>basalt</code>/<code>bast</code>, instrucción de expresión (llamada, asignación, <code>x++</code>), <code>return</code>, <code>break</code>/<code>shatter</code>, <code>continue</code>/<code>erode</code> y <code>throw</code>/<code>quake</code>. Los bloques (<code>vein</code>, <code>if</code>, <code>while</code>, <code>monolith</code>...) y las directivas (<code>attach</code>, <code>claim</code>, <code>stratum</code>) no. </p>
 <pre><code>[;] olvidaste el ';' en app.ofs:12:31 (agregado)
@@ -143,20 +149,20 @@ vein limpiar() -&gt; dull { }
 <h3 id="s3.2">Tipos enteros pequeños</h3>
 <div class="tw"><table><thead><tr><th>Tipo</th><th>Signo</th><th>Tamaño</th></tr></thead><tbody><tr><td><code>u8</code></td><td>sin signo</td><td>8 bits</td></tr><tr><td><code>u16</code></td><td>sin signo</td><td>16 bits</td></tr><tr><td><code>u32</code></td><td>sin signo</td><td>32 bits</td></tr><tr><td><code>u64</code></td><td>sin signo</td><td>64 bits</td></tr><tr><td><code>i8</code></td><td>con signo</td><td>8 bits</td></tr><tr><td><code>i32</code></td><td>con signo</td><td>32 bits</td></tr><tr><td><code>i16</code></td><td>con signo</td><td>16 bits</td></tr><tr><td><code>i64</code></td><td>con signo</td><td>64 bits</td></tr></tbody></table></div>
 <p>Ejemplo: </p>
-<pre><code>forge r: u8 = 255
-forge g: u8 = 128
-forge pixel: u32 = (r as u32 &lt;&lt; 16) | (g as u32 &lt;&lt; 8)
+<pre><code>fog r: glyph = 255;
+fog g: glyph = 128;
+fog pixel: u32 = (r as u32 &lt;&lt; 16) | (g as u32 &lt;&lt; 8);
 </code></pre>
 <p>Los tipos <code>uN</code> son realmente <strong>sin signo</strong>, en el intérprete y en nativo: </p>
-<ul><li><code>&gt;&gt;</code> y <code>&gt;&gt;=</code> son desplazamiento lógico (entran ceros por la izquierda); en <code>stone</code>/<code>iN</code> siguen siendo aritméticos (<code>-16 &gt;&gt; 2</code> es <code>-4</code>).</li><li>En <code>u64</code>, las comparaciones (<code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>), <code>/</code>, <code>%</code>, <code>/=</code> y <code>%=</code> son sin signo, y también el texto (<code>echo</code>, <code>&quot;&quot; + x</code>): <code>0xFFFFFFFFFFFFFFFF as u64</code> aparece como <code>18446744073709551615</code>.</li><li><code>u8</code>/<code>u16</code>/<code>u32</code> se extienden con ceros a 64 bits en las cuentas; <code>u64</code> sigue siendo <code>u64</code> en <code>+ - * / %</code> y en los operadores de bits, para que <code>(a ^ b) &gt;&gt; k</code> siga siendo lógico.</li></ul>
+<ul><li><code>&gt;&gt;</code> y <code>&gt;&gt;=</code> son desplazamiento lógico (entran ceros por la izquierda); en <code>stone</code>/<code>iN</code> siguen siendo aritméticos (<code>-16 &gt;&gt; 2</code> es <code>-4</code>).</li><li>En <code>u64</code>, las comparaciones (<code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>), <code>/</code>, <code>%</code>, <code>/=</code> y <code>%=</code> son sin signo, y también el texto (<code>echo</code> con uno o varios argumentos, <code>&quot;&quot; + x</code>): <code>0xFFFFFFFFFFFFFFFF as u64</code> aparece como <code>18446744073709551615</code>.</li><li><code>u8</code>/<code>u16</code>/<code>u32</code> se extienden con ceros a 64 bits en las cuentas; <code>u64</code> sigue siendo <code>u64</code> en <code>+ - * / %</code> y en los operadores de bits, para que <code>(a ^ b) &gt;&gt; k</code> siga siendo lógico.</li></ul>
 <h3 id="s3.3">Tipos compuestos</h3>
 <div class="tw"><table><thead><tr><th>Tipo</th><th>Ejemplo</th></tr></thead><tbody><tr><td><code>Array&lt;T&gt;</code></td><td><code>Array&lt;stone&gt;</code></td></tr><tr><td>tipo de función</td><td><code>vein(stone) -&gt; stone</code></td></tr><tr><td><code>monolith</code></td><td><code>monolith Player { ... }</code></td></tr></tbody></table></div>
 <p>Los tipos genéricos anidados pueden cerrar con <code>&gt;&gt;</code> junto, y el <code>=</code> puede ir pegado al <code>&gt;</code>: <code>forge m: Array&lt;Array&lt;stone&gt;&gt;= []</code>. </p>
 <h3 id="s3.4">Inferencia</h3>
-<pre><code>forge n = 42
-forge nome = &quot;Ana&quot;
-forge ativo = true
-forge nums = [1, 2, 3]
+<pre><code>fog n = 42;
+fog nome = &quot;Ana&quot;;
+fog ativo = true;
+fog nums = [1, 2, 3];
 </code></pre>
 <p>Una lista literal cuyos elementos son todos del mismo tipo básico (<code>stone</code>, <code>obsidian</code>, <code>crystal</code> o <code>bool</code>) pasa a ser <code>Array&lt;T&gt;</code>: <code>nums</code> arriba es <code>Array&lt;stone&gt;</code>, y <code>ofs_array_get(nombres, i)</code> de <code>forge nombres = [&quot;a&quot;, &quot;b&quot;]</code> es <code>obsidian</code>. Una lista vacía o con tipos mezclados necesita el tipo declarado (<code>forge l: Array&lt;crystal&gt; = [1, 2.5]</code>). </p>
 <h3 id="s3.5">Conversiones implícitas y operaciones (regla única)</h3>
@@ -181,119 +187,120 @@ forge nums = [1, 2, 3]
     forge c: *stone = a as *stone  // correcto: conversión explícita
 }
 </code></pre>
-<div class="tw"><table><thead><tr><th>Caso</th><th>Resultado</th></tr></thead><tbody><tr><td>mismo tipo, o <code>null</code></td><td>sin aviso</td></tr><tr><td><code>*u8</code> guardado como <code>*stone</code> (declaración, <code>=</code>, argumento, <code>return</code>, <code>push</code>, elemento de <code>Array</code>, <code>op=</code>)</td><td><code>[AVISO DE PONTEIRO archivo:línea:columna]</code>; el programa compila y corre igual</td></tr><tr><td>lo mismo, con <code>OFS_STRICT_FAULT=1</code></td><td><code>[ERRO DE PONTEIRO archivo:línea:columna]</code>; la compilación para con código 1</td></tr><tr><td><code>as</code> explícito (<code>a as *stone</code>)</td><td>permitido; fuera de bloque sigue exigiendo <code>fracture</code>/<code>bedrock</code>/<code>abyss</code> (sección 12)</td></tr><tr><td>entero guardado como puntero</td><td>fuera de esta regla: use <code>as</code> (sección 12)</td></tr></tbody></table></div>
-<ul><li>La regla vale dentro y fuera de <code>fracture</code>, <code>bedrock</code> y <code>abyss</code>: el bloque permite el <code>as</code>, no la mezcla implícita de tipos.</li><li>Cuando el <code>typeck</code> no conoce el tipo de un lado (una llamada sin firma conocida), no comprueba.</li><li>Dos declaraciones <code>extern</code> de la misma función con punteros de tipos distintos (por ejemplo <code>ofs_alloc</code> con <code>-&gt; *u8</code> en un archivo y <code>-&gt; *stone</code> en otro) aparecen aquí, en el punto de uso. Elija una declaración.</li></ul>
+<div class="tw"><table><thead><tr><th>Caso</th><th>Resultado</th></tr></thead><tbody><tr><td>mismo tipo, o <code>null</code></td><td>sin aviso</td></tr><tr><td><code>*u8</code> guardado como <code>*stone</code> (declaración, <code>=</code>, argumento, <code>return</code>, <code>push</code>, elemento de <code>Array</code>, <code>op=</code>)</td><td><code>[AVISO DE PONTEIRO archivo:línea:columna]</code>; el programa compila y corre igual</td></tr><tr><td>lo mismo, con <code>OFS_STRICT_FAULT=1</code></td><td><code>[ERRO DE PONTEIRO archivo:línea:columna]</code>; la compilación para con código 1</td></tr><tr><td>entero (<code>stone</code>, <code>i32</code>...) guardado como <code>*T</code> sin <code>as</code> (declaración, <code>=</code>, argumento, <code>return</code>)</td><td><code>[AVISO DE PONTEIRO archivo:línea:columna]</code> con <code>inteiro stone guardado como *u8 (sem conversão)</code>; con <code>OFS_STRICT_FAULT=1</code>, <code>[ERRO DE PONTEIRO ...]</code>. Para usar el número como dirección, <code>(n as *T)</code> dentro de <code>fracture</code></td></tr><tr><td><code>as</code> explícito (<code>a as *stone</code>)</td><td>permitido; fuera de bloque sigue exigiendo <code>fracture</code>/<code>bedrock</code>/<code>abyss</code> (sección 12)</td></tr><tr><td><code>*T</code> (cualquier puntero tipado) guardado, asignado o devuelto como <code>obsidian</code> (texto), sin <code>as</code></td><td><code>[AVISO DE PONTEIRO archivo:línea:columna]</code> con <code>ponteiro *stone usado como obsidian (texto) sem conversão</code>; con <code>OFS_STRICT_FAULT=1</code>, <code>[ERRO DE PONTEIRO ...]</code>. Igual en <code>ofs run</code> y <code>ofs build</code>, porque la comprobación la hace el verificador de tipos. Para tratar la dirección como texto real, use <code>as obsidian</code> dentro de <code>fracture</code></td></tr><tr><td>entero guardado como puntero</td><td>fuera de esta regla: use <code>as</code> (sección 12)</td></tr></tbody></table></div>
+<ul><li>La regla vale dentro y fuera de <code>fracture</code>, <code>bedrock</code> y <code>abyss</code>: el bloque permite el <code>as</code>, no la mezcla implícita de tipos.</li><li>Cuando el <code>typeck</code> no conoce el tipo de un lado (una llamada sin firma conocida), no comprueba.</li><li>Dos declaraciones <code>extern</code> del mismo símbolo C con tipos distintos (también punteros) son un error de compilación: vea &quot;Declaraciones en conflicto&quot; en la sección 11.</li></ul>
 <p><strong>Migración (igual que la de F4).</strong> Hasta el <strong>2027-03-16</strong> es solo un aviso en stderr, y el programa compila igual. A partir de esa fecha, el modo estricto pasa a ser el predeterminado. Con <code>OFS_STRICT_FAULT=1</code> (el modo de las pruebas del repositorio) ya es error. La stdlib, el runtime, el compilador, las herramientas y los ejemplos no tienen aviso de puntero. Pruebas: <code>ofs/tests/regress/ptr_*.ofs</code>. </p>
 <h3 id="s3.7">Aritmética: división por cero, desbordamiento y literales</h3>
-<ul><li>La <strong>división entera por cero</strong> (<code>/</code>, <code>%</code>, <code>/=</code> y <code>%=</code>) es un error fatal en ejecución: <code>erro: divisao por zero (archivo.ofs:linea)</code> en stderr (<code>error: division by zero</code> con <code>OFS_LANG=en</code>; por defecto <code>en</code>) y código de salida 1, igual en <code>ofs run</code> y <code>ofs build</code>. El mensaje sigue <code>OFS_LANG</code> (<code>pt</code>, <code>es</code> o <code>en</code>; por defecto <code>en</code>). Un divisor constante distinto de cero no se verifica (sin costo en los bucles).</li><li>En destinos <strong>freestanding</strong> (<code>*-none-*</code>, como el kernel de Migmatite) la verificación pasa a ser <code>llvm.trap</code>, sin mensaje.</li><li>El <strong>desbordamiento</strong> de entero <strong>da la vuelta</strong> (complemento a dos, 64 bits): <code>9223372036854775807 + 1</code> vale <code>-9223372036854775808</code>. No hay error de desbordamiento.</li><li>El <strong>punto flotante</strong> (<code>crystal</code>) sigue IEEE 754: <code>1.0 / 0.0</code> vale <code>inf</code>, y <code>0.0 / 0.0</code> imprime <code>&quot;nan&quot;</code> (sin signo negativo), igual en los dos modos.</li><li>Los <strong>literales con exponente</strong> valen en los dos modos: <code>1e3</code>, <code>1.0e3</code>, <code>2.5E-3</code>, <code>1e20</code>.</li><li><strong>Escapes en texto</strong>: <code>\n</code>, <code>\t</code>, <code>\r</code>, <code>\&quot;</code>, <code>\\</code>, <code>\0</code>, <code>\xHH</code> (un byte) y <code>\uXXXX</code> (codepoint Unicode en UTF-8, <code>\u00e9</code> = <code>é</code>). <code>\x00</code> y <code>\u0000</code> son error de compilación, porque el texto <code>obsidian</code> termina en NUL.</li></ul>
+<ul><li>La <strong>división entera por cero</strong> (<code>/</code>, <code>%</code>, <code>/=</code> y <code>%=</code>) es un error fatal en ejecución: <code>erro: divisao por zero (archivo.ofs:linea)</code> en stderr (<code>error: division by zero</code> con <code>OFS_LANG=en</code>; por defecto <code>en</code>) y código de salida 1, igual en <code>ofs run</code> y <code>ofs build</code>. El mensaje sigue <code>OFS_LANG</code> (<code>pt</code>, <code>es</code> o <code>en</code>; por defecto <code>en</code>). Un divisor constante distinto de cero no se verifica (sin costo en los bucles).</li><li>En destinos <strong>freestanding</strong> (<code>*-none-*</code>, como el kernel de Migmatite) la verificación pasa a ser <code>llvm.trap</code>, sin mensaje.</li><li>El <strong>desbordamiento</strong> de entero <strong>da la vuelta</strong> (complemento a dos, 64 bits): <code>9223372036854775807 + 1</code> vale <code>-9223372036854775808</code>. No hay error de desbordamiento.</li><li><strong>Desplazamientos</strong> (<code>&lt;&lt;</code>, <code>&gt;&gt;</code>, <code>&lt;&lt;=</code>, <code>&gt;&gt;=</code>): la cuenta se enmascara con el ancho del tipo del operando izquierdo (<code>&amp; 63</code> en <code>stone</code> y <code>u64</code>, <code>&amp; 31</code> en <code>i32</code> y <code>u32</code>, <code>&amp; 15</code> en <code>i16</code> y <code>u16</code>, <code>&amp; 7</code> en <code>i8</code> y <code>u8</code>). Por eso <code>1 &lt;&lt; 64</code> vale <code>1</code> y <code>1 &lt;&lt; 65</code> vale <code>2</code>, sin error. Lo mismo en <code>ofs run</code>, <code>ofs build</code> y <code>ofs build --debug</code>.</li><li><strong>INT_MIN dividido entre -1</strong>: <code>/</code>, <code>%</code>, <code>/=</code> y <code>%=</code> dan <code>INT_MIN</code> y <code>0</code>, sin error y sin trampa de punto flotante. <code>(-9223372036854775807 - 1) / -1</code> vale <code>-9223372036854775808</code>, y el resto vale <code>0</code>. La división entre cero sigue siendo error.</li><li><strong>De punto flotante a entero</strong> (<code>as stone</code>, <code>as i32</code>, <code>as u8</code>...) <strong>satura</strong>: <code>NaN</code> pasa a <code>0</code>; un valor por encima del máximo pasa al máximo; por debajo del mínimo, al mínimo (en un tipo sin signo, un negativo pasa a <code>0</code>). La parte fraccionaria se descarta (hacia cero). Antes, el valor fuera de rango era lo que devolvía x86 (por ejemplo <code>INT_MIN</code>).</li><li>El <strong>punto flotante</strong> (<code>crystal</code>) sigue IEEE 754: <code>1.0 / 0.0</code> vale <code>inf</code>, y <code>0.0 / 0.0</code> imprime <code>&quot;nan&quot;</code> (sin signo negativo), igual en los dos modos.</li><li>Los <strong>literales con exponente</strong> valen en los dos modos: <code>1e3</code>, <code>1.0e3</code>, <code>2.5E-3</code>, <code>1e20</code>.</li><li><strong>Escapes en texto</strong>: <code>\n</code>, <code>\t</code>, <code>\r</code>, <code>\&quot;</code>, <code>\\</code>, <code>\0</code>, <code>\xHH</code> (un byte) y <code>\uXXXX</code> (codepoint Unicode en UTF-8, <code>\u00e9</code> = <code>é</code>). <code>\x00</code> y <code>\u0000</code> son error de compilación, porque el texto <code>obsidian</code> termina en NUL.</li></ul>
 <h2 id="s4">3. Variables y constantes</h2>
 <h3 id="s4.1"><code>forge</code></h3>
-<pre><code>forge nome = &quot;Rex&quot;
-forge idade: stone = 20
-forge saldo: crystal = 42.5
-forge canal: u8 = 255
+<pre><code>fog nome = &quot;Rex&quot;;
+fog idade: ingot = 20;
+fog saldo: crystal = 42.5;
+fog canal: glyph = 255;
 </code></pre>
 <h3 id="s4.2"><code>const</code></h3>
-<pre><code>const limite: stone = 10
+<pre><code>bast limite: ingot = 10;
 </code></pre>
 <p>El inicializador de un global (<code>const</code> o <code>forge</code>, dentro o fuera de un <code>namespace</code>) puede ser una expresión; se calcula cuando el programa empieza, antes de <code>core main</code>: </p>
 <pre><code>namespace ipc {
-    const BOX_BYTES: stone = 32 + 8 * 256    // 2080
+    bast BOX_BYTES: ingot = 32 + 8 * 256;    // 2080
 }
-forge NOMBRE: obsidian = &quot;o&quot; + &quot;fs&quot;
+fog NOMBRE: rune = &quot;o&quot; + &quot;fs&quot;;
 </code></pre>
 <h3 id="s4.3">Asignaciones comunes</h3>
-<pre><code>x = 10
-x += 2
-x -= 1
-x *= 3
-x /= 2
-x++
-x--
+<pre><code>x = 10;
+x += 2;
+x -= 1;
+x *= 3;
+x /= 2;
+x++;
+x--;
 </code></pre>
 <h2 id="s5">4. Funciones e intents</h2>
 <h3 id="s5.1">Funciones normales</h3>
-<pre><code>vein soma(a: stone, b: stone) -&gt; stone {
-    return a + b
+<pre><code>vein soma(a: ingot, b: ingot) -&gt; ingot {
+    return a + b;
 }
 </code></pre>
 <p><strong>Valor por defecto de parámetro:</strong> <code>vein escala(x: stone, k: stone = 2) -&gt; stone</code>. El valor por defecto es un literal (número, texto, <code>bool</code>, <code>null</code> o <code>-número</code>) y los parámetros con valor por defecto van al final (<code>[ERRO SEMANTICO]</code> si no). La llamada que omite los últimos argumentos recibe el valor por defecto (<code>escala(5)</code> = <code>escala(5, 2)</code>), igual en nativo y en el intérprete; vale también para métodos de <code>impl</code>. Un tipo de función <code>vein(...)</code> no guarda valores por defecto: la llamada por valor de vein pasa todos los argumentos. En la Fault Refract, añadir un parámetro con valor por defecto a una vein en uso es un cambio aceptado (las llamadas antiguas reciben el valor por defecto). </p>
 <h3 id="s5.2">Entrada del programa</h3>
 <pre><code>core main() {
-    echo(&quot;ok&quot;)
+    echo(&quot;ok&quot;);
 }
 </code></pre>
+<p><code>echo(a, b, ...)</code> con varios argumentos imprime todos en secuencia, sin separador, y termina con un salto de línea. Cada argumento sale como saldría en un <code>echo</code> solo (<code>null</code> aparece como <code>null</code>, <code>bool</code> como <code>true</code>/<code>false</code>), y todos se evalúan antes de que salga cualquier texto. Igual en los dos modos (<code>ofs build</code> y <code>ofs run</code>). </p>
 <h3 id="s5.3">Intent</h3>
-<pre><code>vein square(x: stone) -&gt; stone intent pure {
-    return x * x
+<pre><code>vein square(x: ingot) -&gt; ingot intent pure {
+    return x * x;
 }
 </code></pre>
 <p>Intents aceptados: </p>
 <ul><li><code>pure</code></li><li><code>impure</code></li><li><code>fractal</code></li></ul>
 <h3 id="s5.4">Composición de funciones</h3>
 <p>Las funciones pueden invocar a otras funciones y admiten recursión directa: </p>
-<pre><code>vein quadrado(n: stone) -&gt; stone {
-    return n * n
+<pre><code>vein quadrado(n: ingot) -&gt; ingot {
+    return n * n;
 }
 
-vein soma_quadrados(a: stone, b: stone) -&gt; stone {
-    return quadrado(a) + quadrado(b)
+vein soma_quadrados(a: ingot, b: ingot) -&gt; ingot {
+    return quadrado(a) + quadrado(b);
 }
 
 core main() {
-    echo(soma_quadrados(3, 4))
+    echo(soma_quadrados(3, 4));
 }
 </code></pre>
 <h3 id="s5.5">Tipos de función y valores de vein</h3>
 <p>Una <code>vein</code> declarada también es un <strong>valor</strong>: su nombre (sin llamarla) tiene el tipo de función <code>vein(T1, T2) -&gt; R</code>, escrito con la misma palabra que declara funciones. Sin <code>-&gt; R</code>, el retorno es <code>void</code>. El tipo vale en variable, parámetro, retorno, campo de <code>monolith</code> y <code>Array&lt;...&gt;</code>, y no necesita bloque de bajo nivel: es seguro y tipado. </p>
 <pre><code>monolith Operacao {
-    nome: obsidian
-    calc: vein(stone, stone) -&gt; stone
+    nome: rune
+    calc: vein(ingot, ingot) -&gt; ingot
 }
 
-vein dobro(x: stone) -&gt; stone { return x * 2 }
-vein triplo(x: stone) -&gt; stone { return x * 3 }
-vein soma(a: stone, b: stone) -&gt; stone { return a + b }
+vein dobro(x: ingot) -&gt; ingot { return x * 2; }
+vein triplo(x: ingot) -&gt; ingot { return x * 3; }
+vein soma(a: ingot, b: ingot) -&gt; ingot { return a + b; }
 
 // vein como argumento y como retorno
-vein aplicar(f: vein(stone) -&gt; stone, x: stone) -&gt; stone { return f(x) }
-vein escolher(grande: bool) -&gt; vein(stone) -&gt; stone {
-    if (grande) { return triplo }
-    return dobro
+vein aplicar(f: vein(ingot) -&gt; ingot, x: ingot) -&gt; ingot { return f(x); }
+vein escolher(grande: molten) -&gt; vein(ingot) -&gt; ingot {
+    if (grande) { return triplo; }
+    return dobro;
 }
 
 core main() {
-    forge f: vein(stone) -&gt; stone = dobro   // o: forge f = dobro
-    echo(f(21))                  // 42
-    echo(aplicar(triplo, 4))     // 12
-    echo(escolher(true)(10))     // 30
+    fog f: vein(ingot) -&gt; ingot = dobro;   // o: forge f = dobro
+    echo(f(21));                  // 42
+    echo(aplicar(triplo, 4));     // 12
+    echo(escolher(true)(10));     // 30
 
-    forge op: Operacao
-    op.calc = soma
-    echo(op.calc(3, 4))          // 7
+    fog op: Operacao;
+    op.calc = soma;
+    echo(op.calc(3, 4));          // 7
 
-    forge ops: Array&lt;vein(stone, stone) -&gt; stone&gt; = [soma]
-    echo(ops[0](6, 7))           // 13
+    fog ops: Array&lt;vein(ingot, ingot) -&gt; ingot&gt; = [soma];
+    echo(ops[0](6, 7));           // 13
 
-    echo(f == dobro)             // true
-    echo(f)                      // dobro
+    echo(f == dobro);             // true
+    echo(f);                      // dobro
 }
 </code></pre>
 <ul><li><strong>Valor:</strong> el nombre de una <code>vein</code> del módulo, de <code>ns.vein</code>, de un método (<code>Rect__area</code>) o de una <code>extern</code>/<code>rift vein</code> (con <code>bind</code>, el símbolo nativo) es un valor del tipo de su firma. Una <code>extern</code> variádica (<code>printf</code>) no se vuelve valor (error claro).</li><li><strong>Llamada:</strong> <code>f(x)</code> con <code>f</code> variable, parámetro, global, campo (<code>s.cb(x)</code>), elemento (<code>a[i](x)</code>) o resultado (<code>escolher(true)(10)</code>) es una llamada indirecta tipada. El <code>typeck</code> verifica la aridad y los argumentos con las conversiones de la sección 2 (<code>f(5)</code> con parámetro <code>crystal</code> vale <code>f(5.0)</code>); un argumento sin conversión definida (<code>obsidian</code> donde el tipo pide <code>stone</code>) es <code>[ERRO DE TIPO]</code>, no aviso. El resultado tiene el tipo <code>R</code>.</li><li><strong>Firma exacta:</strong> guardar una vein en un lugar de tipo de función (<code>forge</code>, <code>=</code>, argumento, <code>return</code>, campo, <code>push</code>) exige la misma firma, parámetro por parámetro y en el retorno; el error dice qué difiere (<code>retorno: obsidian onde o tipo pede stone</code>). <code>null</code> cabe en cualquier tipo de función y es el valor inicial de variable y campo sin inicializador.</li><li><strong>Igualdad:</strong> <code>==</code> y <code>!=</code> entre valores de la misma firma o con <code>null</code>. Dos valores de la misma vein son iguales en los dos modos.</li><li><strong>`echo` y texto:</strong> <code>echo(f)</code> y <code>&quot;x&quot; + f</code> dan el nombre de la vein (<code>dobro</code>; <code>ns.f</code> para <code>ns__f</code>), <code>null</code> si es nulo y <code>&lt;vein&gt;</code> para una dirección que vino de C y no tiene nombre en el programa. Igual en los dos modos.</li><li><strong>Llamar `null`:</strong> error de ejecución <code>ofs: chamada de vein nula (o valor de vein e null)</code> en stderr y código de salida 1, en los dos modos.</li><li><strong>Nativo:</strong> el valor es el puntero de la función (<code>ptr @dobro</code>) y la llamada es <code>call R (T1, T2) %f(...)</code> con la firma LLVM exacta del tipo, incluido <code>crystal</code>.</li><li><strong>Intérprete (`ofs run`):</strong> el valor de una vein interpretada es la propia vein (llamada directa, sin pasar por C). Cuando el valor va a C (argumento de <code>extern</code>/<code>rift vein</code>) se convierte en el trampolín de callback de la sección 11; cuando viene de C (retorno de <code>extern</code>, parámetro de callback, memoria cruda) la firma del tipo elige el trampolín del Rift. Un trampolín que vuelve de C se reconoce como la vein de origen.</li><li><strong>Dirección cruda:</strong> <code>f as stone</code>, <code>f as *u8</code>, <code>direccion as vein(...)</code> y <code>fault_addr(f)</code> convierten entre valor de vein y dirección; solo dentro de <code>abyss</code> (sección 12). <code>fault_call(f, args...)</code> con <code>f</code> de tipo de función verifica la firma y vale <code>f(args...)</code>.</li><li>En el árbol el tipo es un <code>NK_TYPE_FN</code> cuyo <code>val</code> es el texto canónico sin espacios (<code>vein(stone,crystal)-&gt;stone</code>), el mismo <code>type_str</code> de toda expresión de ese tipo; la llamada indirecta es un <code>NK_CALL</code> <code>__vein_call</code> con la vein en <code>c0</code>.</li><li>Pruebas: <code>ofs/tests/regress/vein_type_*.ofs</code>.</li></ul>
 <h3 id="s5.6"><code>geode</code>: vein que captura (closure)</h3>
 <p><code>geode (parámetros) -&gt; R { cuerpo }</code> es una <strong>expresión</strong>: una vein sin nombre que lee las variables del ámbito de fuera. El valor tiene el tipo de función <code>vein(T...) -&gt; R</code> de arriba y se usa como cualquier valor de vein: guardarlo en variable, campo o <code>Array</code>, pasarlo, devolverlo y llamarlo. Sin <code>-&gt; R</code>, el retorno es <code>void</code>. El nombre viene de la geoda, la piedra hueca que guarda lo que capturó. </p>
-<pre><code>vein somador(base: stone) -&gt; vein(stone) -&gt; stone {
-    return geode (x: stone) -&gt; stone { return x + base }
+<pre><code>vein somador(base: ingot) -&gt; vein(ingot) -&gt; ingot {
+    return geode (x: ingot) -&gt; ingot { return x + base; };
 }
 
 core main() {
-    forge k = 10
-    forge mais_k = geode (x: stone) -&gt; stone { return x + k }
-    k = 100
-    echo(mais_k(5))             // 15: k se copió cuando nació el geode
-    forge s7 = somador(7)
-    echo(s7(1))                // 8
-    echo(mais_k)                // &lt;geode&gt;
+    fog k = 10;
+    fog mais_k = geode (x: ingot) -&gt; ingot { return x + k; };
+    k = 100;
+    echo(mais_k(5));             // 15: k se copió cuando nació el geode
+    fog s7 = somador(7);
+    echo(s7(1));                // 8
+    echo(mais_k);                // &lt;geode&gt;
 }
 </code></pre>
 <ul><li><strong>Captura por valor.</strong> Toda variable local (o parámetro) de fuera que el cuerpo lee se vuelve una captura, copiada en el momento en que se crea el geode; cambiar la variable después no cambia el geode. Los globales no se capturan (el geode lee el global actual, como una vein). Un geode dentro de otro captura en cadena.</li><li><strong>Qué significa la copia:</strong> lo mismo que pasar la variable como argumento de una vein. Números, <code>bool</code> y etiquetas de <code>strata</code> se copian; <code>obsidian</code> es un valor inmutable (la copia es el texto); <code>Array</code> y <code>monolith</code> son el mismo objeto (el geode ve los <code>push</code> y campos cambiados después, y lo que él cambia en elementos/campos se ve fuera). Para un <code>monolith</code> independiente, cópielo antes (<code>forge c: P = m</code>) y capture <code>c</code>.</li><li><strong>Asignar a una captura</strong> dentro del geode (<code>n = n + 1</code>, <code>n++</code>, <code>&amp;n</code>) es <code>[ERRO DE GEODE]</code>: la captura es una copia y la asignación no cambiaría la variable de fuera. Use una local (<code>forge v = n</code>) o devuelva el valor. <code>shatter</code>/<code>erode</code> en el cuerpo sin un bucle del propio geode también es error (el cuerpo es otra vein).</li><li><strong>Igualdad y texto:</strong> cada creación de un geode con captura es un valor distinto (<code>==</code> solo es <code>true</code> consigo mismo); un geode sin captura es siempre el mismo valor. <code>echo(g)</code> y <code>&quot;x&quot; + g</code> dan <code>&lt;geode&gt;</code> en los dos modos.</li><li><strong>Rift (C):</strong> un geode <strong>sin captura</strong> es una vein común y va al C como callback (<code>qsort(v, n, 8, geode (a: *stone, b: *stone) -&gt; i32 { ... })</code>). Un geode <strong>con captura</strong> no puede ir al C (el C solo llama la dirección de una función): pasar un geode literal con captura a una <code>extern</code> es <code>[ERRO DE GEODE]</code> en compilación; si llega al C por una variable, o se vuelve dirección (<code>as stone</code>, <code>fault_addr</code>), el programa se detiene con <code>ofs: geode com captura nao pode ir para o C (Rift) nem virar endereco; ...</code> en stderr y código 1, en los dos modos.</li><li><strong>Cómo funciona:</strong> el <code>typeck</code> encuentra las capturas y saca el cuerpo a una vein <code>__geode_&lt;vein&gt;_&lt;k&gt;(capturas..., parámetros...)</code> al final del programa. En el nativo, sin captura el valor es <code>ptr @__geode_...</code>; con captura es un entorno en el heap <code>[adaptador, marca, captura 0, ...]</code> (8 bytes cada una) y el valor es esa dirección con el bit 0 encendido; la llamada indirecta prueba el bit (solo en los módulos que tienen geode con captura, así que el IR de los demás programas no cambia) y llama <code>adaptador(entorno, args)</code>. En el intérprete el valor es la vein del cuerpo con un entorno (array interpretado con las capturas). El entorno vive hasta el fin del programa.</li><li><strong>Cristalización y Fault Refract:</strong> en un programa con geode, la vein que maneja valores de vein (o llama a quien los maneja) queda interpretada; el cuerpo de un geode es una vein común y puede cristalizar. En <code>ofs refract</code>, editar el cuerpo de un geode (mismas capturas y parámetros) se cambia en vivo, incluso en los geodes ya creados; si las capturas cambian, los geodes ya creados siguen con el cuerpo antiguo y los creados después usan el nuevo.</li><li>Pruebas: <code>ofs/tests/regress/geode_*.ofs</code>, caso <code>geode</code> en <code>ofs/tests/refract/run.sh</code>.</li></ul>
@@ -305,18 +312,25 @@ forge t1 = plume(geode () -&gt; void { ofs_array_set(r, 1, 2) })
 t0.join()
 t1.join()
 </code></pre>
-<ul><li>El geode no recibe parámetros ni devuelve valor. La captura es por valor, como en cualquier geode. Para compartir estado, use un <code>Array</code>, un <code>Map</code> o los tipos <code>conduit</code>/<code>clasp</code> de la biblioteca estándar.</li><li><strong>Nativo:</strong> cada <code>plume</code> es un hilo pthread. El estado del runtime es por hilo (<code>thread_local</code>): la arena de <code>bedrock</code>, la caché de <code>char_at</code>, el error pendiente y el estado de ventana (<code>frame</code>/<code>impulse</code>). Por eso una plume empieza con el estado de ventana en cero y no ve el del hilo principal.</li><li><strong>`ofs run` (intérprete):</strong> la plume va a una cola y se ejecuta entera en <code>join()</code>. Una espera de <code>conduit</code> con la cola vacía, o un <code>clasp</code> ocupado, ejecuta antes las plumes pendientes. Si nada cambia, el programa termina con <code>erro: deadlock: ...</code> y código 1; el mismo mensaje en los dos modos.</li><li><strong>Límite de `ofs run`:</strong> como la plume se ejecuta sin intercalarse con el hilo que la llamó, una plume que llena un <code>conduit</code> lleno mientras <code>main</code> espera no puede terminar. El intérprete informa un deadlock. Use capacidad suficiente.</li><li>Una plume sin <code>join()</code> puede no terminar en nativo, y <code>ofs run</code> solo la ejecuta durante una espera. Haga siempre <code>join()</code>.</li><li>Con <code>ofs refract</code>, <code>plume</code> da un error claro: Fault Refract todavía no ejecuta hilos.</li><li>Destino freestanding (<code>*-none-*</code>, kernel): sin TLS ni <code>plume</code>.</li><li>Windows: pthread viene de winpthreads (mingw). La validación se hace en CI.</li></ul>
-<h3 id="s5.8">Contratos y tipos con regla (<code>mineral</code>, <code>grain</code>, <code>bearing</code>, <code>settle</code>)</h3>
+<ul><li>El geode no recibe parámetros ni devuelve valor. La captura es por valor, como en cualquier geode. Para compartir estado, use un <code>Array</code>, un <code>Map</code> o los tipos <code>conduit</code>/<code>clasp</code> de la biblioteca estándar.</li><li><strong>Nativo:</strong> cada <code>plume</code> es un hilo pthread. El estado del runtime es por hilo (<code>thread_local</code>): la arena de <code>bedrock</code>, la caché de <code>char_at</code>, el error pendiente y el estado de ventana (<code>frame</code>/<code>impulse</code>). Por eso una plume empieza con el estado de ventana en cero y no ve el del hilo principal. El caché de <code>char_at</code> es por hilo, pero cada <code>free</code> (y cada realloc o cierre de arena) en un hilo invalida el caché de los demás: un contador atómico se verifica en cada acierto, y solo existe después de crear el primer hilo, así que un programa sin hilos no paga nada.</li><li><strong>`ofs run` (intérprete):</strong> la plume va a una cola y se ejecuta entera en <code>join()</code>. Una espera de <code>conduit</code> con la cola vacía, o un <code>clasp</code> ocupado, ejecuta antes las plumes pendientes. Si nada cambia, el programa termina con <code>erro: deadlock: ...</code> y código 1; el mismo mensaje en los dos modos.</li><li><strong>Límite de `ofs run`:</strong> como la plume se ejecuta sin intercalarse con el hilo que la llamó, una plume que llena un <code>conduit</code> lleno mientras <code>main</code> espera no puede terminar. El intérprete informa un deadlock. Use capacidad suficiente.</li><li><strong>Deadlock con plumes vivas:</strong> el nativo cuenta los hilos bloqueados (<code>main</code> y las plumes en espera de un <code>conduit</code> o en <code>join()</code>). Si todos están bloqueados, el programa termina con <code>erro: deadlock: ...</code> y código 1, igual que en <code>ofs run</code>.</li><li><strong>Plume sin `join()`:</strong> en <code>ofs run</code> se ejecuta al final del programa, después de <code>main</code>. En nativo el proceso puede terminar antes que el hilo, así que haga siempre <code>join()</code>.</li><li>Con <code>ofs refract</code>, <code>plume</code> da un error claro: Fault Refract todavía no ejecuta hilos.</li><li>Destino freestanding (<code>*-none-*</code>, kernel): sin TLS ni <code>plume</code>.</li><li>Windows: pthread viene de winpthreads (mingw), enlazado estáticamente (el <code>.exe</code> no necesita <code>libwinpthread-1.dll</code>). La validación se hace con wine (<code>ofs/tests/windows_wine/run.sh</code>) y en CI.</li></ul>
+<h3 id="s5.8">Contrato de la runtime en el destino <code>-none</code></h3>
+<p>En un destino <code>*-none-*</code> (kernel, sin libc ni sistema), el programa no enlaza por sí solo: el kernel debe proveer los símbolos de abajo. La lista es lo que el compilador deja indefinido en un programa que usa arrays (literal, lectura, escritura y <code>push</code>), cadenas (concatenación, igualdad y longitud), asignación y un <code>throw</code> sin captura. Es la misma con el <code>ofscc</code> instalado y con el nuevo, y <code>ofs/tests/none_contract/run.sh</code> la confronta con el <code>nm -u</code> de un programa sintético: si el contrato crece sin que esta sección se actualice, la prueba falla. </p>
+<p>Lo que el kernel tiene que implementar: </p>
+<p>&lt;!-- contrato-none:inicio --&gt; </p>
+<ul><li><code>echo_err</code>: escribe una cadena en el descriptor 2 (lo usa un <code>throw</code> sin captura).</li><li><code>exit</code>: termina el proceso con el código dado (un <code>throw</code> sin captura sale con 1).</li><li><code>ofs_alloc</code>: asigna <code>n</code> bytes en cero (cadenas y arrays). Dentro de <code>bedrock</code>, sale de la arena.</li><li><code>ofs_array_nil</code>: acceso a array nulo. No retorna.</li><li><code>ofs_array_oob</code>: índice fuera del límite (índice y longitud). No retorna.</li><li><code>ofs_array_push</code>: agrega un elemento al array, creciendo el bloque cuando hace falta.</li><li><code>ofs_free</code>: libera un bloque de <code>ofs_alloc</code>.</li><li class="sub">La memoria de <code>ofs_alloc</code> tiene una cabecera de 16 bytes antes del puntero (pool del heap): libérela solo con <code>ofs_free</code>/<code>ofs_realloc</code>, nunca con el <code>free</code>/<code>realloc</code> de C. Para entregar memoria a una biblioteca C que la liberará con <code>free</code>, asigne con su <code>malloc</code>/<code>calloc</code> (por <code>extern</code>).</li><li><code>ofs_str_concat</code>: concatena dos cadenas y devuelve una nueva.</li><li><code>ofs_str_eq</code>: compara dos cadenas (1 si son iguales, 0 si no).</li><li><code>ofs_str_len</code>: longitud de una cadena en bytes.</li><li><code>ofs_str_release</code>: libera una cadena solo cuando el compilador probó que es exclusiva (<code>own</code> != 0).</li></ul>
+<p>&lt;!-- contrato-none:fim --&gt; </p>
+<p>La prueba cubre solo ese programa sintético. Otras construcciones pueden traer más símbolos (por ejemplo <code>echo</code>, división por cero o funciones de <code>ofs/stdlib</code>): antes de usar una de ellas en un destino <code>-none</code>, ejecute <code>nm -u</code> sobre el objeto y agregue el símbolo a esta lista. </p>
+<h3 id="s5.9">Contratos y tipos con regla (<code>mineral</code>, <code>grain</code>, <code>bearing</code>, <code>settle</code>)</h3>
 <p>Un <strong>`mineral`</strong> es un tipo con regla: un tipo base más una o más <strong>`grain`</strong> (en la regla, <code>value</code> es el valor comprobado). Una vein puede tener <strong>`bearing`</strong> (precondición: quien llama la garantiza) y <strong>`settle`</strong> (poscondición: vale para el retorno; <code>result</code> es el valor devuelto), tantos como quiera, entre la firma y el cuerpo. </p>
-<pre><code>mineral UserId = stone grain value &gt; 0
-mineral Email = obsidian grain contains(&quot;@&quot;)
-mineral Nota = stone grain value &gt;= 0 grain value &lt;= 10
+<pre><code>mineral UserId = ingot grain value &gt; 0
+mineral Email = rune grain contains(&quot;@&quot;)
+mineral Nota = ingot grain value &gt;= 0 grain value &lt;= 10
 
-vein dividir(a: stone, b: stone) -&gt; stone
+vein dividir(a: ingot, b: ingot) -&gt; ingot
     bearing b != 0
     settle result * b + a % b == a
 {
-    return a / b
+    return a / b;
 }
 </code></pre>
 <ul><li><strong>Compatibilidad:</strong> el mineral es el tipo base para el typeck, el llvmgen y el intérprete. Base → mineral comprueba la regla (<code>forge x: UserId = e</code>, <code>x = e</code>, <code>x += e</code>, <code>x++</code>, campo <code>obj.f = e</code> de un monolith con campo mineral, argumento de un parámetro mineral, <code>return</code> de una vein <code>-&gt; UserId</code>); mineral → base es libre. <code>Array&lt;UserId&gt;</code>, <code>*UserId</code>, <code>as UserId</code> y <code>vein(UserId)-&gt;T</code> valen como el base, sin comprobación.</li><li><strong>Mineral de mineral:</strong> <code>mineral Pequeno = UserId grain value &lt; 100</code> suma las reglas (las del base primero).</li><li><strong>Forma corta de `grain`:</strong> una llamada sin <code>value</code> en los argumentos recibe <code>value</code> como 1.er argumento; <code>contains</code>/<code>len</code> sin vein con ese nombre son las de texto: <code>contains(&quot;@&quot;)</code> = <code>ofs_str_contains(value, &quot;@&quot;)</code>, <code>len() &gt;= 2</code> = <code>ofs_str_len(value) &gt;= 2</code>.</li><li><strong>`result`</strong> solo vale en <code>settle</code> (en <code>bearing</code> es error). En <code>settle</code>, los parámetros valen como a la entrada, aunque el cuerpo los cambie. En una vein sin retorno, <code>settle</code> se comprueba en cada <code>return</code> y al llegar al final.</li><li><strong>`mineral`, `grain`, `bearing`, `settle`, `value` y `result` son palabras de contexto</strong>, no reservadas: siguen valiendo como nombres fuera de esas posiciones.</li></ul>
@@ -335,62 +349,76 @@ ofs: [CONTRATO VIOLADO metade.ofs:3:5]: settle de 'metade' falhou: result * 2 ==
 <h2 id="s6">5. <code>monolith</code>, <code>impl</code> y layouts</h2>
 <h3 id="s6.1">Estructura</h3>
 <pre><code>monolith Rect {
-    w: stone
-    h: stone
+    w: ingot
+    h: ingot
 }
 </code></pre>
 <p>Un campo puede ser otro <code>monolith</code>. El campo guarda una <strong>referencia</strong> al subobjeto (8 bytes en el layout del sistema); <code>forge c: Corpo</code> ya crea el subobjeto a cero, así que <code>c.pos.x = 1</code> funciona directamente. <code>c.pos = v</code> hace que el campo apunte a <code>v</code>; <code>forge w: Vec3 = c.pos</code> copia. Igual en nativo y en <code>ofs run</code> (prueba: <code>ofs/tests/regress/monolith_nested.ofs</code>). </p>
+<p>Un campo que el monolith no declara (<code>r.z</code> con <code>r: Rect</code>, que solo tiene <code>w</code> y <code>h</code>) es <code>[ERRO DE TIPO archivo:línea:columna]</code> en los dos modos, con el nombre del monolith y la lista de sus campos en la pista (prueba: <code>ofs/tests/regress/type_err_field_missing.ofs</code>). </p>
 <pre><code>monolith Vec3 {
-    x: stone
-    y: stone
-    z: stone
+    x: ingot
+    y: ingot
+    z: ingot
 }
 
 monolith Corpo {
-    id: stone
+    id: ingot
     pos: Vec3
-    massa: stone
+    massa: ingot
 }
 
 core main() {
-    forge c: Corpo
-    c.pos.z = 3
-    echo(c.pos.z)   // 3
+    fog c: Corpo;
+    c.pos.z = 3;
+    echo(c.pos.z);   // 3
 }
 </code></pre>
-<h3 id="s6.2">Métodos con <code>impl</code></h3>
+<h3 id="s6.2">Paso a una <code>vein</code></h3>
+<p>Un <code>monolith</code> pasado como argumento va <strong>por referencia</strong>: la <code>vein</code> recibe el mismo objeto del llamador, así que <code>p.x = 5</code> dentro de ella cambia el objeto de quien llamó. Asignar el parámetro entero (<code>p = q</code>) también escribe en el objeto del llamador. Para trabajar con una copia, cree un <code>monolith</code> nuevo y copie los campos. Igual en nativo y en <code>ofs run</code> (prueba: <code>ofs/tests/regress/readonly_params.ofs</code>). </p>
+<pre><code>vein zera(r: Rect) {
+    r.w = 0;
+}
+
+core main() {
+    fog r: Rect;
+    r.w = 7;
+    zera(r);
+    echo(r.w);   // 0
+}
+</code></pre>
+<h3 id="s6.3">Métodos con <code>impl</code></h3>
 <pre><code>impl Rect {
-    vein area(self: Rect) -&gt; stone {
-        return self.w * self.h
+    vein area(self: Rect) -&gt; ingot {
+        return self.w * self.h;
     }
 }
 </code></pre>
 <p>Uso: </p>
-<pre><code>forge r: Rect
-r.w = 10
-r.h = 5
-echo(r.area())
+<pre><code>fog r: Rect;
+r.w = 10;
+r.h = 5;
+echo(r.area());
 </code></pre>
-<h3 id="s6.3">Layout explícito</h3>
+<h3 id="s6.4">Layout explícito</h3>
 <p>Un <code>monolith</code> puede declarar su disposición en memoria entre paréntesis justo después del nombre: </p>
 <pre><code>monolith Paquete layout(packed) {
-    tipo: u8
-    valor: stone
+    tipo: glyph
+    valor: ingot
 }
 
 monolith Cabecera layout(c) {
-    tag: u8
-    tamano: stone
+    tag: glyph
+    tamano: ingot
 }
 
 monolith Pagina layout(align 64) {
-    cabeza: u8
+    cabeza: glyph
 }
 </code></pre>
 <p>Layouts soportados en ambos modos (<code>ofs run</code> y <code>ofs build</code>): </p>
-<ul><li><code>layout(c)</code>: alineación natural de C (predeterminado; cada campo alineado a su tamaño hasta 8 bytes).</li><li><code>layout(packed)</code>: sin relleno entre campos (<code>&lt;{...}&gt;</code> en LLVM IR; tamaño = suma de los campos). Los offsets, lecturas crudas por puntero, <code>fault_step</code> y FFI siguen el layout empaquetado.</li><li><code>layout(align N)</code>: exige que <code>N</code> sea una potencia de 2 positiva; eleva la alineación de la instancia (pila y heap) y redondea el tamaño de la estructura a múltiplo de <code>N</code> (acompañado por <code>fault_step</code> y FFI). Una alineación inválida produce un error de compilación.</li></ul>
+<ul><li><code>layout(c)</code>: alineación natural de C (predeterminado; cada campo alineado a su tamaño hasta 8 bytes).</li><li><code>layout(packed)</code>: sin relleno entre campos (<code>&lt;{...}&gt;</code> en LLVM IR; tamaño = suma de los campos). Los offsets, lecturas crudas por puntero, <code>fault_step</code> y FFI siguen el layout empaquetado.</li><li><strong>aarch64 en `ofs run`:</strong> un struct mayor que 16 bytes devuelto por memoria (sret) pasa por el trampolín <code>__ofs_ffi_sret</code>, con el puntero del resultado en <code>x8</code>, como en el nativo. Comprobado en el dispositivo (aarch64, Android) con <code>ofs/tests/abi/struct_c.ofs</code>: la salida coincide con <code>.expected</code>. qemu no sirve aquí: el binario estático no tiene <code>dlsym</code> del propio runtime.</li><li><strong>Struct por valor en la ABI de C:</strong> un <code>monolith layout(c)</code> puede pasarse y devolverse por valor a un <code>extern</code>/<code>rift vein</code> (con <code>abi c</code>), en <code>ofs run</code> y en la compilación nativa. La clasificación es la de clang: x86-64 SysV clasifica cada eightbyte (INTEGER o SSE) y usa hasta 16 bytes en registros (si se agotan los registros enteros, el struct entero va a la pila); más de 16 bytes pasan por memoria (<code>byval</code>, y <code>sret</code> en el retorno). AAPCS64 (Linux y Android): HFA de 1 a 4 miembros <code>crystal</code> o <code>flux</code> en <code>v0</code>..<code>v3</code>, hasta 16 bytes en <code>x0</code>..<code>x7</code>, el resto por puntero. <strong>No soportado:</strong> Windows (<code>[ERRO DE ABI]</code>, la ABI de Microsoft es otra), un <code>monolith</code> con un campo que es otro <code>monolith</code> y structs en callbacks de C. Prueba: <code>ofs/tests/abi</code>. En Apple arm64 (<code>arm64-apple-macosx</code>) usa el mismo plan AAPCS64 (como hace clang), y los <code>i8</code>/<code>i16</code> de argumento y retorno de <code>extern</code>/<code>rift</code> salen con <code>zeroext</code>/<code>signext</code>, como hace clang en ese destino (no en Linux). Comprobado solo por IR (<code>ofs/tests/abi/apple_arm.sh</code>): aquí no hay Mac.</li><li><code>layout(align N)</code>: exige que <code>N</code> sea una potencia de 2 positiva; eleva la alineación de la instancia (pila y heap) y redondea el tamaño de la estructura a múltiplo de <code>N</code> (acompañado por <code>fault_step</code> y FFI). Una alineación inválida produce un error de compilación.</li></ul>
 <p>Pruebas: <code>ofs/tests/regress/layout_packed.ofs</code>, <code>ofs/tests/regress/layout_align_err.ofs</code>. </p>
-<h3 id="s6.4">Genéricos (<code>&lt;T&gt;</code>)</h3>
+<h3 id="s6.5">Genéricos (<code>&lt;T&gt;</code>)</h3>
 <p><code>monolith</code>, <code>vein</code> e <code>impl</code> admiten parámetros de tipo (<code>&lt;T&gt;</code>, <code>&lt;K, V&gt;</code>), monomorfizados en compilación (mangling <code>Nombre__Tipo</code>, límite de 64 instancias por genérico con error claro si se supera): </p>
 <pre><code>monolith Caja&lt;T&gt; { val: T }
 impl Caja&lt;T&gt; {
@@ -406,16 +434,16 @@ core main() {
 }
 </code></pre>
 <p>Los alias temáticos (<code>ingot</code>, <code>rune</code>, <code>molten</code>, etc.) se resuelven a su tipo canónico antes de la monomorfización (<code>Caja&lt;ingot&gt;</code> es idéntico a <code>Caja&lt;stone&gt;</code>). Las restricciones <code>&lt;T: Habit&gt;</code> verifican en compilación que <code>T</code> implemente <code>Habit</code>. La stdlib ofrece <code>Map&lt;K, V&gt;</code> en <code>map.ofs</code>. </p>
-<h3 id="s6.5">Interfaces <code>habit</code> (despacho estático y dinámico)</h3>
+<h3 id="s6.6">Interfaces <code>habit</code> (despacho estático y dinámico)</h3>
 <p><code>habit</code> declara una interfaz de métodos que <code>monolith</code> o tipos primitivos implementan mediante <code>impl Habit for Objetivo</code>: </p>
 <pre><code>habit Forma {
-    vein area(self) -&gt; stone;
-    vein nombre(self) -&gt; obsidian;
+    vein area(self) -&gt; ingot;
+    vein nombre(self) -&gt; rune;
 }
 
 impl Forma for Rect {
-    vein area(self) -&gt; stone { return self.w * self.h; }
-    vein nombre(self) -&gt; obsidian { return &quot;rect&quot;; }
+    vein area(self) -&gt; ingot { return self.w * self.h; }
+    vein nombre(self) -&gt; rune { return &quot;rect&quot;; }
 }
 </code></pre>
 <p>Una variable o elemento de tipo <code>Forma</code> envuelve valores en una referencia <code>{datos, vtable}</code>, permitiendo colecciones heterogéneas (<code>Array&lt;Forma&gt;</code>) y despacho virtual idéntico en binario nativo e intérprete; las implementaciones incompletas son errores de compilación. En genéricos acotados (<code>vein f&lt;T: Forma&gt;(x: T)</code>), el despacho es estático. </p>
@@ -423,32 +451,32 @@ impl Forma for Rect {
 <h2 id="s7">6. <code>namespace</code></h2>
 <p>Use namespace para agrupar funciones y evitar colisiones de nombres. </p>
 <pre><code>namespace mathx {
-    vein square(x: stone) -&gt; stone {
-        return x * x
+    vein square(x: ingot) -&gt; ingot {
+        return x * x;
     }
 }
 
 core main() {
-    echo(mathx.square(4))
+    echo(mathx.square(4));
 }
 </code></pre>
 <h2 id="s8">7. Arrays y colecciones</h2>
-<pre><code>forge nums = [1, 2, 3]
-echo(nums[0])
+<pre><code>fog nums = [1, 2, 3];
+echo(nums[0]);
 </code></pre>
 <p>Ejemplo con paso de función: </p>
-<pre><code>vein map_array(arr: Array&lt;stone&gt;, fn: vein(stone) -&gt; stone) -&gt; Array&lt;stone&gt; {
-    forge result: Array&lt;stone&gt; = []
+<pre><code>vein map_array(arr: Array&lt;ingot&gt;, fn: vein(ingot) -&gt; ingot) -&gt; Array&lt;ingot&gt; {
+    fog result: Array&lt;ingot&gt; = [];
     cycle (n in arr) {
-        ofs_array_push(result, fn(n))
+        ofs_array_push(result, fn(n));
     }
-    return result
+    return result;
 }
 </code></pre>
 <p>La indexación es <strong>base cero</strong> y tiene <strong>verificación de límites</strong> en tiempo de ejecución: </p>
-<pre><code>forge nums = [10, 20, 30, 40, 50]
-forge primeiro = nums[0]   // 10
-nums[2] = 99               // modifica un elemento
+<pre><code>fog nums = [10, 20, 30, 40, 50];
+fog primeiro = nums[0];   // 10
+nums[2] = 99;               // modifica un elemento
 </code></pre>
 <p>Fuera de límites (<code>nums[7]</code>, <code>ofs_array_get</code>/<code>ofs_array_set</code>), el programa se detiene con código 1 y un mensaje en stderr, igual en los dos modos: </p>
 <pre><code>ofs: indice 7 fora do limite do array (tamanho 5)
@@ -458,73 +486,73 @@ nums[2] = 99               // modifica un elemento
 <h2 id="s9">8. Control de flujo</h2>
 <h3 id="s9.1"><code>if / else</code></h3>
 <pre><code>if (x &gt; 10) {
-    echo(&quot;alto&quot;)
+    echo(&quot;alto&quot;);
 } else {
-    echo(&quot;baixo&quot;)
+    echo(&quot;baixo&quot;);
 }
 </code></pre>
 <h3 id="s9.2"><code>while</code></h3>
 <pre><code>while (energia &gt; 0) {
-    energia -= 1
+    energia -= 1;
 }
 </code></pre>
 <h3 id="s9.3"><code>cycle</code></h3>
 <p>Forma tipo C: </p>
-<pre><code>cycle (forge i = 0; i &lt; 10; i++) {
-    echo(i)
+<pre><code>cycle (fog i = 0; i &lt; 10; i++) {
+    echo(i);
 }
 </code></pre>
 <p>Forma iterativa: </p>
 <pre><code>cycle (n in nums) {
-    echo(n)
+    echo(n);
 }
 </code></pre>
 <h3 id="s9.4">Selección de múltiples caminos</h3>
 <p>La selección de múltiples ramas se realiza mediante cadenas de <code>if / else if</code>: </p>
 <pre><code>if (code == 200) {
-    echo(&quot;ok&quot;)
+    echo(&quot;ok&quot;);
 } else if (code == 404) {
-    echo(&quot;nao encontrado&quot;)
+    echo(&quot;nao encontrado&quot;);
 } else {
-    echo(&quot;erro&quot;)
+    echo(&quot;erro&quot;);
 }
 </code></pre>
 <p>O con <code>match</code> (sinónimo: <code>assay</code>). El valor se compara con cada rama en orden; la primera que casa se ejecuta, y <code>_</code> es el caso por defecto: </p>
 <pre><code>core main() {
-    forge code: stone = 404;
-    match (code) {
-        200 =&gt; { echo(&quot;ok&quot;) }
-        404 =&gt; { echo(&quot;nao encontrado&quot;) }
-        _ =&gt; { echo(&quot;erro&quot;) }
+    fog code: ingot = 404;
+    assay (code) {
+        200 =&gt; { echo(&quot;ok&quot;); }
+        404 =&gt; { echo(&quot;nao encontrado&quot;); }
+        _ =&gt; { echo(&quot;erro&quot;); }
     }
 }
 </code></pre>
 <p>Patrones de una rama: </p>
 <ul><li><strong>literal</strong> (<code>stone</code>, <code>obsidian</code>, <code>bool</code>): se compara con <code>==</code>;</li><li><strong>variante</strong> de <code>strata</code>: <code>Nombre</code> (sin payload) o <code>Nombre(v)</code>, que enlaza <code>v</code> al payload de la rama;</li><li><strong>monolith</strong>: <code>Ponto { x: 0, y }</code> prueba los campos con un valor literal y enlaza la variable <code>y</code> al campo <code>y</code>;</li><li><strong>`_`</strong>: cualquier valor.</li></ul>
 <p>Una rama puede tener una <strong>guarda</strong> (<code>if</code>): <code>Solid(v) if v &gt; 3 =&gt; ...</code>. La guarda ve el <code>v</code> de la rama; si falla, el <code>match</code> pasa a la siguiente rama. </p>
-<pre><code>strata Resposta { Pronto(stone), Falhou }
+<pre><code>strata Resposta { Pronto(ingot), Falhou }
 
 core main() {
-    forge r = Pronto(42);
-    match (r) {
-        Pronto(v) if v &gt; 40 =&gt; { echo(&quot;muito pronto &quot; + v) }
-        Pronto(v) =&gt; { echo(&quot;pronto &quot; + v) }
-        Falhou =&gt; { echo(&quot;falhou&quot;) }
+    fog r = Pronto(42);
+    assay (r) {
+        Pronto(v) if v &gt; 40 =&gt; { echo(&quot;muito pronto &quot; + v); }
+        Pronto(v) =&gt; { echo(&quot;pronto &quot; + v); }
+        Falhou =&gt; { echo(&quot;falhou&quot;); }
     }
 }
 </code></pre>
 <p>El discriminante se evalúa una vez. Un <code>break</code>/<code>continue</code> dentro de una rama vale para el bucle que lo contiene. <code>match</code> es una instrucción (no produce valor). Si un <code>match</code> sobre una <code>strata</code> no cubre todas las variantes y no tiene <code>_</code>, el compilador da una <strong>advertencia</strong> (<code>[AVISO DE MATCH ...]</code> en stderr), no un error. </p>
 <h3 id="s9.5">Manejo de errores e interrupción (<code>throw</code>)</h3>
-<p>La instrucción <code>throw</code> muestra un mensaje de diagnóstico y termina la ejecución con código de salida 1: </p>
-<pre><code>vein dividir(dividendo: stone, divisor: stone) -&gt; stone {
+<p>La instrucción <code>throw</code> termina la ejecución con código de salida 1. Cuando ningún <code>tremor</code> la captura, el mensaje va a la <strong>salida de error</strong> (stderr), y no a la salida estándar, en los dos modos (<code>ofs build</code> y <code>ofs run</code>). Lo que el programa imprimió antes sigue en la salida estándar: </p>
+<pre><code>vein dividir(dividendo: ingot, divisor: ingot) -&gt; ingot {
     if (divisor == 0) {
-        throw &quot;divisao por zero indefinida&quot;
+        quake &quot;divisao por zero indefinida&quot;;
     }
-    return dividendo / divisor
+    return dividendo / divisor;
 }
 
 core main() {
-    echo(dividir(10, 2))
+    echo(dividir(10, 2));
 }
 </code></pre>
 <h3 id="s9.6">Capturar errores con <code>tremor</code> / <code>catch</code></h3>
@@ -532,18 +560,18 @@ core main() {
 <pre><code>core main() {
     seismic {
         quake &quot;falhou&quot;;
-    } catch (e: obsidian) {
+    } catch (e: rune) {
         echo(e);
     }
 }
 </code></pre>
 <p>Dentro de un <code>tremor</code>, el <code>throw</code> (o <code>quake</code>) no termina el programa: sale de los bloques en los que está, ejecutando sus <code>seal</code>/<code>anchor</code>, y cae en el <code>catch</code> con el mensaje en la variable (siempre <code>obsidian</code>; el tipo anotado es opcional): </p>
-<pre><code>vein dividir(a: stone, b: stone) -&gt; stone {
-    forge r = 0;
+<pre><code>vein dividir(a: ingot, b: ingot) -&gt; ingot {
+    fog r = 0;
     tremor {
-        if (b == 0) { throw &quot;division por cero&quot;; }
+        if (b == 0) { quake &quot;division por cero&quot;; }
         r = a / b;
-    } catch (e: obsidian) {
+    } catch (e: rune) {
         echo(&quot;error: &quot; + e);
         r = -1;
     }
@@ -552,7 +580,7 @@ core main() {
 </code></pre>
 <ul><li>El <code>catch</code> solo se ejecuta si hubo <code>throw</code>. Sin <code>catch</code>, el error se descarta y el programa sigue después del <code>tremor</code>.</li><li><code>return</code>, <code>break</code> y <code>continue</code> atraviesan el <code>tremor</code> normalmente.</li><li>Un <code>throw</code>/<code>quake</code> lanzado en otra <code>vein</code> llamada dentro del <code>tremor</code> (incluso por valor de <code>vein</code> o <code>geode</code>) <strong>sube</strong> hasta el <code>tremor</code>/<code>seismic</code> más cercano en la pila de llamadas, ejecutando los <code>seal</code>/<code>anchor</code> de cada <code>vein</code> en el camino. Si llega a <code>core main</code> sin ningún <code>tremor</code>, imprime el mensaje y termina el programa con código 1, en los dos modos (<code>ofs run</code> y <code>ofs build</code>).</li><li><code>catch (e: T)</code> solo acepta <code>obsidian</code> (o su sinónimo <code>rune</code>); cualquier otro tipo es un error de compilación.</li><li>Pruebas: <code>ofs/tests/regress/tremor_catch.ofs</code>, <code>tremor_cross_vein.ofs</code>, <code>tremor_uncaught.ofs</code>, <code>tremor_catch_type_err.ofs</code>.</li></ul>
 <h3 id="s9.7"><code>strata</code> (enumeraciones de variantes)</h3>
-<pre><code>strata Status { Idle, Running, Failed(stone) }
+<pre><code>strata Status { Idle, Running, Failed(ingot) }
 </code></pre>
 <p>Cada variante tiene una <strong>etiqueta</strong>: su posición dentro de su propia <code>strata</code> (<code>Idle</code> = 0, <code>Running</code> = 1, <code>Failed</code> = 2; <code>v as stone</code> da la etiqueta). Los nombres de variante son únicos en el programa. Una variante puede llevar <strong>un</strong> valor (payload), declarado en el tipo: <code>Failed(stone)</code>, <code>Texto(obsidian)</code>, <code>Peso(crystal)</code> o <code>Ativo(bool)</code>. Por ahora los tipos de payload son <code>stone</code>, <code>crystal</code>, <code>bool</code> y <code>obsidian</code>. Dar un valor a una variante sin tipo declarado es un error de compilación: con <code>strata X { Solid }</code>, <code>Solid(7)</code> no compila; declare <code>Solid(stone)</code>. </p>
 <ul><li><code>Failed(7)</code> comprueba el tipo del valor. <code>Failed</code> sin valor, en una variante con payload, es un error.</li><li><code>echo(v)</code> imprime <code>Idle</code> (sin payload) o <code>Failed(7)</code> (con payload), igual en los dos modos; la concatenación usa el mismo texto.</li><li><code>==</code> compara la variante y, si hay payload, el valor (<code>obsidian</code> por contenido).</li><li>Un valor de la strata, con o sin payload, puede ir a variable, parámetro, retorno, <code>Array&lt;Status&gt;</code> y campo de <code>monolith</code> sin perder el payload.</li></ul>
@@ -563,45 +591,45 @@ core main() {
 <ul><li>Variante de éxito con payload: <code>Solid(v)?</code> vale <code>v</code>. En <code>f()?</code>, la <code>strata</code> que devuelve <code>f</code> decide: todas las variantes de éxito deben tener el mismo tipo de payload; si no, es un error de compilación (use <code>match</code>).</li><li>Variante de éxito sin payload: <code>expr?</code> vale la propia variante.</li><li><code>Crack(e)?</code> y <code>Barren?</code> salen de la <code>vein</code> actual al instante (los <code>anchor</code> pendientes se ejecutan), propagando el fallo. Las variantes de fallo son las de nombre <code>Crack</code> y <code>Barren</code>; cualquier otra cuenta como éxito.</li></ul>
 <p>El valor propagado es igual en los dos modos: </p>
 <ul><li>Si el retorno declarado es el propio tipo <code>strata</code> (<code>-&gt; Outcome</code>), se devuelve la variante entera, con payload: <code>echo</code> muestra <code>Crack(boom)</code>.</li><li>Con otro retorno, vuelve la <strong>etiqueta</strong> de la variante de fallo (su posición en su <code>strata</code>: con <code>strata Outcome { Solid(stone), Crack(obsidian) }</code>, <code>Crack</code> = 1), convertida al tipo de retorno: <code>echo</code> imprime <code>1</code> en un <code>-&gt; stone</code>; con <code>obsidian</code>, el texto de la etiqueta; con <code>crystal</code>, el número; en <code>core main</code>, se convierte en el código de salida.</li></ul>
-<pre><code>strata Outcome { Solid(stone), Crack(obsidian) }
+<pre><code>strata Outcome { Solid(ingot), Crack(rune) }
 
-vein ok() -&gt; stone {
-    forge v = Solid(7)?      // 7
-    return v
+vein ok() -&gt; ingot {
+    fog v = Solid(7)?;      // 7
+    return v;
 }
 
-vein bad() -&gt; stone {
-    forge v = Crack(&quot;boom&quot;)? // sale aquí devolviendo 1
-    return v
+vein bad() -&gt; ingot {
+    fog v = Crack(&quot;boom&quot;)?; // sale aquí devolviendo 1
+    return v;
 }
 
 core main() {
-    echo(ok())   // 7
-    echo(bad())  // 1
+    echo(ok());   // 7
+    echo(bad());  // 1
 }
 </code></pre>
 <p>Pruebas: <code>ofs/tests/regress/question_propagation.ofs</code>, <code>question_payload.ofs</code>, <code>strata_payload.ofs</code>, <code>strata_echo.ofs</code>, <code>match_patterns.ofs</code>, <code>match_guard.ofs</code>. </p>
 <h3 id="s9.9"><code>break</code> y <code>continue</code></h3>
-<pre><code>cycle (forge i = 0; i &lt; 100; i++) {
+<pre><code>cycle (fog i = 0; i &lt; 100; i++) {
     if (i == 50) {
-        break       // sale del bucle
+        shatter;       // sale del bucle
     }
     if (i % 2 == 0) {
-        continue    // salta los números pares
+        erode;    // salta los números pares
     }
-    echo(i)
+    echo(i);
 }
 </code></pre>
 <p><code>break</code> y <code>continue</code> funcionan en <code>cycle</code> y en <code>while</code>. <code>while</code> es azúcar sintáctico para un <code>cycle</code> solo con condición. </p>
 <h3 id="s9.10"><code>seal</code> y <code>anchor</code> (ejecutar al salir del ámbito)</h3>
 <p><code>seal { … }</code> y <code>anchor { … }</code> son <strong>lo mismo</strong> (el mismo token): registran una acción que se ejecuta cuando termina el ámbito actual, en cualquier salida (fin del bloque, <code>return</code>, <code>break</code>/<code>shatter</code>, <code>continue</code>/<code>erode</code>, propagación <code>?</code>). Varias acciones se ejecutan en orden inverso (la última registrada se ejecuta primero). <code>seal</code> es el nombre temático (&quot;sella el recurso al salir&quot;); <code>anchor</code> sigue siendo válido. Aceptan un bloque o un solo comando. </p>
-<pre><code>vein copiar(origem: obsidian) -&gt; stone {
-    forge f = fopen(origem, &quot;r&quot;)
-    seal { fclose(f) }          // se ejecuta en cualquier return de abajo
-    anchor echo(&quot;fim de copiar&quot;) // igual que seal; se ejecuta antes de fclose (LIFO)
-    if (f == null) { return 1 }
+<pre><code>vein copiar(origem: rune) -&gt; ingot {
+    fog f = fopen(origem, &quot;r&quot;);
+    seal { fclose(f); }          // se ejecuta en cualquier return de abajo
+    anchor echo(&quot;fim de copiar&quot;); // igual que seal; se ejecuta antes de fclose (LIFO)
+    if (f == null) { return 1; }
     // ...
-    return 0
+    return 0;
 }
 </code></pre>
 <ul><li>La acción se evalúa <strong>en la salida</strong>, con los valores de ese momento.</li><li><code>return</code>, <code>break</code>, <code>continue</code> y <code>throw</code> <strong>dentro</strong> de <code>seal</code>/<code>anchor</code> están prohibidos (error <code>E0042</code>).</li><li>Funciona igual en nativo y en <code>ofs run</code>. Prueba: <code>ofs/tests/regress/seal_defer.ofs</code>.</li></ul>
@@ -609,14 +637,14 @@ core main() {
 <h3 id="s10.1">Operadores principales</h3>
 <ul><li>aritméticos: <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code></li><li>comparación: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code></li><li>lógicos: <code>&amp;&amp;</code>, <code>||</code>, <code>!</code></li><li>bit a bit: <code>&amp;</code>, <code>|</code>, <code>^</code>, <code>&lt;&lt;</code>, <code>&gt;&gt;</code></li><li>asignación compuesta: <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>%=</code>, <code>&amp;=</code>, <code>|=</code>, <code>^=</code>, <code>&lt;&lt;=</code>, <code>&gt;&gt;=</code></li></ul>
 <h3 id="s10.2">Cast con <code>as</code></h3>
-<pre><code>forge r: u8 = 255
-forge x: u32 = r as u32
-forge y: stone = x as stone
-forge z: u8 = y as u8
+<pre><code>fog r: glyph = 255;
+fog x: u32 = r as u32;
+fog y: ingot = x as ingot;
+fog z: glyph = y as glyph;
 </code></pre>
 <p>También funciona en conversiones entre entero y flotante: </p>
-<pre><code>forge c: crystal = 10.5
-forge n: u8 = c as u8
+<pre><code>fog c: crystal = 10.5;
+fog n: glyph = c as glyph;
 </code></pre>
 <h3 id="s10.3">Precedencia de operadores (de menor a mayor)</h3>
 <div class="tw"><table><thead><tr><th>Nivel</th><th>Operadores</th><th>Asociatividad</th></tr></thead><tbody><tr><td>1</td><td>`\</td><td>\</td><td>`</td><td>Izquierda</td></tr><tr><td>2</td><td><code>&amp;&amp;</code></td><td>Izquierda</td></tr><tr><td>3</td><td><code>==</code> <code>!=</code></td><td>Izquierda</td></tr><tr><td>4</td><td><code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td>Izquierda</td></tr><tr><td>5</td><td>`\</td><td>`</td><td>Izquierda</td></tr><tr><td>6</td><td><code>^</code></td><td>Izquierda</td></tr><tr><td>7</td><td><code>&amp;</code></td><td>Izquierda</td></tr><tr><td>8</td><td><code>&lt;&lt;</code> <code>&gt;&gt;</code></td><td>Izquierda</td></tr><tr><td>9</td><td><code>+</code> <code>-</code></td><td>Izquierda</td></tr><tr><td>10</td><td><code>*</code> <code>/</code> <code>%</code></td><td>Izquierda</td></tr><tr><td>11</td><td>Unarios: <code>-</code> <code>!</code> <code>&amp;</code> <code>*</code> <code>++</code> <code>--</code> <code>~</code></td><td>Derecha</td></tr></tbody></table></div>
@@ -647,6 +675,8 @@ attach {terminal-colors}
 <div class="tw"><table><thead><tr><th>Forma</th><th>Orden de búsqueda</th></tr></thead><tbody><tr><td><code>attach {modulo}</code></td><td>1. <code>$OFS_STDLIB_PATH/modulo.ofs</code> · 2. la carpeta del archivo que hace el <code>attach</code> · 3. cada carpeta de <code>$OFS_LIB_PATH</code> (separadas por <code>:</code>; en Windows por <code>;</code>, como el <code>PATH</code>, porque <code>:</code> aparece en la letra de unidad <code>C:\libs</code>) · 4. <code>$OFS_LIB_HOME</code>, o <code>~/.ofs/libs</code> (donde instala <code>src/packages/install_library.sh</code>)</td></tr><tr><td><code>attach {F:ruta}</code></td><td>1. ruta absoluta, o relativa a la carpeta del archivo · 2. <code>$OFS_STDLIB_PATH/ruta</code> · 3. y 4. como arriba</td></tr></tbody></table></div>
 <p>En <code>attach {modulo}</code>, el guion se vuelve guion bajo (<code>terminal-colors</code> → <code>terminal_colors.ofs</code>). Un módulo que no existe en ninguno de esos lugares es <strong>error de compilación</strong>, con la lista de las rutas probadas: </p>
 <p><strong>Windows:</strong> en un destino Windows (<code>OFSCC_TARGET</code> con <code>windows</code>, <code>mingw</code> o <code>msvc</code>), <code>attach {modulo}</code> (y <code>#attach</code>/<code>$attach</code>) usa el <code>modulo_windows.ofs</code> de la stdlib si existe, si no <code>modulo.ofs</code>. <code>chrono</code>, <code>random</code> y <code>net</code> toman su versión Win32 solos; los <code>attach {F:...}</code> no cambian. </p>
+<p><strong>Variantes por plataforma:</strong> <code>attach {modulo}</code> (y <code>#attach</code>/<code>$attach</code>) elige el archivo según <code>OFSCC_TARGET</code>, en este orden: <code>windows</code>, <code>mingw</code> o <code>msvc</code> -&gt; <code>modulo_windows.ofs</code>; <code>android</code> (antes del <code>linux</code> del triple) -&gt; <code>modulo_android.ofs</code>; <code>apple</code>, <code>darwin</code> o <code>macos</code> -&gt; <code>modulo_macos.ofs</code> y luego <code>modulo_darwin.ofs</code>; <code>none</code> (freestanding, como <code>x86_64-unknown-none-elf</code>) -&gt; <code>modulo_none.ofs</code>. Sin variante, vale <code>modulo.ofs</code>; sin <code>OFSCC_TARGET</code>, vale el archivo base. La búsqueda es en la stdlib (<code>OFS_STDLIB_PATH</code>). Sin <code>OFSCC_TARGET</code> decide el host: en un Mac (<code>OFS_HOST_OS=Darwin</code>, que el launcher fija con <code>uname -s</code>; sin él, la existencia de <code>/System/Library/CoreServices/SystemVersion.plist</code>) se usa <code>_macos</code> y luego <code>_darwin</code>; en Linux no cambia nada. <code>attach {F:archivo.ofs}</code> también elige la variante junto al archivo (<code>archivo_none.ofs</code> en el destino <code>-none</code>), y nunca apunta al propio archivo. Por eso el runtime, que anexa <code>F:../net.ofs</code>, toma <code>net_none.ofs</code> en <code>-none</code> (sin red: las conexiones devuelven error). </p>
+<p><strong>Variantes por arquitectura (L1):</strong> además de la plataforma, el archivo puede llevar la arquitectura en el nombre: <code>modulo_x86_64.ofs</code>, <code>modulo_aarch64.ofs</code> y las combinaciones <code>modulo_linux_x86_64.ofs</code> o <code>modulo_android_aarch64.ofs</code>. El orden de elección, del primero que exista al último, es: (1) <code>&lt;plataforma&gt;_&lt;arquitectura&gt;</code>; (2) <code>&lt;plataforma&gt;</code>; (3) <code>_&lt;arquitectura&gt;</code>; (4) el archivo base. La arquitectura sale de <code>OFSCC_TARGET</code> (<code>x86_64</code>, <code>amd64</code> y <code>x86-64</code> pasan a <code>x86_64</code>; <code>aarch64</code> y <code>arm64</code> pasan a <code>aarch64</code>; <code>android</code> sin otro nombre es <code>aarch64</code>) o, con el destino vacío, del host (<code>OFS_HOST_ARCH</code>, que el lanzador pone con <code>uname -m</code>; en Windows, <code>PROCESSOR_ARCHITECTURE</code>). La plataforma <code>linux</code> vale para Linux y para Android (que es el kernel Linux): <code>android</code> prueba <code>_android_&lt;arq&gt;</code>, <code>_android</code>, luego <code>_linux_&lt;arq&gt;</code> y <code>_linux</code>. Por eso un archivo <code>_linux_x86_64</code> nunca se toma en Windows ni en <code>-none</code>, y <code>_x86_64</code> solo entra cuando no existe ningún archivo de plataforma. Con el destino vacío en Linux, <code>_linux</code> y <code>_linux_&lt;arq&gt;</code> ya valen (antes, solo el archivo base); en Windows no hay sufijo de plataforma, como antes. </p>
 <pre><code>[ERRO DE ATTACH app.ofs:2]: modulo 'graficos' nao encontrado
   procurado em (nesta ordem):
     /usr/lib/ofs/stdlib/graficos.ofs
@@ -655,7 +685,51 @@ attach {terminal-colors}
 </code></pre>
 <p>(Antes, <code>attach {x}</code> de un módulo inexistente se ignoraba en silencio.) </p>
 <p>Un error de sintaxis dentro de un archivo adjunto indica el archivo y su propia línea: <code>[ERRO SINTATICO lib/util.ofs:4:11]: expected ')'</code> (antes salía solo <code>4:11</code>, la línea del fuente ya expandido). </p>
-<h3 id="s11.4">Nombres indefinidos</h3>
+<h3 id="s11.4">Sistema sin libc: reserva de syscalls, vía directa y Metamorfosis (L0 y L1)</h3>
+<p><code>xen_sys</code> es la única parte del runtime que habla con el sistema. Tiene dos vías para las mismas funciones: la <strong>libc</strong> (la de siempre, con los wrappers POSIX) y la <strong>directa</strong> (la syscall del kernel por <code>quartz</code>, sin libc), solo en Linux (x86-64 y aarch64). </p>
+<ul><li><strong>Reserva de syscalls (L0).</strong> Los números vienen de las cabeceras del sistema, no de una tabla escrita a mano. <code>ofs/tools/xenolith_sys.ofs</code> ejecuta <code>clang -dM -E</code> sobre <code>&lt;sys/syscall.h&gt;</code> (el host para x86-64; el sysroot del NDK para aarch64) y escribe <code>ofs/stdlib/xenolith_reserva/sys_linux_&lt;arq&gt;.ofs</code>, con una <code>const SYS_&lt;nombre&gt;: stone = &lt;número&gt;;</code> por syscall. La generación es reproducible (<code>ofs/tests/xenolith_sys/run.sh</code> genera de nuevo y compara, y comprueba los números con el clang y con los 30 que usa <code>xen_sys</code>). Sin cabeceras, la reserva del repositorio se queda como está. La herramienta es un programa OFS (<code>OFSCC_MODE=run OFSCC_INPUT=ofs/tools/xenolith_sys.ofs</code>), no un modo del compilador: el despacho de <code>OFSCC_MODE</code> es grande, y así no se toca el bootstrap.</li><li><strong>Vía directa (L1).</strong> <code>xen_sys_direta_linux_&lt;arq&gt;.ofs</code> tiene <code>_sd_sc6</code>, la syscall con hasta 6 argumentos: en x86-64, <code>syscall</code> con el número en <code>rax</code>, los argumentos en <code>rdi</code>, <code>rsi</code>, <code>rdx</code>, <code>r10</code>, <code>r8</code>, <code>r9</code>, y <code>rcx</code>/<code>r11</code> destruidos; en aarch64, <code>svc #0</code> con el número en <code>x8</code> y los argumentos en <code>x0</code>..<code>x5</code>. Encima, <code>xen_sys_direta_wrap.ofs</code> tiene una función por syscall (<code>read</code>, <code>write</code>, <code>openat</code>, <code>close</code>, <code>lseek</code>, <code>mmap</code>, <code>munmap</code>, <code>clock_gettime</code>, <code>nanosleep</code>, <code>exit_group</code>, <code>getrandom</code>, <code>socket</code>, <code>connect</code>, <code>bind</code>, <code>listen</code>, <code>accept4</code>, <code>sendto</code>, <code>recvfrom</code>, <code>setsockopt</code>, <code>getsockname</code>, <code>futex</code>, <code>wait4</code>, <code>execve</code>, <code>pipe2</code>, <code>dup3</code>, <code>fcntl</code>, <code>ioctl</code>, <code>getpid</code>). <code>clone</code> tiene solo el número (<code>SYS_clone</code>); crear hilos es L3. Fuera de Linux, <code>xen_sys_direta.ofs</code> tiene las mismas funciones como stubs que devuelven <code>-38</code> (ENOSYS), y <code>xen_sys</code> queda en la libc. El error de la syscall es <code>-errno</code>; las funciones públicas <code>xen_*</code> lo convierten en <code>-1</code>, como antes.</li><li><strong>Metamorfosis.</strong> <code>OFS_METAMORFOSE</code> elige la vía, leída <strong>una sola vez</strong> por proceso: <code>libc</code> (por defecto), <code>direta</code> (la syscall en todas las funciones con vía directa) o <code>sombra</code>. En la sombra, las dos vías se ejecutan en las primeras <code>OFS_METAMORFOSE_N</code> llamadas (por defecto 16) de cada función <strong>sin efecto colateral</strong> (el reloj; la posición del archivo, solo en la consulta con desplazamiento 0 y <code>SEEK_CUR</code>), el resultado se compara (reloj: diferencia menor que 1 s; posición: igual), y la sombra devuelve el de la libc. Nada va a la salida estándar: los eventos van al archivo de <code>OFS_METAMORFOSE_RELATORIO</code>, una línea por evento (<code>uso &lt;función&gt; &lt;modo&gt;</code> en el primer uso, <code>sombra &lt;función&gt; ok</code> o <code>sombra &lt;función&gt; difere ...</code>). <code>ofs metamorfose relatorio [-o archivo]</code> resume el archivo: las funciones que usaron la vía directa, las comparaciones de la sombra y las divergencias. La sombra nunca ejecuta <code>write</code>, <code>read</code>, <code>open</code>, <code>close</code>, <code>socket</code> ni <code>exit_group</code>, porque repetir esas llamadas cambia algo. Para el reloj de la vía directa, el vDSO de Linux va antes que la syscall (<code>OFS_VDSO=off</code> lo desactiva; ver PERFORMANCE, vDSO).</li><li><strong>Lo que aún usa la libc:</strong> <code>connect</code>, <code>bind</code> y las búsquedas de dirección (<code>getaddrinfo</code>, el DNS de la libc hasta L5), los hilos (pthread, hasta L3) y <code>time</code>. La meta de L1 sigue incompleta, y el informe lo dice.</li></ul>
+<p>Medición (L1, Linux x86-64, mediana de 5 ejecuciones con <code>taskset -c 2</code>, 1 millón de llamadas o 50 MB en bloques de 64 KB, archivo en la caché de páginas): <code>getpid</code> 257 ns por la directa contra 262 ns por la libc (empata); lectura de 50 MB 4,34 ms contra 4,64 ms (empata); <code>clock_gettime</code> 336 ns por la directa contra 25 ns por la libc (la libc usa el vDSO, la syscall no). La meta de la sección 6 (&quot;empatar o ganar&quot;) vale para <code>getpid</code> y la lectura, y no vale para el reloj: por eso el reloj se queda en la libc. La tabla completa está en <code>docs/PERFORMANCE.md</code>. </p>
+<h3 id="s11.5">Cabecera de C: <code>attach {xenolith:...}</code> (X1)</h3>
+<p>OFS consume la cabecera de C directamente, sin <code>extern</code> escritos a mano: </p>
+<pre><code>#attach {xenolith:stdio.h}
+#attach {xenolith:string.h}
+#attach {xenolith:math.h}
+#attach {xenolith:./mi.h}       // relativo a la carpeta del archivo que hace el attach
+
+core main() {
+    puts(&quot;hola&quot;);
+    echo(strlen(&quot;abc&quot;));
+    echo(sqrt(16.0));
+    echo(EOF);
+}
+</code></pre>
+<p>El compilador lee la cabecera con su <strong>lector propio</strong> (<code>ofs/ofscc/cread.ofs</code>, escrito en OFS, sin necesidad de clang) y, cuando no logra leer algo, con <strong>clang</strong> (<code>-Xclang -ast-dump=json</code> para funciones y enums; <code>-dM -E</code> para los <code>#define</code>). La elección está en <code>OFS_XENOLITH_READER</code> (<code>auto</code>, por defecto; <code>own</code>; <code>clang</code>; ver <code>TOOLS.md</code>). Se convierten en <code>extern vein</code> (con la convención de C) y en <code>const</code>. Solo entran las declaraciones cuyo nombre aparece en el programa, así que el IR no recibe declaraciones sin uso. El resultado se guarda en caché (ver <code>TOOLS.md</code>). Funciona igual en <code>ofs build</code>, <code>ofs run</code> y <code>ofs check</code>. </p>
+<p>Un <code>attach {xenolith:...}</code> cuenta como <code>claim rift</code> (es código C), así que aplican las mismas reglas de permisos que en <code>extern</code>. </p>
+<h4>Lector propio (X4)</h4>
+<ul><li><strong>Preprocesador:</strong> <code>#include &lt;...&gt;</code> y <code>&quot;...&quot;</code>, con <code>#include_next</code>, <code>#pragma once</code> y guardas de inclusión; <code>#define</code> y <code>#undef</code> de objeto y de función (con <code>#</code> y <code>##</code>); <code>#if</code>, <code>#ifdef</code>, <code>#ifndef</code>, <code>#elif</code>, <code>#else</code> y <code>#endif</code> con <code>defined()</code> y expresiones enteras con la precedencia de C; <code>__has_include</code>, <code>__has_include_next</code>, <code>__has_attribute</code> y <code>__has_builtin</code>.</li><li><strong>Declaraciones:</strong> <code>typedef</code>, <code>struct</code>/<code>union</code>/<code>enum</code> (anidados y anónimos), prototipos (incluidos los variádicos) y <code>extern</code> de variables (que no generan nada). <code>__attribute__</code>, <code>__asm__</code>, <code>__extension__</code>, <code>restrict</code>, <code>__inline</code> y <code>_Noreturn</code> se ignoran. Los punteros a función quedan fuera del mapeo, como con clang.</li><li><strong>Predefinidos y hosts:</strong> el lector propio lee tres hosts, cada uno con las macros de su destino (de clang 22, con sus valores de ABI): Linux x86_64 (LP64), Linux aarch64 (AAPCS64, <code>char</code> sin signo) y Android aarch64 (Termux y otros, bionic: <code>__ANDROID__</code>, <code>__BIONIC__</code> y <code>__ANDROID_API__</code> 26). Android se detecta por <code>/system/build.prop</code>, por el <code>$PREFIX</code> de Termux o por <code>uname -o</code> = Android. Windows, macOS y el destino <code>none</code> no los lee el lector propio: en <code>auto</code> van a clang; en <code>own</code> dan error. Linux aarch64 sigue el camino de Android (macros propias y <code>/usr/include/aarch64-linux-gnu</code>), pero sus cabeceras no se han comprobado: esta máquina no tiene sysroot de glibc aarch64.</li><li><strong>Rutas:</strong> empiezan con <code>./</code>, <code>../</code> o <code>/</code>, o existen junto al archivo que hace el attach. Cualquier otro nombre con <code>/</code> (<code>sys/stat.h</code>) es una cabecera de sistema.</li></ul>
+<p>Verificado: en 15 cabeceras de la libc (<code>stdio</code>, <code>stdlib</code>, <code>string</code>, <code>unistd</code>, <code>dlfcn</code>, <code>time</code>, <code>fcntl</code>, <code>errno</code>, <code>ctype</code>, <code>stdint</code>, <code>signal</code>, <code>sys/stat</code>, <code>sys/socket</code>, <code>pthread</code>, <code>math</code>), el lector propio da el mismo conjunto de funciones y constantes que clang. La única diferencia es el orden de las constantes de <code>#define</code>, que clang no publica en orden de definición. </p>
+<p>Verificado en Android aarch64 (<code>OFS_XENOLITH_HOST=android-aarch64</code>, carpetas del sysroot del NDK, destino <code>aarch64-linux-android26</code>): <code>stdio.h</code>, <code>unistd.h</code>, <code>sys/wait.h</code>, <code>fcntl.h</code>, <code>errno.h</code>, <code>sys/socket.h</code> y <code>dlfcn.h</code> dan la misma caché que el clang del NDK. En <code>string.h</code>, <code>stdlib.h</code>, <code>time.h</code> y <code>pthread.h</code> la única diferencia es el retorno <code>size_t</code> (ver Límites). Todas las declaraciones que usa la stdlib coinciden. </p>
+<p>Límites: las expresiones de <code>#if</code> con punto flotante no se evalúan (en <code>auto</code> caen a clang); <code>__VA_OPT__</code> no es compatible (se lee como un identificador común). Las funciones de la libc que clang conoce como builtin (por ejemplo <code>strlen</code>) salen con el tipo del builtin cuando la cabecera las redeclara con otro tipo; el lector propio usa el tipo escrito, así que, para el mismo IR, declárelas con el tipo del builtin (<code>size_t</code>). La caché comprueba la fecha y el tamaño de la cabecera pedida, como la de clang: tras cambiar una cabecera incluida por otra, borre la carpeta de caché. </p>
+<p>En Android (bionic) clang imprime el retorno <code>size_t</code> como <code>unsigned long</code> en <code>strlen</code>, <code>fread</code>, <code>strcspn</code>, <code>strlcat</code> y otras, y como <code>size_t</code> en <code>strftime</code>, <code>strnlen</code>, <code>mbstowcs</code>, <code>wcstombs</code>, <code>malloc_usable_size</code> y <code>strxfrm_l</code>. El lector propio da u64 a todo retorno <code>size_t</code> en Android, así que esos últimos salen distintos (ninguno lo usa la stdlib). En glibc el retorno <code>__size_t</code> sigue a clang (stone). </p>
+<h4>Reserva de cabecera (X4)</h4>
+<p>Cuando ni el lector propio ni clang pueden leer una cabecera de sistema, el archivo que hace el <code>attach</code> puede tener una <strong>reserva</strong>: <code>xenolith_reserva/&lt;cabecera&gt;.ofs</code> en la carpeta de ese archivo, con <code>/</code> cambiado por <code>_</code> (<code>sys/wait.h</code> pasa a <code>sys_wait.h.ofs</code>). Con la reserva, el error del lector se convierte en el aviso <code>AVISO DE XENOLITH</code> (en stderr) y las declaraciones de la reserva ocupan su lugar. Sin reserva, el <code>attach</code> sigue con <code>ERRO DE XENOLITH</code>, como antes. La reserva tiene el formato de la caché (<code>extern vein</code> y <code>const</code>) y solo necesita los nombres que usa el módulo; el filtro por uso también vale para ella. La stdlib tiene reserva para <code>time.h</code>, <code>unistd.h</code>, <code>sys/wait.h</code>, <code>stdio.h</code>, <code>stdlib.h</code>, <code>string.h</code> y <code>dlfcn.h</code> en <code>ofs/stdlib/xenolith_reserva/</code>, generadas del clang del NDK y comprobadas contra el lector propio. Para probar el fallo: <code>OFS_XENOLITH_READER=clang OFS_XENOLITH_CLANG=/nao/existe/clang</code> (ver <code>ofs/tests/xenolith/run.sh</code>, secciones 13 y 14). </p>
+<h4>Android, host y la stdlib (X2 y migración)</h4>
+<ul><li><strong>Android:</strong> con <code>OFSCC_TARGET=android</code>, la cabecera sale del <strong>sysroot del NDK</strong> (nunca de las cabeceras del host). El NDK se encuentra con <code>OFS_XENOLITH_NDK</code>, <code>ANDROID_NDK_HOME</code>, <code>ANDROID_NDK</code> o con el NDK más nuevo bajo <code>ANDROID_SDK</code>/<code>ANDROID_HOME</code>/<code>ANDROID_SDK_ROOT</code>/<code>~/Android/Sdk</code>, y el clang es el del propio NDK (salvo <code>OFS_XENOLITH_CLANG</code>). Sin NDK, el <code>attach</code> se detiene con <code>ERRO DE XENOLITH</code>. Cada destino tiene su propia clave de caché.</li><li><strong>Lector propio:</strong> lee las cabeceras de Linux x86_64, Linux aarch64 y Android aarch64 (ver Predefinidos). En otro host (macOS, Windows) lee el clang, con las cabeceras de ese host.</li><li><strong>Tipos opacos y repeticiones:</strong> un puntero a un tipo con nombre que el mapeador no conoce (como <code>FILE *</code> sin la forma desugarizada) pasa a <code>*stone</code>. Un parámetro de puntero a función (callback, como <code>ALooper_callbackFunc</code>) pasa a <code>stone</code> (la dirección, que se pasa con <code>fault_addr</code>); el retorno de puntero a función no entra. Una función declarada con <code>()</code> sin prototipo entra con cero parámetros, como en clang. La misma cabecera pedida por más de un <code>attach</code> del programa entra una sola vez, y las constantes que dos cabeceras traen (como <code>SOCK_STREAM</code>, de <code>sys/socket.h</code> y de <code>netdb.h</code>) también entran una sola vez.</li><li><strong>Stdlib:</strong> <code>tls</code> (<code>dlfcn.h</code>, <code>string.h</code>), <code>chrono</code> (<code>time.h</code>, <code>unistd.h</code>; el reloj de pared viene de <code>xen_wall_ns</code>, en la capa <code>xen_sys</code>), <code>random</code> (<code>unistd.h</code>, <code>time.h</code>), <code>process</code> (<code>unistd.h</code>, <code>sys/wait.h</code>, <code>stdio.h</code>, <code>stdlib.h</code>, <code>string.h</code>, <code>dlfcn.h</code>, <code>spawn.h</code>; en Android la variante <code>process_android.ofs</code> usa <code>fork</code> + <code>execvp</code> con <code>fcntl.h</code>, porque <code>posix_spawn</code> solo existe en bionic desde la API 28), <code>net</code> (<code>sys/socket.h</code>, <code>netinet/in.h</code>, <code>arpa/inet.h</code>, <code>netdb.h</code>, <code>unistd.h</code>, con <code>int</code> → <code>i32</code>; <code>htons</code> queda en OFS como <code>port_be</code>, porque es inline en bionic) y los módulos Android <code>android</code> (<code>android/native_activity.h</code>, <code>android/input.h</code>, <code>android/native_window.h</code>, <code>android/asset_manager.h</code>, <code>android/looper.h</code>, <code>android/choreographer.h</code>, <code>android/log.h</code>), <code>oal_android</code> (<code>android/configuration.h</code>, <code>sys/system_properties.h</code>), <code>audio_android</code> (<code>aaudio/AAudio.h</code>, <code>time.h</code>) y <code>android_http</code> (<code>stdio.h</code>), con el sysroot del NDK cuando <code>OFSCC_TARGET=android</code>. Ya no quedan a mano (el callback y los nombres <code>__</code> se leen ahora): <code>ALooper_*</code>, <code>AChoreographer_*</code>, <code>AInputQueue_attachLooper</code>, <code>AConfiguration_*</code>, <code>AAudioStreamBuilder_setDataCallback</code>, <code>__android_log_write</code> y <code>__system_property_get</code>; los envoltorios <code>_nombre</code> de la stdlib solo reenvían a ellas. <code>posix_spawn*</code> y <code>posix_spawn_file_actions_*</code> vienen de <code>spawn.h</code>. <code>inet_addr</code> sigue en xenolith (retorno <code>i32</code>, enmascarado en el uso). Fuera de xenolith: los módulos compartidos sin variante <code>_windows</code> (fs, json, sort, zip, png, wav, avi, gpu, sqlite...), porque Windows los compila hoy y el host no tiene cabeceras de Windows; X11, Wayland, EGL/GLES/Vulkan (por <code>dlopen</code>), Win32 y AppKit; y el runtime <code>-none</code>, que usa <code>net_none.ofs</code> (sin cabeceras). Con la reserva (arriba), <code>chrono</code>, <code>random</code>, <code>process</code>, <code>tls</code>, <code>net</code> y los módulos Android también compilan cuando no se puede leer ningún cabecero.</li></ul>
+<h3 id="s11.6">Módulo C completo: <code>attach {xenolith:c:...}</code> (X3)</h3>
+<p><code>attach {xenolith:c:lib.c}</code> traduce el archivo C en el momento de compilar, con la misma caché que X1 (la clave incluye el contenido y la fecha del <code>.c</code> y la versión del traductor). Las funciones del <code>.c</code> pasan a ser funciones OFS y se llaman como las demás. El <code>main</code> del <code>.c</code> no entra. La ruta es relativa a la carpeta del archivo que hace el attach. </p>
+<pre><code>attach {xenolith:c:lib.c}
+
+core main() {
+    echo(fat(5));
+}
+</code></pre>
+<p>Si el programa usa una función que el traductor no cubrió, la compilación se detiene con <code>ERRO DE XENOLITH</code> y el motivo. Las demás funciones siguen disponibles. Subconjunto y límites: <code>ofs translate</code> en <code>docs/es/TOOLS.md</code>. </p>
+<p><strong>Mapeo de tipos</strong> (C → OFS): </p>
+<div class="tw"><table><thead><tr><th>C</th><th>OFS</th></tr></thead><tbody><tr><td><code>int</code>, <code>unsigned</code></td><td><code>i32</code>, <code>u32</code> (un retorno negativo sigue negativo)</td></tr><tr><td><code>long</code>, <code>long long</code>, <code>size_t</code>, <code>ssize_t</code>, <code>ptrdiff_t</code>, <code>time_t</code>, <code>off_t</code>, <code>int64_t</code></td><td><code>stone</code> (<code>unsigned long</code> → <code>u64</code>)</td></tr><tr><td><code>short</code>, <code>unsigned short</code>, <code>signed char</code>, <code>unsigned char</code></td><td><code>i16</code>, <code>u16</code>, <code>i8</code>, <code>u8</code></td></tr><tr><td><code>_Bool</code></td><td><code>u8</code> (C solo escribe el byte <code>al</code>; <code>bool</code> pasa a <code>u8</code>)</td></tr><tr><td><code>float</code>, <code>double</code></td><td><code>flux</code> (f32), <code>crystal</code> (f64)</td></tr><tr><td><code>char *</code>, <code>const char *</code></td><td><code>obsidian</code></td></tr><tr><td><code>void *</code></td><td><code>*stone</code></td></tr><tr><td>puntero a función (parámetro)</td><td><code>stone</code> (la dirección; pásala con <code>fault_addr</code>)</td></tr><tr><td><code>FILE *</code>, puntero a <code>struct</code>/<code>union</code></td><td><code>*stone</code> (opaco, como los manejadores de la stdlib)</td></tr><tr><td>otro <code>T *</code></td><td><code>*T</code> (por ejemplo <code>int *</code> → <code>*i32</code>)</td></tr><tr><td><code>uint8_t</code>…<code>uint64_t</code>, <code>int8_t</code>…<code>int32_t</code></td><td><code>u8</code>…<code>u64</code>, <code>i8</code>…<code>i32</code></td></tr><tr><td><code>enum</code> (tipo)</td><td><code>i32</code></td></tr><tr><td>enumeradores y <code>#define</code> numéricos (enteros y reales, con <code>( )</code>, <code>-</code>, hexadecimal, <code>&lt;&lt;</code> y nombres de otras macros)</td><td><code>const NOMBRE: stone</code> o <code>const NOMBRE: crystal</code></td></tr></tbody></table></div>
+<p>En Windows (LLP64) <code>long</code> y <code>unsigned long</code> son <code>i32</code> y <code>u32</code>. </p>
+<p><strong>No se mapea</strong> (se omite; <code>OFS_VERBOSE=1</code> muestra el recuento): punteros a función en el <strong>retorno</strong>, <code>struct</code>/<code>union</code> por valor, <code>va_list</code>, <code>long double</code>, <code>char</code> como valor, funciones <code>static</code> o <code>inline</code>, nombres <code>__builtin...</code> y <code>__ofs...</code>, y nombres que son palabras del lenguaje (un nombre con <code>__</code> que es una función declarada, como <code>__errno_location</code>, sí entra). Las <strong>variádicas</strong> solo entran si están en la tabla del compilador (<code>printf</code>, <code>sprintf</code>, <code>snprintf</code>, <code>sscanf</code> y otras pocas), con la aridad fija de la tabla; <code>printf(&quot;%d&quot;, n)</code> funciona. </p>
+<p>Aún no cubierto: <code>struct</code> por valor (un <code>monolith</code> con <code>layout(c)</code> en una fase posterior), y destinos cruzados que necesitan sysroot fuera de Android (pase las opciones con <code>OFS_XENOLITH_CFLAGS</code>; Android usa el sysroot del NDK por sí solo). </p>
+<h3 id="s11.7">Nombres indefinidos</h3>
 <p>Usar un nombre que no fue declarado (variable, global, constante) es <strong>error de compilación</strong>, en los dos modos, con el archivo y la línea reales y una sugerencia cuando hay un nombre parecido: </p>
 <pre><code>[ERRO SEMANTICO calc.ofs:5:12]: identificador indefinido 'contadr'
   voce quis dizer 'contador'?
@@ -668,41 +742,42 @@ attach {terminal-colors}
 <h2 id="s12">11. <code>extern vein</code> y <code>rift vein</code></h2>
 <p>El <strong>Rift</strong> (la grieta) es la frontera por la que OFS alcanza las bibliotecas nativas del sistema (libc, libm, X11, JNI de Android, kernel32). <code>extern vein</code> y <code>rift vein</code> declaran una función que vive en una biblioteca nativa. No hay código C en OFS. (La convención de llamada del sistema se conoce técnicamente como ABI C; no involucra código C.) </p>
 <h3 id="s12.1"><code>extern vein</code></h3>
-<pre><code>extern vein puts(s: obsidian) -&gt; stone
+<pre><code>extern vein puts(s: rune) -&gt; ingot
 </code></pre>
 <h3 id="s12.2"><code>rift vein</code></h3>
-<pre><code>rift vein ofs_window_create(title: obsidian, w: stone, h: stone) -&gt; void abi c
+<pre><code>rift vein ofs_window_create(title: rune, w: ingot, h: ingot) -&gt; dull abi c
 </code></pre>
 <h3 id="s12.3">Metadatos de enlace</h3>
-<pre><code>rift vein text_size(s: obsidian) -&gt; stone bind &quot;strlen&quot; abi c
+<pre><code>rift vein text_size(s: rune) -&gt; ingot bind &quot;strlen&quot; abi c
 </code></pre>
 <h3 id="s12.4">Dirección de función y llamada indirecta (<code>fault_addr</code>, <code>fault_call</code>)</h3>
+<p><strong>Nombres que LLVM conoce (`memcmp`, `memcpy`, `strlen`...).</strong> Una <code>vein</code> del usuario con uno de estos nombres puede convertirse en llamada a biblioteca o en código en línea, incluso con <code>-fno-builtin</code> (LLVM reconoce el nombre). Por eso, de <code>memcmp</code> solo se garantiza el <strong>signo</strong> del resultado, como en C: la magnitud puede diferir entre la compilación nativa y <code>ofs run</code> (<code>ofs twin</code>). Ejemplo: con <code>a = 0x80</code> y <code>b = 0x01</code> y tamaño constante <code>1</code>, nativo da <code>127</code> y el intérprete da <code>1</code>; ambos son positivos. </p>
 <p>La forma tipada de pasar una vein a C es el tipo de función (sección 4): declare el parámetro de la <code>rift vein</code> con la firma y pase el nombre de la vein, sin <code>abyss</code>: </p>
-<pre><code>rift vein c_qsort(base: *stone, n: stone, size: stone, cmp: vein(*stone, *stone) -&gt; stone) -&gt; void bind &quot;qsort&quot; abi c
+<pre><code>rift vein c_qsort(base: *ingot, n: ingot, size: ingot, cmp: vein(*ingot, *ingot) -&gt; ingot) -&gt; dull bind &quot;qsort&quot; abi c
 
 core main() {
-    forge v: Array&lt;stone&gt; = [42, 7, 19]
-    c_qsort(ofs_array_data(v), ofs_array_len(v), 8, crescente)   // crescente: abajo
+    fog v: Array&lt;ingot&gt; = [42, 7, 19];
+    c_qsort(ofs_array_data(v), ofs_array_len(v), 8, crescente);   // crescente: abajo
 }
 </code></pre>
 <p>El caso crudo sigue existiendo: obtener la dirección de una <code>vein</code> como <code>stone</code> y llamar a una dirección mediante la convención de llamada del sistema. Sirve para tablas de funciones nativas (JNI) y para código antiguo con el parámetro declarado como <code>stone</code> (<code>ANativeActivity</code>, <code>ALooper</code>, <code>AChoreographer</code>). </p>
-<pre><code>rift vein c_qsort(base: *stone, n: stone, size: stone, cmp: stone) -&gt; void bind &quot;qsort&quot; abi c
+<pre><code>rift vein c_qsort(base: *ingot, n: ingot, size: ingot, cmp: ingot) -&gt; dull bind &quot;qsort&quot; abi c
 
-vein crescente(a: *stone, b: *stone) -&gt; stone {
-    forge x = 0
-    forge y = 0
+vein crescente(a: *ingot, b: *ingot) -&gt; ingot {
+    fog x = 0;
+    fog y = 0;
     fracture { x = *a; y = *b; }
-    if (x &lt; y) { return -1 }
-    if (x &gt; y) { return 1 }
-    return 0
+    if (x &lt; y) { return -1; }
+    if (x &gt; y) { return 1; }
+    return 0;
 }
 
 core main() {
-    forge buf = ofs_alloc(64)
+    fog buf = ofs_alloc(64);
     // ...llena 8 valores...
     abyss {
-        c_qsort(buf, 8, 8, fault_addr(crescente))
-        forge r = fault_call(fault_addr(crescente), buf, fault_step(buf, 1))
+        c_qsort(buf, 8, 8, fault_addr(crescente));
+        fog r = fault_call(fault_addr(crescente), buf, fault_step(buf, 1));
     }
 }
 </code></pre>
@@ -711,12 +786,18 @@ core main() {
 <ul><li><code>bind &quot;...&quot;</code> define el símbolo nativo real</li><li><code>abi c</code> selecciona la convención de llamada del sistema</li><li><code>...</code> se acepta en una función variádica nativa</li></ul>
 <h3 id="s12.5">En el intérprete (<code>ofs run</code>): el Rift</h3>
 <p><code>ofs run</code> llama a las mismas funciones nativas de las bibliotecas del sistema que enlazaría la compilación nativa, sin código C y sin libffi: </p>
-<ul><li><strong>Resolución al cargar.</strong> Cada <code>extern vein</code>/<code>rift vein</code> llamada por el programa (o pasada a <code>fault_addr</code>) se convierte en una dirección con <code>dlsym(RTLD_DEFAULT, &quot;símbolo&quot;)</code>, usando el <code>bind</code> cuando existe. Antes, el intérprete abre <code>libm</code> (la compilación enlaza <code>-lm</code>) y las bibliotecas de <code>OFS_FFI_LIBS</code> (<code>libfoo.so:/ruta/libbar.so</code>); si falta algún símbolo, prueba también <code>libX11</code>/<code>libXft</code> (<code>ofs build</code> enlaza ambas cuando existen). Un símbolo ausente da el mismo error del enlazador (<code>undefined reference to 'x'</code>) antes de ejecutar, con código de salida 1. Una <code>extern</code> declarada y nunca llamada no necesita existir (como en el enlace).</li><li><strong>Runtime OFS.</strong> <code>ofscc</code> se enlaza con <code>-rdynamic</code>, así que <code>ofs_alloc</code>, <code>ofs_echo_color</code> etc. también se encuentran. Las veins definidas en <code>stdlib/runtime/*.ofs</code> (incluidas con <code>attach</code>) ejecutan la versión nativa enlazada en <code>ofscc</code>, como los builtins, cuando la firma cabe en el Rift; <code>OFS_RUN_RUNTIME=interp</code> lo desactiva.</li><li><strong>Conversión.</strong> <code>stone</code>, <code>bool</code>, enteros (<code>i8</code>..<code>u64</code>, ajustados al ancho y al signo), punteros y <code>obsidian</code> (el <code>char*</code> del propio valor) van como <code>i64</code>; <code>crystal</code> va en registro FP. El retorno sigue el tipo declarado: <code>char*</code> pasa a <code>obsidian</code> sin copia (como en nativo, donde <code>obsidian</code> es el puntero; <code>NULL</code> pasa a <code>null</code>), <code>*T</code> pasa a la dirección (puede volver a la función nativa, compararse con <code>null</code>, convertirse con <code>as</code> y desreferenciarse), <code>monolith</code> al bloque y <code>Array</code> al propio <code>ofs_array</code>.</li><li><strong>Trampolines.</strong> La llamada pasa por <code>__ofs_ffi_dispatch</code>, generada por <code>llvmgen</code> dentro de <code>ofscc</code>: un caso con el tipo LLVM exacto por clase de firma (hasta 4 argumentos con cualquier mezcla <code>stone</code>/<code>crystal</code> y retorno entero o <code>crystal</code>; hasta 12 solo enteros; variádicas con 1 a 3 fijos y hasta 4 extras). Otra clase es un error claro.</li><li><strong>Variádicas</strong> (<code>printf</code>, <code>snprintf</code>, <code>open</code>...): las que <code>llvmgen</code> conoce por nombre; los extras van en el tipo declarado (o en el del valor), con la convención correcta (<code>%al</code> en x86-64).</li><li><code>fault_addr(extern)</code> devuelve la dirección nativa y <code>fault_call(direccion, ...)</code> llama con los argumentos en el tipo del valor (como en nativo). <code>fault_step</code> suma sobre un puntero nativo.</li><li><strong>Memoria cruda (F2).</strong> El intérprete corre nativo, así que un puntero es una dirección real. <code>*p</code> y <code>*p = v</code> leen y escriben con el ancho del tipo apuntado (<code>u8</code>/<code>i8</code>/<code>u16</code>/<code>i16</code>/<code>u32</code>/<code>i32</code>/<code>u64</code>/<code>i64</code>/<code>stone</code>/<code>f32</code>/<code>f64</code>/<code>crystal</code>/<code>bool</code> (4 bytes)/<code>obsidian</code>/<code>*T</code>), con el tipo estático del <code>typeck</code> (el mismo que usa el <code>llvmgen</code>); los enteros estrechos quedan con signo extendido (<code>iN</code>) o ceros (<code>uN</code>), como en el nativo. Un <code>p</code> nulo falla como en el nativo (dirección 0). <code>fault_memcpy</code>/<code>fault_memset</code> usan <code>memcpy</code>/<code>memset</code> reales, de cualquier tamaño; <code>fault_step(p, i)</code> suma <code>i * sizeof(*p)</code> con el tipo estático de <code>p</code>.</li><li><strong>`as`</strong> sigue la regla del <code>llvmgen</code>: mismo tipo LLVM solo cambia el tipo; <code>ptrtoint</code>/<code>inttoptr</code> (incluido <code>obsidian</code>, que es el propio <code>char*</code>); <code>fptosi</code>; <code>sitofp</code> desde <code>iN</code>/<code>stone</code> y <code>uitofp</code> desde <code>uN</code> (<code>(255 as u8) as crystal</code> da 255.0); <code>fpext</code>/<code>fptrunc</code> (<code>f32</code> redondea); <code>trunc</code> si el origen es más ancho, si no <code>sext</code> desde <code>iN</code> y <code>zext</code> desde <code>uN</code>/<code>bool</code> (<code>(0 - 1) as i8 as stone</code> da -1). <code>forge x: u8 = 300</code> y <code>x = v</code> en un <code>u8</code>/<code>i32</code>/<code>f32</code> truncan como el <code>store</code> del nativo.</li><li><strong>`&amp;x`.</strong> La dirección de una variable del intérprete es real: en el primer <code>&amp;x</code> la variable pasa a vivir en un slot de memoria cruda de 8 bytes (la función nativa puede leerlo y escribirlo: <code>sscanf(s, &quot;%d&quot;, &amp;n)</code>, <code>strtol(s, &amp;fin, 10)</code>, <code>modf(x, &amp;entera)</code>), liberado cuando la variable sale de alcance, como la <code>alloca</code> del nativo. <code>&amp;x</code> de un <code>monolith</code> es el propio bloque. Solo existe dirección de variable (el nativo tampoco tiene <code>&amp;s.campo</code>/<code>&amp;a[i]</code>: use <code>(&amp;s) as stone + offset</code>); <code>&amp;x</code> de una variable <code>Array</code> es un error claro.</li><li><strong>`monolith` con layout del sistema.</strong> Las instancias viven en memoria cruda con el layout de <code>llvmgen.struct_layout</code> (el mismo del código nativo: campos en orden, cada uno alineado a su propio tamaño, hasta 8; <code>bool</code> ocupa 4 bytes; <code>Array</code> y <code>monolith</code> anidado ocupan 8). <code>s</code> o <code>&amp;s</code> pasado a una función nativa (<code>memcpy</code>, <code>qsort</code> de structs...) ve los mismos bytes que el build nativo. Como en el nativo, un <code>monolith</code> pasado a una vein es por referencia y <code>forge y: T = x</code>/<code>y = x</code> copian. Un campo <code>Array</code> guarda el array del intérprete (la función nativa no debe leerlo).</li><li><strong>`Array` y strings.</strong> Un <code>Array</code> pasado a una función nativa es el propio <code>ofs_array</code> nativo (cabecera <code>[data, len, cap, elem_size]</code> + datos) de la columna de valores del intérprete; la función nativa escribe los elementos en el lugar y la longitud se sincroniza a la vuelta. Elementos de un solo tipo (enteros/punteros, <code>crystal</code>, <code>bool</code>, <code>obsidian</code> o <code>monolith</code>); tipos mezclados son un error claro. Un <code>Array</code> devuelto por una función nativa usa el mismo bloque, sin copia. <code>obsidian</code> ya es el <code>char*</code>. Use <code>ofs_array_data(a)</code> para pasar solo los datos (ej.: <code>qsort</code>).</li><li><strong>Callbacks nativos → OFS.</strong> <code>fault_addr(vein)</code> de una vein interpretada liga la vein a uno de 16 trampolines nativos (<code>__ofs_cb_0</code>..<code>__ofs_cb_15</code>, generados por el <code>llvmgen</code> dentro del <code>ofscc</code>); la biblioteca llama al trampolín, que reentra en el intérprete, incluso dentro de una llamada nativa hecha por el propio programa (<code>qsort</code> dentro de <code>qsort</code>, <code>fault_call</code> de otro callback). La misma vein reutiliza su slot. Hasta 6 parámetros enteros, punteros, <code>obsidian</code>, <code>bool</code> o <code>monolith</code> (por puntero) y retorno entero/puntero. Un callback con <code>crystal</code>/<code>f32</code> (parámetro o retorno) usa otra tabla, <code>__ofs_cbx_0</code>..<code>__ofs_cbx_15</code>, que recibe también los registros de punto flotante (hasta 6 enteros y 8 <code>crystal</code>/<code>f32</code>; ola 4). Más de 16 veins distintas o parámetros más allá de esos límites dan un error claro con código 1 (use <code>ofs run --native</code>); en Windows x64 (registros por posición) el callback con <code>crystal</code>/<code>f32</code> sigue con error claro. El mismo trampolín sirve para un valor de vein pasado en un parámetro <code>vein(...)</code> (sección 4), y la cristalización usa los dos para volver a llamar veins interpretadas. <code>f32</code> en el Rift (parámetro y retorno, como <code>sqrtf</code>/<code>powf</code>) funciona en los dos modos.</li><li><code>fracture</code> y <code>abyss</code> no cambian la ejecución en los dos modos (el nativo genera el mismo código dentro de ellos); el <code>typeck</code> los exige para las operaciones de memoria cruda (ver sección 12, &quot;Reglas&quot;). Un <code>bedrock</code> que asigna memoria es también una arena (sección 12); en el intérprete, el <code>ofs_alloc</code> escrito en el bloque viene de la arena del runtime y lo que puede salir de ella se decide en compilación, igual que en el nativo. Las celdas y regiones del <code>bedrock</code> (stdlib) usan la memoria cruda de arriba.</li><li>Pruebas: <code>ofs/tests/regress/ffi_*.ofs</code>, <code>ptr_widths.ofs</code>, <code>tests/parity/cases/</code> (<code>ptr_*</code>, <code>libc_*</code>, <code>monolith_memcpy</code>, <code>qsort_fault_addr</code>, <code>fault_call_basic</code>, <code>bedrock_block</code>).</li></ul>
+<ul><li><strong>Resolución al cargar.</strong> Cada <code>extern vein</code>/<code>rift vein</code> llamada por el programa (o pasada a <code>fault_addr</code>) se convierte en una dirección con <code>dlsym(RTLD_DEFAULT, &quot;símbolo&quot;)</code>, usando el <code>bind</code> cuando existe. Antes, el intérprete abre <code>libm</code> (la compilación enlaza <code>-lm</code>) y las bibliotecas de <code>OFS_FFI_LIBS</code> (<code>libfoo.so:/ruta/libbar.so</code>); si falta algún símbolo, prueba también <code>libX11</code>/<code>libXft</code> (<code>ofs build</code> enlaza ambas cuando existen). Un símbolo ausente da el mismo error del enlazador (<code>undefined reference to 'x'</code>) antes de ejecutar, con código de salida 1. Un símbolo ausente solo da error cuando se alcanza la llamada: el mismo <code>undefined reference to 'x'</code> del enlazador, con código de salida 1 (una rama que nunca se ejecuta no detiene el programa). Los símbolos <code>ofs_*</code> del propio runtime (como <code>ofs_alloc</code> y <code>ofs_free</code>) se pueden llamar sin <code>extern</code>, por el <code>dlsym</code> del binario.</li><li><strong>Runtime OFS.</strong> <code>ofscc</code> se enlaza con <code>-rdynamic</code>, así que <code>ofs_alloc</code>, <code>ofs_echo_color</code> etc. también se encuentran. Las veins definidas en <code>stdlib/runtime/*.ofs</code> (incluidas con <code>attach</code>) ejecutan la versión nativa enlazada en <code>ofscc</code>, como los builtins, cuando la firma cabe en el Rift; <code>OFS_RUN_RUNTIME=interp</code> lo desactiva.</li><li><strong>Parámetro estrecho de extern.</strong> Un entero pasado a un parámetro <code>u8</code>, <code>i8</code>, <code>i16</code>, <code>i32</code> o <code>u32</code> de <code>extern</code>/<code>rift</code> se convierte al tipo declarado (truncamiento o extensión), también literal y expresión (<code>su(200, -3)</code> con <code>i16</code>). Antes, la llamada salía con <code>i64</code> frente a la declaración.</li><li><strong>Conversión.</strong> <code>stone</code>, <code>bool</code>, enteros (<code>i8</code>..<code>u64</code>, ajustados al ancho y al signo), punteros y <code>obsidian</code> (el <code>char*</code> del propio valor) van como <code>i64</code>; <code>crystal</code> va en registro FP. El retorno sigue el tipo declarado: <code>char*</code> pasa a <code>obsidian</code> sin copia (como en nativo, donde <code>obsidian</code> es el puntero; <code>NULL</code> pasa a <code>null</code>), <code>*T</code> pasa a la dirección (puede volver a la función nativa, compararse con <code>null</code>, convertirse con <code>as</code> y desreferenciarse), <code>monolith</code> al bloque y <code>Array</code> al propio <code>ofs_array</code>.</li><li><strong>Trampolines.</strong> La llamada pasa por <code>__ofs_ffi_dispatch</code>, generada por <code>llvmgen</code> dentro de <code>ofscc</code>: un caso con el tipo LLVM exacto por clase de firma (hasta 4 argumentos con cualquier mezcla <code>stone</code>/<code>crystal</code> y retorno entero o <code>crystal</code>; hasta 12 solo enteros; variádicas con 1 a 3 fijos y hasta 4 extras). Fuera de eso, el camino genérico <code>__ofs_ffi_generic</code> acepta hasta 16 argumentos de cualquier clase: 6 enteros en los registros, 8 <code>crystal</code> en los registros de punto flotante y el resto en la pila, en orden; así cabe <code>printf</code> con más extras.</li><li><strong>Variádicas</strong> (<code>printf</code>, <code>snprintf</code>, <code>open</code>...): las que <code>llvmgen</code> conoce por nombre; los extras van en el tipo declarado (o en el del valor), con la convención correcta (<code>%al</code> en x86-64).</li><li><code>fault_addr(extern)</code> devuelve la dirección nativa y <code>fault_call(direccion, ...)</code> llama con los argumentos en el tipo del valor (como en nativo). <code>fault_step</code> suma sobre un puntero nativo.</li><li><strong>Memoria cruda (F2).</strong> El intérprete corre nativo, así que un puntero es una dirección real. <code>*p</code> y <code>*p = v</code> leen y escriben con el ancho del tipo apuntado (<code>u8</code>/<code>i8</code>/<code>u16</code>/<code>i16</code>/<code>u32</code>/<code>i32</code>/<code>u64</code>/<code>i64</code>/<code>stone</code>/<code>f32</code>/<code>f64</code>/<code>crystal</code>/<code>bool</code> (4 bytes)/<code>obsidian</code>/<code>*T</code>), con el tipo estático del <code>typeck</code> (el mismo que usa el <code>llvmgen</code>); los enteros estrechos quedan con signo extendido (<code>iN</code>) o ceros (<code>uN</code>), como en el nativo. Un <code>p</code> nulo falla como en el nativo (dirección 0). <code>fault_memcpy</code>/<code>fault_memset</code> usan <code>memcpy</code>/<code>memset</code> reales, de cualquier tamaño; <code>fault_step(p, i)</code> suma <code>i * sizeof(*p)</code> con el tipo estático de <code>p</code>.</li><li><strong>`as`</strong> sigue la regla del <code>llvmgen</code>: mismo tipo LLVM solo cambia el tipo; <code>ptrtoint</code>/<code>inttoptr</code> (incluido <code>obsidian</code>, que es el propio <code>char*</code>); <code>fptosi</code>; <code>sitofp</code> desde <code>iN</code>/<code>stone</code> y <code>uitofp</code> desde <code>uN</code> (<code>(255 as u8) as crystal</code> da 255.0); <code>fpext</code>/<code>fptrunc</code> (<code>f32</code> redondea); <code>trunc</code> si el origen es más ancho, si no <code>sext</code> desde <code>iN</code> y <code>zext</code> desde <code>uN</code>/<code>bool</code> (<code>(0 - 1) as i8 as stone</code> da -1). <code>forge x: u8 = 300</code> y <code>x = v</code> en un <code>u8</code>/<code>i32</code>/<code>f32</code> truncan como el <code>store</code> del nativo.</li><li><strong>`&amp;x`.</strong> La dirección de una variable del intérprete es real: en el primer <code>&amp;x</code> la variable pasa a vivir en un slot de memoria cruda de 8 bytes (la función nativa puede leerlo y escribirlo: <code>sscanf(s, &quot;%d&quot;, &amp;n)</code>, <code>strtol(s, &amp;fin, 10)</code>, <code>modf(x, &amp;entera)</code>), liberado cuando la variable sale de alcance, como la <code>alloca</code> del nativo. <code>&amp;x</code> de un <code>monolith</code> es el propio bloque. Solo existe dirección de variable (el nativo tampoco tiene <code>&amp;s.campo</code>/<code>&amp;a[i]</code>: use <code>(&amp;s) as stone + offset</code>); <code>&amp;x</code> de una variable <code>Array</code> es un error claro.</li><li><strong>`monolith` con layout del sistema.</strong> Las instancias viven en memoria cruda con el layout de <code>llvmgen.struct_layout</code> (el mismo del código nativo: campos en orden, cada uno alineado a su propio tamaño, hasta 8; <code>bool</code> ocupa 4 bytes; <code>Array</code> y <code>monolith</code> anidado ocupan 8). <code>s</code> o <code>&amp;s</code> pasado a una función nativa (<code>memcpy</code>, <code>qsort</code> de structs...) ve los mismos bytes que el build nativo. Como en el nativo, un <code>monolith</code> pasado a una vein es por referencia y <code>forge y: T = x</code>/<code>y = x</code> copian. Un campo <code>Array</code> guarda el array del intérprete (la función nativa no debe leerlo).</li><li><strong>`Array` y strings.</strong> Un <code>Array</code> pasado a una función nativa es el propio <code>ofs_array</code> nativo (cabecera <code>[data, len, cap, elem_size]</code> + datos) de la columna de valores del intérprete; la función nativa escribe los elementos en el lugar y la longitud se sincroniza a la vuelta. Elementos de un solo tipo (enteros/punteros, <code>crystal</code>, <code>bool</code>, <code>obsidian</code> o <code>monolith</code>); tipos mezclados son un error claro. Un <code>Array</code> devuelto por una función nativa usa el mismo bloque, sin copia. <code>obsidian</code> ya es el <code>char*</code>. Use <code>ofs_array_data(a)</code> para pasar solo los datos (ej.: <code>qsort</code>).</li><li><strong>Callbacks nativos → OFS.</strong> <code>fault_addr(vein)</code> de una vein interpretada liga la vein a uno de 16 trampolines nativos (<code>__ofs_cb_0</code>..<code>__ofs_cb_15</code>, generados por el <code>llvmgen</code> dentro del <code>ofscc</code>); la biblioteca llama al trampolín, que reentra en el intérprete, incluso dentro de una llamada nativa hecha por el propio programa (<code>qsort</code> dentro de <code>qsort</code>, <code>fault_call</code> de otro callback). La misma vein reutiliza su slot. Hasta 6 parámetros enteros, punteros, <code>obsidian</code>, <code>bool</code> o <code>monolith</code> (por puntero) y retorno entero/puntero. Un callback con <code>crystal</code>/<code>f32</code> (parámetro o retorno) usa otra tabla, <code>__ofs_cbx_0</code>..<code>__ofs_cbx_15</code>, que recibe también los registros de punto flotante (hasta 6 enteros y 8 <code>crystal</code>/<code>f32</code>; ola 4). Más de 16 veins distintas o parámetros más allá de esos límites dan un error claro con código 1 (use <code>ofs run --native</code>); en Windows x64 (registros por posición) el callback con <code>crystal</code>/<code>f32</code> sigue con error claro. El mismo trampolín sirve para un valor de vein pasado en un parámetro <code>vein(...)</code> (sección 4), y la cristalización usa los dos para volver a llamar veins interpretadas. <code>f32</code> en el Rift (parámetro y retorno, como <code>sqrtf</code>/<code>powf</code>) funciona en los dos modos.</li><li><code>fracture</code> y <code>abyss</code> no cambian la ejecución en los dos modos (el nativo genera el mismo código dentro de ellos); el <code>typeck</code> los exige para las operaciones de memoria cruda (ver sección 12, &quot;Reglas&quot;). Un <code>bedrock</code> que asigna memoria es también una arena (sección 12); en el intérprete, el <code>ofs_alloc</code> escrito en el bloque viene de la arena del runtime y lo que puede salir de ella se decide en compilación, igual que en el nativo. Las celdas y regiones del <code>bedrock</code> (stdlib) usan la memoria cruda de arriba.</li><li>Pruebas: <code>ofs/tests/regress/ffi_*.ofs</code>, <code>ptr_widths.ofs</code>, <code>tests/parity/cases/</code> (<code>ptr_*</code>, <code>libc_*</code>, <code>monolith_memcpy</code>, <code>qsort_fault_addr</code>, <code>fault_call_basic</code>, <code>bedrock_block</code>).</li></ul>
 <h3 id="s12.6">Dirección de la interoperabilidad</h3>
 <p><code>extern vein</code> es la superficie actual del Rift, más adecuada para símbolos de runtime y bibliotecas nativas del sistema. El roadmap amplía esto a: fronteras con objetos y bibliotecas nativas, puentes hacia otros ecosistemas, embedding de Python y escapes de ensamblador específicos del destino. Esos ítems son roadmap, no recursos implementados hoy. </p>
 <h3 id="s12.7">Patrón híbrido</h3>
 <p>Es válido y recomendable mezclar alto y bajo nivel en el mismo archivo: </p>
 <ul><li>lógica de negocio en <code>vein</code> comunes;</li><li>llamada a bibliotecas nativas mediante el Rift (<code>rift vein</code>);</li><li>trabajo cercano a la máquina en <code>bedrock</code>;</li><li>almacenamiento explícito con <code>bedrock.ofs</code>.</li></ul>
+<h3 id="s12.8">Declaraciones en conflicto</h3>
+<p>Dos declaraciones del <strong>mismo símbolo C</strong> (el <code>bind</code>, o el nombre cuando no hay <code>bind</code>) con firmas distintas son un error de compilación: el resultado sería indefinido, porque la tabla de externs es global. La firma es el tipo de cada parámetro y el retorno (después de los nombres temáticos). Las declaraciones idénticas repetidas siguen permitidas. En una función tipo <code>printf</code> solo se compara la parte fija de la firma. </p>
+<pre><code>[ERRO DE EXTERN app.ofs:4]: 'labs' declarada de novo com outra assinatura: (i32) -&gt; stone aqui, (stone) -&gt; stone em app.ofs:3:17
+</code></pre>
+<p>Un <code>attach {xenolith:...}</code> cuenta como declaración: si el programa también declara <code>puts</code> a mano con otro tipo, el mensaje apunta a la línea del <code>attach</code>. </p>
+<p><strong>Migración (igual a la de los punteros).</strong> Hasta <strong>2027-03-16</strong> es solo un aviso (<code>[AVISO DE EXTERN]</code>), y el programa compila. Con <code>OFS_STRICT_FAULT=1</code> ya es un error. </p>
 <h2 id="s13">12. Bloques de bajo nivel</h2>
 <h3 id="s13.1"><code>fracture</code></h3>
 <p>Capa de bajo nivel más tipada. </p>
@@ -730,32 +811,32 @@ core main() {
 <pre><code>attach {bedrock}
 
 core main() {
-    forge region = bedrock_region_new(4)
-    bedrock_region_write(region, 0, 10)
-    bedrock_region_write(region, 1, 20)
-    echo(bedrock_region_read(region, 1))
-    bedrock_region_drop(region)
+    fog region = bedrock_region_new(4);
+    bedrock_region_write(region, 0, 10);
+    bedrock_region_write(region, 1, 20);
+    echo(bedrock_region_read(region, 1));
+    bedrock_region_drop(region);
 }
 </code></pre>
 <h3 id="s13.5">Arena <code>bedrock { }</code> (A5.3)</h3>
 <p>Un bloque <code>bedrock { ... }</code> (también <code>tectonic bedrock { }</code> y <code>bedrock vein f() { }</code>, que vuelve todo el cuerpo un bloque) en el que <strong>el propio código del bloque asigna memoria</strong> es una arena: todo lo que asigna viene de una región que se libera de una vez a la salida del bloque, en <strong>cualquier</strong> salida (fin, <code>return</code>, <code>shatter</code>/<code>erode</code>, <code>?</code>), después de los <code>seal</code>/<code>anchor</code> del bloque. Sigue liberando las operaciones de bajo nivel de la F4. Un <code>bedrock</code> que no asigna nada es solo el bloque de bajo nivel (el mismo código de antes). </p>
 <pre><code>core main() {
-    forge total = 0
-    forge ultimo = &quot;&quot;
-    forge i = 0
+    fog total = 0;
+    fog ultimo = &quot;&quot;;
+    fog i = 0;
     while (i &lt; 100000) {
         bedrock {
-            forge partes: Array&lt;obsidian&gt; = []
-            ofs_array_push(partes, &quot;k&quot; + ofs_stone_to_obsidian(i))
-            forge buf: *stone = ofs_alloc(1024)
-            fracture { *buf = ofs_str_len(partes[0]) }
-            fracture { total = total + *buf }
-            ultimo = partes[0]          // el texto sale copiado
+            fog partes: Array&lt;rune&gt; = [];
+            ofs_array_push(partes, &quot;k&quot; + ofs_stone_to_obsidian(i));
+            fog buf: *ingot = ofs_alloc(1024);
+            fracture { *buf = ofs_str_len(partes[0]); }
+            fracture { total = total + *buf; }
+            ultimo = partes[0];          // el texto sale copiado
         }                               // toda la arena se libera aquí
-        i++
+        i++;
     }
-    echo(total)
-    echo(ultimo)
+    echo(total);
+    echo(ultimo);
 }
 </code></pre>
 <ul><li><strong>Qué viene de la arena:</strong> lo que el código escrito en el bloque asigna: concatenación y conversiones a texto, <code>[...]</code> y el crecimiento de un <code>Array</code> creado en el bloque, <code>forge m: Monolith</code>, <code>ofs_alloc</code>/<code>ofs_realloc</code> y los builtins de texto y de <code>Array</code> del runtime. <code>ofs_free</code> de un bloque de la arena no hace nada (sale con la región). La arena es <strong>léxica</strong>: una vein llamada desde dentro del bloque asigna en el heap normal (el compilador apaga la arena durante la llamada), y un <code>Array</code> de fuera que crece dentro del bloque sigue en el heap. Un <code>bedrock</code> dentro de otro abre su propia arena, que se cierra antes que la de fuera.</li><li><strong>Escape (regla):</strong> un valor que puede estar en la arena y va fuera de ella se trata así: <strong>el texto `obsidian` se copia al heap</strong> automáticamente (solo si está de verdad en una arena viva); <strong>`Array`, `monolith`, puntero y geode</strong> son <code>[ERRO DE ARENA archivo:línea:col]</code> en compilación. &quot;Fuera&quot; es: <code>return</code> desde dentro del bloque, asignación a una variable declarada fuera del bloque (local, parámetro o global), campo o elemento de un objeto de fuera, <code>push</code>/<code>set</code> en un <code>Array</code> de fuera, argumento de una vein que guarda el parámetro (análisis por vein, la misma idea de la A6), de un valor de vein o de una función desconocida, y el runtime que guarda el puntero (título de la ventana). Copiar un <code>monolith</code> solo con campos numéricos a una variable de fuera vale (es una copia por valor). Las funciones C (<code>extern</code>/<code>rift</code>) no guardan los argumentos (convención del C); si una los guarda, asigne fuera del bedrock. Dentro de <code>abyss { }</code> el error no se da: el programador asume el riesgo.</li></ul>
@@ -783,14 +864,14 @@ core main() {
 </code></pre>
 <p>Con <code>OFS_STRICT_FAULT=1</code> (el modo de las pruebas del repositorio) la misma línea pasa a <code>[ERRO DE FALHA archivo:línea:col]</code> y la compilación se detiene con código 1. A partir del 2027-01-09 el modo estricto será el predeterminado. El stdlib, el runtime, el compilador, las herramientas, los ejemplos y las pruebas ya compilan sin ningún aviso. </p>
 <pre><code>core main() {
-    forge x: stone = 10
+    fog x: ingot = 10;
 
     fracture {
-        shard p: *stone = &amp;x   // p apunta a x
-        *p = 42
+        shard p: *ingot = &amp;x;   // p apunta a x
+        *p = 42;
     }
 
-    echo(x)  // imprime 42
+    echo(x);  // imprime 42
 }
 </code></pre>
 <p>Pruebas: <code>ofs/tests/regress/fault_blocks.ofs</code>, <code>fault_err_*.ofs</code>, <code>fault_warn_default.ofs</code>. </p>
@@ -806,19 +887,19 @@ core main() {
 <p>En <code>ofs run</code> son lecturas y escrituras normales, porque el intérprete ejecuta un solo hilo. </p>
 <h3 id="s13.10"><code>quartz</code>: ensamblador en línea</h3>
 <p><code>quartz</code> emite ensamblador directamente en el LLVM IR, con efecto secundario (<code>sideeffect</code>) por defecto. Solo se permite en <code>abyss { ... }</code> o <code>abyss vein</code>; <code>fracture</code> y <code>bedrock</code> solos no autorizan ensamblador. <code>asm</code> sigue siendo el comando CLI <code>ofs asm</code>, que genera un archivo <code>.s</code>. </p>
-<pre><code>abyss vein somar(a: stone, b: stone) -&gt; stone {
-    forge total: stone = 0
+<pre><code>abyss vein somar(a: ingot, b: ingot) -&gt; ingot {
+    fog total: ingot = 0;
     quartz {
         &quot;movq $1, $0&quot;
         &quot;addq $2, $0&quot;
         in &quot;r&quot; a
         in &quot;r&quot; b
     } -&gt; total &quot;=&amp;r&quot;
-    return total
+    return total;
 }
 
 core main() {
-    echo(somar(20, 22)) // 42 (x86-64)
+    echo(somar(20, 22)); // 42 (x86-64)
 }
 </code></pre>
 <ul><li>Sin salida: <code>quartz { &quot;nop&quot; }</code>. Con salida: <code>quartz { ... } -&gt; variable &quot;=r&quot;</code>; declare antes la variable escalar. La restricción de salida es opcional (<code>=r</code> por defecto) y va en la misma línea que el destino. <code>+r</code> lee y escribe el destino; <code>=&amp;r</code> marca una salida anticipada, que no puede compartir el registro de una entrada.</li><li>Entradas: <code>in &quot;r&quot; expresion</code>, <code>in &quot;{rdi}&quot; expresion</code> o <code>in &quot;m&quot; variable</code> (memoria de una variable escalar). Una única salida escalar puede vincularse a un registro. <code>$0</code> es la salida, cuando existe; las entradas siguientes son <code>$1</code>, <code>$2</code>, etc. Sin salida, la primera entrada es <code>$0</code>.</li><li>Clobbers: ponga <code>melt &quot;rdx&quot; &quot;memory&quot;</code> después de las instrucciones y entradas para declarar los registros y la memoria modificados. LLVM no descubre esos efectos por el texto; declare todos los efectos adicionales.</li><li>El dialecto por defecto es AT&amp;T; <code>quartz att { ... }</code> es explícito y <code>quartz intel { ... }</code> selecciona Intel. Un <code>$</code> literal se escribe <code>$$</code>: <code>&quot;shlq $$32, %rdx&quot;</code>.</li><li>El texto es específico de la arquitectura. <code>OFSCC_TARGET</code> selecciona el destino, pero no traduce instrucciones x86-64 a AArch64/Android. Use ensamblador apropiado para el destino.</li><li>En <code>ofs build</code>, LLVM compila el fragmento. En <code>ofs run</code>, la vein que contiene <code>quartz</code> se carga como código nativo en el mismo proceso; vea <a href="Lenguaje_compilado.html">Modelo de ejecución</a>.</li></ul>
@@ -832,7 +913,7 @@ core main() {
 stratum fault          // opcional: fault es el predeterminado
 claim rift, abyss      // lo que usa el módulo
 
-extern vein getenv(name: obsidian) -&gt; obsidian
+extern vein getenv(name: rune) -&gt; rune
 </code></pre>
 <div class="tw"><table><thead><tr><th>Estrato</th><th>Bajo nivel</th><th>Bloques</th><th><code>claim</code></th></tr></thead><tbody><tr><td><code>stratum crust</code></td><td>ninguno: <code>*p</code>, <code>&amp;x</code>, <code>as</code> con puntero, <code>fault_*</code> de memoria, <code>extern</code>/<code>rift vein</code>, <code>quartz</code> son <code>[ERRO DE ESTRATO]</code></td><td><code>fracture</code>/<code>tectonic</code>/<code>abyss</code> son error; <code>bedrock</code> vale solo como arena (no libera punteros)</td><td>ninguno (<code>claim</code> en un archivo <code>crust</code> es error)</td></tr><tr><td><code>stratum fault</code> (predeterminado)</td><td>solo dentro del bloque que lo libera (regla de la F4, tabla de arriba)</td><td>como en la F4</td><td>pide lo que usa</td></tr><tr><td><code>stratum abyss</code></td><td>en cualquier parte del archivo, sin bloque</td><td>opcionales</td><td>vale como <code>claim rift, abyss, quartz</code></td></tr></tbody></table></div>
 <div class="tw"><table><thead><tr><th>Permiso</th><th>Libera</th><th>Ejemplo</th></tr></thead><tbody><tr><td><code>claim rift</code></td><td>declarar <code>extern vein</code> y <code>rift vein</code> (convención de llamada del sistema, <code>abi c</code>)</td><td><code>extern vein fopen(...)</code></td></tr><tr><td><code>claim abyss</code></td><td>bloque <code>abyss { }</code> y <code>abyss vein</code></td><td><code>abyss { forge r = fault_call(f) }</code></td></tr><tr><td><code>claim quartz</code></td><td><code>quartz { }</code> (que sigue exigiendo <code>abyss</code>, así que va junto con <code>claim abyss</code>)</td><td><code>claim abyss, quartz</code></td></tr><tr><td><code>claim magma</code></td><td>llamar a <code>magma.cast</code> (compilar y cargar código en ejecución; Idea 5). Sin él siempre es error</td><td><code>claim magma</code></td></tr></tbody></table></div>
@@ -849,16 +930,16 @@ extern vein getenv(name: obsidian) -&gt; obsidian
 claim magma                       // cargar código en ejecución es un permiso
 
 core main() {
-    forge m = magma.cast(&quot;mods/forja.ofs&quot;)      // ruta, o el propio fuente (texto con \n)
+    fog m = magma.cast(&quot;mods/forja.ofs&quot;);      // ruta, o el propio fuente (texto con \n)
     if (!magma.cooled(m)) {
-        echo(magma.crack(m))                    // el mensaje del compilador; el programa sigue
-        return
+        echo(magma.crack(m));                    // el mensaje del compilador; el programa sigue
+        return;
     }
-    forge forjar: vein(stone) -&gt; stone = magma.vent(m, &quot;forjar&quot;)
-    echo(forjar(10))
-    forge erro: vein(crystal) -&gt; stone = magma.vent(m, &quot;forjar&quot;)
-    if (erro == null) { echo(magma.crack(m)) }  // firma del mod distinta de la pedida
-    magma.release(m)
+    fog forjar: vein(ingot) -&gt; ingot = magma.vent(m, &quot;forjar&quot;);
+    echo(forjar(10));
+    fog erro: vein(crystal) -&gt; ingot = magma.vent(m, &quot;forjar&quot;);
+    if (erro == null) { echo(magma.crack(m)); }  // firma del mod distinta de la pedida
+    magma.release(m);
 }
 </code></pre>
 <ul><li><code>magma.cast(fuente)</code> → handle <code>stone</code> (siempre ≥ 1). Un <code>fuente</code> con salto de línea es el propio código; si no, es la ruta del archivo. Los errores (sintaxis, tipo, permiso, carga) no tumban el programa: <code>magma.cooled(m)</code> es <code>false</code> y <code>magma.crack(m)</code> trae el mensaje del compilador.</li><li><code>magma.vent(m, &quot;nombre&quot;)</code> → valor de vein <strong>tipado</strong> (F6): el tipo del lugar donde se guarda (<code>forge f: vein(T) -&gt; R = ...</code>, <code>=</code>, argumento, <code>return</code>) es la firma pedida, comprobada en ejecución contra la declarada en el mod. Si no coincide o la vein no existe: <code>null</code> y el motivo en <code>magma.crack(m)</code>. Sin tipo de destino es <code>[ERRO DE TIPO]</code>.</li><li><code>magma.veins(m)</code> lista <code>nombre: firma</code>; <code>magma.release(m)</code> deja de entregar veins (el código <strong>queda cargado</strong>, misma cautela de la onda 4 de la Refract); <code>magma.caprock(&quot;crust&quot;)</code> es el techo de los próximos mods.</li><li><strong>Globales:</strong> el mod no ve los globales del programa ni al revés; la comunicación es por argumentos, retornos y valores de vein. El mismo fuente da el mismo <code>.so</code> y el mismo módulo; el mod editado es otro <code>.so</code> y la versión vieja sigue valiendo.</li><li><strong>Seguridad:</strong> <code>magma.cast</code> pide <code>claim magma</code> en el encabezado (siempre error, sin migración); en <code>stratum crust</code> es <code>[ERRO DE ESTRATO]</code>; <code>stratum abyss</code> vale como <code>claim magma</code>; un <code>caprock</code> sin <code>magma</code> impide anexar el módulo. El mod se compila en modo estricto y con el techo de <code>magma.caprock</code>.</li><li><strong>Cómo funciona:</strong> el <code>ofscc</code> compila el mod en un proceso aparte (<code>OFSCC_MODE=cast</code>: IR + manifiesto <code>@__magma_manifest</code>), clang genera el <code>.so</code> (<code>-shared -fPIC -O2 -Wl,-Bsymbolic</code>) en una caché por hash del IR (<code>OFS_MAGMA_CACHE</code> o <code>~/.cache/ofs/magma</code>) y se abre con <code>dlopen</code>. El mod usa el runtime del programa: <code>ofs run</code> ya está enlazado con <code>-rdynamic</code> y <code>ofs build</code> enlaza con <code>--export-dynamic</code> a quien usa <code>magma.cast</code>. Compilador: <code>OFS_MAGMA_OFSCC</code>, el propio <code>ofscc</code> en <code>ofs run</code>, o el instalado (como lo encuentra el wrapper); clang: <code>OFS_MAGMA_CC</code>. Linux y macOS.</li><li>Ejemplo: <code>ofs/examples/magma_cast_demo.ofs</code>. Pruebas: <code>ofs/tests/regress/magma/</code> y <code>magma_err_*.ofs</code>.</li></ul>
@@ -878,8 +959,8 @@ core main() {
 <pre><code>attach {odl}
 attach {oes}
 
-forge corpo = odl.section(&quot;inicio&quot;, &quot;hero&quot;, odl.h1(&quot;OFS&quot;) + odl.p(&quot;lead&quot;, &quot;Uma linguagem só.&quot;))
-forge estilo = oes.rule(&quot;.hero&quot;, oes.prop(&quot;padding&quot;, &quot;2rem&quot;) + oes.prop(&quot;color&quot;, oes.use(&quot;texto&quot;)))
+fog corpo = odl.section(&quot;inicio&quot;, &quot;hero&quot;, odl.h1(&quot;OFS&quot;) + odl.p(&quot;lead&quot;, &quot;Uma linguagem só.&quot;));
+fog estilo = oes.rule(&quot;.hero&quot;, oes.prop(&quot;padding&quot;, &quot;2rem&quot;) + oes.prop(&quot;color&quot;, oes.use(&quot;texto&quot;)));
 </code></pre>
 <p>El módulo <code>oll</code> expone: </p>
 <ul><li><code>oll.parse(src: obsidian) -&gt; stone</code></li><li><code>oll.load(path: obsidian) -&gt; stone</code></li><li><code>oll.node_count() -&gt; stone</code></li><li><code>oll.get_node(id: stone) -&gt; OllNode</code></li><li><code>oll.set_node(id: stone, n: OllNode) -&gt; void</code></li><li><code>oll.find_by_name(name: obsidian) -&gt; stone</code></li><li><code>oll.compute_layout(root_id: stone) -&gt; void</code></li><li><code>oll.render(cv: Canvas) -&gt; void</code></li><li><code>oll.hit_test(x: stone, y: stone) -&gt; stone</code></li><li><code>oll.click(id: stone) -&gt; obsidian</code></li><li><code>oll.reset() -&gt; void</code></li></ul>
@@ -890,10 +971,10 @@ forge estilo = oes.rule(&quot;.hero&quot;, oes.prop(&quot;padding&quot;, &quot;2
 <h3 id="s14.1">Módulos de la biblioteca estándar</h3>
 <div class="tw"><table><thead><tr><th>Nombre</th><th>Descripción</th></tr></thead><tbody><tr><td><code>core</code></td><td>Auxiliares de matemática, predicados, factorial, Fibonacci</td></tr><tr><td><code>math</code></td><td>Primos, utilidades de dígitos, inversión de números</td></tr><tr><td><code>string</code></td><td>Utilidades de cadenas: repeat, starts_with, is_empty</td></tr><tr><td><code>io</code></td><td>etch, etch_stone, etch_crystal, prompt, print_separator, print_header</td></tr><tr><td><code>webserver</code></td><td>Constructor de respuesta HTTP, tipos MIME, auxiliares de log</td></tr><tr><td><code>bedrock</code></td><td>Celdas, regiones y auxiliares de campos de bits en el heap</td></tr><tr><td><code>bedrock-packet</code></td><td>Auxiliares de layout de paquete sobre regiones <code>bedrock</code></td></tr><tr><td><code>rift</code></td><td>Wrappers del Rift (auxiliares de biblioteca nativa)</td></tr><tr><td><code>terminal-colors</code></td><td>Salida de colores ANSI en la terminal</td></tr><tr><td><code>memory-modes</code></td><td>Documentación y auxiliares de los modos fracture/abyss/fractal</td></tr><tr><td><code>test-lib</code></td><td>Utilidades de pruebas unitarias</td></tr></tbody></table></div>
 <h3 id="s14.2">Funciones matemáticas (<code>stdlib/core.ofs</code>)</h3>
-<pre><code>vein abs(x: stone) -&gt; stone
-vein max(a: stone, b: stone) -&gt; stone
-vein min(a: stone, b: stone) -&gt; stone
-vein clamp(val: stone, lo: stone, hi: stone) -&gt; stone
+<pre><code>vein abs(x: ingot) -&gt; ingot
+vein max(a: ingot, b: ingot) -&gt; ingot
+vein min(a: ingot, b: ingot) -&gt; ingot
+vein clamp(val: ingot, lo: ingot, hi: ingot) -&gt; ingot
 </code></pre>
 <h3 id="s14.3">Auxiliares de <code>bedrock.ofs</code></h3>
 <ul><li>Celdas: <code>bedrock_cell_new</code>, <code>bedrock_cell_read</code>, <code>bedrock_cell_write</code>, <code>bedrock_cell_add</code>, <code>bedrock_cell_sub</code>, <code>bedrock_cell_drop</code>.</li><li>Regiones: <code>bedrock_region_new</code>, <code>bedrock_region_read</code>, <code>bedrock_region_write</code>, <code>bedrock_region_add</code>, <code>bedrock_region_drop</code>, <code>bedrock_prefetch</code>.</li><li>Vistas: <code>bedrock_view_at</code>, <code>bedrock_view_read</code>, <code>bedrock_view_write</code>.</li><li>Campos y lanes: <code>bedrock_field_cut</code>, <code>bedrock_field_patch</code>, <code>bedrock_lane8_get/set</code>, <code>bedrock_lane16_le/be_get/set</code>, <code>bedrock_lane32_le/be_get/set</code>.</li><li>Barrera: <code>bedrock_barrier</code>.</li></ul>
@@ -942,4 +1023,4 @@ infuse fmt
 infuse {fmt:stable}
 reinfuse fmt
 </code></pre>
-<p class="cats">Guía · Lenguaje</p></article></main></div><footer class="foot"><span>Generado desde el código fuente por <code>ofs doc</code> · 2026-11-28</span><a href="../../legal/LICENSE">Apache License 2.0</a><a class="edit" href="https://github.com/Samwns/Obsidian-Fault-Script/edit/main/docs/es/LANGUAGE_REFERENCE.md" title="Editar en GitHub" aria-label="Editar en GitHub"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></a></footer><script src="../ofsdoc.js"></script></body></html>
+<p class="cats">Guía · Lenguaje</p></article></main></div><footer class="foot"><span>Generado desde el código fuente por <code>ofs doc</code> · 2026-12-09</span><a href="../../legal/LICENSE">Apache License 2.0</a><a class="edit" href="https://github.com/Samwns/Obsidian-Fault-Script/edit/main/docs/es/LANGUAGE_REFERENCE.md" title="Editar en GitHub" aria-label="Editar en GitHub"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></a></footer><script src="../ofsdoc.js"></script></body></html>
