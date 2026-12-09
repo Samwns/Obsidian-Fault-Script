@@ -13,6 +13,7 @@
 // Sintaxe: docs/OAL_REFERENCE.md.
 attach {F:fileio.ofs}
 attach {F:oalc_lib.ofs}
+attach {F:oll.ofs}
 
 core main() {
     forge input = getenv("OALC_INPUT");
@@ -48,4 +49,40 @@ core main() {
     write_file(out_dir + "/AndroidManifest.xml", manifest());
     if (_tree_on) { write_file(tree_path, _tree_out); }
     echo("OAL: " + ofs_out + " + AndroidManifest.xml (" + ofs_stone_to_obsidian(_oalc_screen_n) + " tela(s), " + ofs_stone_to_obsidian(ofs_array_len(_actions)) + " acao(oes))");
+}
+
+// Despejo da arvore OLL desta tela (migracao): so vale com texto literal
+vein olp_tree_dump() -> obsidian {
+    forge i = 0;
+    while (i < ofs_array_len(_olp_kind)) {
+        if (ofs_array_get(_olp_kind, i) == 1) {
+            err("OALC_TREE: a tela tem texto dinamico; o despejo so vale para telas estaticas");
+            return "(dinamico)\n";
+        }
+        i++;
+    }
+    forge txt = olp_plain();
+    if (!ofs_str_eq(_theme_name, "")) { oll.set_theme(_theme_name); }
+    forge root = oll.parse(txt);
+    // acoes: o .oll guarda o nome da funcao; o despejo usa o nome (sem "()") em vez do id
+    tree_names(root);
+    return oll.dump_tree(root);
+}
+
+// Troca o id da acao pelo nome da funcao (so para o despejo de migracao)
+vein tree_names(id: stone) -> void {
+    forge n = oll.get_node(id);
+    if (ofs_str_len(n.on_click) > 0 && is_int_word(n.on_click)) {
+        n.on_click = action_name(parse_id(n.on_click));
+    }
+    if (ofs_str_len(n.on_change) > 0 && is_int_word(n.on_change)) {
+        n.on_change = action_name(parse_id(n.on_change));
+    }
+    oll.set_node(id, n);
+    forge cnt = oll.child_count(id);
+    forge k = 0;
+    while (k < cnt) {
+        tree_names(oll.get_child_at(id, k));
+        k++;
+    }
 }

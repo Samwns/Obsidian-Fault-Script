@@ -1824,8 +1824,9 @@ core main() {
     if (is_symbols) { reporter_symbols_mode(); }
     event_reset();
     // OFS_PROGRESS=json: os estagios saem como JSON tambem em run/tokens/ast (no
-    // run, antes do programa; a saida do programa nao muda)
-    forge show_prog = !is_run || diag_is_json();
+    // run, antes do programa; a saida do programa nao muda). tokens/ast sao
+    // despejos: sem JSON, nada de progresso no meio deles
+    forge show_prog = (!is_run && !print_tokens && !print_ast) || diag_is_json();
 
     if (ofs_str_eq(input_file, "") || ofs_str_eq(input_file, "--help")) {
         usage();

@@ -61,6 +61,10 @@ vein oal_expand(from: obsidian, file_line: stone, oal_path: obsidian) -> obsidia
 }
 
 // o programa tem interface? (depois da expansao)
+// o despejo OALC_TREE (migracao OLL) so existe na CLI oalc, que anexa o oll;
+// o ofscc nao liga _tree_on, entao aqui basta um corpo vazio
+vein olp_tree_dump() -> obsidian { return ""; }
+
 vein oal_has_iface() -> bool { return ofs_str_len(_oal_iface) > 0; }
 
 vein _oal_skip_ws(s: obsidian, i: stone, n: stone) -> stone {

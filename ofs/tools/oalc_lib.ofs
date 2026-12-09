@@ -8,7 +8,6 @@
 claim rift
 
 attach {F:web_language_common.ofs}
-attach {F:../stdlib/oll.ofs}
 
 extern vein getenv(name: obsidian) -> obsidian
 extern vein exit(code: stone) -> void
@@ -2015,44 +2014,16 @@ vein gen_ol_screen(hdr: stone, sid: stone) -> stone {
     return nxt;
 }
 
-// Despejo da arvore OLL desta tela (migracao): so vale com texto literal
-vein olp_tree_dump() -> obsidian {
+// inteiro de uma palavra; ignora o que nao for digito (como o oll.parse_int)
+vein parse_id(s: obsidian) -> stone {
+    forge res = 0;
     forge i = 0;
-    while (i < ofs_array_len(_olp_kind)) {
-        if (ofs_array_get(_olp_kind, i) == 1) {
-            err("OALC_TREE: a tela tem texto dinamico; o despejo so vale para telas estaticas");
-            return "(dinamico)\n";
-        }
+    while (i < ofs_str_len(s)) {
+        forge c = ofs_str_char_at(s, i);
+        if (c >= 48 && c <= 57) { res = (res * 10) + (c - 48); }
         i++;
     }
-    forge txt = olp_plain();
-    if (!ofs_str_eq(_theme_name, "")) { oll.set_theme(_theme_name); }
-    forge root = oll.parse(txt);
-    // acoes: o .oll guarda o nome da funcao; o despejo usa o nome (sem "()") em vez do id
-    tree_names(root);
-    return oll.dump_tree(root);
-}
-
-// Troca o id da acao pelo nome da funcao (so para o despejo de migracao)
-vein tree_names(id: stone) -> void {
-    forge n = oll.get_node(id);
-    if (ofs_str_len(n.on_click) > 0 && is_int_word(n.on_click)) {
-        n.on_click = action_name(parse_id(n.on_click));
-    }
-    if (ofs_str_len(n.on_change) > 0 && is_int_word(n.on_change)) {
-        n.on_change = action_name(parse_id(n.on_change));
-    }
-    oll.set_node(id, n);
-    forge cnt = oll.child_count(id);
-    forge k = 0;
-    while (k < cnt) {
-        tree_names(oll.get_child_at(id, k));
-        k++;
-    }
-}
-
-vein parse_id(s: obsidian) -> stone {
-    return oll.parse_int(s);
+    return res;
 }
 
 // Decisao 1 (tela vinda da OLL): `-> f` so pode chamar f se ela existir na logica do app
@@ -2862,7 +2833,7 @@ vein oalc_gerar(input: obsidian, source: obsidian, target: obsidian, tree_path: 
                     forge mwv = attr2(t0, 2, "width", "largura");
                     if (ofs_str_len(mwv) == 0) { mwv = "480"; }
                     if (!is_int_word(mwv)) { err("a largura da screen modal deve ser um numero inteiro"); }
-                    else { mw = oll.parse_int(mwv); }
+                    else { mw = parse_id(mwv); }
                     mt = attr2(t0, 2, "title", "titulo");
                     if (ofs_str_len(mt) == 0) { mt = "\"" + tok(t0, 1) + "\""; }
                 }
@@ -2871,7 +2842,7 @@ vein oalc_gerar(input: obsidian, source: obsidian, target: obsidian, tree_path: 
                     forge mhv = attr2(t0, 2, "height", "altura");
                     if (ofs_str_len(mhv) > 0) {
                         if (!is_int_word(mhv)) { err("a altura da screen modal deve ser um numero inteiro"); }
-                        else { mh = oll.parse_int(mhv); }
+                        else { mh = parse_id(mhv); }
                     }
                 }
                 ofs_array_push(_screen_modal_w, mw);
