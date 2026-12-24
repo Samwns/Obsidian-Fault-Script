@@ -2398,6 +2398,9 @@ namespace llvmgen {
         if (ofs_str_eq(expected_type, "stone")) {
             forge inferred = elem_of_array_type(_expr_type);
             if (!ofs_str_eq(inferred, "")) { expected_type = inferred; }
+            // elemento que e outro array e ponteiro: lido como stone, `ofs_array_get(ofs_array_get(m, i), j)` saia invalido
+            forge et = node_type_of(id);
+            if (ofs_str_len(et) >= 5 && ofs_str_eq(ofs_str_substr(et, 0, 5), "Array")) { expected_type = "Array"; }
         }
         emit_expr(idx_id);
         forge idx = _expr_val;
@@ -4867,7 +4870,7 @@ namespace llvmgen {
                         if (ofs_str_eq(n.val, ">")) { fpred = "ogt"; }
                         if (ofs_str_eq(n.val, ">=")) { fpred = "oge"; }
                         cg_emit("  " + cmp_tmp + " = fcmp " + fpred + " double " + left + ", " + right);
-                    } else if (ofs_str_eq(left_type, "bool") || ofs_str_eq(right_type, "bool")) {
+                    } else if (ofs_str_eq(left_type, "bool") || ofs_str_eq(right_type, "bool") || ofs_str_eq(left_type, "bool1") || ofs_str_eq(right_type, "bool1")) {
                         // um lado pode ser comparacao entre parenteses (i1, "bool1"):
                         // vira i32 antes do icmp (antes saia `icmp i32 x, %cmp (i1)`)
                         if (ofs_str_eq(left_type, "bool1")) {

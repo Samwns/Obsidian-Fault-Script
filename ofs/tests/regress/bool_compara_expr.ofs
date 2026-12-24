@@ -1,0 +1,13 @@
+// == e != entre duas expressoes booleanas: o `ofs build` gerava `icmp i64` com operandos i1
+vein difere(a: stone, b: stone) -> bool { return (a > 0) != (b > 0); }
+vein igual(a: stone, b: stone) -> bool { return (a > 0) == (b > 0); }
+
+core main() {
+    echo(difere(1, -1));
+    echo(difere(1, 1));
+    echo(igual(1, -1));
+    echo(igual(-1, -1));
+    forge x: bool = true;
+    echo(x == (2 > 1));
+    echo((2 > 1) != x);
+}

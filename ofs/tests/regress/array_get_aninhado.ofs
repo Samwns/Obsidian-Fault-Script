@@ -1,0 +1,14 @@
+// ofs_array_get como argumento de outro ofs_array_*: o `ofs build` lia o array interno como stone
+vein soma(m: Array<Array<stone>>, i: stone, j: stone) -> stone {
+    return ofs_array_get(ofs_array_get(m, i), j) + ofs_array_len(ofs_array_get(m, i));
+}
+
+core main() {
+    forge d: Array<Array<stone>> = [];
+    ofs_array_push(d, [7, 8]);
+    ofs_array_set(ofs_array_get(d, 0), 1, 5);
+    ofs_array_push(ofs_array_get(d, 0), 9);
+    echo(ofs_array_len(ofs_array_get(d, 0)));
+    echo(ofs_array_get(ofs_array_get(d, 0), 1));
+    echo(soma(d, 0, 2));
+}
