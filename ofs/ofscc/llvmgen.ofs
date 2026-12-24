@@ -2399,8 +2399,7 @@ namespace llvmgen {
             forge inferred = elem_of_array_type(_expr_type);
             if (!ofs_str_eq(inferred, "")) { expected_type = inferred; }
             // elemento que e outro array e ponteiro: lido como stone, `ofs_array_get(ofs_array_get(m, i), j)` saia invalido
-            forge et = node_type_of(id);
-            if (ofs_str_len(et) >= 5 && ofs_str_eq(ofs_str_substr(et, 0, 5), "Array")) { expected_type = "Array"; }
+            if (esc_is_arr_type(node_type_of(id))) { expected_type = "Array"; }
         }
         emit_expr(idx_id);
         forge idx = _expr_val;

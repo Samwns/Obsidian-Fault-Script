@@ -1,3 +1,6 @@
+// O prefixo Array no nome de uma strata nao torna o elemento um ponteiro.
+strata ArrayStatus { Vazio, Cheio }
+
 // ofs_array_get como argumento de outro ofs_array_*: o `ofs build` lia o array interno como stone
 vein soma(m: Array<Array<stone>>, i: stone, j: stone) -> stone {
     return ofs_array_get(ofs_array_get(m, i), j) + ofs_array_len(ofs_array_get(m, i));
@@ -11,4 +14,7 @@ core main() {
     echo(ofs_array_len(ofs_array_get(d, 0)));
     echo(ofs_array_get(ofs_array_get(d, 0), 1));
     echo(soma(d, 0, 2));
+    forge estados: Array<ArrayStatus> = [Cheio, Vazio];
+    echo(ofs_array_get(estados, 0));
+    echo(estados[1]);
 }

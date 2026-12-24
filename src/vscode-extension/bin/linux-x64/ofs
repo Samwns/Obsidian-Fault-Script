@@ -647,6 +647,9 @@ native_link() {
   # OFS_LINK_LIBS: bibliotecas extras do usuario (ex.: OFS_LINK_LIBS="-lssl -lcrypto")
   _ofs_user_libs=()
   read -r -a _ofs_user_libs <<< "${OFS_LINK_LIBS:-}"
+  # ld, clang e LTO ligam so com extra_libs: sem isto OFS_LINK_LIBS era ignorado no Linux
+  # (Termux e Windows usam _ofs_user_libs direto e nao passam por extra_libs)
+  extra_libs+=(${_ofs_user_libs[@]+"${_ofs_user_libs[@]}"})
   if [ "$target_os" = "windows" ] || [ "$target_os" = "win64" ]; then
     if [ "${OFS_LIBC:-}" = off ]; then
       native_link_nolibc_win "$in_ll" "$out_bin"
