@@ -18,6 +18,15 @@ T="$(mktemp -d "${TMPDIR:-/tmp}/ofs-oll-XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 fails=0
 
+if bash "$OFS" build ellipsize.ofs -o "$T/ellipsize" >"$T/font.log" 2>&1 &&
+   [ "$("$T/ellipsize")" = $'[]\nação\ná…' ]; then
+    echo "  ok   ellipsize [nativo]"
+else
+    tail -5 "$T/font.log"
+    echo "  FAIL ellipsize"
+    fails=$((fails + 1))
+fi
+
 exp="$(cat oll_offscreen.expected)"
 
 if ! timeout 300 bash "$OFS" build oll_offscreen.ofs -o "$T/oll_offscreen" > "$T/build.log" 2>&1; then

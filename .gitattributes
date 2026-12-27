@@ -4,3 +4,6 @@
 *.odl linguist-detectable=true
 *.oes linguist-language=OES
 *.oes linguist-detectable=true
+
+# Generated compiler IR. Use git diff --text -- ofs/dist/ofscc.ll to inspect it.
+/ofs/dist/ofscc.ll -diff linguist-generated=true

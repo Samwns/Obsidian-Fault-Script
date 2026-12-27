@@ -150,7 +150,7 @@ namespace net {
             forge port_net = port_be(port);
             forge ip_net = (inet_addr(ip) as stone) & 4294967295;
             *addr = 2 + (port_net * 65536) + (ip_net * 4294967296);
-            if (connect(s as i32, addr as *stone, 16) != 0) {
+            if (connect(s as i32, addr, 16) != 0) {
                 ofs_free(addr);
                 close(s as i32);
                 return -1;

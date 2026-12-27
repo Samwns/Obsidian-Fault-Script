@@ -1,0 +1,11 @@
+claim rift
+attach {F:ttf.ofs}
+
+core main() {
+    forge font = ttf.load_first("/usr/share/fonts/google-noto/NotoSans-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf");
+    if (font < 0) { echo("sem fonte"); return; }
+    echo("[" + ttf.ellipsize(font, 18, "ação", 0) + "]");
+    echo(ttf.ellipsize(font, 18, "ação", 200));
+    forge w = (ttf.width64(font, 18, "á…") + 63) / 64;
+    echo(ttf.ellipsize(font, 18, "áWWW", w));
+}

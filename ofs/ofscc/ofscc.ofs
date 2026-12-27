@@ -868,6 +868,8 @@ vein resolve_attach(path: obsidian, file_line: stone, base: obsidian, rel: obsid
 vein expand_attaches_body(path: obsidian, src: obsidian) -> obsidian {
 
     forge base = dirname(path);
+    // Sem PWD, os caminhos locais emitidos pelo gerador ja incluem a pasta do .oal.
+    if (oal_is_iface(path) && !_is_abs_path(path)) { base = ""; }
     forge out_parts: Array<obsidian> = [];
     forge start = 0;
     forge i = 0;
@@ -1870,7 +1872,12 @@ core main() {
     // do editor) dos arquivos que o wrapper indicar em OFSCC_LAVA
     lava_load_env();
     forge rf3 = _env("OFSCC_REFRACT");
+    if (oal_is_iface(input_file)) { input_file = attach_key(input_file); }
     src = lava_read(input_file);
+    if (oal_is_iface(input_file)) {
+        if (is_run) { echo("OAL requer execucao nativa: use ofs run " + input_file); exit(1); }
+        src = oal_desktop_source(input_file, src);
+    }
     // Fault Refract L3: o build com celulas (e o remendo) leva o agente
     forge rf3_on = !is_run && (ofs_str_eq(rf3, "cells") || ofs_str_eq(rf3, "patch"));
     if (rf3_on) { src = src + "\nattach {geophone}\n"; }

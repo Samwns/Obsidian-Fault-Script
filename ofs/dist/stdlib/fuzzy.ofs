@@ -1,0 +1,334 @@
+// OFS Standard Library — fuzzy: busca aproximada, indice de projeto, grep e esboco de simbolos
+//
+// Biblioteca nativa reutilizavel em qualquer app OFS (IDEs, lancadores, ferramentas CLI):
+//   - fuzzy.score(query, target)            pontuacao estilo VS Code (-1 se nao casa)
+//   - fuzzy.rank(query, items, limit)       indices ordenados por relevancia
+//   - fuzzy.walk_files(root, max_files)     lista arquivos do projeto ignorando artefatos
+//   - fuzzy.grep(root, needle, max_hits)    busca textual multifile "rel\tlinha\tcol\ttrecho"
+//   - fuzzy.outline(body, ext)              extrai simbolos "tipo\tnome\tlinha\toffset"
+//   - fuzzy.tab_field(row, col_idx)         extrai coluna separada por '\t'
+
+attach {fs}
+
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
+extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
+extern vein ofs_stone_to_obsidian(v: stone) -> obsidian
+extern vein ofs_array_len(a: Array) -> stone
+extern vein ofs_array_get(a: Array, idx: stone) -> stone
+extern vein ofs_array_set(a: Array, idx: stone, val: stone) -> void
+extern vein ofs_array_push(a: Array, val: stone) -> void
+
+namespace fuzzy {
+    vein _low(c: stone) -> stone {
+        if (c >= 65 && c <= 90) { return c + 32; }
+        return c;
+    }
+
+    vein _is_sep(c: stone) -> bool {
+        return c == 47 || c == 92 || c == 46 || c == 95 || c == 45 || c == 32 || c == 58;
+    }
+
+    vein _is_ident(c: stone) -> bool {
+        return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95;
+    }
+
+    // Pontuacao aproximada (subsequencia case-insensitive). Devolve -1 se nao casar.
+    vein score(query: obsidian, target: obsidian) -> stone {
+        forge qn = ofs_str_len(query);
+        forge tn = ofs_str_len(target);
+        if (qn == 0) { return 100; }
+        if (tn == 0 || qn > tn) { return -1; }
+
+        forge qi = 0;
+        forge ti = 0;
+        forge pts = 0;
+        forge streak = 0;
+        forge first_hit = -1;
+        while (qi < qn && ti < tn) {
+            forge qc = _low(ofs_str_char_at(query, qi));
+            forge tc_raw = ofs_str_char_at(target, ti);
+            forge tc = _low(tc_raw);
+            if (qc == tc) {
+                if (first_hit < 0) { first_hit = ti; }
+                pts = pts + 12;
+                if (streak > 0) { pts = pts + 16 + streak * 4; }
+                if (ti == 0) {
+                    pts = pts + 32;
+                } else {
+                    forge prev = ofs_str_char_at(target, ti - 1);
+                    if (_is_sep(prev)) { pts = pts + 26; }
+                    else if (tc_raw >= 65 && tc_raw <= 90 && prev >= 97 && prev <= 122) { pts = pts + 20; }
+                }
+                if (ofs_str_char_at(query, qi) == tc_raw) { pts = pts + 2; }
+                streak++;
+                qi++;
+            } else {
+                streak = 0;
+            }
+            ti++;
+        }
+        if (qi < qn) { return -1; }
+        if (first_hit == 0 && qn == tn) { pts = pts + 1200; }
+        else if (first_hit == 0) { pts = pts + 180; }
+        pts = pts - first_hit * 2 - tn / 3;
+        if (pts < 1) { pts = 1; }
+        return pts;
+    }
+
+    // Devolve ate `limit` indices de `items` ordenados do maior score para o menor.
+    vein rank(query: obsidian, items: Array<obsidian>, limit: stone) -> Array<stone> {
+        forge idxs: Array<stone> = [];
+        forge scs: Array<stone> = [];
+        forge n = ofs_array_len(items);
+        forge i = 0;
+        while (i < n) {
+            forge s = score(query, ofs_array_get(items, i));
+            if (s >= 0) {
+                ofs_array_push(idxs, i);
+                ofs_array_push(scs, s);
+            }
+            i++;
+        }
+        // Selecao parcial top-K (rapida e sem alocacoes extras)
+        forge m = ofs_array_len(idxs);
+        forge out: Array<stone> = [];
+        forge k = 0;
+        while (k < limit && k < m) {
+            forge best = k;
+            forge j = k + 1;
+            while (j < m) {
+                if (ofs_array_get(scs, j) > ofs_array_get(scs, best)) { best = j; }
+                j++;
+            }
+            if (best != k) {
+                forge ti: stone = ofs_array_get(idxs, k);
+                forge ts: stone = ofs_array_get(scs, k);
+                ofs_array_set(idxs, k, ofs_array_get(idxs, best));
+                ofs_array_set(scs, k, ofs_array_get(scs, best));
+                ofs_array_set(idxs, best, ti);
+                ofs_array_set(scs, best, ts);
+            }
+            ofs_array_push(out, ofs_array_get(idxs, k));
+            k++;
+        }
+        return out;
+    }
+
+    vein _skip_dir(name: obsidian) -> bool {
+        if (ofs_str_len(name) == 0) { return true; }
+        if (ofs_str_char_at(name, 0) == 46) {
+            if (ofs_str_eq(name, ".git") || ofs_str_eq(name, ".cache") || ofs_str_eq(name, ".pytest_cache") || ofs_str_eq(name, ".vscode") || ofs_str_eq(name, ".claude") || ofs_str_eq(name, ".venv")) {
+                return true;
+            }
+        }
+        return ofs_str_eq(name, "node_modules")
+            || ofs_str_eq(name, "__pycache__")
+            || ofs_str_eq(name, "target")
+            || ofs_str_eq(name, "dist")
+            || ofs_str_eq(name, "build")
+            || ofs_str_eq(name, "packages");
+    }
+
+    vein _walk_rec(dir: obsidian, rel: obsidian, depth: stone, max_files: stone, out: Array<obsidian>) -> void {
+        if (depth > 9 || ofs_array_len(out) >= max_files) { return; }
+        forge names = fs.list(dir);
+        forge i = 0;
+        forge n = ofs_array_len(names);
+        while (i < n && ofs_array_len(out) < max_files) {
+            forge nm: obsidian = ofs_array_get(names, i);
+            forge full = fs.join(dir, nm);
+            forge rpath = nm;
+            if (ofs_str_len(rel) > 0) { rpath = rel + "/" + nm; }
+            if (fs.is_dir(full)) {
+                if (!_skip_dir(nm)) { _walk_rec(full, rpath, depth + 1, max_files, out); }
+            } else if (fs.is_file(full)) {
+                ofs_array_push(out, rpath);
+            }
+            i++;
+        }
+    }
+
+    vein walk_files(root: obsidian, max_files: stone) -> Array<obsidian> {
+        forge out: Array<obsidian> = [];
+        if (ofs_str_len(root) == 0 || !fs.is_dir(root)) { return out; }
+        _walk_rec(root, "", 0, max_files, out);
+        return out;
+    }
+
+    vein _find_ci(hay: obsidian, start: stone, end: stone, needle: obsidian) -> stone {
+        forge nn = ofs_str_len(needle);
+        if (nn == 0 || start + nn > end) { return -1; }
+        forge c0 = _low(ofs_str_char_at(needle, 0));
+        forge i = start;
+        forge lim = end - nn;
+        while (i <= lim) {
+            if (_low(ofs_str_char_at(hay, i)) == c0) {
+                forge j = 1;
+                while (j < nn && _low(ofs_str_char_at(hay, i + j)) == _low(ofs_str_char_at(needle, j))) { j++; }
+                if (j == nn) { return i; }
+            }
+            i++;
+        }
+        return -1;
+    }
+
+    vein _is_text_ext(rel: obsidian) -> bool {
+        forge n = ofs_str_len(rel);
+        forge dot = n - 1;
+        while (dot >= 0 && ofs_str_char_at(rel, dot) != 46 && ofs_str_char_at(rel, dot) != 47) { dot--; }
+        if (dot < 0 || ofs_str_char_at(rel, dot) != 46) { return true; }
+        forge ext = ofs_str_substr(rel, dot + 1, n - dot - 1);
+        if (ofs_str_eq(ext, "png") || ofs_str_eq(ext, "jpg") || ofs_str_eq(ext, "jpeg") || ofs_str_eq(ext, "gif") || ofs_str_eq(ext, "webp") || ofs_str_eq(ext, "ico") || ofs_str_eq(ext, "ppm") || ofs_str_eq(ext, "pdf") || ofs_str_eq(ext, "zip") || ofs_str_eq(ext, "vsix") || ofs_str_eq(ext, "onnx") || ofs_str_eq(ext, "wasm") || ofs_str_eq(ext, "so") || ofs_str_eq(ext, "a") || ofs_str_eq(ext, "o") || ofs_str_eq(ext, "ttf") || ofs_str_eq(ext, "otf") || ofs_str_eq(ext, "woff2")) {
+            return false;
+        }
+        return true;
+    }
+
+    // Busca textual case-insensitive em todo o workspace.
+    // Cada entrada retornada tem formato: "relpath\tlinha\tcol\tsnippet"
+    vein grep(root: obsidian, needle: obsidian, max_hits: stone) -> Array<obsidian> {
+        forge out: Array<obsidian> = [];
+        if (ofs_str_len(needle) == 0 || max_hits <= 0) { return out; }
+        forge files = walk_files(root, 400);
+        forge fi = 0;
+        while (fi < ofs_array_len(files) && ofs_array_len(out) < max_hits) {
+            forge rel: obsidian = ofs_array_get(files, fi);
+            if (_is_text_ext(rel)) {
+                forge full = fs.join(root, rel);
+                forge sz = fs.size(full);
+                if (sz > 0 && sz <= 524288) {
+                    forge body = fs.read(full);
+                    forge bn = ofs_str_len(body);
+                    // Ignora binarios com byte NUL no comeco
+                    forge bin = false;
+                    forge chk = 0;
+                    while (chk < bn && chk < 256) {
+                        if (ofs_str_char_at(body, chk) == 0) { bin = true; break; }
+                        chk++;
+                    }
+                    if (!bin) {
+                        forge line = 1;
+                        forge pos = 0;
+                        while (pos < bn && ofs_array_len(out) < max_hits) {
+                            forge end = pos;
+                            while (end < bn && ofs_str_char_at(body, end) != 10) { end++; }
+                            forge hit = _find_ci(body, pos, end, needle);
+                            if (hit >= 0) {
+                                forge ts = pos;
+                                while (ts < end && (ofs_str_char_at(body, ts) == 32 || ofs_str_char_at(body, ts) == 9)) { ts++; }
+                                forge slen = end - ts;
+                                if (slen > 110) { slen = 110; }
+                                forge snip = ofs_str_substr(body, ts, slen);
+                                ofs_array_push(out, rel + "\t" + ofs_stone_to_obsidian(line) + "\t" + ofs_stone_to_obsidian(hit - pos + 1) + "\t" + snip);
+                            }
+                            line++;
+                            pos = end + 1;
+                        }
+                    }
+                }
+            }
+            fi++;
+        }
+        return out;
+    }
+
+    vein _starts_kw(body: obsidian, pos: stone, end: stone, kw: obsidian) -> bool {
+        forge kn = ofs_str_len(kw);
+        if (pos + kn > end) { return false; }
+        if (!ofs_str_eq(ofs_str_substr(body, pos, kn), kw)) { return false; }
+        if (pos + kn < end && _is_ident(ofs_str_char_at(body, pos + kn))) { return false; }
+        return true;
+    }
+
+    vein _read_word(body: obsidian, pos: stone, end: stone) -> obsidian {
+        forge i = pos;
+        while (i < end && (ofs_str_char_at(body, i) == 32 || ofs_str_char_at(body, i) == 9)) { i++; }
+        forge s = i;
+        while (i < end && (_is_ident(ofs_str_char_at(body, i)) || ofs_str_char_at(body, i) == 46)) { i++; }
+        if (i <= s) { return ""; }
+        return ofs_str_substr(body, s, i - s);
+    }
+
+    // Extrai simbolos de codigo/Markdown do buffer.
+    // Formato de cada linha: "tipo\tnome\tlinha\toffset"
+    vein outline(body: obsidian, ext: obsidian) -> Array<obsidian> {
+        forge out: Array<obsidian> = [];
+        forge n = ofs_str_len(body);
+        forge is_md = ofs_str_eq(ext, "md") || ofs_str_eq(ext, "markdown");
+        forge pos = 0;
+        forge line = 1;
+        while (pos < n && ofs_array_len(out) < 250) {
+            forge end = pos;
+            while (end < n && ofs_str_char_at(body, end) != 10) { end++; }
+            forge s = pos;
+            while (s < end && (ofs_str_char_at(body, s) == 32 || ofs_str_char_at(body, s) == 9)) { s++; }
+            if (is_md) {
+                if (s < end && ofs_str_char_at(body, s) == 35) {
+                    forge lvl = 0;
+                    forge p = s;
+                    while (p < end && ofs_str_char_at(body, p) == 35 && lvl < 6) { lvl++; p++; }
+                    if (p < end && ofs_str_char_at(body, p) == 32) {
+                        while (p < end && ofs_str_char_at(body, p) == 32) { p++; }
+                        forge title = ofs_str_substr(body, p, end - p);
+                        if (ofs_str_len(title) > 0) {
+                            ofs_array_push(out, "H" + ofs_stone_to_obsidian(lvl) + "\t" + title + "\t" + ofs_stone_to_obsidian(line) + "\t" + ofs_stone_to_obsidian(s));
+                        }
+                    }
+                }
+            } else {
+                // Pula modificadores OFS comuns (abyss / rift / pub / export / async)
+                forge p = s;
+                if (_starts_kw(body, p, end, "abyss")) { p = p + 5; }
+                else if (_starts_kw(body, p, end, "rift")) { p = p + 4; }
+                else if (_starts_kw(body, p, end, "pub")) { p = p + 3; }
+                else if (_starts_kw(body, p, end, "export")) { p = p + 6; }
+                else if (_starts_kw(body, p, end, "async")) { p = p + 5; }
+                while (p < end && (ofs_str_char_at(body, p) == 32 || ofs_str_char_at(body, p) == 9)) { p++; }
+
+                forge kind = "";
+                forge skip = 0;
+                if (_starts_kw(body, p, end, "vein")) { kind = "vein"; skip = 4; }
+                else if (_starts_kw(body, p, end, "core")) { kind = "core"; skip = 4; }
+                else if (_starts_kw(body, p, end, "monolith")) { kind = "monolith"; skip = 8; }
+                else if (_starts_kw(body, p, end, "namespace")) { kind = "ns"; skip = 9; }
+                else if (_starts_kw(body, p, end, "habit")) { kind = "habit"; skip = 5; }
+                else if (_starts_kw(body, p, end, "impl")) { kind = "impl"; skip = 4; }
+                else if (_starts_kw(body, p, end, "screen")) { kind = "screen"; skip = 6; }
+                else if (_starts_kw(body, p, end, "def")) { kind = "def"; skip = 3; }
+                else if (_starts_kw(body, p, end, "class")) { kind = "class"; skip = 5; }
+                else if (_starts_kw(body, p, end, "function")) { kind = "fn"; skip = 8; }
+                else if (_starts_kw(body, p, end, "fn")) { kind = "fn"; skip = 2; }
+                else if (_starts_kw(body, p, end, "struct")) { kind = "struct"; skip = 6; }
+                else if (_starts_kw(body, p, end, "func")) { kind = "func"; skip = 4; }
+                if (skip > 0) {
+                    forge nm = _read_word(body, p + skip, end);
+                    if (ofs_str_len(nm) > 0) {
+                        ofs_array_push(out, kind + "\t" + nm + "\t" + ofs_stone_to_obsidian(line) + "\t" + ofs_stone_to_obsidian(p));
+                    }
+                }
+            }
+            line++;
+            pos = end + 1;
+        }
+        return out;
+    }
+
+    // Extrai a coluna `idx` (0-based) de uma string separada por '\t'.
+    vein tab_field(row: obsidian, idx: stone) -> obsidian {
+        forge n = ofs_str_len(row);
+        forge cur = 0;
+        forge start = 0;
+        forge i = 0;
+        while (i <= n) {
+            if (i == n || ofs_str_char_at(row, i) == 9) {
+                if (cur == idx) { return ofs_str_substr(row, start, i - start); }
+                cur++;
+                start = i + 1;
+            }
+            i++;
+        }
+        return "";
+    }
+}

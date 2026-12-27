@@ -1,0 +1,562 @@
+// OFS Standard Library — pty: Pseudo-Terminal POSIX (/dev/ptmx) + Emulador VT100/ANSI
+// 100% OFS nativo, sem Python, sem pyte, sem libutil.
+//
+//   attach {pty}
+//   pty.open("/caminho", 96, 12)
+//   pty.write("echo ola\r")
+//   if (pty.poll()) { echo(pty.screen()) }
+//   pty.close()
+
+claim rift, abyss
+
+attach {utf8}
+attach {strbuf}
+
+rift vein _pty_open(path: obsidian, flags: i32, mode: i32) -> i32 bind "open" abi c
+rift vein _pty_close(fd: i32) -> i32 bind "close" abi c
+rift vein _pty_read(fd: i32, buf: *stone, n: stone) -> stone bind "read" abi c
+rift vein _pty_write(fd: i32, buf: *stone, n: stone) -> stone bind "write" abi c
+rift vein _pty_ioctl_p(fd: i32, req: stone, arg: *stone) -> i32 bind "ioctl" abi c
+rift vein _pty_ioctl_i(fd: i32, req: stone, arg: stone) -> i32 bind "ioctl" abi c
+rift vein _pty_fcntl(fd: i32, cmd: i32, arg: i32) -> i32 bind "fcntl" abi c
+rift vein _pty_fork() -> i32 bind "fork" abi c
+rift vein _pty_setsid() -> i32 bind "setsid" abi c
+rift vein _pty_dup2(oldfd: i32, newfd: i32) -> i32 bind "dup2" abi c
+rift vein _pty_chdir(path: obsidian) -> i32 bind "chdir" abi c
+rift vein _pty_setenv(k: obsidian, v: obsidian, ov: i32) -> i32 bind "setenv" abi c
+rift vein _pty_unsetenv(k: obsidian) -> i32 bind "unsetenv" abi c
+rift vein _pty_execvp(file: obsidian, argv: *obsidian) -> i32 bind "execvp" abi c
+rift vein _pty_exit(code: i32) -> void bind "_exit" abi c
+rift vein _pty_waitpid(pid: i32, st: *i32, opt: i32) -> i32 bind "waitpid" abi c
+rift vein _pty_kill(pid: i32, sig: i32) -> i32 bind "kill" abi c
+rift vein _pty_readlink(path: obsidian, buf: *stone, n: stone) -> stone bind "readlink" abi c
+
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_free(ptr: *stone) -> void
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein ofs_stone_to_obsidian(v: stone) -> obsidian
+extern vein ofs_array_len(a: Array) -> stone
+extern vein ofs_array_get(a: Array, idx: stone) -> stone
+extern vein ofs_array_set(a: Array, idx: stone, val: stone) -> void
+extern vein ofs_array_push(a: Array, val: stone) -> void
+
+namespace pty {
+    forge _master: stone = -1;
+    forge _pid: stone = -1;
+    forge _folder: obsidian = ".";
+    forge _cols: stone = 96;
+    forge _rows: stone = 9;
+    forge _cx: stone = 0;
+    forge _cy: stone = 0;
+    forge _cur_fg: stone = 16;   // 16 = default, 0..15 = ANSI
+    forge _bold: bool = false;
+    forge _cur_vis: bool = true;
+    forge _cells: Array<stone> = [];
+    forge _colors: Array<stone> = [];
+    forge _screen_cache: obsidian = "";
+    forge _colors_cache: obsidian = "";
+
+    // Estado do parser VT100/ANSI + UTF-8
+    forge _esc: stone = 0;       // 0 normal, 1 ESC, 2 CSI, 3 OSC, 4 OSC-ESC, 5 charset
+    forge _csi_priv: bool = false;
+    forge _csi_params: Array<stone> = [];
+    forge _csi_cur: stone = -1;
+    forge _u8_cp: stone = 0;
+    forge _u8_rem: stone = 0;
+
+    vein _reset_grid(cols: stone, rows: stone) -> void {
+        forge old_c = _cols;
+        forge old_r = _rows;
+        forge old_cells = _cells;
+        forge old_colors = _colors;
+        _cols = cols;
+        _rows = rows;
+        _cells = [];
+        _colors = [];
+        forge total = cols * rows;
+        forge i = 0;
+        while (i < total) {
+            ofs_array_push(_cells, 32);
+            ofs_array_push(_colors, 16);
+            i++;
+        }
+        if (ofs_array_len(old_cells) == old_c * old_r && old_c > 0 && old_r > 0) {
+            forge rr = old_r;
+            if (rr > rows) { rr = rows; }
+            forge cc = old_c;
+            if (cc > cols) { cc = cols; }
+            forge y = 0;
+            while (y < rr) {
+                forge x = 0;
+                while (x < cc) {
+                    ofs_array_set(_cells, y * cols + x, ofs_array_get(old_cells, y * old_c + x));
+                    ofs_array_set(_colors, y * cols + x, ofs_array_get(old_colors, y * old_c + x));
+                    x++;
+                }
+                y++;
+            }
+        }
+        if (_cx >= _cols) { _cx = _cols - 1; }
+        if (_cy >= _rows) { _cy = _rows - 1; }
+        if (_cx < 0) { _cx = 0; }
+        if (_cy < 0) { _cy = 0; }
+    }
+
+    vein _clear_range(from_idx: stone, to_idx: stone) -> void {
+        forge total = _cols * _rows;
+        if (from_idx < 0) { from_idx = 0; }
+        if (to_idx > total) { to_idx = total; }
+        forge i = from_idx;
+        while (i < to_idx) {
+            ofs_array_set(_cells, i, 32);
+            ofs_array_set(_colors, i, 16);
+            i++;
+        }
+    }
+
+    vein _scroll_up() -> void {
+        forge y = 0;
+        while (y + 1 < _rows) {
+            forge dst = y * _cols;
+            forge src = (y + 1) * _cols;
+            forge x = 0;
+            while (x < _cols) {
+                ofs_array_set(_cells, dst + x, ofs_array_get(_cells, src + x));
+                ofs_array_set(_colors, dst + x, ofs_array_get(_colors, src + x));
+                x++;
+            }
+            y++;
+        }
+        _clear_range((_rows - 1) * _cols, _rows * _cols);
+    }
+
+    vein _newline() -> void {
+        _cy++;
+        if (_cy >= _rows) {
+            _cy = _rows - 1;
+            _scroll_up();
+        }
+    }
+
+    vein _put_char(cp: stone) -> void {
+        if (_cx >= _cols) {
+            _cx = 0;
+            _newline();
+        }
+        forge idx = _cy * _cols + _cx;
+        if (idx >= 0 && idx < ofs_array_len(_cells)) {
+            ofs_array_set(_cells, idx, cp);
+            forge fc = _cur_fg;
+            if (_bold && fc >= 0 && fc < 8) { fc = fc + 8; }
+            ofs_array_set(_colors, idx, fc);
+        }
+        _cx++;
+    }
+
+    vein _csi_p(i: stone, def: stone) -> stone {
+        if (i < 0 || i >= ofs_array_len(_csi_params)) { return def; }
+        forge v: stone = ofs_array_get(_csi_params, i);
+        if (v <= 0) { return def; }
+        return v;
+    }
+
+    vein _csi_p0(i: stone, def: stone) -> stone {
+        if (i < 0 || i >= ofs_array_len(_csi_params)) { return def; }
+        return ofs_array_get(_csi_params, i);
+    }
+
+    vein _exec_sgr() -> void {
+        forge n = ofs_array_len(_csi_params);
+        if (n == 0) { _cur_fg = 16; _bold = false; return; }
+        forge i = 0;
+        while (i < n) {
+            forge p: stone = ofs_array_get(_csi_params, i);
+            if (p == 0) { _cur_fg = 16; _bold = false; }
+            else if (p == 1) { _bold = true; }
+            else if (p == 22) { _bold = false; }
+            else if (p >= 30 && p <= 37) { _cur_fg = p - 30; }
+            else if (p == 39) { _cur_fg = 16; }
+            else if (p >= 90 && p <= 97) { _cur_fg = p - 90 + 8; }
+            else if (p == 38 && i + 2 < n && ofs_array_get(_csi_params, i + 1) == 5) {
+                forge c256: stone = ofs_array_get(_csi_params, i + 2);
+                if (c256 >= 0 && c256 < 16) { _cur_fg = c256; }
+                else { _cur_fg = 15; }
+                i = i + 2;
+            }
+            i++;
+        }
+    }
+
+    vein _exec_csi(ch: stone) -> void {
+        if (_csi_cur >= 0) { ofs_array_push(_csi_params, _csi_cur); }
+        if (_csi_priv) {
+            if (ch == 108 || ch == 104) {
+                forge p0 = _csi_p0(0, 0);
+                if (p0 == 25) { _cur_vis = ch == 104; }
+            }
+            return;
+        }
+        if (ch == 109) { _exec_sgr(); return; } // m
+        if (ch == 72 || ch == 102) { // H / f
+            _cy = _csi_p(0, 1) - 1;
+            _cx = _csi_p(1, 1) - 1;
+            if (_cy < 0) { _cy = 0; }
+            if (_cy >= _rows) { _cy = _rows - 1; }
+            if (_cx < 0) { _cx = 0; }
+            if (_cx >= _cols) { _cx = _cols - 1; }
+            return;
+        }
+        if (ch == 65) { _cy = _cy - _csi_p(0, 1); if (_cy < 0) { _cy = 0; } return; } // A
+        if (ch == 66) { _cy = _cy + _csi_p(0, 1); if (_cy >= _rows) { _cy = _rows - 1; } return; } // B
+        if (ch == 67) { _cx = _cx + _csi_p(0, 1); if (_cx >= _cols) { _cx = _cols - 1; } return; } // C
+        if (ch == 68) { _cx = _cx - _csi_p(0, 1); if (_cx < 0) { _cx = 0; } return; } // D
+        if (ch == 71) { _cx = _csi_p(0, 1) - 1; if (_cx < 0) { _cx = 0; } if (_cx >= _cols) { _cx = _cols - 1; } return; } // G
+        if (ch == 74) { // J
+            forge mode = _csi_p0(0, 0);
+            if (mode == 2 || mode == 3) { _clear_range(0, _cols * _rows); }
+            else if (mode == 0) { _clear_range(_cy * _cols + _cx, _cols * _rows); }
+            else if (mode == 1) { _clear_range(0, _cy * _cols + _cx + 1); }
+            return;
+        }
+        if (ch == 75) { // K
+            forge mode = _csi_p0(0, 0);
+            forge row_start = _cy * _cols;
+            if (mode == 0) { _clear_range(row_start + _cx, row_start + _cols); }
+            else if (mode == 1) { _clear_range(row_start, row_start + _cx + 1); }
+            else if (mode == 2) { _clear_range(row_start, row_start + _cols); }
+            return;
+        }
+        if (ch == 80) { // P (delete chars)
+            forge cnt = _csi_p(0, 1);
+            forge row_start = _cy * _cols;
+            forge x = _cx;
+            while (x < _cols) {
+                if (x + cnt < _cols) {
+                    ofs_array_set(_cells, row_start + x, ofs_array_get(_cells, row_start + x + cnt));
+                    ofs_array_set(_colors, row_start + x, ofs_array_get(_colors, row_start + x + cnt));
+                } else {
+                    ofs_array_set(_cells, row_start + x, 32);
+                    ofs_array_set(_colors, row_start + x, 16);
+                }
+                x++;
+            }
+            return;
+        }
+        if (ch == 64) { // @ (insert blanks)
+            forge cnt = _csi_p(0, 1);
+            forge row_start = _cy * _cols;
+            forge x = _cols - 1;
+            while (x >= _cx) {
+                if (x - cnt >= _cx) {
+                    ofs_array_set(_cells, row_start + x, ofs_array_get(_cells, row_start + x - cnt));
+                    ofs_array_set(_colors, row_start + x, ofs_array_get(_colors, row_start + x - cnt));
+                } else {
+                    ofs_array_set(_cells, row_start + x, 32);
+                    ofs_array_set(_colors, row_start + x, 16);
+                }
+                x--;
+            }
+            return;
+        }
+    }
+
+    vein _feed_byte(b: stone) -> void {
+        if (_esc == 1) {
+            if (b == 91) { // [
+                _esc = 2;
+                _csi_priv = false;
+                _csi_params = [];
+                _csi_cur = -1;
+            } else if (b == 93) { // ]
+                _esc = 3;
+            } else if (b == 40 || b == 41) { // ( or )
+                _esc = 5;
+            } else {
+                _esc = 0;
+            }
+            return;
+        }
+        if (_esc == 2) {
+            if (b == 63) { _csi_priv = true; return; } // ?
+            if (b >= 48 && b <= 57) {
+                if (_csi_cur < 0) { _csi_cur = 0; }
+                _csi_cur = _csi_cur * 10 + (b - 48);
+                return;
+            }
+            if (b == 59) { // ;
+                if (_csi_cur < 0) { _csi_cur = 0; }
+                ofs_array_push(_csi_params, _csi_cur);
+                _csi_cur = -1;
+                return;
+            }
+            if (b >= 64 && b <= 126) {
+                _exec_csi(b);
+                _esc = 0;
+            }
+            return;
+        }
+        if (_esc == 3) {
+            if (b == 7) { _esc = 0; }
+            else if (b == 27) { _esc = 4; }
+            return;
+        }
+        if (_esc == 4) {
+            _esc = 0;
+            return;
+        }
+        if (_esc == 5) {
+            _esc = 0;
+            return;
+        }
+        if (_u8_rem > 0) {
+            if ((b & 192) == 128) {
+                _u8_cp = (_u8_cp << 6) | (b & 63);
+                _u8_rem--;
+                if (_u8_rem == 0) { _put_char(_u8_cp); }
+                return;
+            }
+            _u8_rem = 0;
+        }
+        if (b == 27) { _esc = 1; return; }
+        if (b == 13) { _cx = 0; return; }
+        if (b == 10) { _newline(); return; }
+        if (b == 8) { if (_cx > 0) { _cx--; } return; }
+        if (b == 9) {
+            forge next = ((_cx / 8) + 1) * 8;
+            if (next >= _cols) { next = _cols - 1; }
+            _cx = next;
+            return;
+        }
+        if (b < 32) { return; }
+        if (b < 128) { _put_char(b); return; }
+        if ((b & 224) == 192) { _u8_cp = b & 31; _u8_rem = 1; return; }
+        if ((b & 240) == 224) { _u8_cp = b & 15; _u8_rem = 2; return; }
+        if ((b & 248) == 240) { _u8_cp = b & 7; _u8_rem = 3; return; }
+    }
+
+    vein _rebuild_cache() -> void {
+        forge sb = strbuf.create(_rows * (_cols + 4));
+        forge cb = strbuf.create(_rows * _cols + 4);
+        forge y = 0;
+        while (y < _rows) {
+            forge row_start = y * _cols;
+            forge last = -1;
+            forge x = 0;
+            while (x < _cols) {
+                forge cp: stone = ofs_array_get(_cells, row_start + x);
+                if (cp != 32 || (_cur_vis && y == _cy && x == _cx)) { last = x; }
+                forge col: stone = ofs_array_get(_colors, row_start + x);
+                if (col >= 0 && col < 16) { strbuf.append_char(cb, 65 + col); }
+                else { strbuf.append_char(cb, 32); }
+                x++;
+            }
+            x = 0;
+            while (x <= last) {
+                if (_cur_vis && y == _cy && x == _cx) {
+                    strbuf.append(sb, "▏");
+                } else {
+                    forge cp: stone = ofs_array_get(_cells, row_start + x);
+                    if (cp < 128) { strbuf.append_char(sb, cp); }
+                    else { strbuf.append(sb, utf8.encode(cp)); }
+                }
+                x++;
+            }
+            if (y + 1 < _rows) { strbuf.append_char(sb, 10); }
+            y++;
+        }
+        _screen_cache = strbuf.to_obsidian(sb);
+        _colors_cache = strbuf.to_obsidian(cb);
+        strbuf.release(sb);
+        strbuf.release(cb);
+    }
+
+    vein _set_winsz(fd: stone, cols: stone, rows: stone) -> void {
+        if (fd < 0) { return; }
+        abyss {
+            forge ws: *stone = ofs_alloc(16);
+            *(ws as *u16) = rows as u16;
+            *(fault_step(ws as *u16, 1)) = cols as u16;
+            *(fault_step(ws as *u16, 2)) = 0 as u16;
+            *(fault_step(ws as *u16, 3)) = 0 as u16;
+            _pty_ioctl_p(fd as i32, 21524, ws); // TIOCSWINSZ
+            ofs_free(ws);
+        }
+    }
+
+    vein open(folder: obsidian, cols: stone, rows: stone) -> bool {
+        close();
+        if (cols < 20) { cols = 20; }
+        if (cols > 500) { cols = 500; }
+        if (rows < 3) { rows = 3; }
+        if (rows > 160) { rows = 160; }
+        _folder = folder;
+        _cols = 0;
+        _rows = 0;
+        _cx = 0;
+        _cy = 0;
+        _cur_fg = 16;
+        _bold = false;
+        _cur_vis = true;
+        _esc = 0;
+        _u8_rem = 0;
+        _reset_grid(cols, rows);
+        abyss {
+            // O_RDWR (2) | O_NOCTTY (256) = 258
+            forge mfd = _pty_open("/dev/ptmx", 258 as i32, 0 as i32) as stone;
+            if (mfd < 0) { return false; }
+            forge unlock: *stone = ofs_alloc(8);
+            *(unlock as *i32) = 0 as i32;
+            forge rc1 = _pty_ioctl_p(mfd as i32, 1074025521, unlock) as stone; // TIOCSPTLCK
+            ofs_free(unlock);
+            if (rc1 != 0) { _pty_close(mfd as i32); return false; }
+            forge ptn_buf: *stone = ofs_alloc(8);
+            *(ptn_buf as *u32) = 0 as u32;
+            forge rc2 = _pty_ioctl_p(mfd as i32, 2147767344, ptn_buf) as stone; // TIOCGPTN
+            forge ptn = (*(ptn_buf as *u32)) as stone;
+            ofs_free(ptn_buf);
+            if (rc2 != 0) { _pty_close(mfd as i32); return false; }
+            forge slave_path = "/dev/pts/" + ofs_stone_to_obsidian(ptn);
+
+            forge pid = _pty_fork() as stone;
+            if (pid < 0) { _pty_close(mfd as i32); return false; }
+            if (pid == 0) {
+                _pty_close(mfd as i32);
+                _pty_setsid();
+                forge sfd = _pty_open(slave_path, 2 as i32, 0 as i32) as stone;
+                if (sfd < 0) { _pty_exit(1 as i32); }
+                _pty_ioctl_i(sfd as i32, 21518, 0); // TIOCSCTTY
+                _pty_dup2(sfd as i32, 0 as i32);
+                _pty_dup2(sfd as i32, 1 as i32);
+                _pty_dup2(sfd as i32, 2 as i32);
+                if (sfd > 2) { _pty_close(sfd as i32); }
+                if (ofs_str_len(folder) > 0) { _pty_chdir(folder); }
+                _pty_unsetenv("NO_COLOR");
+                _pty_setenv("TERM", "xterm-256color", 1 as i32);
+                _pty_setenv("PS1", "\\[\\e[95m\\]> \\[\\e[96m\\]\\W\\[\\e[95m\\]>\\[\\e[0m\\] ", 1 as i32);
+                _pty_setenv("HISTFILE", "/dev/null", 1 as i32);
+                forge av: *stone = ofs_alloc(40);
+                forge a0: obsidian = "bash";
+                forge a1: obsidian = "--noprofile";
+                forge a2: obsidian = "--norc";
+                forge a3: obsidian = "-i";
+                *av = a0 as stone;
+                *(fault_step(av, 1)) = a1 as stone;
+                *(fault_step(av, 2)) = a2 as stone;
+                *(fault_step(av, 3)) = a3 as stone;
+                *(fault_step(av, 4)) = 0;
+                _pty_execvp("bash", av as *obsidian);
+                _pty_exit(1 as i32);
+            }
+            _master = mfd;
+            _pid = pid;
+            forge fl = _pty_fcntl(_master as i32, 3 as i32, 0 as i32) as stone;
+            if (fl >= 0) { _pty_fcntl(_master as i32, 4 as i32, (fl | 2048) as i32); }
+            _set_winsz(_master, cols, rows);
+            _rebuild_cache();
+            return true;
+        }
+    }
+
+    vein alive() -> bool {
+        if (_master < 0 || _pid <= 0) { return false; }
+        fracture {
+            forge st: *stone = ofs_alloc(8);
+            *(st as *i32) = 0 as i32;
+            forge r = _pty_waitpid(_pid as i32, st as *i32, 1 as i32) as stone;
+            ofs_free(st);
+            if (r > 0) {
+                _pid = -1;
+                return false;
+            }
+        }
+        return true;
+    }
+
+    vein resize(cols: stone, rows: stone) -> void {
+        if (cols < 20) { cols = 20; }
+        if (cols > 500) { cols = 500; }
+        if (rows < 3) { rows = 3; }
+        if (rows > 160) { rows = 160; }
+        if (cols == _cols && rows == _rows) { return; }
+        _reset_grid(cols, rows);
+        _set_winsz(_master, cols, rows);
+        _rebuild_cache();
+    }
+
+    vein write(data: obsidian) -> void {
+        if (_master < 0) { return; }
+        forge n = ofs_str_len(data);
+        forge off = 0;
+        while (off < n) {
+            abyss {
+                forge p: *stone = ((data as stone) + off) as *stone;
+                forge w = _pty_write(_master as i32, p, n - off);
+                if (w <= 0) { break; }
+                off = off + w;
+            }
+        }
+    }
+
+    vein poll() -> bool {
+        if (_master < 0) { return false; }
+        forge changed = false;
+        fracture {
+            forge buf: *stone = ofs_alloc(16384);
+            forge rounds = 0;
+            while (rounds < 8) {
+                forge n = _pty_read(_master as i32, buf, 16384);
+                if (n <= 0) { break; }
+                changed = true;
+                forge i = 0;
+                while (i < n) {
+                    forge bp: *u8 = ((buf as stone) + i) as *u8;
+                    _feed_byte((*bp) as stone);
+                    i++;
+                }
+                rounds++;
+            }
+            ofs_free(buf);
+        }
+        if (changed) { _rebuild_cache(); }
+        return changed;
+    }
+
+    vein cwd() -> obsidian {
+        if (_pid <= 0) { return _folder; }
+        fracture {
+            forge p = "/proc/" + ofs_stone_to_obsidian(_pid) + "/cwd";
+            forge buf: *stone = ofs_alloc(4097);
+            forge n = _pty_readlink(p, buf, 4096);
+            if (n > 0) {
+                forge term: *u8 = ((buf as stone) + n) as *u8;
+                *term = 0 as u8;
+                return (buf as stone) as obsidian;
+            }
+            ofs_free(buf);
+        }
+        return _folder;
+    }
+
+    vein screen() -> obsidian { return _screen_cache; }
+    vein colors() -> obsidian { return _colors_cache; }
+
+    vein close() -> void {
+        if (_master >= 0) {
+            fracture { _pty_close(_master as i32); }
+            _master = -1;
+        }
+        if (_pid > 0) {
+            fracture {
+                forge st: *stone = ofs_alloc(8);
+                *(st as *i32) = 0 as i32;
+                if (_pty_waitpid(_pid as i32, st as *i32, 1 as i32) == (0 as i32)) {
+                    _pty_kill(_pid as i32, 9 as i32);
+                    _pty_waitpid(_pid as i32, st as *i32, 0 as i32);
+                }
+                ofs_free(st);
+            }
+            _pid = -1;
+        }
+    }
+}

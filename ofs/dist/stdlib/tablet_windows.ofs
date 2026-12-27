@@ -1,0 +1,181 @@
+// OFS Standard Library — tablet (Windows): suporte nativo a mesas digitalizadoras no Windows
+//
+// Mesma API publica de ofs/stdlib/tablet.ofs (escolhido automaticamente pelo compilador
+// no alvo `--target windows`). Recebe pressao, inclinacao, proximidade e ponta borracha
+// via Windows Ink (WM_POINTER / GetPointerPenInfo no win32win / ofswin_windows).
+
+claim rift, abyss
+
+extern vein ofs_sqrt(v: crystal) -> crystal
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_array_len(a: Array) -> stone
+extern vein ofs_array_get(a: Array, idx: stone) -> stone
+extern vein ofs_array_push(a: Array, val: stone) -> void
+
+namespace tablet {
+    forge ACT_NONE: stone = 0;
+    forge ACT_CONNECTED: stone = 1;
+    forge ACT_DISCONNECTED: stone = 2;
+    forge ACT_ERASER_HOLD_ON: stone = 3;
+    forge ACT_ERASER_HOLD_OFF: stone = 4;
+    forge ACT_ERASER_TAP: stone = 5;
+    forge ACT_ERASER_TOGGLE: stone = 6;
+    forge ACT_UNDO: stone = 7;
+    forge ACT_REDO: stone = 8;
+    forge ACT_TOGGLE_CODE: stone = 9;
+    forge ACT_RUN: stone = 10;
+    forge ACT_NEXT_COLOR: stone = 11;
+    forge ACT_TOGGLE_KBD: stone = 12;
+    forge ACT_DICTIONARY: stone = 13;
+    forge ACT_RADIUS_UP: stone = 14;
+    forge ACT_RADIUS_DOWN: stone = 15;
+    forge ACT_PAD_BTN: stone = 16;
+
+    forge CURVE_BALANCED: stone = 0;
+    forge CURVE_SOFT: stone = 1;
+    forge CURVE_FIRM: stone = 2;
+
+    forge _connected: bool = false;
+    forge _name: obsidian = "";
+    forge _detail: obsidian = "Windows Ink pronto (encoste a caneta para ativar)";
+    forge _max_p: stone = 1024;
+    forge _curve: stone = 0;
+    forge _in_prox: bool = false;
+    forge _tip_down: bool = false;
+    forge _tool_rubber: bool = false;
+    forge _stylus1: bool = false;
+    forge _stylus2: bool = false;
+    forge _stylus1_used_tip: bool = false;
+    forge _raw_p: stone = 0;
+    forge _p: stone = 0;
+    forge _tx: stone = 0;
+    forge _ty: stone = 0;
+    forge _ax: stone = 0;
+    forge _ay: stone = 0;
+    forge _last_pad: stone = -1;
+    forge _q: Array<stone> = [];
+    forge _qh: stone = 0;
+
+    vein shape_pressure(raw: stone, max_p: stone, curve: stone) -> stone {
+        if (max_p <= 0 || raw <= 0) { return 0; }
+        forge norm: crystal = (raw as crystal) / (max_p as crystal);
+        if (norm < 0.0) { norm = 0.0; }
+        if (norm > 1.0) { norm = 1.0; }
+        forge shaped: crystal = norm;
+        if (curve == CURVE_SOFT) {
+            shaped = 0.62 * ofs_sqrt(norm) + 0.38 * norm;
+        } else if (curve == CURVE_FIRM) {
+            shaped = 0.78 * norm + 0.22 * norm * norm;
+        } else {
+            shaped = 0.34 * ofs_sqrt(norm) + 0.66 * norm;
+        }
+        forge v = (shaped * 1000.0 + 0.5) as stone;
+        if (v < 1) { v = 1; }
+        if (v > 1000) { v = 1000; }
+        return v;
+    }
+
+    vein _push_act(act: stone) -> void {
+        if (_qh > 0 && _qh >= ofs_array_len(_q)) { _q = []; _qh = 0; }
+        ofs_array_push(_q, act);
+    }
+
+    vein open() -> bool { return _connected; }
+    vein close() -> void {
+        _in_prox = false;
+        _tip_down = false;
+        _q = [];
+        _qh = 0;
+    }
+    vein poll() -> void { }
+
+    vein sync_window(in_prox: bool, pressure_1000: stone, tilt_x: stone, tilt_y: stone) -> void {
+        _in_prox = in_prox;
+        if (in_prox) {
+            if (!_connected) {
+                _connected = true;
+                _name = "Windows Ink Pen";
+                _detail = "Windows Ink · Pressão e inclinação nativas";
+                _push_act(ACT_CONNECTED);
+            }
+            _raw_p = pressure_1000;
+            if (pressure_1000 > 0) {
+                _p = shape_pressure(pressure_1000, 1000, _curve);
+                _tip_down = true;
+            } else {
+                _p = 0;
+                _tip_down = false;
+            }
+            _tx = tilt_x;
+            _ty = tilt_y;
+        } else {
+            _p = 0;
+            _tip_down = false;
+        }
+    }
+
+    vein inject_event(ev_type: stone, code: stone, val: stone, is_aux: bool) -> void {
+        if (!is_aux) {
+            if (ev_type == 3) {
+                if (code == 0) { _ax = val; }
+                else if (code == 1) { _ay = val; }
+                else if (code == 24) { _raw_p = val; _p = shape_pressure(val, 8191, _curve); }
+                else if (code == 26) { _tx = val; }
+                else if (code == 27) { _ty = val; }
+            } else if (ev_type == 1) {
+                if (code == 320) { _in_prox = val != 0; }
+                else if (code == 330) { _tip_down = val != 0; if (_tip_down) { _in_prox = true; if (_stylus1) { _stylus1_used_tip = true; } } else { _p = 0; } }
+                else if (code == 331) {
+                    if (val == 1) { _stylus1 = true; _stylus1_used_tip = _tip_down; _push_act(ACT_ERASER_HOLD_ON); }
+                    else if (val == 0 && _stylus1) {
+                        forge used = _stylus1_used_tip;
+                        _stylus1 = false; _stylus1_used_tip = false;
+                        if (used) { _push_act(ACT_ERASER_HOLD_OFF); } else { _push_act(ACT_ERASER_TAP); }
+                    }
+                } else if (code == 332) { _stylus2 = val != 0; if (val == 1) { _push_act(ACT_UNDO); } }
+            }
+            return;
+        }
+        if (ev_type == 1 && val == 1 && code >= 256 && code <= 265) {
+            _last_pad = code - 256;
+            if (_last_pad == 0) { _push_act(ACT_UNDO); }
+            else if (_last_pad == 1) { _push_act(ACT_ERASER_TOGGLE); }
+            else if (_last_pad == 2) { _push_act(ACT_TOGGLE_CODE); }
+            else if (_last_pad == 3) { _push_act(ACT_RUN); }
+            else { _push_act(ACT_PAD_BTN); }
+        } else if (ev_type == 2 && code == 8) {
+            if (val > 0) { _push_act(ACT_RADIUS_UP); } else if (val < 0) { _push_act(ACT_RADIUS_DOWN); }
+        }
+    }
+
+    vein next_action() -> stone {
+        if (_qh >= ofs_array_len(_q)) { if (_qh > 0) { _q = []; _qh = 0; } return ACT_NONE; }
+        forge act: stone = ofs_array_get(_q, _qh);
+        _qh++;
+        if (_qh >= ofs_array_len(_q)) { _q = []; _qh = 0; }
+        return act;
+    }
+
+    vein connected() -> bool { return _connected; }
+    vein name() -> obsidian { return _name; }
+    vein raw_name() -> obsidian { return _name; }
+    vein detail() -> obsidian { return _detail; }
+    vein max_pressure() -> stone { return _max_p; }
+    vein pad_buttons() -> stone { return 0; }
+    vein has_tilt() -> bool { return true; }
+    vein in_proximity() -> bool { return _in_prox; }
+    vein tip_down() -> bool { return _tip_down; }
+    vein is_eraser() -> bool { return _tool_rubber || _stylus1; }
+    vein stylus_btn1() -> bool { return _stylus1; }
+    vein stylus_btn2() -> bool { return _stylus2; }
+    vein pressure_raw() -> stone { return _raw_p; }
+    vein pressure() -> stone { return _p; }
+    vein tilt_x() -> stone { return _tx; }
+    vein tilt_y() -> stone { return _ty; }
+    vein abs_x() -> stone { return _ax; }
+    vein abs_y() -> stone { return _ay; }
+    vein abs_max_x() -> stone { return 32767; }
+    vein abs_max_y() -> stone { return 32767; }
+    vein last_pad_btn() -> stone { return _last_pad; }
+    vein set_curve(mode: stone) -> void { if (mode < 0) { mode = 0; } if (mode > 2) { mode = 2; } _curve = mode; }
+}

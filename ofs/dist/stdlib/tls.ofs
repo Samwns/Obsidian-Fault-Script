@@ -40,6 +40,7 @@ namespace tls {
     forge _p_ssl_connect: stone = 0;
     forge _p_ssl_write: stone = 0;
     forge _p_ssl_read: stone = 0;
+    forge _p_ssl_get_error: stone = 0;
     forge _p_ssl_shutdown: stone = 0;
     forge _p_ssl_free: stone = 0;
     forge _p_ssl_verify_res: stone = 0;
@@ -67,12 +68,13 @@ namespace tls {
         _p_ssl_connect = _tls_dl(_lib, "SSL_connect");
         _p_ssl_write = _tls_dl(_lib, "SSL_write");
         _p_ssl_read = _tls_dl(_lib, "SSL_read");
+        _p_ssl_get_error = _tls_dl(_lib, "SSL_get_error");
         _p_ssl_shutdown = _tls_dl(_lib, "SSL_shutdown");
         _p_ssl_free = _tls_dl(_lib, "SSL_free");
         _p_ssl_verify_res = _tls_dl(_lib, "SSL_get_verify_result");
         _p_x509_err = _tls_dl(_lib, "X509_verify_cert_error_string");
         if (_p_method == 0 || _p_ctx_new == 0 || _p_ssl_new == 0 || _p_ssl_connect == 0 ||
-            _p_ssl_write == 0 || _p_ssl_read == 0 || _p_ssl_free == 0) {
+            _p_ssl_write == 0 || _p_ssl_read == 0 || _p_ssl_get_error == 0 || _p_ssl_free == 0) {
             last_error = "simbolos do OpenSSL ausentes";
             return false;
         }
@@ -164,9 +166,13 @@ namespace tls {
     }
 
     vein recv_all(ssl: *stone, max_bytes: stone = 0) -> *stone {
-        if (ssl == null || _p_ssl_read == 0) { last_len = 0; return null; }
+        if (ssl == null || _p_ssl_read == 0 || _p_ssl_get_error == 0 || max_bytes < 0) {
+            last_len = -1;
+            return null;
+        }
         abyss {
             forge f_rd = _p_ssl_read as vein(*stone, obsidian, stone) -> stone;
+            forge f_error = _p_ssl_get_error as vein(*stone, stone) -> stone;
             // Reserve um byte a mais para distinguir limite exato de excesso.
             forge cap = 65536;
             forge ceiling = 0;
@@ -175,19 +181,39 @@ namespace tls {
                 if (cap > ceiling) { cap = ceiling; }
             }
             forge buf: *stone = ofs_alloc(cap + 1);
+            if (buf == null) { last_len = -1; return null; }
             forge len = 0;
             while (true) {
                 if (cap - len < 16384 && (ceiling == 0 || cap < ceiling)) {
                     forge ncap = cap * 2;
                     if (ceiling > 0 && ncap > ceiling) { ncap = ceiling; }
                     forge nb: *stone = ofs_alloc(ncap + 1);
+                    if (nb == null) {
+                        ofs_free(buf);
+                        last_len = -1;
+                        return null;
+                    }
                     memcpy(nb, buf, len);
                     ofs_free(buf);
                     buf = nb;
                     cap = ncap;
                 }
                 forge n = f_rd(ssl, (((buf as stone) + len) as obsidian), cap - len);
-                if (n <= 0) { break; }
+                if (n == 0) {
+                    // SSL_ERROR_ZERO_RETURN is the authenticated TLS close_notify.
+                    if (f_error(ssl, n) == 6) { break; }
+                    ofs_free(buf);
+                    last_len = -1;
+                    return null;
+                }
+                if (n < 0) {
+                    if (f_error(ssl, n) != 6) {
+                        ofs_free(buf);
+                        last_len = -1;
+                        return null;
+                    }
+                    break;
+                }
                 len = len + n;
                 if (ceiling > 0 && len >= ceiling) {
                     ofs_free(buf);

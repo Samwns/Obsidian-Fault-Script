@@ -193,6 +193,24 @@ namespace wlwin {
     forge _cur_w0: stone = 0;         // wl_cursor* por forma (0 = arrow, 1 = hand, 2 = text)
     forge _cur_w1: stone = 0;
     forge _cur_w2: stone = 0;
+    // Mesa digitalizadora nativa (zwp_tablet_manager_v2)
+    forge _tab_mgr: stone = 0;
+    forge _tab_ver: stone = 1;
+    forge _tab_seat: stone = 0;
+    forge _tab_tool: stone = 0;
+    forge _tab_serial: stone = 0;
+    forge _tab_in: bool = false;
+    forge _tab_down: bool = false;
+    forge _tab_p: stone = 0;
+    forge _tab_tx: stone = 0;
+    forge _tab_ty: stone = 0;
+    forge _tab_cursor_surface: stone = 0;
+    forge _tab_f_move: bool = false;
+    forge _tab_f_down: bool = false;
+    forge _tab_f_up: bool = false;
+    forge _tab_f_out: bool = false;
+    forge _tab_x: stone = 0;
+    forge _tab_y: stone = 0;
     forge _ld_lib: stone = 0;         // libdecor-0.so.0 (0 = nao carregada)
     forge _ld_ctx: stone = 0;         // struct libdecor*
     forge _ld_frame: stone = 0;       // struct libdecor_frame*
@@ -388,6 +406,11 @@ namespace wlwin {
         else if (tag == 12) { _ev_data_device(op, args); }
         else if (tag == 13) { _ev_offer(obj, op, args); }
         else if (tag == 14) { _ev_source(obj, op, args); }
+        else if (tag == 15) { _ev_tab_seat(op, args); }
+        else if (tag == 16) { _ev_tab_tool(obj, op, args); }
+        else if (tag == 17) { _ev_tab_dev(obj, op); }
+        else if (tag == 18) { _ev_tab_pad(obj, op, args); }
+        else if (tag == 19) { _ev_tab_group(op, args); }
         return 0;
     }
 
@@ -449,6 +472,10 @@ namespace wlwin {
                 _deco_mgr = _bind(name, wl_xdg_shell.interface_zxdg_decoration_manager_v1(), 1);
             } else if (ofs_str_eq(iface, "xdg_toplevel_icon_manager_v1")) {
                 _icon_mgr = _bind(name, wl_xdg_shell.interface_xdg_toplevel_icon_manager_v1(), 1);
+            } else if (ofs_str_eq(iface, "zwp_tablet_manager_v2")) {
+                _tab_ver = ver;
+                if (_tab_ver > 1) { _tab_ver = 1; }
+                _tab_mgr = _bind(name, wl_xdg_shell.interface_zwp_tablet_manager_v2(), _tab_ver);
             }
         }
     }
@@ -693,6 +720,132 @@ namespace wlwin {
         }
         if (ks != 0 || ofs_str_len(ev_text) > 0) {
             _push(EV_KEY, 0, 0, 0, ks, ev_text, mods);
+        }
+    }
+
+    // ── Mesa digitalizadora nativa (zwp_tablet_v2) ──────────────────────
+    abyss vein _ev_tab_seat(op: stone, args: stone) -> void {
+        forge o = _rd(args);
+        if (o == 0) { return; }
+        if (op == 0) { _attach(o, 17); }
+        else if (op == 1) { _attach(o, 16); }
+        else if (op == 2) { _attach(o, 18); }
+    }
+
+    abyss vein _ev_tab_dev(obj: stone, op: stone) -> void {
+        if (op == 4) { _req(obj, 0, 0, 1, 1); }
+    }
+
+    abyss vein _ev_tab_pad(obj: stone, op: stone, args: stone) -> void {
+        if (op == 0) {
+            forge g = _rd(args);
+            if (g != 0) { _attach(g, 19); }
+        } else if (op == 7) {
+            _req(obj, 1, 0, 1, 1);
+        }
+    }
+
+    abyss vein _ev_tab_group(op: stone, args: stone) -> void {
+        if (op == 1 || op == 2) {
+            forge o = _rd(args);
+            if (o != 0) { _attach(o, 20); }
+        }
+    }
+
+    abyss vein _ev_tab_tool(obj: stone, op: stone, args: stone) -> void {
+        if (op == 5) {
+            if (obj == _tab_tool) {
+                if (_tab_down) { _push(EV_MOUSE_UP, _mx, _my, 1, 0, "", _mods); }
+                _tab_in = false;
+                _tab_down = false;
+                _tab_tool = 0;
+                _tab_p = 0;
+            }
+            _req(obj, 1, 0, 1, 1);
+            return;
+        }
+        if (op == 6) {
+            // proximity_in(serial u, tablet o, surface o)
+            forge serial = _rd(args) & 4294967295;
+            forge surf = _rd(args + 16);
+            if (surf == _surface) {
+                _tab_in = true;
+                _tab_tool = obj;
+                _tab_serial = serial;
+                _in_serial = serial;
+                _tab_f_move = false;
+                _tab_f_down = false;
+                _tab_f_up = false;
+                _tab_f_out = false;
+                _apply_tablet_cursor();
+            } else if (obj == _tab_tool) {
+                _tab_in = false;
+                _tab_tool = 0;
+            }
+            return;
+        }
+        if (!_tab_in || obj != _tab_tool) { return; }
+        if (op == 7) {
+            _tab_f_out = true;
+        } else if (op == 8) {
+            _in_serial = _rd(args) & 4294967295;
+            _tab_f_down = true;
+        } else if (op == 9) {
+            _tab_f_up = true;
+        } else if (op == 10) {
+            _tab_x = _s32(_rd(args) & 4294967295) >> 8;
+            _tab_y = _s32(_rd(args + 8) & 4294967295) >> 8;
+            _tab_f_move = true;
+        } else if (op == 11) {
+            _tab_p = (_rd(args) & 4294967295) * 1000 / 65535;
+        } else if (op == 13) {
+            _tab_tx = _s32(_rd(args) & 4294967295) >> 8;
+            _tab_ty = _s32(_rd(args + 8) & 4294967295) >> 8;
+        } else if (op == 17) {
+            // button(serial u, button u, state u)
+            _in_serial = _rd(args) & 4294967295;
+            forge code = _rd(args + 8) & 4294967295;
+            forge st = _rd(args + 16) & 4294967295;
+            if (_tab_f_move) {
+                _mx = _tab_x;
+                _my = _tab_y;
+                _push(EV_MOUSE_MOVE, _mx, _my, 0, 0, "", _mods);
+                _tab_f_move = false;
+            }
+            forge btn = 3;
+            if (code == 332 || code == 274) { btn = 2; }
+            else if (code == 272) { btn = 1; }
+            if (st == 1) { _push(EV_MOUSE_DOWN, _mx, _my, btn, 0, "", _mods); }
+            else { _push(EV_MOUSE_UP, _mx, _my, btn, 0, "", _mods); }
+        } else if (op == 18) {
+            // frame(time u): aplica em ordem canonica (move -> down -> up -> proximity_out)
+            if (_tab_f_move) {
+                _mx = _tab_x;
+                _my = _tab_y;
+                _push(EV_MOUSE_MOVE, _mx, _my, 0, 0, "", _mods);
+                _tab_f_move = false;
+            }
+            if (_tab_f_down) {
+                _tab_down = true;
+                _push(EV_MOUSE_DOWN, _mx, _my, 1, 0, "", _mods);
+                _tab_f_down = false;
+            }
+            if (_tab_f_up) {
+                _tab_down = false;
+                _push(EV_MOUSE_UP, _mx, _my, 1, 0, "", _mods);
+                _tab_f_up = false;
+            }
+            if (_tab_f_out) {
+                if (_tab_down) {
+                    _tab_down = false;
+                    _push(EV_MOUSE_UP, _mx, _my, 1, 0, "", _mods);
+                }
+                _tab_in = false;
+                _tab_tool = 0;
+                _tab_p = 0;
+                _tab_f_out = false;
+                _push(EV_LEAVE, 0 - 1, 0 - 1, 0, 0, "", _mods);
+            }
         }
     }
 
@@ -1275,6 +1428,13 @@ namespace wlwin {
             _ddev = _req(_ddm, 1, I_ddev, _ddm_ver, 0);
             _attach(_ddev, 12);
         }
+        if (_tab_mgr != 0 && _seat != 0 && _tab_seat == 0) {
+            // get_tablet_seat(new_id, seat) = opcode 0: ponteiro, pressao e inclinacao de mesa digitalizadora
+            _aw(0, 0);
+            _aw(1, _seat);
+            _tab_seat = _req(_tab_mgr, 0, wl_xdg_shell.interface_zwp_tablet_seat_v2(), _tab_ver, 0);
+            _attach(_tab_seat, 15);
+        }
         _w = w;
         _h = h;
         _title = title;
@@ -1454,6 +1614,9 @@ namespace wlwin {
         if (_toplevel != 0) { fault_call(F_proxy_destroy, _toplevel); }
         if (_xdg_surface != 0) { fault_call(F_proxy_destroy, _xdg_surface); }
         if (_cursor_surface != 0) { fault_call(F_proxy_destroy, _cursor_surface); }
+        if (_tab_cursor_surface != 0) { fault_call(F_proxy_destroy, _tab_cursor_surface); }
+        if (_tab_seat != 0) { fault_call(F_proxy_destroy, _tab_seat); }
+        if (_tab_mgr != 0) { fault_call(F_proxy_destroy, _tab_mgr); }
         if (_surface != 0) { fault_call(F_proxy_destroy, _surface); }
         if (_ddev != 0) { fault_call(F_proxy_destroy, _ddev); }
         if (_ddm != 0) { fault_call(F_proxy_destroy, _ddm); }
@@ -1487,6 +1650,20 @@ namespace wlwin {
         _xdg_surface = 0;
         _toplevel = 0;
         _cursor_surface = 0;
+        _tab_cursor_surface = 0;
+        _tab_mgr = 0;
+        _tab_seat = 0;
+        _tab_tool = 0;
+        _tab_serial = 0;
+        _tab_in = false;
+        _tab_down = false;
+        _tab_p = 0;
+        _tab_tx = 0;
+        _tab_ty = 0;
+        _tab_f_move = false;
+        _tab_f_down = false;
+        _tab_f_up = false;
+        _tab_f_out = false;
         _cur_theme = 0;
         _cur_w0 = 0;
         _cur_w1 = 0;
@@ -1656,7 +1833,13 @@ namespace wlwin {
     vein set_cursor(kind: stone) -> void {
         _cur_cursor = kind;
         _apply_cursor();
+        _apply_tablet_cursor();
     }
+
+    vein tablet_in() -> bool { return _tab_in; }
+    vein tablet_pressure() -> stone { return _tab_p; }
+    vein tablet_tilt_x() -> stone { return _tab_tx; }
+    vein tablet_tilt_y() -> stone { return _tab_ty; }
 
     // ── Cursor (libwayland-cursor) ───────────────────────────────────────
     // Nomes do tema por forma, pela ordem de preferencia (como o XC_* do X11:
@@ -1764,6 +1947,45 @@ namespace wlwin {
         _aw(2, hx);
         _aw(3, hy);
         _req(_pointer, 0, 0, fault_call(F_proxy_version, _pointer), 0);
+        fault_call(F_flush, _display);
+    }
+
+    // Aplica o cursor para a caneta da mesa digitalizadora usando superficie dedicada
+    // (evita conflito de role com o cursor do wl_pointer no compositor Wayland).
+    abyss vein _apply_tablet_cursor() -> void {
+        if (!_tab_in || _tab_tool == 0 || _surface == 0 || _compositor == 0) { return; }
+        forge kind = _cur_cursor;
+        if (kind < 0) { kind = 0; }
+        forge wc = _cur_get(kind);
+        if (wc == 0) { return; }
+        forge images = _rd(wc + 8);
+        forge img = _rd(images);
+        forge cw = _rd(img) & 4294967295;
+        forge ch = _rd(img + 4) & 4294967295;
+        forge hx = _rd(img + 8) & 4294967295;
+        forge hy = _rd(img + 12) & 4294967295;
+        forge buf = fault_call(F_cur_image_buffer, img);
+        if (buf == 0) { return; }
+        if (_tab_cursor_surface == 0) {
+            _aw(0, 0);
+            _tab_cursor_surface = _req(_compositor, 0, I_surface, _comp_ver, 0);
+        }
+        _aw(0, buf);
+        _aw(1, 0);
+        _aw(2, 0);
+        _req(_tab_cursor_surface, 1, 0, _comp_ver, 0);
+        _aw(0, 0);
+        _aw(1, 0);
+        _aw(2, cw);
+        _aw(3, ch);
+        _req(_tab_cursor_surface, 9, 0, _comp_ver, 0);
+        _req(_tab_cursor_surface, 6, 0, _comp_ver, 0);
+        // zwp_tablet_tool_v2.set_cursor(serial, surface, hotspot_x, hotspot_y) = opcode 0
+        _aw(0, _tab_serial);
+        _aw(1, _tab_cursor_surface);
+        _aw(2, hx);
+        _aw(3, hy);
+        _req(_tab_tool, 0, 0, _tab_ver, 0);
         fault_call(F_flush, _display);
     }
 

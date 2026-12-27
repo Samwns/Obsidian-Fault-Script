@@ -1,0 +1,752 @@
+// OFS Standard Library — tablet: suporte nativo a mesas digitalizadoras
+//
+// Detecta automaticamente mesas digitalizadoras (GAOMON, Wacom, Huion, XP-Pen,
+// Veikk, Parblo, Ugee e canetas HID genericas) via Linux evdev (somente leitura,
+// nao rouba o ponteiro do Wayland/X11) com hot-plug, e aceita fusao opcional
+// com telemetria nativa Wayland (ofswin.tablet_* via zwp_tablet_v2).
+//
+// Recursos:
+//   - Pressao normalizada (0..1000) com 3 curvas ergonomicas e suavizacao EMA
+//   - Inclinacao X/Y (-60..+60 graus) e coordenadas absolutas da mesa
+//   - Deteccao de proximidade (hover), toque da ponta e ponta borracha invertida
+//   - Botoes laterais da caneta (BTN_STYLUS: segurar = borracha temporaria,
+//     toque rapido = alternar borracha; BTN_STYLUS2 = desfazer)
+//   - Botoes fisicos da mesa (ExpressKeys BTN_0..BTN_9), Dial e Touch Strip
+//
+// Uso minimo:
+//   attach {tablet}
+//   tablet.open()
+//   while (rodando) {
+//       tablet.poll()
+//       if (tablet.in_proximity()) { ... tablet.pressure() ... }
+//       forge act = tablet.next_action()
+//       while (act != tablet.ACT_NONE) { ... act = tablet.next_action() }
+//   }
+//   tablet.close()
+
+claim rift, abyss
+
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_free(ptr: *stone) -> void
+extern vein ofs_sqrt(v: crystal) -> crystal
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
+extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
+extern vein ofs_str_contains(haystack: obsidian, needle: obsidian) -> bool
+extern vein ofs_stone_to_obsidian(v: stone) -> obsidian
+extern vein ofs_array_len(a: Array) -> stone
+extern vein ofs_array_get(a: Array, idx: stone) -> stone
+extern vein ofs_array_set(a: Array, idx: stone, val: stone) -> void
+extern vein ofs_array_push(a: Array, val: stone) -> void
+
+rift vein _tab_open(path: obsidian, flags: i32, mode: i32) -> i32 bind "open" abi c
+rift vein _tab_read(fd: i32, buf: *stone, count: stone) -> stone bind "read" abi c
+rift vein _tab_close(fd: i32) -> i32 bind "close" abi c
+rift vein _tab_ioctl(fd: i32, req: stone, arg: *stone) -> i32 bind "ioctl" abi c
+rift vein _tab_clock(clk: i32, ts: *stone) -> i32 bind "clock_gettime" abi c
+
+namespace tablet {
+    // Codigos de acao devolvidos por next_action()
+    forge ACT_NONE: stone = 0;
+    forge ACT_CONNECTED: stone = 1;
+    forge ACT_DISCONNECTED: stone = 2;
+    forge ACT_ERASER_HOLD_ON: stone = 3;
+    forge ACT_ERASER_HOLD_OFF: stone = 4;
+    forge ACT_ERASER_TAP: stone = 5;
+    forge ACT_ERASER_TOGGLE: stone = 6;
+    forge ACT_UNDO: stone = 7;
+    forge ACT_REDO: stone = 8;
+    forge ACT_TOGGLE_CODE: stone = 9;
+    forge ACT_RUN: stone = 10;
+    forge ACT_NEXT_COLOR: stone = 11;
+    forge ACT_TOGGLE_KBD: stone = 12;
+    forge ACT_DICTIONARY: stone = 13;
+    forge ACT_RADIUS_UP: stone = 14;
+    forge ACT_RADIUS_DOWN: stone = 15;
+    forge ACT_PAD_BTN: stone = 16;
+
+    // Curvas de pressao (set_curve)
+    forge CURVE_BALANCED: stone = 0;
+    forge CURVE_SOFT: stone = 1;
+    forge CURVE_FIRM: stone = 2;
+
+    // Constantes Linux evdev (64-bit)
+    forge _O_RDONLY_NONBLOCK: stone = 2048;
+    forge _EVIOCGID: stone = 2148025602;          // 0x80084502
+    forge _EVIOCGNAME_128: stone = 2155889926;    // 0x80804506
+    forge _EVIOCGBIT_KEY_96: stone = 2153792801;  // 0x80604521
+    forge _EVIOCGBIT_REL_8: stone = 2148025634;   // 0x80084522
+    forge _EVIOCGBIT_ABS_8: stone = 2148025635;   // 0x80084523
+    forge _EVIOCGABS_BASE: stone = 2149074240;    // 0x80184540
+
+    forge _EV_SYN: stone = 0;
+    forge _EV_KEY: stone = 1;
+    forge _EV_REL: stone = 2;
+    forge _EV_ABS: stone = 3;
+
+    forge _ABS_X: stone = 0;
+    forge _ABS_Y: stone = 1;
+    forge _ABS_RX: stone = 3;
+    forge _ABS_RY: stone = 4;
+    forge _ABS_WHEEL: stone = 8;
+    forge _ABS_PRESSURE: stone = 24;
+    forge _ABS_TILT_X: stone = 26;
+    forge _ABS_TILT_Y: stone = 27;
+    forge _REL_WHEEL: stone = 8;
+
+    forge _BTN_0: stone = 256;
+    forge _BTN_9: stone = 265;
+    forge _BTN_TOOL_PEN: stone = 320;
+    forge _BTN_TOOL_RUBBER: stone = 321;
+    forge _BTN_TOOL_BRUSH: stone = 322;
+    forge _BTN_TOOL_PENCIL: stone = 323;
+    forge _BTN_TOUCH: stone = 330;
+    forge _BTN_STYLUS: stone = 331;
+    forge _BTN_STYLUS2: stone = 332;
+
+    // Estado interno
+    forge _opened: bool = false;
+    forge _connected: bool = false;
+    forge _evdev_ok: bool = false;
+    forge _pen_fd: stone = -1;
+    forge _aux_fds: Array<stone> = [];
+    forge _name: obsidian = "";
+    forge _raw_name: obsidian = "";
+    forge _detail: obsidian = "Nenhuma mesa conectada";
+    forge _vendor: stone = 0;
+    forge _product: stone = 0;
+    forge _max_p: stone = 8191;
+    forge _abs_max_x: stone = 32767;
+    forge _abs_max_y: stone = 32767;
+    forge _has_tilt: bool = false;
+    forge _tilt_max: stone = 60;
+    forge _pad_btns: stone = 0;
+    forge _curve: stone = 0;
+    forge _last_scan_ms: stone = 0;
+
+    // Telemetria ao vivo
+    forge _in_prox: bool = false;
+    forge _tip_down: bool = false;
+    forge _tool_rubber: bool = false;
+    forge _stylus1: bool = false;
+    forge _stylus2: bool = false;
+    forge _stylus1_used_tip: bool = false;
+    forge _raw_p: stone = 0;
+    forge _p: stone = 0;
+    forge _tx: stone = 0;
+    forge _ty: stone = 0;
+    forge _ax: stone = 0;
+    forge _ay: stone = 0;
+    forge _last_strip: stone = -1;
+    forge _wl_prox: bool = false;
+    forge _wl_p: stone = 0;
+    forge _wl_tx: stone = 0;
+    forge _wl_ty: stone = 0;
+
+    // Fila de acoes discretas
+    forge _q: Array<stone> = [];
+    forge _qh: stone = 0;
+    forge _last_pad: stone = -1;
+
+    // Buffers reutilizaveis (evitam alocacoes por quadro)
+    forge _buf_ev: *stone = null;
+    forge _buf_io: *stone = null;
+    forge _buf_ts: *stone = null;
+
+    abyss vein _now_ms() -> stone {
+        if (_buf_ts == null) { _buf_ts = ofs_alloc(16); }
+        _tab_clock(1 as i32, _buf_ts);
+        fracture {
+            forge p: *stone = _buf_ts;
+            forge sec = *p;
+            forge nsec = *(((_buf_ts as stone) + 8) as *stone);
+            return sec * 1000 + nsec / 1000000;
+        }
+    }
+
+    abyss vein _zero(ptr: *stone, n: stone) -> void {
+        fracture {
+            forge base = ptr as stone;
+            forge i = 0;
+            while (i < n) {
+                *((base + i) as *u8) = 0 as u8;
+                i++;
+            }
+        }
+    }
+
+    abyss vein _u8(ptr: *stone, off: stone) -> stone {
+        fracture {
+            return (*(((ptr as stone) + off) as *u8)) as stone;
+        }
+    }
+
+    abyss vein _u16(ptr: *stone, off: stone) -> stone {
+        return _u8(ptr, off) + _u8(ptr, off + 1) * 256;
+    }
+
+    abyss vein _i32(ptr: *stone, off: stone) -> stone {
+        forge v = _u8(ptr, off)
+            + _u8(ptr, off + 1) * 256
+            + _u8(ptr, off + 2) * 65536
+            + _u8(ptr, off + 3) * 16777216;
+        if (v >= 2147483648) { v = v - 4294967296; }
+        return v;
+    }
+
+    abyss vein _bit(ptr: *stone, bit: stone) -> bool {
+        forge byte_i = bit / 8;
+        forge mask = 1 << (bit % 8);
+        return (_u8(ptr, byte_i) & mask) != 0;
+    }
+
+    abyss vein _cstr_copy(ptr: *stone, max_n: stone) -> obsidian {
+        forge n = 0;
+        while (n < max_n && _u8(ptr, n) != 0) { n++; }
+        if (n == 0) { return ""; }
+        fracture {
+            forge out: *u8 = ofs_alloc(n + 1) as *u8;
+            forge dst = out as stone;
+            forge i = 0;
+            while (i < n) {
+                *((dst + i) as *u8) = (_u8(ptr, i) & 255) as u8;
+                i++;
+            }
+            *((dst + n) as *u8) = 0 as u8;
+            return dst as obsidian;
+        }
+    }
+
+    vein _lower_ascii(s: obsidian) -> obsidian {
+        forge n = ofs_str_len(s);
+        if (n == 0) { return ""; }
+        fracture {
+            forge out: *u8 = ofs_alloc(n + 1) as *u8;
+            forge dst = out as stone;
+            forge i = 0;
+            while (i < n) {
+                forge c = ofs_str_char_at(s, i);
+                if (c >= 65 && c <= 90) { c = c + 32; }
+                *((dst + i) as *u8) = (c & 255) as u8;
+                i++;
+            }
+            *((dst + n) as *u8) = 0 as u8;
+            return dst as obsidian;
+        }
+    }
+
+    vein _strip_suffix(s: obsidian, suf: obsidian) -> obsidian {
+        forge n = ofs_str_len(s);
+        forge m = ofs_str_len(suf);
+        if (n > m + 2 && ofs_str_eq(ofs_str_substr(s, n - m, m), suf)) {
+            return ofs_str_substr(s, 0, n - m);
+        }
+        return s;
+    }
+
+    vein _clean_name(raw: obsidian) -> obsidian {
+        forge s = raw;
+        s = _strip_suffix(s, " Pen");
+        s = _strip_suffix(s, " Stylus");
+        s = _strip_suffix(s, " Digitizer");
+        s = _strip_suffix(s, " Pad");
+        // Evita duplicacao como "GAOMON Gaomon Tablet"
+        forge sp1 = -1;
+        forge i = 0;
+        forge n = ofs_str_len(s);
+        while (i < n) {
+            if (ofs_str_char_at(s, i) == 32) { sp1 = i; break; }
+            i++;
+        }
+        if (sp1 > 0 && sp1 + 1 < n) {
+            forge sp2 = n;
+            i = sp1 + 1;
+            while (i < n) {
+                if (ofs_str_char_at(s, i) == 32) { sp2 = i; break; }
+                i++;
+            }
+            forge w1 = _lower_ascii(ofs_str_substr(s, 0, sp1));
+            forge w2 = _lower_ascii(ofs_str_substr(s, sp1 + 1, sp2 - sp1 - 1));
+            if (ofs_str_eq(w1, w2)) {
+                if (sp2 < n) { s = ofs_str_substr(s, 0, sp1) + ofs_str_substr(s, sp2, n - sp2); }
+                else { s = ofs_str_substr(s, 0, sp1); }
+            }
+        }
+        if (ofs_str_len(s) == 0) { return "Mesa Digitalizadora"; }
+        return s;
+    }
+
+    // Curva ergonomica de pressao: 0..max_p -> 0..1000
+    vein shape_pressure(raw: stone, max_p: stone, curve: stone) -> stone {
+        if (max_p <= 0 || raw <= 0) { return 0; }
+        forge norm: crystal = (raw as crystal) / (max_p as crystal);
+        if (norm < 0.0) { norm = 0.0; }
+        if (norm > 1.0) { norm = 1.0; }
+        forge shaped: crystal = norm;
+        if (curve == CURVE_SOFT) {
+            shaped = 0.62 * ofs_sqrt(norm) + 0.38 * norm;
+        } else if (curve == CURVE_FIRM) {
+            shaped = 0.78 * norm + 0.22 * norm * norm;
+        } else {
+            shaped = 0.34 * ofs_sqrt(norm) + 0.66 * norm;
+        }
+        forge v = (shaped * 1000.0 + 0.5) as stone;
+        if (v < 1) { v = 1; }
+        if (v > 1000) { v = 1000; }
+        return v;
+    }
+
+    vein _push_act(act: stone) -> void {
+        if (_qh > 0 && _qh >= ofs_array_len(_q)) {
+            _q = [];
+            _qh = 0;
+        }
+        ofs_array_push(_q, act);
+    }
+
+    vein _close_fds() -> void {
+        if (_pen_fd >= 0) {
+            _tab_close(_pen_fd as i32);
+            _pen_fd = -1;
+        }
+        forge i = 0;
+        while (i < ofs_array_len(_aux_fds)) {
+            forge fd: stone = ofs_array_get(_aux_fds, i);
+            if (fd >= 0) { _tab_close(fd as i32); }
+            i++;
+        }
+        _aux_fds = [];
+    }
+
+    vein _mark_disconnected() -> void {
+        forge was = _connected;
+        _close_fds();
+        _connected = false;
+        _evdev_ok = false;
+        _in_prox = false;
+        _tip_down = false;
+        _tool_rubber = false;
+        _stylus1 = false;
+        _stylus2 = false;
+        _stylus1_used_tip = false;
+        _raw_p = 0;
+        _p = 0;
+        _tx = 0;
+        _ty = 0;
+        _name = "";
+        _raw_name = "";
+        _detail = "Nenhuma mesa conectada";
+        _pad_btns = 0;
+        if (was) { _push_act(ACT_DISCONNECTED); }
+    }
+
+    vein _looks_tablet_name(lname: obsidian) -> bool {
+        return ofs_str_contains(lname, "tablet")
+            || ofs_str_contains(lname, "wacom")
+            || ofs_str_contains(lname, "huion")
+            || ofs_str_contains(lname, "gaomon")
+            || ofs_str_contains(lname, "xp-pen")
+            || ofs_str_contains(lname, "veikk")
+            || ofs_str_contains(lname, "parblo")
+            || ofs_str_contains(lname, "ugee")
+            || ofs_str_contains(lname, "stylus");
+    }
+
+    // Descobre caneta + pad/dial/strip conectados em /dev/input/event0..63
+    abyss vein _scan() -> bool {
+        if (_buf_io == null) { _buf_io = ofs_alloc(256); }
+        if (_buf_ev == null) { _buf_ev = ofs_alloc(1536); }
+        _last_scan_ms = _now_ms();
+
+        forge found_pen: stone = -1;
+        forge pen_vendor: stone = 0;
+        forge pen_product: stone = 0;
+        forge pen_name: obsidian = "";
+        forge pen_max_p: stone = 1023;
+        forge pen_max_x: stone = 32767;
+        forge pen_max_y: stone = 32767;
+        forge pen_tilt: bool = false;
+        forge pen_tilt_max: stone = 60;
+
+        forge cand_fds: Array<stone> = [];
+        forge cand_v: Array<stone> = [];
+        forge cand_p: Array<stone> = [];
+        forge cand_btns: Array<stone> = [];
+        forge cand_ok: Array<stone> = [];
+
+        forge idx = 0;
+        while (idx < 64) {
+            forge path = "/dev/input/event" + ofs_stone_to_obsidian(idx);
+            forge fd = _tab_open(path, _O_RDONLY_NONBLOCK as i32, 0 as i32) as stone;
+            if (fd < 0) { idx++; continue; }
+
+            // Le nome
+            _zero(_buf_io, 128);
+            forge nm = "";
+            if (_tab_ioctl(fd as i32, _EVIOCGNAME_128, _buf_io) >= (0 as i32)) {
+                nm = _cstr_copy(_buf_io, 127);
+            }
+            // Le vendor/product
+            _zero(_buf_io, 16);
+            forge vid = 0;
+            forge pid = 0;
+            if (_tab_ioctl(fd as i32, _EVIOCGID, _buf_io) >= (0 as i32)) {
+                vid = _u16(_buf_io, 2);
+                pid = _u16(_buf_io, 4);
+            }
+            // Le bits EV_ABS (8 bytes = 64 codigos)
+            _zero(_buf_io, 16);
+            forge has_abs = _tab_ioctl(fd as i32, _EVIOCGBIT_ABS_8, _buf_io) >= (0 as i32);
+            forge b_x = has_abs && _bit(_buf_io, _ABS_X);
+            forge b_y = has_abs && _bit(_buf_io, _ABS_Y);
+            forge b_p = has_abs && _bit(_buf_io, _ABS_PRESSURE);
+            forge b_tx = has_abs && _bit(_buf_io, _ABS_TILT_X);
+            forge b_strip = has_abs && (_bit(_buf_io, _ABS_RX) || _bit(_buf_io, _ABS_RY) || _bit(_buf_io, _ABS_WHEEL));
+
+            // Le bits EV_REL (8 bytes)
+            _zero(_buf_io, 16);
+            forge has_rel = _tab_ioctl(fd as i32, _EVIOCGBIT_REL_8, _buf_io) >= (0 as i32);
+            forge b_dial = has_rel && _bit(_buf_io, _REL_WHEEL);
+
+            // Le bits EV_KEY (96 bytes = 768 codigos)
+            _zero(_buf_io, 104);
+            forge has_key = _tab_ioctl(fd as i32, _EVIOCGBIT_KEY_96, _buf_io) >= (0 as i32);
+            forge b_pen = has_key && (
+                _bit(_buf_io, _BTN_TOOL_PEN) || _bit(_buf_io, _BTN_TOOL_RUBBER)
+                || _bit(_buf_io, _BTN_TOOL_BRUSH) || _bit(_buf_io, _BTN_TOOL_PENCIL)
+            );
+            forge pad_cnt = 0;
+            if (has_key) {
+                forge b = _BTN_0;
+                while (b <= _BTN_9) {
+                    if (_bit(_buf_io, b)) { pad_cnt++; }
+                    b++;
+                }
+            }
+
+            // Verifica se e uma caneta real (ABS_X/Y com max > 16 e pressao ou BTN_TOOL_PEN)
+            forge is_pen = false;
+            forge ax_max = 0;
+            forge ay_max = 0;
+            if (b_x && b_y && (b_p || b_pen)) {
+                _zero(_buf_io, 24);
+                if (_tab_ioctl(fd as i32, _EVIOCGABS_BASE + _ABS_X, _buf_io) >= (0 as i32)) {
+                    ax_max = _i32(_buf_io, 8);
+                }
+                _zero(_buf_io, 24);
+                if (_tab_ioctl(fd as i32, _EVIOCGABS_BASE + _ABS_Y, _buf_io) >= (0 as i32)) {
+                    ay_max = _i32(_buf_io, 8);
+                }
+                if (ax_max > 16 && ay_max > 16) { is_pen = true; }
+            }
+
+            if (is_pen && found_pen < 0) {
+                found_pen = fd;
+                pen_vendor = vid;
+                pen_product = pid;
+                pen_name = nm;
+                pen_max_x = ax_max;
+                pen_max_y = ay_max;
+                if (b_p) {
+                    _zero(_buf_io, 24);
+                    if (_tab_ioctl(fd as i32, _EVIOCGABS_BASE + _ABS_PRESSURE, _buf_io) >= (0 as i32)) {
+                        forge mp = _i32(_buf_io, 8);
+                        if (mp > 0) { pen_max_p = mp; }
+                    }
+                }
+                if (b_tx) {
+                    _zero(_buf_io, 24);
+                    if (_tab_ioctl(fd as i32, _EVIOCGABS_BASE + _ABS_TILT_X, _buf_io) >= (0 as i32)) {
+                        forge tm = _i32(_buf_io, 8);
+                        if (tm > 0) { pen_tilt = true; pen_tilt_max = tm; }
+                    }
+                }
+            } else if ((pad_cnt > 0 || b_dial || b_strip) && (vid != 0 || _looks_tablet_name(_lower_ascii(nm)))) {
+                ofs_array_push(cand_fds, fd);
+                ofs_array_push(cand_v, vid);
+                ofs_array_push(cand_p, pid);
+                ofs_array_push(cand_btns, pad_cnt);
+                forge lk = 0;
+                if (_looks_tablet_name(_lower_ascii(nm))) { lk = 1; }
+                ofs_array_push(cand_ok, lk);
+            } else {
+                _tab_close(fd as i32);
+            }
+            idx++;
+        }
+
+        if (found_pen < 0) {
+            forge k = 0;
+            while (k < ofs_array_len(cand_fds)) {
+                _tab_close((ofs_array_get(cand_fds, k)) as i32);
+                k++;
+            }
+            return false;
+        }
+
+        _close_fds();
+        _pen_fd = found_pen;
+        _vendor = pen_vendor;
+        _product = pen_product;
+        _raw_name = pen_name;
+        _name = _clean_name(pen_name);
+        _max_p = pen_max_p;
+        _abs_max_x = pen_max_x;
+        _abs_max_y = pen_max_y;
+        _has_tilt = pen_tilt;
+        _tilt_max = pen_tilt_max;
+        _pad_btns = 0;
+
+        // Mantem apenas dispositivos auxiliares (Pad, Dial, Touch Strip) da mesma mesa
+        forge k = 0;
+        while (k < ofs_array_len(cand_fds)) {
+            forge cfd: stone = ofs_array_get(cand_fds, k);
+            forge cv: stone = ofs_array_get(cand_v, k);
+            forge cp: stone = ofs_array_get(cand_p, k);
+            forge cb: stone = ofs_array_get(cand_btns, k);
+            forge clk: stone = ofs_array_get(cand_ok, k);
+            forge same_usb = pen_vendor != 0 && cv == pen_vendor && cp == pen_product;
+            if (same_usb || clk == 1) {
+                ofs_array_push(_aux_fds, cfd);
+                if (cb > _pad_btns) { _pad_btns = cb; }
+            } else {
+                _tab_close(cfd as i32);
+            }
+            k++;
+        }
+
+        _detail = ofs_stone_to_obsidian(_max_p + 1) + " níveis";
+        if (_has_tilt) {
+            _detail = _detail + " · Inclinação ±" + ofs_stone_to_obsidian(_tilt_max) + "°";
+        }
+        if (_pad_btns == 1) { _detail = _detail + " · 1 botão"; }
+        else if (_pad_btns > 1) { _detail = _detail + " · " + ofs_stone_to_obsidian(_pad_btns) + " botões"; }
+
+        forge was = _connected;
+        _connected = true;
+        _evdev_ok = true;
+        if (!was) { _push_act(ACT_CONNECTED); }
+        return true;
+    }
+
+    // Mapeamento padrao dos ExpressKeys (BTN_0..BTN_7)
+    vein _pad_action(idx: stone) -> stone {
+        if (idx == 0) { return ACT_UNDO; }
+        if (idx == 1) { return ACT_ERASER_TOGGLE; }
+        if (idx == 2) { return ACT_TOGGLE_CODE; }
+        if (idx == 3) { return ACT_RUN; }
+        if (idx == 4) { return ACT_REDO; }
+        if (idx == 5) { return ACT_NEXT_COLOR; }
+        if (idx == 6) { return ACT_TOGGLE_KBD; }
+        if (idx == 7) { return ACT_DICTIONARY; }
+        return ACT_PAD_BTN;
+    }
+
+    // Processa um evento evdev (tambem exposto para testes deterministicos)
+    vein inject_event(ev_type: stone, code: stone, val: stone, is_aux: bool) -> void {
+        if (!is_aux) {
+            if (ev_type == _EV_ABS) {
+                if (code == _ABS_X) { _ax = val; }
+                else if (code == _ABS_Y) { _ay = val; }
+                else if (code == _ABS_PRESSURE) {
+                    _raw_p = val;
+                    forge sh = shape_pressure(val, _max_p, _curve);
+                    if (sh == 0) { _p = 0; }
+                    else if (_p == 0) { _p = sh; }
+                    else { _p = (sh * 68 + _p * 32 + 50) / 100; }
+                } else if (code == _ABS_TILT_X) {
+                    if (val < -60) { val = -60; }
+                    if (val > 60) { val = 60; }
+                    _tx = val;
+                } else if (code == _ABS_TILT_Y) {
+                    if (val < -60) { val = -60; }
+                    if (val > 60) { val = 60; }
+                    _ty = val;
+                }
+            } else if (ev_type == _EV_KEY) {
+                if (code == _BTN_TOOL_PEN || code == _BTN_TOOL_BRUSH || code == _BTN_TOOL_PENCIL) {
+                    _in_prox = val != 0;
+                    if (!_in_prox) { _tip_down = false; _p = 0; }
+                } else if (code == _BTN_TOOL_RUBBER) {
+                    _in_prox = val != 0;
+                    forge was = _tool_rubber;
+                    _tool_rubber = val != 0;
+                    if (!_in_prox) { _tip_down = false; _p = 0; }
+                    if (_tool_rubber && !was) { _push_act(ACT_ERASER_HOLD_ON); }
+                    else if (!_tool_rubber && was) { _push_act(ACT_ERASER_HOLD_OFF); }
+                } else if (code == _BTN_TOUCH) {
+                    _tip_down = val != 0;
+                    if (_tip_down) {
+                        _in_prox = true;
+                        if (_stylus1) { _stylus1_used_tip = true; }
+                    } else {
+                        _p = 0;
+                    }
+                } else if (code == _BTN_STYLUS) {
+                    if (val == 1) {
+                        _stylus1 = true;
+                        _stylus1_used_tip = _tip_down;
+                        _push_act(ACT_ERASER_HOLD_ON);
+                    } else if (val == 0 && _stylus1) {
+                        forge used = _stylus1_used_tip;
+                        _stylus1 = false;
+                        _stylus1_used_tip = false;
+                        if (used) { _push_act(ACT_ERASER_HOLD_OFF); }
+                        else { _push_act(ACT_ERASER_TAP); }
+                    }
+                } else if (code == _BTN_STYLUS2) {
+                    _stylus2 = val != 0;
+                    if (val == 1) { _push_act(ACT_UNDO); }
+                }
+            }
+            return;
+        }
+        // Dispositivos auxiliares: Pad ExpressKeys, Dial e Touch Strip
+        if (ev_type == _EV_KEY && val == 1) {
+            if (code >= _BTN_0 && code <= _BTN_9) {
+                _last_pad = code - _BTN_0;
+                _push_act(_pad_action(_last_pad));
+            } else if (code == _BTN_STYLUS) {
+                _push_act(ACT_ERASER_TOGGLE);
+            } else if (code == _BTN_STYLUS2) {
+                _push_act(ACT_UNDO);
+            }
+        } else if (ev_type == _EV_REL && code == _REL_WHEEL) {
+            if (val > 0) { _push_act(ACT_RADIUS_UP); }
+            else if (val < 0) { _push_act(ACT_RADIUS_DOWN); }
+        } else if (ev_type == _EV_ABS && (code == _ABS_RX || code == _ABS_RY || code == _ABS_WHEEL)) {
+            if (val == 0) { _last_strip = -1; }
+            else {
+                if (_last_strip > 0 && val != _last_strip) {
+                    if (val > _last_strip) { _push_act(ACT_RADIUS_UP); }
+                    else { _push_act(ACT_RADIUS_DOWN); }
+                }
+                _last_strip = val;
+            }
+        }
+    }
+
+    abyss vein _drain_fd(fd: stone, is_aux: bool) -> bool {
+        forge n = _tab_read(fd as i32, _buf_ev, 1536);
+        while (n >= 24) {
+            forge off = 0;
+            while (off + 24 <= n) {
+                forge et = _u16(_buf_ev, off + 16);
+                forge ec = _u16(_buf_ev, off + 18);
+                forge ev = _i32(_buf_ev, off + 20);
+                inject_event(et, ec, ev, is_aux);
+                off = off + 24;
+            }
+            n = _tab_read(fd as i32, _buf_ev, 1536);
+        }
+        // n == 0 significa EOF / desconexao
+        if (n == 0) { return false; }
+        return true;
+    }
+
+    // API publica
+    vein open() -> bool {
+        _opened = true;
+        return _scan();
+    }
+
+    vein close() -> void {
+        _opened = false;
+        _close_fds();
+        _connected = false;
+        _evdev_ok = false;
+        _in_prox = false;
+        _tip_down = false;
+        _wl_prox = false;
+        _q = [];
+        _qh = 0;
+    }
+
+    // Fusao opcional com telemetria nativa do compositor (ex.: ofswin.tablet_* no Wayland)
+    vein sync_window(in_prox: bool, pressure_1000: stone, tilt_x: stone, tilt_y: stone) -> void {
+        _wl_prox = in_prox;
+        if (in_prox) {
+            if (pressure_1000 > 0) { _wl_p = shape_pressure(pressure_1000, 1000, _curve); }
+            else { _wl_p = 0; }
+            _wl_tx = tilt_x;
+            _wl_ty = tilt_y;
+            if (!_connected) {
+                _connected = true;
+                if (ofs_str_len(_name) == 0) {
+                    _name = "Mesa Wayland";
+                    _detail = "zwp_tablet_v2 · Pressão e inclinação nativas";
+                }
+            }
+        } else {
+            _wl_p = 0;
+        }
+    }
+
+    vein poll() -> void {
+        if (!_opened) { return; }
+        if (!_evdev_ok) {
+            if (_now_ms() - _last_scan_ms >= 1500) { _scan(); }
+            return;
+        }
+        if (_pen_fd >= 0) {
+            if (!_drain_fd(_pen_fd, false)) {
+                _mark_disconnected();
+                return;
+            }
+        }
+        forge i = 0;
+        while (i < ofs_array_len(_aux_fds)) {
+            forge fd: stone = ofs_array_get(_aux_fds, i);
+            if (fd >= 0) { _drain_fd(fd, true); }
+            i++;
+        }
+    }
+
+    vein next_action() -> stone {
+        if (_qh >= ofs_array_len(_q)) {
+            if (_qh > 0) { _q = []; _qh = 0; }
+            return ACT_NONE;
+        }
+        forge act: stone = ofs_array_get(_q, _qh);
+        _qh++;
+        if (_qh >= ofs_array_len(_q)) { _q = []; _qh = 0; }
+        return act;
+    }
+
+    vein connected() -> bool { return _connected || _wl_prox; }
+    vein name() -> obsidian { return _name; }
+    vein raw_name() -> obsidian { return _raw_name; }
+    vein detail() -> obsidian { return _detail; }
+    vein max_pressure() -> stone { return _max_p; }
+    vein pad_buttons() -> stone { return _pad_btns; }
+    vein has_tilt() -> bool { return _has_tilt; }
+    vein in_proximity() -> bool { return _in_prox || _wl_prox; }
+    vein tip_down() -> bool { return _tip_down || (_wl_prox && _wl_p > 0); }
+    vein is_eraser() -> bool { return _tool_rubber || _stylus1; }
+    vein stylus_btn1() -> bool { return _stylus1; }
+    vein stylus_btn2() -> bool { return _stylus2; }
+    vein pressure_raw() -> stone { return _raw_p; }
+    vein pressure() -> stone {
+        if (_wl_prox && _wl_p > 0) { return _wl_p; }
+        return _p;
+    }
+    vein tilt_x() -> stone {
+        if (_wl_prox && (_wl_tx != 0 || _wl_ty != 0)) { return _wl_tx; }
+        return _tx;
+    }
+    vein tilt_y() -> stone {
+        if (_wl_prox && (_wl_tx != 0 || _wl_ty != 0)) { return _wl_ty; }
+        return _ty;
+    }
+    vein abs_x() -> stone { return _ax; }
+    vein abs_y() -> stone { return _ay; }
+    vein abs_max_x() -> stone { return _abs_max_x; }
+    vein abs_max_y() -> stone { return _abs_max_y; }
+    vein last_pad_btn() -> stone { return _last_pad; }
+    vein set_curve(mode: stone) -> void {
+        if (mode < 0) { mode = 0; }
+        if (mode > 2) { mode = 2; }
+        _curve = mode;
+    }
+}

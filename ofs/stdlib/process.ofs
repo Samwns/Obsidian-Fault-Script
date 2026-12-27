@@ -29,6 +29,11 @@ attach {xenolith:spawn.h}
 rift vein _c_read(fd: i32, buf: *stone, count: stone) -> stone bind "read" abi c
 rift vein _c_write(fd: i32, buf: *stone, count: stone) -> stone bind "write" abi c
 rift vein _c_close(fd: i32) -> i32 bind "close" abi c
+rift vein _c_fcntl(fd: i32, cmd: i32, arg: i32) -> i32 bind "fcntl" abi c
+rift vein _c_kill(pid: i32, sig: i32) -> i32 bind "kill" abi c
+rift vein _c_getuid() -> u32 bind "getuid" abi c
+rift vein _c_chdir(path: obsidian) -> i32 bind "chdir" abi c
+rift vein _c_getcwd(buf: obsidian, sz: stone) -> obsidian bind "getcwd" abi c
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
 extern vein ofs_str_len(s: obsidian) -> stone
@@ -47,6 +52,7 @@ namespace process {
     forge _out_fds: Array<stone> = [];
     forge _err_fds: Array<stone> = [];
     forge _alive: Array<bool> = [];
+    forge _exit_codes: Array<stone> = [];
 
     vein _environ_ptr() -> *stone {
         abyss {
@@ -163,8 +169,111 @@ namespace process {
             ofs_array_push(_out_fds, out_r);
             ofs_array_push(_err_fds, err_r);
             ofs_array_push(_alive, true);
+            ofs_array_push(_exit_codes, -2);
             return id;
         }
+    }
+
+    vein spawn_in(cmd: obsidian, argv: Array<obsidian>, cwd: obsidian) -> stone {
+        if (ofs_str_len(cwd) == 0) { return spawn(cmd, argv); }
+        fracture {
+            forge old_buf: *stone = ofs_alloc(4097);
+            forge old_s: obsidian = "";
+            fracture { old_s = old_buf as obsidian; }
+            forge res_cd = _c_getcwd(old_s, 4096);
+            forge had_old = res_cd != null;
+            forge rc_cd = _c_chdir(cwd);
+            forge id = spawn(cmd, argv);
+            if (rc_cd == (0 as i32) && had_old) {
+                _c_chdir(res_cd);
+            }
+            ofs_free(old_buf);
+            return id;
+        }
+    }
+
+    vein _read_fd_nb(fd: stone) -> obsidian {
+        if (fd < 0) { return ""; }
+        fracture {
+            forge fl = _c_fcntl(fd as i32, 3 as i32, 0 as i32) as stone;
+            if (fl >= 0 && (fl & 2048) == 0) {
+                _c_fcntl(fd as i32, 4 as i32, (fl | 2048) as i32);
+            }
+            forge buf: *stone = ofs_alloc(65537);
+            forge n = _c_read(fd as i32, buf, 65536);
+            if (n <= 0) {
+                ofs_free(buf);
+                return "";
+            }
+            forge term: *u8 = ((buf as stone) + n) as *u8;
+            *term = 0 as u8;
+            return (buf as stone) as obsidian;
+        }
+    }
+
+    vein read_out_nb(id: stone) -> obsidian {
+        if (!_valid(id)) { return ""; }
+        forge fd: stone = ofs_array_get(_out_fds, id);
+        return _read_fd_nb(fd);
+    }
+
+    vein read_err_nb(id: stone) -> obsidian {
+        if (!_valid(id)) { return ""; }
+        forge fd: stone = ofs_array_get(_err_fds, id);
+        return _read_fd_nb(fd);
+    }
+
+    vein poll(id: stone) -> stone {
+        if (!_valid(id)) { return -1; }
+        if (!ofs_array_get(_alive, id)) { return ofs_array_get(_exit_codes, id); }
+        forge pid: stone = ofs_array_get(_pids, id);
+        fracture {
+            forge st_buf: *stone = ofs_alloc(16);
+            *st_buf = 0;
+            forge r = waitpid(pid as i32, st_buf as *i32, 1 as i32) as stone;
+            forge st = (*(st_buf as *i32)) as stone;
+            ofs_free(st_buf);
+            if (r == 0) { return -2; }
+            ofs_array_set(_alive, id, false);
+            close_in(id);
+            forge code = -1;
+            if (r > 0) {
+                if ((st & 127) == 0) { code = (st >> 8) & 255; }
+                else { code = 0 - (st & 127); }
+            }
+            ofs_array_set(_exit_codes, id, code);
+            return code;
+        }
+    }
+
+    vein kill(id: stone) -> void {
+        if (!_valid(id)) { return; }
+        if (ofs_array_get(_alive, id)) {
+            forge pid: stone = ofs_array_get(_pids, id);
+            fracture {
+                _c_kill(pid as i32, 15 as i32);
+                forge st_buf: *stone = ofs_alloc(16);
+                *st_buf = 0;
+                forge r = waitpid(pid as i32, st_buf as *i32, 1 as i32) as stone;
+                if (r == 0) { _c_kill(pid as i32, 9 as i32); }
+                ofs_free(st_buf);
+            }
+        }
+        wait(id);
+    }
+
+    vein pid(id: stone) -> stone {
+        if (!_valid(id)) { return -1; }
+        return ofs_array_get(_pids, id);
+    }
+
+    vein pid_alive(p: stone) -> bool {
+        if (p <= 0) { return false; }
+        fracture { return _c_kill(p as i32, 0 as i32) == (0 as i32); }
+    }
+
+    vein uid() -> stone {
+        fracture { return _c_getuid() as stone; }
     }
 
     vein _valid(id: stone) -> bool {
@@ -215,13 +324,13 @@ namespace process {
 
     vein wait(id: stone) -> stone {
         if (!_valid(id)) { return -1; }
-        if (!ofs_array_get(_alive, id)) { return -1; }
-        ofs_array_set(_alive, id, false);
-        close_in(id);
         forge ofd: stone = ofs_array_get(_out_fds, id);
         if (ofd >= 0) { _c_close(ofd); ofs_array_set(_out_fds, id, -1); }
         forge efd: stone = ofs_array_get(_err_fds, id);
         if (efd >= 0) { _c_close(efd); ofs_array_set(_err_fds, id, -1); }
+        close_in(id);
+        if (!ofs_array_get(_alive, id)) { return ofs_array_get(_exit_codes, id); }
+        ofs_array_set(_alive, id, false);
         forge pid: stone = ofs_array_get(_pids, id);
         fracture {
             forge st_buf: *stone = ofs_alloc(16);
@@ -229,8 +338,10 @@ namespace process {
             waitpid(pid as i32, st_buf as *i32, 0 as i32);
             forge st = (*(st_buf as *i32)) as stone;
             ofs_free(st_buf);
-            if ((st & 127) == 0) { return (st >> 8) & 255; }
-            return 0 - (st & 127);
+            forge code = 0 - (st & 127);
+            if ((st & 127) == 0) { code = (st >> 8) & 255; }
+            ofs_array_set(_exit_codes, id, code);
+            return code;
         }
     }
 

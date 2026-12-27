@@ -1,0 +1,190 @@
+// OFS Standard Library — pty (Windows): Shell interativo + buffer de tela
+// Mesma interface de pty.ofs (Linux/POSIX), 100% OFS nativo via cmd.exe + pipes nao-bloqueantes.
+
+claim rift
+
+attach {process}
+attach {fs}
+attach {strbuf}
+
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
+extern vein ofs_array_len(a: Array) -> stone
+extern vein ofs_array_get(a: Array, idx: stone) -> obsidian
+extern vein ofs_array_push(a: Array, val: obsidian) -> void
+extern vein ofs_array_set(a: Array, idx: stone, val: obsidian) -> void
+
+namespace pty {
+    forge _proc: stone = -1;
+    forge _folder: obsidian = ".";
+    forge _cols: stone = 96;
+    forge _rows: stone = 9;
+    forge _lines: Array<obsidian> = [];
+    forge _cur_line: obsidian = "";
+    forge _input_buf: obsidian = "";
+    forge _screen_cache: obsidian = "";
+    forge _colors_cache: obsidian = "";
+
+    vein _base_name(p: obsidian) -> obsidian {
+        forge n = ofs_str_len(p);
+        forge i = n - 1;
+        while (i >= 0 && ofs_str_char_at(p, i) != 47 && ofs_str_char_at(p, i) != 92) { i--; }
+        if (i + 1 < n) { return ofs_str_substr(p, i + 1, n - i - 1); }
+        return p;
+    }
+
+    vein _prompt() -> obsidian {
+        return "> " + _base_name(_folder) + "> ";
+    }
+
+    vein _push_line(ln: obsidian) -> void {
+        ofs_array_push(_lines, ln);
+        if (ofs_array_len(_lines) > 200) {
+            forge next: Array<obsidian> = [];
+            forge i = ofs_array_len(_lines) - 160;
+            while (i < ofs_array_len(_lines)) {
+                ofs_array_push(next, ofs_array_get(_lines, i));
+                i++;
+            }
+            _lines = next;
+        }
+    }
+
+    vein _rebuild() -> void {
+        forge total = ofs_array_len(_lines);
+        forge start = total - (_rows - 1);
+        if (start < 0) { start = 0; }
+        forge sb = strbuf.create(_rows * (_cols + 4));
+        forge cb = strbuf.create(_rows * _cols + 4);
+        forge r = 0;
+        forge i = start;
+        while (i < total && r < _rows - 1) {
+            forge ln: obsidian = ofs_array_get(_lines, i);
+            strbuf.append(sb, ln);
+            strbuf.append_char(sb, 10);
+            forge c = 0;
+            while (c < _cols) { strbuf.append_char(cb, 32); c++; }
+            i++;
+            r++;
+        }
+        forge p = _prompt();
+        forge active_ln = p + _input_buf + "▏";
+        strbuf.append(sb, active_ln);
+        forge pn = ofs_str_len(p);
+        forge c = 0;
+        while (c < _cols) {
+            if (c < 2 || c == pn - 2) { strbuf.append_char(cb, 78); }       // bright magenta
+            else if (c < pn - 2) { strbuf.append_char(cb, 79); }             // bright cyan
+            else { strbuf.append_char(cb, 32); }
+            c++;
+        }
+        r++;
+        while (r < _rows) {
+            strbuf.append_char(sb, 10);
+            forge c2 = 0;
+            while (c2 < _cols) { strbuf.append_char(cb, 32); c2++; }
+            r++;
+        }
+        _screen_cache = strbuf.to_obsidian(sb);
+        _colors_cache = strbuf.to_obsidian(cb);
+        strbuf.release(sb);
+        strbuf.release(cb);
+    }
+
+    vein open(folder: obsidian, cols: stone, rows: stone) -> bool {
+        close();
+        if (cols < 20) { cols = 20; }
+        if (rows < 3) { rows = 3; }
+        _cols = cols;
+        _rows = rows;
+        _folder = folder;
+        if (ofs_str_len(_folder) == 0 || ofs_str_len(_folder) == 1) { _folder = fs.cwd(); }
+        _lines = [];
+        _cur_line = "";
+        _input_buf = "";
+        _proc = process.spawn_in("cmd.exe", ["/Q", "/K", "prompt $G"], _folder);
+        _rebuild();
+        return _proc >= 0;
+    }
+
+    vein alive() -> bool {
+        if (_proc < 0) { return false; }
+        return process.poll(_proc) == -2;
+    }
+
+    vein resize(cols: stone, rows: stone) -> void {
+        if (cols < 20) { cols = 20; }
+        if (rows < 3) { rows = 3; }
+        _cols = cols;
+        _rows = rows;
+        _rebuild();
+    }
+
+    vein write(data: obsidian) -> void {
+        if (_proc < 0) { return; }
+        forge n = ofs_str_len(data);
+        forge i = 0;
+        while (i < n) {
+            forge c = ofs_str_char_at(data, i);
+            if (c == 13 || c == 10) {
+                forge cmd = _input_buf;
+                _push_line(_prompt() + cmd);
+                _input_buf = "";
+                process.write(_proc, cmd + "\r\n");
+                _rebuild();
+            } else if (c == 127 || c == 8) {
+                forge ln = ofs_str_len(_input_buf);
+                if (ln > 0) { _input_buf = ofs_str_substr(_input_buf, 0, ln - 1); }
+                _rebuild();
+            } else if (c == 12) {
+                _lines = [];
+                _rebuild();
+            } else if (c == 21) {
+                _input_buf = "";
+                _rebuild();
+            } else if (c >= 32) {
+                _input_buf = _input_buf + ofs_str_substr(data, i, 1);
+                _rebuild();
+            }
+            i++;
+        }
+    }
+
+    vein _append_chunk(s: obsidian) -> bool {
+        forge n = ofs_str_len(s);
+        if (n == 0) { return false; }
+        forge i = 0;
+        while (i < n) {
+            forge c = ofs_str_char_at(s, i);
+            if (c == 10) {
+                _push_line(_cur_line);
+                _cur_line = "";
+            } else if (c != 13) {
+                _cur_line = _cur_line + ofs_str_substr(s, i, 1);
+            }
+            i++;
+        }
+        return true;
+    }
+
+    vein poll() -> bool {
+        if (_proc < 0) { return false; }
+        forge o = process.read_out_nb(_proc);
+        forge e = process.read_err_nb(_proc);
+        forge ch = _append_chunk(o) || _append_chunk(e);
+        if (ch) { _rebuild(); }
+        return ch;
+    }
+
+    vein cwd() -> obsidian { return _folder; }
+    vein screen() -> obsidian { return _screen_cache; }
+    vein colors() -> obsidian { return _colors_cache; }
+
+    vein close() -> void {
+        if (_proc >= 0) {
+            process.kill(_proc);
+            _proc = -1;
+        }
+    }
+}

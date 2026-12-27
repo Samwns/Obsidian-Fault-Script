@@ -3,11 +3,13 @@
 OAL (**Obsidian AnyVisual Language**, `.oal`): uma linguagem visual para qualquer plataforma. Descreve a interface de um app OFS (telas, estilos, ações, animação e ciclo de vida) e roda no Android, no Linux, no macOS e no Windows com o mesmo arquivo; no Android, o bloco `app` também gera o manifesto. A lógica continua em `.ofs`. É irmã da ODL (documento → HTML) e da OES (estilo → CSS), e está absorvendo a OLL (UI de desktop) num motor só. Até a versão 3.0 o nome era "Obsidian Android Language"; a sigla e os arquivos não mudaram.
 
 ```
+app.oal ──ofscc──► executável desktop (com o linker nativo)
 app.oal ──oalc──► AndroidManifest.xml
                 └► app_oal.ofs ──ofscc (aarch64)──► libapp.so ──► APK
 ```
 
-- Compilador: `ofs/tools/oalc.ofs` (`OALC_INPUT`, `OALC_OUT_DIR`, `OALC_TARGET=android|desktop`).
+- No desktop, `ofs check app.oal`, `ofs build app.oal` e `ofs run app.oal` usam o gerador OAL integrado ao `ofscc`. O código intermediário fica em memória.
+- Para gerar arquivos intermediários, o manifesto Android ou a árvore de migração OLL, use `ofs/tools/oalc.ofs` (`OALC_INPUT`, `OALC_OUT_DIR`, `OALC_TARGET=android|desktop`).
 - Runtime: `ofs/stdlib/oal_runtime.ofs` (núcleo neutro) + `oal_android.ofs` (backend). O usuário não importa a OAL: o arquivo gerado já liga o runtime e o `android.ofs`.
 - Build: `ofs build --target android app.oal [-o app.apk] [--install] [--serial ID]` (ver [ANDROID.md](ANDROID.md)).
 
@@ -74,7 +76,7 @@ vein voltar() -> dull { oal.back(); }
 - Textos entre aspas `"..."` (com `\"`, `\n`). Fora de aspas, um valor é uma **expressão OFS** (`biblioteca.resumo()`).
 - `chave=valor` sem espaços em volta do `=` (`title=item.nome`, `corner=bottom_left`).
 - Palavras em português também valem: `tela`, `barra`, `botao`, `texto`, `titulo`, `lista`, `grade`, `cartao`, `linha`, `vazio`, `retrato`, `paisagem`, `estilo`, `usa`, `ao`.
-- Erros saem como `oalc: linha N: ...` e nada é gerado.
+- O compilador indica `arquivo.oal:N: erro de OAL: ...`. O utilitário independente usa `oalc: linha N: ...`.
 
 ## Topo do arquivo
 

@@ -65,6 +65,7 @@ namespace oal {
     forge ON_LOW_MEMORY: stone = 5;
     forge ON_START: stone = 6;
     forge ON_FRAME: stone = 7;            // a cada quadro, com oal.set_animating(true)
+    forge ON_CLOSE: stone = 9;          // desktop: o app decide se chama quit()
     forge ON_KEY: stone = 8;              // tecla/botao de controle (oal.key_code, oal.key_down)
 
     // Tipos de no da OAL (o tipo OLL fica no proprio no).
@@ -119,6 +120,9 @@ namespace oal {
     forge SLOT_LEFT: stone = 3;
     forge pad_slot: stone = -1;           // botao do losango sob o dedo
     // Entrada fisica: ultima tecla e se ha controle conectado (visto por eventos)
+    // Um canvas com foco próprio pode receber teclas do desktop em on key.
+    forge capture_keys: bool = false;
+    forge key_text: obsidian = "";
     forge key_code: stone = 0;
     forge key_down: bool = false;
     forge pad_connected: bool = false;
@@ -334,6 +338,15 @@ namespace oal {
     forge _dirty: bool = true;
 
     // ── utilidades ───────────────────────────────────────────────────────
+    // Posição de um objeto arrastado no canvas. Use as mesmas unidades nos
+    // quatro argumentos e guarde o deslocamento do toque até a borda no down.
+    vein drag_axis(pointer_pos: stone, grab_offset: stone, extent: stone, container: stone) -> stone {
+        forge pos = pointer_pos - grab_offset;
+        if (pos < 0 || container <= extent) { return 0; }
+        if (pos > container - extent) { return container - extent; }
+        return pos;
+    }
+
     vein dp(v: stone) -> stone {
         return (v * scale) / 100;
     }
@@ -622,6 +635,7 @@ namespace oal {
     vein window_minimize() -> void { win_req = 2; }
     vein window_maximize() -> void { win_req = 3; }
     vein window_move() -> void { win_req = 1; }
+    vein window_close() -> void { win_req = 4; }
     vein window_maximized() -> bool { return win_maxed; }
     vein window_frameless() -> bool { return win_frameless; }
 
@@ -4248,6 +4262,14 @@ namespace oal {
         _draw_select_pop(cv);
         _draw_toast(cv);
         _draw_tip(cv);
+        if (win_frameless && !_maxed_flat()) {
+            canvas.fill_rect(cv, 0, 0, 1, height, c_divider);
+            canvas.fill_rect(cv, width - 1, 0, 1, height, c_divider);
+            canvas.fill_rect(cv, 0, height - 1, width, 1, c_divider);
+            if (_mb_n == 0) {
+                canvas.fill_rect(cv, 0, 0, width, dp(2), c_accent);
+            }
+        }
         if (_modal_active) { canvas.pop_clip(cv); }
         if (_tr_on) { _tr_compose(cv); }
         _dirty = false;
@@ -5375,6 +5397,7 @@ namespace oal {
             }
             if (y >= _modal_y + _modal_h - dp(MODAL_MARGIN)) { return; }
         }
+        capture_keys = false;
         _ptr_x = x;
         _ptr_y = y;
         if (_tip_on) {
@@ -5741,9 +5764,16 @@ namespace oal {
         if (_focus_k == 3 && _in_key(kk, m, txt)) { return true; }
         if (_focus_k == 4 && _sel_focus_key(kk)) { return true; }
         if (_mb_n > 0 && _mb_open >= 0 && _mb_key(kk, m)) { return true; }
+        if (capture_keys && _focus_k == 0) {
+            key_code = kk;
+            key_text = txt;
+            key_mods = m;
+            key_down = true;
+            if (oal_app_event(ON_KEY)) { return true; }
+        }
         if (_focus_k == 2 && _ed_key(kk, m, txt)) { return true; }
         if (_focus_k == 1 && _tb_key(kk, m)) { return true; }
-        if (_mb_n > 0 && _mb_trigger(kk, m)) { return true; }
+
         forge i = 0;
         while (i < ofs_array_len(_kb_sym)) {
             if (ofs_array_get(_kb_sym, i) == kk && ofs_array_get(_kb_mod, i) == m) {
@@ -5752,6 +5782,7 @@ namespace oal {
             }
             i++;
         }
+        if (_mb_n > 0 && _mb_trigger(kk, m)) { return true; }
         return false;
     }
 
@@ -6318,6 +6349,7 @@ namespace oal {
     }
     vein _ed_lh_e(eid: stone) -> stone { return _ed_size(eid) + dp(5); }
     vein _ed_padx(eid: stone) -> stone {
+        if (eid == _code_id) { return dp(50); }
         forge v = _arr_get(_ed_px, eid, -1);
         if (v < 0) { return dp(8); }
         return v;
@@ -6626,6 +6658,46 @@ namespace oal {
         return r;
     }
 
+    // Comandos de uma paleta externa preservam seleção e histórico do editor.
+    vein canvas_focus() -> void {
+        _focus_k = 0;
+        capture_keys = true;
+        redraw();
+    }
+
+    vein font_mono() -> stone { return _tb_cfont(); }
+
+    vein editor_focus(eid: stone) -> void {
+        capture_keys = false;
+        _focus_k = 2;
+        _focus_id = eid;
+        redraw();
+    }
+
+    // O modelo já recebeu a edição atual. Reconstruir a tela não deve mover o cursor.
+    vein editor_sync(eid: stone) -> void { _obs_put(_ed_seen, eid, _obs_get(_ed_txt, eid)); }
+
+    vein editor_anchor(eid: stone) -> stone { return _arr_get(_ed_anc, eid, 0); }
+    vein editor_cursor(eid: stone) -> stone { return _arr_get(_ed_cur, eid, 0); }
+
+    vein editor_insert(eid: stone, value: obsidian) -> void {
+        editor_focus(eid);
+        _un_kind = 0;
+        _ed_ins(eid, value);
+        _un_kind = 0;
+    }
+
+    vein editor_select(eid: stone, start: stone, stop: stone) -> void {
+        forge body = _obs_get(_ed_txt, eid);
+        forge n = ofs_str_len(body);
+        if (start < 0 || stop < start || stop > n) { return; }
+        if (start < n && (ofs_str_char_at(body, start) & 192) == 128) { return; }
+        if (stop < n && (ofs_str_char_at(body, stop) & 192) == 128) { return; }
+        editor_focus(eid);
+        _ed_setcur(eid, start, false);
+        _ed_setcur(eid, stop, true);
+    }
+
     vein _ed_ins(eid: stone, s: obsidian) -> void {
         // digitar um caractere (que nao seja espaco/Enter) agrupa; colar, Enter e espaco abrem passo novo
         forge kind = 0;
@@ -6704,7 +6776,20 @@ namespace oal {
         forge rg = _ed_range(eid);
         forge a = ofs_array_get(rg, 0);
         forge b = ofs_array_get(rg, 1);
-        if (kk == 65293) { _ed_ins(eid, "\n"); return true; }
+        if (eid == _code_id && !ctrl && kk == 65289) { _ed_ins(eid, "    "); return true; }
+        if (kk == 65293) {
+            forge indent = "";
+            if (eid == _code_id) {
+                forge start = a;
+                while (start > 0 && ofs_str_char_at(body, start - 1) != 10) { start--; }
+                forge stop = start;
+                while (stop < a && (ofs_str_char_at(body, stop) == 32 || ofs_str_char_at(body, stop) == 9)) { stop++; }
+                indent = ofs_str_substr(body, start, stop - start);
+                if (a > start && ofs_str_char_at(body, a - 1) == 123) { indent = indent + "    "; }
+            }
+            _ed_ins(eid, "\n" + indent);
+            return true;
+        }
         if (kk == 65288) { _ed_del(eid, true); return true; }
         if (kk == 65535) { _ed_del(eid, false); return true; }
         if (kk == 65361 || kk == 65363) {
@@ -7391,6 +7476,17 @@ namespace oal {
     }
 
 
+    // Decoração opcional do editor de código ativo. Faixas ordenadas em
+    // trios [byte inicial, byte final exclusivo, cor]. Não altera o texto.
+    forge code_breaks: Array<stone> = [];
+    forge code_current: stone = -1;
+    forge _code_id: stone = -1;
+    forge _code_spans: Array<stone> = [];
+    vein editor_code(eid: stone, spans: Array<stone>) -> void {
+        _code_id = eid;
+        _code_spans = spans;
+    }
+
     vein _draw_editor(cv: Canvas, id: stone, x: stone, y: stone, w: stone, h: stone) -> void {
         forge eid = ofs_array_get(_item, id);
         forge focused = _focus_k == 2 && _focus_id == eid;
@@ -7440,6 +7536,15 @@ namespace oal {
         }
         forge cv_line = _ed_vline(lines, cur);
         forge v = top;
+        forge span = 0;
+        forge ln = 1;
+        if (eid == _code_id) {
+            forge prev = 1;
+            while (prev <= top) {
+                if (ofs_array_get(lines, 2 * prev) > ofs_array_get(lines, 2 * prev - 1)) { ln++; }
+                prev++;
+            }
+        }
         while (v < nl && (v - top) * lh < th) {
             forge ls = ofs_array_get(lines, 2 * v);
             forge le = ofs_array_get(lines, 2 * v + 1);
@@ -7455,8 +7560,38 @@ namespace oal {
                     canvas.fill_rect(cv, sx1, ly, sx2 - sx1, lh, c_accent_hi);
                 }
             }
-            if (le > ls) {
-                ttf.draw(cv, font, size, x + pad, _baseline(font, size, ly, lh), ofs_str_substr(txt, ls, le - ls), eink);
+            forge baseline = _baseline(font, size, ly, lh);
+            if (eid == _code_id) {
+                if (v == 0 || ls > ofs_array_get(lines, 2 * v - 1)) {
+                    if (v > top) { ln++; }
+                    forge marker = 0;
+                    while (marker < ofs_array_len(code_breaks)) {
+                        if (ofs_array_get(code_breaks, marker) == ln) {
+                            canvas.fill_circle_aa(cv, x + dp(40), ly + lh / 2, dp(5), 16410468);
+                        }
+                        marker++;
+                    }
+                    if (ln == code_current) { canvas.fill_rect(cv, x + dp(2), ly, dp(3), lh, 16763974); }
+                    ttf.draw(cv, font, dp(12), x + dp(7), baseline, ofs_stone_to_obsidian(ln), c_muted);
+                }
+                forge p = ls;
+                while (p < le) {
+                    forge end = le;
+                    forge color = eink;
+                    while (span + 2 < ofs_array_len(_code_spans) && ofs_array_get(_code_spans, span + 1) <= p) { span = span + 3; }
+                    if (span + 2 < ofs_array_len(_code_spans)) {
+                        forge edge = ofs_array_get(_code_spans, span);
+                        if (edge <= p) {
+                            color = ofs_array_get(_code_spans, span + 2);
+                            edge = ofs_array_get(_code_spans, span + 1);
+                        }
+                        if (edge < end) { end = edge; }
+                    }
+                    ttf.draw(cv, font, size, x + pad + _ed_w(txt, ls, p, font, size), baseline, ofs_str_substr(txt, p, end - p), color);
+                    p = end;
+                }
+            } else if (le > ls) {
+                ttf.draw(cv, font, size, x + pad, baseline, ofs_str_substr(txt, ls, le - ls), eink);
             }
             if (focused && v == cv_line) {
                 forge cx = x + pad + _ed_w(txt, ls, cur, font, size);
@@ -7625,8 +7760,34 @@ namespace oal {
         if (_mb_n == 0) { return false; }
         _mb_layout();
         if (y >= inset_top && y < inset_top + _menu_h) {
+            if (win_frameless) {
+                if (x >= width - dp(38)) {
+                    _mb_open = -1;
+                    window_close();
+                    redraw();
+                    return true;
+                }
+                if (x >= width - dp(72)) {
+                    _mb_open = -1;
+                    window_maximize();
+                    redraw();
+                    return true;
+                }
+                if (x >= width - dp(106)) {
+                    _mb_open = -1;
+                    window_minimize();
+                    redraw();
+                    return true;
+                }
+            }
             forge mi = _mb_title_at(x);
-            if (mi < 0 || mi == _mb_open) {
+            if (mi < 0) {
+                _mb_open = -1;
+                if (win_frameless) { window_move(); }
+                redraw();
+                return true;
+            }
+            if (mi == _mb_open) {
                 _mb_open = -1;
             } else {
                 _mb_open = mi;
@@ -7729,8 +7890,12 @@ namespace oal {
     vein _draw_menubar(cv: Canvas) -> void {
         _mb_layout();
         canvas.fill_rect(cv, 0, inset_top, width, _menu_h, c_bar);
+        if (win_frameless) {
+            canvas.fill_rect(cv, 0, inset_top, width, dp(2), c_accent);
+        }
         canvas.fill_rect(cv, 0, inset_top + _menu_h - 1, width, 1, c_divider);
         forge m = 0;
+        forge last_x = inset_left + dp(8);
         while (m < _mb_n) {
             forge bx = ofs_array_get(_mb_x, m);
             forge bw = ofs_array_get(_mb_w, m);
@@ -7738,7 +7903,33 @@ namespace oal {
                 canvas.fill_rect(cv, bx, inset_top + 2, bw, _menu_h - 4, c_surface_hi);
             }
             ttf.draw(cv, _font_bold, _fs(14), bx + dp(12), _baseline(_font_bold, _fs(14), inset_top, _menu_h), ofs_array_get(_mb_title, m), c_bar_fg);
+            last_x = bx + bw;
             m++;
+        }
+        if (win_frameless) {
+            forge ctrl_left = width - dp(108);
+            if (ofs_str_len(desktop_title) > 0 && ctrl_left - last_x > dp(120)) {
+                forge tw_t = ttf.width(_font, _fs(12), desktop_title);
+                forge tx_t = (width - tw_t) / 2;
+                if (tx_t < last_x + dp(16)) { tx_t = last_x + dp(16); }
+                if (tx_t + tw_t < ctrl_left - dp(12)) {
+                    ttf.draw(cv, _font, _fs(12), tx_t, _baseline(_font, _fs(12), inset_top, _menu_h), desktop_title, c_muted);
+                }
+            }
+            forge by0 = inset_top + dp(4);
+            forge bh0 = _menu_h - dp(8);
+            // Minimizar (−)
+            forge mx = width - dp(104);
+            raster.fill_round_rect(cv, mx as crystal, by0 as crystal, dp(30) as crystal, bh0 as crystal, dp(5) as crystal, c_surface);
+            canvas.fill_rect(cv, mx + dp(9), inset_top + _menu_h / 2, dp(12), dp(2), c_bar_fg);
+            // Maximizar / Restaurar (□)
+            forge rx = width - dp(70);
+            raster.fill_round_rect(cv, rx as crystal, by0 as crystal, dp(30) as crystal, bh0 as crystal, dp(5) as crystal, c_surface);
+            canvas.draw_rect(cv, rx + dp(10), inset_top + dp(9), dp(10), dp(10), c_bar_fg);
+            // Fechar (×)
+            forge cx = width - dp(36);
+            raster.fill_round_rect(cv, cx as crystal, by0 as crystal, dp(30) as crystal, bh0 as crystal, dp(5) as crystal, 0x451a2d);
+            icons.draw(cv, icons.CLOSE, cx + dp(8), inset_top + dp(8), dp(14), 0xff839e);
         }
         if (_mb_open < 0 || _mb_open >= _mb_n) { return; }
         forge dm = _mb_open;

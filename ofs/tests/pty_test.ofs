@@ -1,0 +1,84 @@
+// Teste unitário nativo 100% OFS: pty.ofs + process (poll/read_out_nb/kill) + png.save
+claim rift
+attach {pty}
+attach {process}
+attach {canvas}
+attach {png}
+attach {fs}
+
+extern vein ofs_str_contains(hay: obsidian, needle: obsidian) -> bool
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_stone_to_obsidian(v: stone) -> obsidian
+extern vein usleep(us: u32) -> i32
+
+core main() {
+    forge ok_all = true;
+
+    // 1. Teste png.save + png.load roundtrip
+    forge cv = canvas.create(32, 32);
+    canvas.clear(cv, 0x1a1026);
+    canvas.fill_rect(cv, 6, 6, 20, 20, 0xbf9dff);
+    forge png_path = "/tmp/ofs_png_save_test.png";
+    forge saved = png.save(cv, png_path);
+    canvas.destroy(cv);
+    forge pid = png.load(png_path);
+    if (!saved || pid < 0 || png.width(pid) != 32 || png.height(pid) != 32) {
+        echo("FAIL png.save/load");
+        ok_all = false;
+    } else {
+        echo("ok png.save/load 32x32");
+    }
+    fs.remove(png_path);
+
+    // 2. Teste process.spawn + poll + read_out_nb
+    forge pr = process.spawn("bash", ["-c", "echo ola-nb; sleep 0.05; echo fim-nb"]);
+    forge acc = "";
+    forge rc = -2;
+    forge t = 0;
+    while (t < 80) {
+        forge chunk = process.read_out_nb(pr);
+        if (ofs_str_len(chunk) > 0) { acc = acc + chunk; }
+        rc = process.poll(pr);
+        if (rc != -2) {
+            chunk = process.read_out_nb(pr);
+            if (ofs_str_len(chunk) > 0) { acc = acc + chunk; }
+            break;
+        }
+        usleep(10000);
+        t++;
+    }
+    process.wait(pr);
+    if (rc == 0 && ofs_str_contains(acc, "ola-nb") && ofs_str_contains(acc, "fim-nb")) {
+        echo("ok process.poll + read_out_nb");
+    } else {
+        echo("FAIL process.poll rc=" + ofs_stone_to_obsidian(rc) + " acc=" + acc);
+        ok_all = false;
+    }
+
+    // 3. Teste pty.open + prompt literal + comando + resize + cwd
+    if (!pty.open("/tmp", 96, 12)) {
+        echo("FAIL pty.open");
+        ok_all = false;
+    } else {
+        pty.write("printf 'res=%d\\n' $((6*7))\r");
+        forge i = 0;
+        while (i < 120) {
+            pty.poll();
+            if (ofs_str_contains(pty.screen(), "res=42")) { break; }
+            usleep(15000);
+            i++;
+        }
+        forge scr = pty.screen();
+        forge pcwd = pty.cwd();
+        pty.resize(120, 16);
+        pty.close();
+        if (ofs_str_contains(scr, "res=42") && ofs_str_contains(scr, "> tmp>") && ofs_str_contains(pcwd, "/tmp")) {
+            echo("ok pty bash + literal prompt + cwd");
+        } else {
+            echo("FAIL pty scr=" + scr + " cwd=" + pcwd);
+            ok_all = false;
+        }
+    }
+
+    if (ok_all) { echo("pty_test: OK"); }
+}

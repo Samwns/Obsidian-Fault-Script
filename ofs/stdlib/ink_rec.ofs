@@ -1,0 +1,1737 @@
+// OFS Standard Library — ink_rec: Reconhecedor Nativo de Glifos OFS e Escrita à Mão
+// 100% OFS nativo (zero Python, zero ONNX, zero cairosvg, zero numpy).
+//
+// Classificador em 2 estágios tolerante a rotação e deslocamento:
+//   1. Pré-triagem multi-canal (grade 24×24 fine + broad + HOG 4×4 + proporção + contagem de traços)
+//   2. Refinamento afim sobre os top-K candidatos com rotações (-9°, 0°, +9°),
+//      deslocamentos (-1..+1) e cobertura bidirecional suave.
+//
+// Suporta:
+//   - Reconhecimento de glifo único (recognize_glyph -> top 3)
+//   - Leitura de linhas completas de glifos OFS + legendas + acento ^ para maiúsculas (read_symbols)
+//   - Edição direta sobre pauta (sheet_edit -> intervalo UTF-8 único)
+//   - Leitura de escrita à mão latina (read_hand)
+
+claim rift
+
+attach {canvas}
+attach {svg}
+attach {ttf}
+attach {strbuf}
+attach {utf8}
+
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_free(ptr: *stone) -> void
+extern vein ofs_sqrt(v: crystal) -> crystal
+extern vein sin(x: crystal) -> crystal
+extern vein cos(x: crystal) -> crystal
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
+extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
+extern vein ofs_stone_to_obsidian(v: stone) -> obsidian
+extern vein ofs_array_len(a: Array) -> stone
+extern vein ofs_array_get(a: Array, idx: stone) -> stone
+extern vein ofs_array_set(a: Array, idx: stone, val: stone) -> void
+extern vein ofs_array_push(a: Array, val: stone) -> void
+
+namespace ink_rec {
+    forge GRID: stone = 24;
+    forge G2: stone = 576;
+    forge HOGN: stone = 64;
+
+    // Resultados públicos
+    forge out_lines: obsidian = "";
+    forge out_captions: obsidian = "";
+    forge out_uncertain: bool = false;
+    forge out_ok: bool = false;
+    forge out_err: obsidian = "";
+    forge out_begin: stone = 0;
+    forge out_stop: stone = 0;
+    forge out_repl: obsidian = "";
+
+    // Catálogo de glifos OFS (148 itens: 0..57 palavras, 58..109 letras, 110..119 números, 120..147 sinais)
+    forge _tokens: Array<obsidian> = [];
+    forge _paths: Array<obsidian> = [];
+    forge _upper_map: Array<stone> = [];   // índice -> índice maiúsculo ou -1
+
+    // Banco de templates OFS (somente base: exclui letras maiúsculas A-Z)
+    forge _ready: bool = false;
+    forge _nt: stone = 0;
+    forge _t_ids: Array<stone> = [];
+    forge _t_fine: *stone = null;          // _nt * 576 crystals (normalizado)
+    forge _t_broad: *stone = null;         // _nt * 576 crystals (normalizado)
+    forge _t_fraw: *stone = null;          // _nt * 576 crystals (0..1 para cobertura)
+    forge _t_braw: *stone = null;          // _nt * 576 crystals (0..1 para cobertura)
+    forge _t_hog: *stone = null;           // _nt * 64 crystals (normalizado)
+    forge _t_asp: Array<crystal> = [];
+    forge _t_st: Array<crystal> = [];
+    forge _t_fsum: Array<crystal> = [];
+
+    // Banco de templates Latinos para escrita à mão (read_hand)
+    forge _h_ready: bool = false;
+    forge _h_font: stone = -1;
+    forge _hn: stone = 0;
+    forge _h_chars: Array<obsidian> = [];
+    forge _h_fine: *stone = null;
+    forge _h_broad: *stone = null;
+    forge _h_fraw: *stone = null;
+    forge _h_braw: *stone = null;
+    forge _h_hog: *stone = null;
+    forge _h_asp: Array<crystal> = [];
+    forge _h_st: Array<crystal> = [];
+    forge _h_fsum: Array<crystal> = [];
+
+    // Buffers de trabalho reutilizáveis (evita alocações no loop)
+    forge _w_raw: *stone = null;           // 576 crystals
+    forge _w_tmp: *stone = null;           // 576 crystals
+    forge _w_fine: *stone = null;          // 576 crystals
+    forge _w_broad: *stone = null;         // 576 crystals
+    forge _w_fraw: *stone = null;          // 576 crystals
+    forge _w_braw: *stone = null;          // 576 crystals
+    forge _w_hog: *stone = null;           // 64 crystals
+    forge _w_asp: crystal = 0.0;
+    forge _w_fsum: crystal = 1.0;
+
+    // ── Acesso rápido a arrays planos de crystal ──────────────────────────
+    vein _fc_get(buf: *stone, idx: stone) -> crystal {
+        fracture {
+            forge p: *crystal = fault_step(buf as *crystal, idx);
+            return *p;
+        }
+    }
+    vein _fc_set(buf: *stone, idx: stone, v: crystal) -> void {
+        fracture {
+            forge p: *crystal = fault_step(buf as *crystal, idx);
+            *p = v;
+        }
+    }
+    vein _ensure_work() -> void {
+        if (_w_raw != null) { return; }
+        _w_raw = ofs_alloc(G2 * 8);
+        _w_tmp = ofs_alloc(G2 * 8);
+        _w_fine = ofs_alloc(G2 * 8);
+        _w_broad = ofs_alloc(G2 * 8);
+        _w_fraw = ofs_alloc(G2 * 8);
+        _w_braw = ofs_alloc(G2 * 8);
+        _w_hog = ofs_alloc(HOGN * 8);
+    }
+
+    vein _abs_c(v: crystal) -> crystal { if (v < 0.0) { return 0.0 - v; } return v; }
+
+    // ── Blur separável 3×3 [1, 2, 1] / 4 ──────────────────────────────────
+    vein _blur_pass(src: *stone, dst: *stone) -> void {
+        forge g = GRID;
+        // Horizontal: src -> _w_tmp
+        forge y = 0;
+        while (y < g) {
+            forge row = y * g;
+            forge x = 0;
+            while (x < g) {
+                forge xl = x - 1; if (xl < 0) { xl = 0; }
+                forge xr = x + 1; if (xr >= g) { xr = g - 1; }
+                forge v = (_fc_get(src, row + xl) + 2.0 * _fc_get(src, row + x) + _fc_get(src, row + xr)) * 0.25;
+                _fc_set(_w_tmp, row + x, v);
+                x++;
+            }
+            y++;
+        }
+        // Vertical: _w_tmp -> dst
+        y = 0;
+        while (y < g) {
+            forge yu = y - 1; if (yu < 0) { yu = 0; }
+            forge yd = y + 1; if (yd >= g) { yd = g - 1; }
+            forge ru = yu * g;
+            forge rm = y * g;
+            forge rd = yd * g;
+            forge x = 0;
+            while (x < g) {
+                forge v = (_fc_get(_w_tmp, ru + x) + 2.0 * _fc_get(_w_tmp, rm + x) + _fc_get(_w_tmp, rd + x)) * 0.25;
+                _fc_set(dst, rm + x, v);
+                x++;
+            }
+            y++;
+        }
+    }
+
+    vein _normalize(src: *stone, dst: *stone, n: stone) -> crystal {
+        forge sum2 = 0.0;
+        forge sum1 = 0.0;
+        forge i = 0;
+        while (i < n) {
+            forge v = _fc_get(src, i);
+            sum2 = sum2 + v * v;
+            sum1 = sum1 + v;
+            i++;
+        }
+        forge inv = 0.0;
+        if (sum2 > 0.00000001) { inv = 1.0 / ofs_sqrt(sum2); }
+        i = 0;
+        while (i < n) {
+            _fc_set(dst, i, _fc_get(src, i) * inv);
+            i++;
+        }
+        return sum1;
+    }
+
+    // ── HOG 4×4 células × 4 orientações sem sinal (64 dims) ──────────────
+    vein _compute_hog(fine: *stone, out_hog: *stone) -> void {
+        forge i = 0;
+        while (i < HOGN) { _fc_set(out_hog, i, 0.0); i++; }
+        forge g = GRID;
+        forge y = 0;
+        while (y < g) {
+            forge yu = y - 1; if (yu < 0) { yu = 0; }
+            forge yd = y + 1; if (yd >= g) { yd = g - 1; }
+            forge cr = y / 6;
+            forge x = 0;
+            while (x < g) {
+                forge xl = x - 1; if (xl < 0) { xl = 0; }
+                forge xr = x + 1; if (xr >= g) { xr = g - 1; }
+                forge gx = (_fc_get(fine, y * g + xr) - _fc_get(fine, y * g + xl))
+                         + 0.5 * (_fc_get(fine, yu * g + xr) - _fc_get(fine, yu * g + xl)
+                                + _fc_get(fine, yd * g + xr) - _fc_get(fine, yd * g + xl));
+                forge gy = (_fc_get(fine, yd * g + x) - _fc_get(fine, yu * g + x))
+                         + 0.5 * (_fc_get(fine, yd * g + xl) - _fc_get(fine, yu * g + xl)
+                                + _fc_get(fine, yd * g + xr) - _fc_get(fine, yu * g + xr));
+                forge mag = ofs_sqrt(gx * gx + gy * gy);
+                if (mag > 0.0001) {
+                    forge ax = _abs_c(gx);
+                    forge ay = _abs_c(gy);
+                    forge bin = 3;
+                    if (ax > 2.4142 * ay) { bin = 0; }
+                    else if (ay > 2.4142 * ax) { bin = 2; }
+                    else if (gx * gy >= 0.0) { bin = 1; }
+                    forge cc = x / 6;
+                    forge idx = (cr * 4 + cc) * 4 + bin;
+                    _fc_set(out_hog, idx, _fc_get(out_hog, idx) + mag);
+                }
+                x++;
+            }
+            y++;
+        }
+        _normalize(out_hog, out_hog, HOGN);
+    }
+
+    // Extrai fine, broad, hog, aspect, fsum a partir de um Canvas (canal alfa ou luminosidade).
+    vein _extract_canvas(cv: Canvas, use_luma: bool) -> void {
+        _ensure_work();
+        forge w = cv.width;
+        forge h = cv.height;
+        forge min_x = w;
+        forge min_y = h;
+        forge max_x = -1;
+        forge max_y = -1;
+        forge y = 0;
+        while (y < h) {
+            forge row = y * w;
+            forge x = 0;
+            while (x < w) {
+                forge px = canvas.read_px(cv.buffer, row + x);
+                forge val = (px >> 24) & 255;
+                if (use_luma) { val = px & 255; }
+                if (val > 20) {
+                    if (x < min_x) { min_x = x; }
+                    if (x > max_x) { max_x = x; }
+                    if (y < min_y) { min_y = y; }
+                    if (y > max_y) { max_y = y; }
+                }
+                x++;
+            }
+            y++;
+        }
+        forge i = 0;
+        while (i < G2) { _fc_set(_w_raw, i, 0.0); i++; }
+        if (max_x < min_x) {
+            _w_asp = 0.0;
+            _w_fsum = 0.0001;
+            _normalize(_w_raw, _w_fine, G2);
+            _normalize(_w_raw, _w_broad, G2);
+            _compute_hog(_w_raw, _w_hog);
+            return;
+        }
+        forge cw = max_x - min_x + 1;
+        forge ch = max_y - min_y + 1;
+        _w_asp = ((cw - ch) as crystal) / ((cw + ch + 4) as crystal);
+        forge span = cw;
+        if (ch > span) { span = ch; }
+        forge scale = 19.0 / (span as crystal);
+        forge nw = ((cw as crystal) * scale);
+        forge nh = ((ch as crystal) * scale);
+        forge ox = (24.0 - nw) * 0.5;
+        forge oy = (24.0 - nh) * 0.5;
+
+        // Amostragem bilinear para grade 24×24
+        forge gy = 0;
+        while (gy < GRID) {
+            forge sy = ((gy as crystal) + 0.5 - oy) / scale + (min_y as crystal) - 0.5;
+            forge gx = 0;
+            while (gx < GRID) {
+                forge sx = ((gx as crystal) + 0.5 - ox) / scale + (min_x as crystal) - 0.5;
+                if (sx >= (min_x as crystal) - 0.6 && sx <= (max_x as crystal) + 0.6 && sy >= (min_y as crystal) - 0.6 && sy <= (max_y as crystal) + 0.6) {
+                    forge ix = sx as stone;
+                    if (sx < 0.0) { ix = 0; }
+                    forge iy = sy as stone;
+                    if (sy < 0.0) { iy = 0; }
+                    if (ix >= w - 1) { ix = w - 2; }
+                    if (iy >= h - 1) { iy = h - 2; }
+                    if (ix < 0) { ix = 0; }
+                    if (iy < 0) { iy = 0; }
+                    forge fx = sx - (ix as crystal);
+                    forge fy = sy - (iy as crystal);
+                    if (fx < 0.0) { fx = 0.0; } if (fx > 1.0) { fx = 1.0; }
+                    if (fy < 0.0) { fy = 0.0; } if (fy > 1.0) { fy = 1.0; }
+                    forge p00 = canvas.read_px(cv.buffer, iy * w + ix);
+                    forge p10 = canvas.read_px(cv.buffer, iy * w + ix + 1);
+                    forge p01 = canvas.read_px(cv.buffer, (iy + 1) * w + ix);
+                    forge p11 = canvas.read_px(cv.buffer, (iy + 1) * w + ix + 1);
+                    forge v00 = (p00 >> 24) & 255; forge v10 = (p10 >> 24) & 255;
+                    forge v01 = (p01 >> 24) & 255; forge v11 = (p11 >> 24) & 255;
+                    if (use_luma) {
+                        v00 = p00 & 255; v10 = p10 & 255;
+                        v01 = p01 & 255; v11 = p11 & 255;
+                    }
+                    forge top = (v00 as crystal) * (1.0 - fx) + (v10 as crystal) * fx;
+                    forge bot = (v01 as crystal) * (1.0 - fx) + (v11 as crystal) * fx;
+                    _fc_set(_w_raw, gy * GRID + gx, (top * (1.0 - fy) + bot * fy) / 255.0);
+                }
+                gx++;
+            }
+            gy++;
+        }
+
+        // Fine = 1 passe blur 3×3; Broad = 3 passes blur 3×3
+        _blur_pass(_w_raw, _w_fraw);
+        _blur_pass(_w_fraw, _w_braw);
+        _blur_pass(_w_braw, _w_tmp);
+        _blur_pass(_w_tmp, _w_braw);
+        _w_fsum = _normalize(_w_fraw, _w_fine, G2);
+        if (_w_fsum < 0.0001) { _w_fsum = 0.0001; }
+        _normalize(_w_braw, _w_broad, G2);
+        _compute_hog(_w_fraw, _w_hog);
+    }
+
+    vein _count_svg_strokes(d: obsidian) -> stone {
+        forge n = ofs_str_len(d);
+        forge c = 0;
+        forge i = 0;
+        while (i < n) {
+            forge ch = ofs_str_char_at(d, i);
+            if (ch == 77 || ch == 109) { c++; } // M / m
+            i++;
+        }
+        if (c < 1) { c = 1; }
+        return c;
+    }
+
+    vein _is_upper_letter(idx: stone) -> bool {
+        if (idx < 58 || idx >= 110) { return false; }
+        forge tok: obsidian = ofs_array_get(_tokens, idx);
+        if (ofs_str_len(tok) != 1) { return false; }
+        forge ch = ofs_str_char_at(tok, 0);
+        return ch >= 65 && ch <= 90;
+    }
+
+    vein _copy_c(dst: *stone, dst_off: stone, src: *stone, n: stone) -> void {
+        forge i = 0;
+        while (i < n) {
+            _fc_set(dst, dst_off + i, _fc_get(src, i));
+            i++;
+        }
+    }
+
+    // ── Inicializa o banco de templates dos 148 glifos OFS ────────────────
+    vein init(tokens: Array<obsidian>, paths: Array<obsidian>) -> void {
+        if (_ready && ofs_array_len(_tokens) == ofs_array_len(tokens)) { return; }
+        _ensure_work();
+        _tokens = tokens;
+        _paths = paths;
+        forge total = ofs_array_len(tokens);
+        _upper_map = [];
+        forge i = 0;
+        while (i < total) { ofs_array_push(_upper_map, -1); i++; }
+        i = 58;
+        while (i < 110 && i < total) {
+            forge t: obsidian = ofs_array_get(tokens, i);
+            if (ofs_str_len(t) == 1) {
+                forge ch = ofs_str_char_at(t, 0);
+                if (ch >= 97 && ch <= 122) {
+                    forge up = utf8.encode(ch - 32);
+                    forge j = 58;
+                    while (j < 110 && j < total) {
+                        if (ofs_str_eq(ofs_array_get(tokens, j), up)) {
+                            ofs_array_set(_upper_map, i, j);
+                            break;
+                        }
+                        j++;
+                    }
+                }
+            }
+            i++;
+        }
+
+        _t_ids = [];
+        _t_asp = [];
+        _t_st = [];
+        _t_fsum = [];
+        i = 0;
+        while (i < total) {
+            if (!_is_upper_letter(i)) { ofs_array_push(_t_ids, i); }
+            i++;
+        }
+        _nt = ofs_array_len(_t_ids);
+        if (_t_fine != null) { ofs_free(_t_fine); }
+        if (_t_broad != null) { ofs_free(_t_broad); }
+        if (_t_fraw != null) { ofs_free(_t_fraw); }
+        if (_t_braw != null) { ofs_free(_t_braw); }
+        if (_t_hog != null) { ofs_free(_t_hog); }
+        _t_fine = ofs_alloc(_nt * G2 * 8);
+        _t_broad = ofs_alloc(_nt * G2 * 8);
+        _t_fraw = ofs_alloc(_nt * G2 * 8);
+        _t_braw = ofs_alloc(_nt * G2 * 8);
+        _t_hog = ofs_alloc(_nt * HOGN * 8);
+
+        forge cv = canvas.create(72, 72);
+        forge k = 0;
+        while (k < _nt) {
+            forge idx: stone = ofs_array_get(_t_ids, k);
+            forge d: obsidian = ofs_array_get(paths, idx);
+            forge sw = "3.5";
+            if (idx >= 58 && idx < 110) { sw = "4.0"; }
+            forge xml = "<svg viewBox=\"0 0 36 36\"><path fill=\"none\" stroke=\"#ffffff\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"" + sw + "\" d=\"" + d + "\"/></svg>";
+            forge sid = svg.load(xml);
+            canvas.clear_transparent(cv);
+            svg.draw(cv, sid, 0, 0, 72, 0xffffff);
+            _extract_canvas(cv, false);
+            _copy_c(_t_fine, k * G2, _w_fine, G2);
+            _copy_c(_t_broad, k * G2, _w_broad, G2);
+            _copy_c(_t_fraw, k * G2, _w_fraw, G2);
+            _copy_c(_t_braw, k * G2, _w_braw, G2);
+            _copy_c(_t_hog, k * HOGN, _w_hog, HOGN);
+            ofs_array_push(_t_asp, _w_asp);
+            ofs_array_push(_t_st, _count_svg_strokes(d) as crystal);
+            ofs_array_push(_t_fsum, _w_fsum);
+            k++;
+        }
+        canvas.destroy(cv);
+        _ready = true;
+    }
+
+    // ── Parsing de traços "x,y x,y|x,y x,y" ──────────────────────────────
+    // Representação plana: _px, _py, _s_off (início de cada traço), _s_len (tamanho de cada traço)
+    forge _px: Array<stone> = [];
+    forge _py: Array<stone> = [];
+    forge _s_off: Array<stone> = [];
+    forge _s_len: Array<stone> = [];
+
+    vein _parse_strokes(data: obsidian) -> stone {
+        _px = [];
+        _py = [];
+        _s_off = [];
+        _s_len = [];
+        forge n = ofs_str_len(data);
+        forge i = 0;
+        forge cur_off = 0;
+        forge cur_cnt = 0;
+        while (i <= n) {
+            forge c = 124;
+            if (i < n) { c = ofs_str_char_at(data, i); }
+            if (c == 124) {
+                if (cur_cnt > 0) {
+                    ofs_array_push(_s_off, cur_off);
+                    ofs_array_push(_s_len, cur_cnt);
+                    cur_off = ofs_array_len(_px);
+                    cur_cnt = 0;
+                }
+                i++;
+                continue;
+            }
+            if ((c >= 48 && c <= 57) || c == 45) {
+                forge neg = false;
+                if (c == 45) { neg = true; i++; }
+                forge xv = 0;
+                while (i < n && ofs_str_char_at(data, i) >= 48 && ofs_str_char_at(data, i) <= 57) {
+                    xv = xv * 10 + (ofs_str_char_at(data, i) - 48);
+                    i++;
+                }
+                if (neg) { xv = 0 - xv; }
+                if (i < n && ofs_str_char_at(data, i) == 44) {
+                    i++;
+                    forge negy = false;
+                    if (i < n && ofs_str_char_at(data, i) == 45) { negy = true; i++; }
+                    forge yv = 0;
+                    while (i < n && ofs_str_char_at(data, i) >= 48 && ofs_str_char_at(data, i) <= 57) {
+                        yv = yv * 10 + (ofs_str_char_at(data, i) - 48);
+                        i++;
+                    }
+                    if (negy) { yv = 0 - yv; }
+                    ofs_array_push(_px, xv);
+                    ofs_array_push(_py, yv);
+                    cur_cnt++;
+                }
+                continue;
+            }
+            i++;
+        }
+        return ofs_array_len(_s_off);
+    }
+
+    // Limites de um conjunto de índices de traços
+    forge _bl: stone = 0;
+    forge _bt: stone = 0;
+    forge _br: stone = 0;
+    forge _bb: stone = 0;
+
+    vein _bounds_list(sids: Array<stone>) -> void {
+        _bl = 999999; _bt = 999999; _br = -999999; _bb = -999999;
+        forge k = 0;
+        while (k < ofs_array_len(sids)) {
+            forge sid: stone = ofs_array_get(sids, k);
+            forge off: stone = ofs_array_get(_s_off, sid);
+            forge cnt: stone = ofs_array_get(_s_len, sid);
+            forge j = 0;
+            while (j < cnt) {
+                forge x: stone = ofs_array_get(_px, off + j);
+                forge y: stone = ofs_array_get(_py, off + j);
+                if (x < _bl) { _bl = x; }
+                if (x > _br) { _br = x; }
+                if (y < _bt) { _bt = y; }
+                if (y > _bb) { _bb = y; }
+                j++;
+            }
+            k++;
+        }
+    }
+
+    vein _bounds_one(sid: stone) -> void {
+        _bounds_list([sid]);
+    }
+
+    // Renderiza traços em Canvas 72×72 com suavização leve e rotação opcional.
+    vein _render_sids(sids: Array<stone>, angle_deg: crystal) -> Canvas {
+        _bounds_list(sids);
+        forge span = _br - _bl;
+        if (_bb - _bt > span) { span = _bb - _bt; }
+        if (span < 1) { span = 1; }
+        forge scale = 52.0 / (span as crystal);
+        forge cx = ((_bl + _br) as crystal) * 0.5;
+        forge cy = ((_bt + _bb) as crystal) * 0.5;
+        forge rad = angle_deg * 0.017453292519943295;
+        forge ca = cos(rad);
+        forge sa = sin(rad);
+
+        forge cv = canvas.create(72, 72);
+        canvas.clear_transparent(cv);
+        forge r_px = 4;
+        forge k = 0;
+        while (k < ofs_array_len(sids)) {
+            forge sid: stone = ofs_array_get(sids, k);
+            forge off: stone = ofs_array_get(_s_off, sid);
+            forge cnt: stone = ofs_array_get(_s_len, sid);
+            forge prev_x = 0;
+            forge prev_y = 0;
+            forge j = 0;
+            while (j < cnt) {
+                forge x0 = ofs_array_get(_px, off + j) as crystal;
+                forge y0 = ofs_array_get(_py, off + j) as crystal;
+                if (cnt >= 4 && j > 0 && j + 1 < cnt) {
+                    x0 = ((ofs_array_get(_px, off + j - 1) as crystal) + 2.0 * x0 + (ofs_array_get(_px, off + j + 1) as crystal)) * 0.25;
+                    y0 = ((ofs_array_get(_py, off + j - 1) as crystal) + 2.0 * y0 + (ofs_array_get(_py, off + j + 1) as crystal)) * 0.25;
+                }
+                forge dx = (x0 - cx) * scale;
+                forge dy = (y0 - cy) * scale;
+                forge rx = dx;
+                forge ry = dy;
+                if (angle_deg != 0.0) {
+                    rx = dx * ca - dy * sa;
+                    ry = dx * sa + dy * ca;
+                }
+                forge sx = (rx + 36.5) as stone;
+                forge sy = (ry + 36.5) as stone;
+                if (j == 0) {
+                    canvas.fill_circle_aa(cv, sx, sy, r_px, 0xffffff);
+                } else {
+                    forge adx = sx - prev_x; if (adx < 0) { adx = 0 - adx; }
+                    forge ady = sy - prev_y; if (ady < 0) { ady = 0 - ady; }
+                    forge steps = (adx + ady) / 2 + 1;
+                    if (steps > 80) { steps = 80; }
+                    forge s = 1;
+                    while (s <= steps) {
+                        forge ix = prev_x + (sx - prev_x) * s / steps;
+                        forge iy = prev_y + (sy - prev_y) * s / steps;
+                        canvas.fill_circle_aa(cv, ix, iy, r_px, 0xffffff);
+                        s++;
+                    }
+                }
+                prev_x = sx;
+                prev_y = sy;
+                j++;
+            }
+            k++;
+        }
+        return cv;
+    }
+
+    // ── Classificador genérico 2 estágios contra banco de templates ───────
+    vein _dot_n(a: *stone, a_off: stone, b: *stone, n: stone) -> crystal {
+        forge acc = 0.0;
+        forge i = 0;
+        while (i < n) {
+            acc = acc + _fc_get(a, a_off + i) * _fc_get(b, i);
+            i++;
+        }
+        return acc;
+    }
+
+    vein _shift_dot(a: *stone, a_off: stone, b: *stone, dx: stone, dy: stone) -> crystal {
+        forge acc = 0.0;
+        forge g = GRID;
+        forge y = 0;
+        while (y < g) {
+            forge sy = y - dy;
+            if (sy >= 0 && sy < g) {
+                forge ra = a_off + y * g;
+                forge rb = sy * g;
+                forge x = 0;
+                while (x < g) {
+                    forge sx = x - dx;
+                    if (sx >= 0 && sx < g) {
+                        acc = acc + _fc_get(a, ra + x) * _fc_get(b, rb + sx);
+                    }
+                    x++;
+                }
+            }
+            y++;
+        }
+        return acc;
+    }
+
+    // Classifica sids contra o banco passado e devolve os 3 melhores índices de template (e _best_score).
+    forge _best_score: crystal = 1.0;
+
+    vein _classify_bank(sids: Array<stone>, nt: stone, b_fine: *stone, b_broad: *stone, b_fraw: *stone, b_braw: *stone, b_hog: *stone, b_asp: Array<crystal>, b_st: Array<crystal>, b_fsum: Array<crystal>, use_st: bool) -> Array<stone> {
+        if (nt <= 0 || ofs_array_len(sids) == 0) { _best_score = 1.0; return [0, 1, 2]; }
+        forge cv0 = _render_sids(sids, 0.0);
+        _extract_canvas(cv0, false);
+        canvas.destroy(cv0);
+        forge n_st = ofs_array_len(sids) as crystal;
+
+        // Estágio 1: pontua todos os templates
+        forge scores: Array<crystal> = [];
+        forge k = 0;
+        while (k < nt) {
+            forge fsim = _dot_n(b_fine, k * G2, _w_fine, G2);
+            forge bsim = _dot_n(b_broad, k * G2, _w_broad, G2);
+            forge hsim = _dot_n(b_hog, k * HOGN, _w_hog, HOGN);
+            forge ap = _abs_c(ofs_array_get(b_asp, k) - _w_asp);
+            forge sp = 0.0;
+            if (use_st) {
+                sp = _abs_c(ofs_array_get(b_st, k) - n_st);
+                if (sp > 3.0) { sp = 3.0; }
+            }
+            forge sc = 0.44 * (1.0 - fsim) + 0.26 * (1.0 - bsim) + 0.26 * (1.0 - hsim) + 0.22 * ap + 0.025 * sp;
+            ofs_array_push(scores, sc);
+            k++;
+        }
+
+        // Seleciona top-14 candidatos
+        forge top_k = 14;
+        if (top_k > nt) { top_k = nt; }
+        forge cands: Array<stone> = [];
+        forge best_c: Array<crystal> = [];
+        forge used: Array<stone> = [];
+        k = 0;
+        while (k < nt) { ofs_array_push(used, 0); k++; }
+        forge pick = 0;
+        while (pick < top_k) {
+            forge bi = -1;
+            forge bv = 999999.0;
+            k = 0;
+            while (k < nt) {
+                if (ofs_array_get(used, k) == 0 && ofs_array_get(scores, k) < bv) {
+                    bv = ofs_array_get(scores, k);
+                    bi = k;
+                }
+                k++;
+            }
+            if (bi < 0) { break; }
+            ofs_array_set(used, bi, 1);
+            ofs_array_push(cands, bi);
+            ofs_array_push(best_c, 999999.0);
+            pick++;
+        }
+
+        // Estágio 2: rotações (-8, 0, +8) e shifts (-1..+1) com cobertura bidirecional
+        forge angles: Array<crystal> = [0.0, -8.5, 8.5];
+        forge sdx: Array<stone> = [0, -1, 1, 0, 0];
+        forge sdy: Array<stone> = [0, 0, 0, -1, 1];
+        forge ai = 0;
+        while (ai < 3) {
+            forge ang: crystal = ofs_array_get(angles, ai);
+            if (ai > 0) {
+                forge cvr = _render_sids(sids, ang);
+                _extract_canvas(cvr, false);
+                canvas.destroy(cvr);
+            }
+            forge rot_pen = 0.0;
+            if (ai > 0) { rot_pen = 0.012; }
+            forge nshifts = 1;
+            if (ai == 0) { nshifts = 5; }
+            forge si = 0;
+            while (si < nshifts) {
+                forge dx: stone = ofs_array_get(sdx, si);
+                forge dy: stone = ofs_array_get(sdy, si);
+                forge sh_pen = 0.0;
+                if (dx != 0 || dy != 0) { sh_pen = 0.008; }
+                forge ci = 0;
+                while (ci < ofs_array_len(cands)) {
+                    forge tid: stone = ofs_array_get(cands, ci);
+                    forge fcos = _shift_dot(b_fine, tid * G2, _w_fine, dx, dy);
+                    forge bcos = _shift_dot(b_broad, tid * G2, _w_broad, dx, dy);
+                    forge hsim = _dot_n(b_hog, tid * HOGN, _w_hog, HOGN);
+                    forge cov_t2s = _shift_dot(b_fraw, tid * G2, _w_braw, dx, dy) / ofs_array_get(b_fsum, tid);
+                    forge cov_s2t = _shift_dot(b_braw, tid * G2, _w_fraw, dx, dy) / _w_fsum;
+                    forge cov = 0.5 * (cov_t2s + cov_s2t);
+                    if (cov > 1.0) { cov = 1.0; }
+                    if (cov < 0.0) { cov = 0.0; }
+                    forge ap = _abs_c(ofs_array_get(b_asp, tid) - _w_asp);
+                    forge sp = 0.0;
+                    if (use_st) {
+                        sp = _abs_c(ofs_array_get(b_st, tid) - n_st);
+                        if (sp > 3.0) { sp = 3.0; }
+                    }
+                    forge sc = 0.36 * (1.0 - fcos) + 0.20 * (1.0 - bcos) + 0.22 * (1.0 - cov) + 0.22 * (1.0 - hsim) + 0.20 * ap + 0.025 * sp + rot_pen + sh_pen;
+                    if (sc < ofs_array_get(best_c, ci)) { ofs_array_set(best_c, ci, sc); }
+                    ci++;
+                }
+                si++;
+            }
+            ai++;
+        }
+
+        // Ordena top-3
+        forge out: Array<stone> = [];
+        forge cused: Array<stone> = [];
+        forge ci = 0;
+        while (ci < ofs_array_len(cands)) { ofs_array_push(cused, 0); ci++; }
+        forge r = 0;
+        while (r < 3 && r < ofs_array_len(cands)) {
+            forge bi = -1;
+            forge bv = 999999.0;
+            ci = 0;
+            while (ci < ofs_array_len(cands)) {
+                if (ofs_array_get(cused, ci) == 0 && ofs_array_get(best_c, ci) < bv) {
+                    bv = ofs_array_get(best_c, ci);
+                    bi = ci;
+                }
+                ci++;
+            }
+            if (bi < 0) { break; }
+            if (r == 0) { _best_score = bv; }
+            ofs_array_set(cused, bi, 1);
+            ofs_array_push(out, ofs_array_get(cands, bi));
+            r++;
+        }
+        while (ofs_array_len(out) < 3) { ofs_array_push(out, 0); }
+        return out;
+    }
+
+    vein _classify_ofs(sids: Array<stone>) -> Array<stone> {
+        forge raw = _classify_bank(sids, _nt, _t_fine, _t_broad, _t_fraw, _t_braw, _t_hog, _t_asp, _t_st, _t_fsum, true);
+        forge out: Array<stone> = [];
+        forge i = 0;
+        while (i < ofs_array_len(raw)) {
+            forge k: stone = ofs_array_get(raw, i);
+            ofs_array_push(out, ofs_array_get(_t_ids, k));
+            i++;
+        }
+        return out;
+    }
+
+    vein _uppercase(idx: stone) -> stone {
+        if (idx >= 0 && idx < ofs_array_len(_upper_map)) {
+            forge u: stone = ofs_array_get(_upper_map, idx);
+            if (u >= 0) { return u; }
+        }
+        return idx;
+    }
+
+    // ── Acento ^ (caret) para maiúsculas na escrita OFS ───────────────────
+    vein _is_caret(sid: stone) -> bool {
+        forge off: stone = ofs_array_get(_s_off, sid);
+        forge cnt: stone = ofs_array_get(_s_len, sid);
+        if (cnt < 3) { return false; }
+        _bounds_one(sid);
+        forge l = _bl; forge t = _bt; forge r = _br; forge b = _bb;
+        forge w = r - l; forge h = b - t;
+        if (w < 5) { return false; }
+        forge wf = w as crystal; forge hf = h as crystal;
+        if (hf < 0.30 * wf || hf > 0.85 * wf) { return false; }
+        forge sx: stone = ofs_array_get(_px, off);
+        forge sy: stone = ofs_array_get(_py, off);
+        forge ex: stone = ofs_array_get(_px, off + cnt - 1);
+        forge ey: stone = ofs_array_get(_py, off + cnt - 1);
+        forge dx = ex - sx; if (dx < 0) { dx = 0 - dx; }
+        if ((dx as crystal) < 0.8 * wf) { return false; }
+        forge min_end_y = sy; if (ey < min_end_y) { min_end_y = ey; }
+        if ((min_end_y as crystal) < (t as crystal) + 0.65 * hf) { return false; }
+        forge apex_x = sx;
+        forge apex_y = sy;
+        forge j = 0;
+        while (j < cnt) {
+            forge px: stone = ofs_array_get(_px, off + j);
+            forge py: stone = ofs_array_get(_py, off + j);
+            if (py < apex_y) { apex_y = py; apex_x = px; }
+            j++;
+        }
+        if ((apex_x as crystal) < (l as crystal) + 0.22 * wf || (apex_x as crystal) > (r as crystal) - 0.22 * wf) { return false; }
+        j = 0;
+        while (j < cnt) {
+            forge px: stone = ofs_array_get(_px, off + j);
+            forge py: stone = ofs_array_get(_py, off + j);
+            forge exp_y = (t as crystal) + hf * _abs_c(2.0 * ((px - l) as crystal) / wf - 1.0);
+            if (_abs_c((py as crystal) - exp_y) > 0.43 * hf) { return false; }
+            j++;
+        }
+        return true;
+    }
+
+    vein _above(mark_sid: stone, left: stone, top: stone, right: stone, bottom: stone) -> bool {
+        _bounds_one(mark_sid);
+        forge x = _bl; forge r = _br; forge b = _bb;
+        forge wf = (r - x) as crystal;
+        forge gap = (top - b) as crystal;
+        if (gap <= 0.0 || gap > 1.8 * wf) { return false; }
+        if (((bottom - top) as crystal) > 4.5 * wf) { return false; }
+        if (_abs_c(((left + right - x - r) as crystal) * 0.5) > 0.48 * wf) { return false; }
+        if (((right - left) as crystal) > 3.6 * wf) { return false; }
+        return true;
+    }
+
+    forge _marks: Array<stone> = [];
+    forge _bases: Array<stone> = [];
+
+    vein _split_marks(ns: stone) -> void {
+        _marks = [];
+        _bases = [];
+        forge bls: Array<stone> = []; forge bts: Array<stone> = [];
+        forge brs: Array<stone> = []; forge bbs: Array<stone> = [];
+        forge i = 0;
+        while (i < ns) {
+            _bounds_one(i);
+            ofs_array_push(bls, _bl); ofs_array_push(bts, _bt);
+            ofs_array_push(brs, _br); ofs_array_push(bbs, _bb);
+            i++;
+        }
+        i = 0;
+        while (i < ns) {
+            forge is_m = false;
+            if (_is_caret(i)) {
+                forge x: stone = ofs_array_get(bls, i);
+                forge r: stone = ofs_array_get(brs, i);
+                forge b: stone = ofs_array_get(bbs, i);
+                forge wf = (r - x) as crystal;
+                forge mid = ((x + r) as crystal) * 0.5;
+                forge has_below = false;
+                forge blocked = false;
+                forge j = 0;
+                while (j < ns) {
+                    forge l2: stone = ofs_array_get(bls, j);
+                    forge t2: stone = ofs_array_get(bts, j);
+                    forge r2: stone = ofs_array_get(brs, j);
+                    forge b2: stone = ofs_array_get(bbs, j);
+                    if (t2 > b && ((t2 - b) as crystal) <= 1.8 * wf && ((r2 - l2) as crystal) <= 1.55 * wf && (l2 as crystal) - 0.48 * wf <= mid && mid <= (r2 as crystal) + 0.48 * wf) {
+                        has_below = true;
+                    }
+                    if ((l2 as crystal) <= mid && mid <= (r2 as crystal) && t2 <= b && b2 > b) {
+                        blocked = true;
+                    }
+                    j++;
+                }
+                if (has_below && !blocked) { is_m = true; }
+            }
+            if (is_m) { ofs_array_push(_marks, i); }
+            else { ofs_array_push(_bases, i); }
+            i++;
+        }
+    }
+
+    // ── Reconhecimento de glifo único (top 3) ─────────────────────────────
+    vein recognize_glyph(data: obsidian) -> Array<stone> {
+        forge ns = _parse_strokes(data);
+        if (ns == 0) { return []; }
+        _split_marks(ns);
+        forge base = _bases;
+        forge marks = _marks;
+        if (ofs_array_len(base) == 0) {
+            base = [];
+            forge i = 0;
+            while (i < ns) { ofs_array_push(base, i); i++; }
+            marks = [];
+        }
+        forge picks = _classify_ofs(base);
+        if (ofs_array_len(marks) > 0) {
+            _bounds_list(base);
+            forge bl = _bl; forge bt = _bt; forge br = _br; forge bb = _bb;
+            forge has_up = false;
+            forge m = 0;
+            while (m < ofs_array_len(marks)) {
+                if (_above(ofs_array_get(marks, m), bl, bt, br, bb)) { has_up = true; break; }
+                m++;
+            }
+            if (has_up) {
+                forge up: Array<stone> = [];
+                forge k = 0;
+                while (k < ofs_array_len(picks)) {
+                    ofs_array_push(up, _uppercase(ofs_array_get(picks, k)));
+                    k++;
+                }
+                return up;
+            }
+        }
+        return picks;
+    }
+
+    vein _median(arr: Array<stone>, def: stone) -> crystal {
+        forge n = ofs_array_len(arr);
+        if (n == 0) { return def as crystal; }
+        forge a: Array<stone> = [];
+        forge i = 0;
+        while (i < n) { ofs_array_push(a, ofs_array_get(arr, i)); i++; }
+        // insertion sort
+        i = 1;
+        while (i < n) {
+            forge v: stone = ofs_array_get(a, i);
+            forge j = i - 1;
+            while (j >= 0 && ofs_array_get(a, j) > v) {
+                ofs_array_set(a, j + 1, ofs_array_get(a, j));
+                j--;
+            }
+            ofs_array_set(a, j + 1, v);
+            i++;
+        }
+        if (n % 2 == 1) { return ofs_array_get(a, n / 2) as crystal; }
+        return ((ofs_array_get(a, n / 2 - 1) + ofs_array_get(a, n / 2)) as crystal) * 0.5;
+    }
+
+    vein _kind_of(idx: stone) -> obsidian {
+        if (idx < 58) { return "palavra"; }
+        if (idx < 110) { return "letra"; }
+        if (idx < 120) { return "numero"; }
+        return "sinal";
+    }
+
+    vein _ends_with_ch(s: obsidian, ch: stone) -> bool {
+        forge n = ofs_str_len(s);
+        if (n == 0) { return false; }
+        return ofs_str_char_at(s, n - 1) == ch;
+    }
+
+    // ── Leitura de múltiplas linhas de glifos OFS + legendas ──────────────
+    vein read_symbols(data: obsidian) -> void {
+        out_lines = "";
+        out_captions = "";
+        forge ns = _parse_strokes(data);
+        if (ns == 0) { return; }
+        _split_marks(ns);
+        forge nb = ofs_array_len(_bases);
+        if (nb == 0) { return; }
+
+        forge bls: Array<stone> = []; forge bts: Array<stone> = [];
+        forge brs: Array<stone> = []; forge bbs: Array<stone> = [];
+        forge sizes: Array<stone> = [];
+        forge i = 0;
+        while (i < nb) {
+            _bounds_one(ofs_array_get(_bases, i));
+            ofs_array_push(bls, _bl); ofs_array_push(bts, _bt);
+            ofs_array_push(brs, _br); ofs_array_push(bbs, _bb);
+            forge sz = _br - _bl;
+            if (_bb - _bt > sz) { sz = _bb - _bt; }
+            if (sz > 4) { ofs_array_push(sizes, sz); }
+            i++;
+        }
+        forge unit = _median(sizes, 22);
+
+        // Ordena _bases por altura decrescente para agrupar em linhas
+        forge order: Array<stone> = [];
+        i = 0; while (i < nb) { ofs_array_push(order, i); i++; }
+        i = 1;
+        while (i < nb) {
+            forge cur: stone = ofs_array_get(order, i);
+            forge ch = ofs_array_get(bbs, cur) - ofs_array_get(bts, cur);
+            forge j = i - 1;
+            while (j >= 0 && (ofs_array_get(bbs, ofs_array_get(order, j)) - ofs_array_get(bts, ofs_array_get(order, j))) < ch) {
+                ofs_array_set(order, j + 1, ofs_array_get(order, j));
+                j--;
+            }
+            ofs_array_set(order, j + 1, cur);
+            i++;
+        }
+
+        // Linhas: cada linha tem top, bot e lista de índices em _bases (codificados via _row_of[bi] = r)
+        forge r_top: Array<stone> = [];
+        forge r_bot: Array<stone> = [];
+        forge row_of: Array<stone> = [];
+        i = 0; while (i < nb) { ofs_array_push(row_of, -1); i++; }
+
+        forge oi = 0;
+        while (oi < nb) {
+            forge bi: stone = ofs_array_get(order, oi);
+            forge l: stone = ofs_array_get(bls, bi);
+            forge t: stone = ofs_array_get(bts, bi);
+            forge b: stone = ofs_array_get(bbs, bi);
+            forge mid = ((t + b) as crystal) * 0.5;
+            forge best_r = -1;
+            forge nearest = 999999.0;
+            forge ri = 0;
+            while (ri < ofs_array_len(r_top)) {
+                forge rt: stone = ofs_array_get(r_top, ri);
+                forge rb: stone = ofs_array_get(r_bot, ri);
+                forge delta = _abs_c(mid - ((rt + rb) as crystal) * 0.5);
+                forge attached = (t <= rb && b >= rt);
+                if (!attached && ((b - t) as crystal) <= 0.15 * unit && rt - b > 0 && ((rt - b) as crystal) < 0.6 * unit) {
+                    forge k = 0;
+                    while (k < nb) {
+                        if (ofs_array_get(row_of, k) == ri && ofs_array_get(bls, k) <= l && l <= ofs_array_get(brs, k)) {
+                            attached = true; break;
+                        }
+                        k++;
+                    }
+                }
+                if (delta < nearest && (delta <= 0.7 * unit || attached)) {
+                    nearest = delta;
+                    best_r = ri;
+                }
+                ri++;
+            }
+            if (best_r < 0) {
+                best_r = ofs_array_len(r_top);
+                ofs_array_push(r_top, t);
+                ofs_array_push(r_bot, b);
+            } else {
+                if (t < ofs_array_get(r_top, best_r)) { ofs_array_set(r_top, best_r, t); }
+                if (b > ofs_array_get(r_bot, best_r)) { ofs_array_set(r_bot, best_r, b); }
+            }
+            ofs_array_set(row_of, bi, best_r);
+            oi++;
+        }
+
+        // Ordena linhas por r_top ascendente
+        forge nr = ofs_array_len(r_top);
+        forge rord: Array<stone> = [];
+        i = 0; while (i < nr) { ofs_array_push(rord, i); i++; }
+        i = 1;
+        while (i < nr) {
+            forge cur: stone = ofs_array_get(rord, i);
+            forge tv: stone = ofs_array_get(r_top, cur);
+            forge j = i - 1;
+            while (j >= 0 && ofs_array_get(r_top, ofs_array_get(rord, j)) > tv) {
+                ofs_array_set(rord, j + 1, ofs_array_get(rord, j));
+                j--;
+            }
+            ofs_array_set(rord, j + 1, cur);
+            i++;
+        }
+
+        forge mark_used: Array<stone> = [];
+        i = 0; while (i < ofs_array_len(_marks)) { ofs_array_push(mark_used, 0); i++; }
+
+        forge lines_sb = strbuf.create(256);
+        forge caps_sb = strbuf.create(256);
+        forge ro = 0;
+        while (ro < nr) {
+            forge ri: stone = ofs_array_get(rord, ro);
+            forge rheight = unit;
+            forge span_y = (ofs_array_get(r_bot, ri) - ofs_array_get(r_top, ri)) as crystal;
+            if (span_y > rheight) { rheight = span_y; }
+            // Coleta traços desta linha e ordena por esquerda (bls)
+            forge pcs: Array<stone> = [];
+            i = 0;
+            while (i < nb) {
+                if (ofs_array_get(row_of, i) == ri) { ofs_array_push(pcs, i); }
+                i++;
+            }
+            forge np = ofs_array_len(pcs);
+            i = 1;
+            while (i < np) {
+                forge cur: stone = ofs_array_get(pcs, i);
+                forge lv: stone = ofs_array_get(bls, cur);
+                forge j = i - 1;
+                while (j >= 0 && ofs_array_get(bls, ofs_array_get(pcs, j)) > lv) {
+                    ofs_array_set(pcs, j + 1, ofs_array_get(pcs, j));
+                    j--;
+                }
+                ofs_array_set(pcs, j + 1, cur);
+                i++;
+            }
+
+            // Agrupa partes sobrepostas em X em grupos de glifos
+            forge g_left: Array<stone> = [];
+            forge g_right: Array<stone> = [];
+            forge g_off: Array<stone> = [];
+            forge g_cnt: Array<stone> = [];
+            forge g_sids: Array<stone> = [];
+            forge baseline = 0;
+            i = 0;
+            while (i < np) {
+                forge bi: stone = ofs_array_get(pcs, i);
+                forge l: stone = ofs_array_get(bls, bi);
+                forge r: stone = ofs_array_get(brs, bi);
+                forge b: stone = ofs_array_get(bbs, bi);
+                if (b > baseline) { baseline = b; }
+                forge sid: stone = ofs_array_get(_bases, bi);
+                forge ng = ofs_array_len(g_left);
+                if (ng > 0 && (l as crystal) <= (ofs_array_get(g_right, ng - 1) as crystal) + 0.20 * unit) {
+                    if (r > ofs_array_get(g_right, ng - 1)) { ofs_array_set(g_right, ng - 1, r); }
+                    ofs_array_set(g_cnt, ng - 1, ofs_array_get(g_cnt, ng - 1) + 1);
+                    ofs_array_push(g_sids, sid);
+                } else {
+                    ofs_array_push(g_left, l);
+                    ofs_array_push(g_right, r);
+                    ofs_array_push(g_off, ofs_array_len(g_sids));
+                    ofs_array_push(g_cnt, 1);
+                    ofs_array_push(g_sids, sid);
+                }
+                i++;
+            }
+
+            // Une glifos desconectados (n com ponto à direita, aspas " duplas)
+            forge ng = ofs_array_len(g_left);
+            forge merged: Array<stone> = [];
+            i = 0; while (i < ng) { ofs_array_push(merged, 0); i++; }
+            forge row_txt = "";
+            forge prev_kind = "";
+            forge prev_right = 0;
+            forge quoted = false;
+
+            forge gi = 0;
+            while (gi < ng) {
+                if (ofs_array_get(merged, gi) != 0) { gi++; continue; }
+                forge left: stone = ofs_array_get(g_left, gi);
+                forge end_x: stone = ofs_array_get(g_right, gi);
+                forge cur_sids: Array<stone> = [];
+                forge off: stone = ofs_array_get(g_off, gi);
+                forge cnt: stone = ofs_array_get(g_cnt, gi);
+                forge k = 0;
+                while (k < cnt) { ofs_array_push(cur_sids, ofs_array_get(g_sids, off + k)); k++; }
+
+                // Checa fusão com próximo grupo para 'n' ou '"'
+                if (gi + 1 < ng && cnt == 1 && ofs_array_get(g_cnt, gi + 1) == 1) {
+                    forge s0: stone = ofs_array_get(cur_sids, 0);
+                    forge s1: stone = ofs_array_get(g_sids, ofs_array_get(g_off, gi + 1));
+                    _bounds_one(s0);
+                    forge x0 = _bl; forge y0 = _bt; forge r0 = _br; forge b0 = _bb;
+                    _bounds_one(s1);
+                    forge x1 = _bl; forge y1 = _bt; forge r1 = _br; forge b1 = _bb;
+                    forge h0 = (b0 - y0) as crystal;
+                    forge gap0 = (x1 - r0) as crystal;
+                    forge dot = h0 >= 8.0 && ((r0 - x0) as crystal) < 0.2 * h0 && gap0 >= 0.3 * h0 && gap0 <= 0.7 * h0
+                             && ((r1 - x1) as crystal) < 0.14 * h0 && ((b1 - y1) as crystal) < 0.14 * h0
+                             && _abs_c(((y1 + b1 - y0 - b0) as crystal)) < 0.35 * h0;
+                    forge quotes = h0 >= 6.0 && gap0 >= 0.55 * h0 && gap0 <= 1.25 * h0
+                                && _abs_c((y1 - y0) as crystal) <= 0.25 * h0 && _abs_c((b1 - b0) as crystal) <= 0.25 * h0;
+                    if (dot || quotes) {
+                        forge comb: Array<stone> = [s0, s1];
+                        forge c0: stone = ofs_array_get(_classify_ofs(comb), 0);
+                        forge ctok: obsidian = ofs_array_get(_tokens, c0);
+                        if ((dot && ofs_str_eq(ctok, "n")) || (quotes && ofs_str_eq(ctok, "\""))) {
+                            ofs_array_push(cur_sids, s1);
+                            end_x = ofs_array_get(g_right, gi + 1);
+                            ofs_array_set(merged, gi + 1, 1);
+                        }
+                    }
+                }
+
+                forge index: stone = ofs_array_get(_classify_ofs(cur_sids), 0);
+                _bounds_list(cur_sids);
+                forge box_l = _bl; forge box_t = _bt; forge box_r = _br; forge box_b = _bb;
+                if (_uppercase(index) != index) {
+                    forge best_m = -1;
+                    forge best_d = 999999;
+                    forge mi = 0;
+                    while (mi < ofs_array_len(_marks)) {
+                        if (ofs_array_get(mark_used, mi) == 0) {
+                            forge msid: stone = ofs_array_get(_marks, mi);
+                            if (_above(msid, box_l, box_t, box_r, box_b)) {
+                                _bounds_one(msid);
+                                forge d = box_t - _bb;
+                                if (d < best_d) { best_d = d; best_m = mi; }
+                            }
+                        }
+                        mi++;
+                    }
+                    if (best_m >= 0) {
+                        index = _uppercase(index);
+                        ofs_array_set(mark_used, best_m, 1);
+                    }
+                }
+                forge kind = _kind_of(index);
+                forge tok: obsidian = ofs_array_get(_tokens, index);
+                if (strbuf.length(caps_sb) > 0) { strbuf.append_char(caps_sb, 32); }
+                strbuf.append(caps_sb, ofs_stone_to_obsidian(index) + " " + ofs_stone_to_obsidian((left + end_x) / 2) + " " + ofs_stone_to_obsidian(baseline));
+                forge gap = (left - prev_right) as crystal;
+                if (ofs_str_len(row_txt) > 0) {
+                    forge spaced = gap > 0.61 * rheight;
+                    if (!quoted) {
+                        if ((ofs_str_eq(kind, "palavra") && !ofs_str_eq(prev_kind, "sinal")) || (ofs_str_eq(prev_kind, "palavra") && !ofs_str_eq(kind, "sinal"))) {
+                            spaced = true;
+                        }
+                        if (ofs_str_eq(tok, "=") || ofs_str_eq(tok, "==") || ofs_str_eq(tok, "!=") || ofs_str_eq(tok, ">=") || ofs_str_eq(tok, "<=") || ofs_str_eq(tok, "&&") || ofs_str_eq(tok, "||") || _ends_with_ch(row_txt, 61) || _ends_with_ch(row_txt, 44)) {
+                            spaced = true;
+                        }
+                        if (ofs_str_eq(tok, "(") && (ofs_str_eq(prev_kind, "palavra") || ofs_str_eq(prev_kind, "letra"))) {
+                            spaced = false;
+                        }
+                        if (ofs_str_eq(tok, ")") || ofs_str_eq(tok, "]") || ofs_str_eq(tok, ",") || ofs_str_eq(tok, ".") || ofs_str_eq(tok, ";") || _ends_with_ch(row_txt, 40) || _ends_with_ch(row_txt, 91) || _ends_with_ch(row_txt, 46)) {
+                            spaced = false;
+                        }
+                    }
+                    if (spaced) { row_txt = row_txt + " "; }
+                }
+                row_txt = row_txt + tok;
+                if (ofs_str_eq(tok, "\"")) { quoted = !quoted; }
+                prev_kind = kind;
+                prev_right = end_x;
+                gi++;
+            }
+            if (ro > 0) { strbuf.append_char(lines_sb, 10); }
+            strbuf.append(lines_sb, row_txt);
+            ro++;
+        }
+        out_lines = strbuf.to_obsidian(lines_sb);
+        out_captions = strbuf.to_obsidian(caps_sb);
+        strbuf.release(lines_sb);
+        strbuf.release(caps_sb);
+    }
+
+    // ── Edição direta na folha ao vivo (substitui ink.py sheet_edit) ──────
+    vein sheet_edit(pitch: stone, first_off: stone, hits: Array<stone>, ink_data: obsidian, slice: obsidian) -> void {
+        out_ok = false;
+        out_err = "";
+        out_begin = 0;
+        out_stop = 0;
+        out_repl = "";
+        out_lines = "";
+        forge ns = _parse_strokes(ink_data);
+        if (ns == 0) { out_err = "Desenhe um glifo"; return; }
+        forge hn = ofs_array_len(hits);
+        if (hn < 5) { out_err = "Pauta vazia"; return; }
+
+        // Encontra maior linha presente em hits
+        forge last_row = -999999;
+        forge i = 0;
+        while (i + 4 < hn) {
+            forge row = (ofs_array_get(hits, i + 1) - 42) / pitch;
+            if (row > last_row) { last_row = row; }
+            i = i + 5;
+        }
+
+        // Agrupa os traços desenhados por número de pauta (row)
+        forge s_row: Array<stone> = [];
+        forge u_rows: Array<stone> = [];
+        i = 0;
+        while (i < ns) {
+            _bounds_one(i);
+            forge r = ((_bt + _bb) / 2 - 42) / pitch;
+            ofs_array_push(s_row, r);
+            forge seen = false;
+            forge j = 0;
+            while (j < ofs_array_len(u_rows)) {
+                if (ofs_array_get(u_rows, j) == r) { seen = true; break; }
+                j++;
+            }
+            if (!seen) { ofs_array_push(u_rows, r); }
+            i++;
+        }
+        // Ordena u_rows crescente
+        forge nur = ofs_array_len(u_rows);
+        i = 1;
+        while (i < nur) {
+            forge v: stone = ofs_array_get(u_rows, i);
+            forge j = i - 1;
+            while (j >= 0 && ofs_array_get(u_rows, j) > v) {
+                ofs_array_set(u_rows, j + 1, ofs_array_get(u_rows, j));
+                j--;
+            }
+            ofs_array_set(u_rows, j + 1, v);
+            i++;
+        }
+
+        // Guarda cópia dos pontos originais porque read_symbols re-usa _px/_py
+        forge orig_px = _px; forge orig_py = _py;
+        forge orig_off = _s_off; forge orig_len = _s_len;
+
+        forge start_pos = -1;
+        forge end_pos = -1;
+        forge sl_len = ofs_str_len(slice);
+        forge repl = strbuf.create(256);
+        forge readings = strbuf.create(128);
+        forge cur_last_row = last_row;
+
+        forge ri = 0;
+        while (ri < nur) {
+            forge row: stone = ofs_array_get(u_rows, ri);
+            forge rsb = strbuf.create(256);
+            forge r_left = 999999;
+            forge r_right = -999999;
+            i = 0;
+            while (i < ns) {
+                if (ofs_array_get(s_row, i) == row) {
+                    if (strbuf.length(rsb) > 0) { strbuf.append_char(rsb, 124); }
+                    forge off: stone = ofs_array_get(orig_off, i);
+                    forge cnt: stone = ofs_array_get(orig_len, i);
+                    forge j = 0;
+                    while (j < cnt) {
+                        forge x: stone = ofs_array_get(orig_px, off + j);
+                        forge y: stone = ofs_array_get(orig_py, off + j);
+                        if (x < r_left) { r_left = x; }
+                        if (x > r_right) { r_right = x; }
+                        if (j > 0) { strbuf.append_char(rsb, 32); }
+                        strbuf.append(rsb, ofs_stone_to_obsidian(x) + "," + ofs_stone_to_obsidian(y));
+                        j++;
+                    }
+                }
+                i++;
+            }
+            forge rdata = strbuf.to_obsidian(rsb);
+            strbuf.release(rsb);
+            read_symbols(rdata);
+            forge reading = out_lines;
+            if (ofs_str_len(reading) == 0) {
+                strbuf.release(repl); strbuf.release(readings);
+                out_err = "Glifo não reconhecido";
+                return;
+            }
+            if (strbuf.length(readings) > 0) { strbuf.append(readings, "  ·  "); }
+            strbuf.append(readings, reading);
+
+            // Verifica células existentes nesta pauta
+            forge has_row = false;
+            forge cov_a = -1;
+            forge cov_b = -1;
+            forge row_cells = 0;
+            forge last_cx = 60;
+            forge j = 0;
+            while (j + 4 < hn) {
+                forge cy_row = (ofs_array_get(hits, j + 1) - 42) / pitch;
+                if (cy_row == row) {
+                    has_row = true;
+                    row_cells++;
+                    forge cx: stone = ofs_array_get(hits, j);
+                    forge cw: stone = ofs_array_get(hits, j + 2);
+                    forge ca: stone = ofs_array_get(hits, j + 3);
+                    forge cb: stone = ofs_array_get(hits, j + 4);
+                    last_cx = cx;
+                    if (ca < cb && r_left <= cx + cw / 2 && cx + cw / 2 <= r_right) {
+                        if (cov_a < 0) { cov_a = ca; }
+                        cov_b = cb;
+                    }
+                }
+                j = j + 5;
+            }
+            forge a = 0;
+            forge b = 0;
+            if (has_row) {
+                if (cov_a < 0) {
+                    forge mid = (r_left + r_right) / 2;
+                    j = 0;
+                    while (j + 4 < hn) {
+                        if ((ofs_array_get(hits, j + 1) - 42) / pitch == row) {
+                            forge cx: stone = ofs_array_get(hits, j);
+                            forge cw: stone = ofs_array_get(hits, j + 2);
+                            forge ca: stone = ofs_array_get(hits, j + 3);
+                            forge cb: stone = ofs_array_get(hits, j + 4);
+                            if (cx <= mid && mid < cx + cw) {
+                                if (cov_a < 0) { cov_a = ca; }
+                                cov_b = cb;
+                            }
+                        }
+                        j = j + 5;
+                    }
+                }
+                if (cov_a < 0) {
+                    strbuf.release(repl); strbuf.release(readings);
+                    out_err = "Escreva dentro da pauta";
+                    return;
+                }
+                a = cov_a;
+                b = cov_b;
+                if (a == b) {
+                    forge gap = r_left - last_cx;
+                    if (gap >= 26) {
+                        forge spc = 1;
+                        if (row_cells == 1) { spc = gap / 13; }
+                        forge sp = 0;
+                        while (sp < spc) { reading = " " + reading; sp++; }
+                    }
+                }
+            } else {
+                if (row <= cur_last_row) {
+                    strbuf.release(repl); strbuf.release(readings);
+                    out_err = "Pauta inválida";
+                    return;
+                }
+                a = first_off + sl_len;
+                b = a;
+                forge nls = "";
+                forge k = 0;
+                while (k < row - cur_last_row) { nls = nls + "\n"; k++; }
+                forge ind = (r_left - 60) / 13;
+                if (ind < 0) { ind = 0; }
+                k = 0;
+                while (k < ind) { nls = nls + " "; k++; }
+                reading = nls + reading;
+                cur_last_row = row;
+            }
+            if (start_pos < 0) { start_pos = a; end_pos = a; }
+            if (a < end_pos || b < a || b > first_off + sl_len) {
+                strbuf.release(repl); strbuf.release(readings);
+                out_err = "Posição inválida";
+                return;
+            }
+            if (a > end_pos) {
+                strbuf.append(repl, ofs_str_substr(slice, end_pos - first_off, a - end_pos));
+            }
+            strbuf.append(repl, reading);
+            end_pos = b;
+            ri++;
+        }
+        if (start_pos < 0) {
+            strbuf.release(repl); strbuf.release(readings);
+            out_err = "Desenhe um glifo";
+            return;
+        }
+        out_ok = true;
+        out_begin = start_pos;
+        out_stop = end_pos;
+        out_repl = strbuf.to_obsidian(repl);
+        out_lines = strbuf.to_obsidian(readings);
+        strbuf.release(repl);
+        strbuf.release(readings);
+    }
+
+    // ── Banco de templates Latinos para escrita à mão (100% OFS nativo) ───
+    vein _add_hand_svg(ch: obsidian, path_d: obsidian, strokes: stone) -> void {
+        forge cv = canvas.create(72, 72);
+        canvas.clear_transparent(cv);
+        forge xml = "<svg viewBox=\"0 0 36 36\"><path fill=\"none\" stroke=\"#ffffff\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"3.6\" d=\"" + path_d + "\"/></svg>";
+        forge sid = svg.load(xml);
+        svg.draw(cv, sid, 0, 0, 72, 0xffffff);
+        _extract_canvas(cv, false);
+        canvas.destroy(cv);
+        forge k = ofs_array_len(_h_chars);
+        ofs_array_push(_h_chars, ch);
+        _copy_c(_h_fine, k * G2, _w_fine, G2);
+        _copy_c(_h_broad, k * G2, _w_broad, G2);
+        _copy_c(_h_fraw, k * G2, _w_fraw, G2);
+        _copy_c(_h_braw, k * G2, _w_braw, G2);
+        _copy_c(_h_hog, k * HOGN, _w_hog, HOGN);
+        ofs_array_push(_h_asp, _w_asp);
+        ofs_array_push(_h_st, strokes as crystal);
+        ofs_array_push(_h_fsum, _w_fsum);
+    }
+
+    vein _add_hand_ttf(cv: Canvas, font: stone, ch: obsidian, strokes: stone) -> void {
+        canvas.clear(cv, 0x000000);
+        ttf.draw(cv, font, 46, 12, 52, ch, 0xffffff);
+        _extract_canvas(cv, true);
+        forge k = ofs_array_len(_h_chars);
+        ofs_array_push(_h_chars, ch);
+        _copy_c(_h_fine, k * G2, _w_fine, G2);
+        _copy_c(_h_broad, k * G2, _w_broad, G2);
+        _copy_c(_h_fraw, k * G2, _w_fraw, G2);
+        _copy_c(_h_braw, k * G2, _w_braw, G2);
+        _copy_c(_h_hog, k * HOGN, _w_hog, HOGN);
+        ofs_array_push(_h_asp, _w_asp);
+        ofs_array_push(_h_st, strokes as crystal);
+        ofs_array_push(_h_fsum, _w_fsum);
+    }
+
+    vein init_hand(font_id: stone) -> void {
+        if (_h_ready && _h_font == font_id) { return; }
+        _ensure_work();
+        _h_font = font_id;
+        _h_chars = [];
+        _h_asp = [];
+        _h_st = [];
+        _h_fsum = [];
+        forge max_h = 128;
+        if (_h_fine != null) { ofs_free(_h_fine); }
+        if (_h_broad != null) { ofs_free(_h_broad); }
+        if (_h_fraw != null) { ofs_free(_h_fraw); }
+        if (_h_braw != null) { ofs_free(_h_braw); }
+        if (_h_hog != null) { ofs_free(_h_hog); }
+        _h_fine = ofs_alloc(max_h * G2 * 8);
+        _h_broad = ofs_alloc(max_h * G2 * 8);
+        _h_fraw = ofs_alloc(max_h * G2 * 8);
+        _h_braw = ofs_alloc(max_h * G2 * 8);
+        _h_hog = ofs_alloc(max_h * HOGN * 8);
+
+        forge cv = canvas.create(72, 72);
+        forge alpha = "abcdefghijklmnopqrstuvwxyz0123456789(){}[];=+-*/<>!\",.:_";
+        forge n = ofs_str_len(alpha);
+        forge i = 0;
+        while (i < n) {
+            forge ch = ofs_str_substr(alpha, i, 1);
+            forge st = 1;
+            if (ofs_str_eq(ch, "f") || ofs_str_eq(ch, "t") || ofs_str_eq(ch, "x") || ofs_str_eq(ch, "i") || ofs_str_eq(ch, "j") || ofs_str_eq(ch, "=") || ofs_str_eq(ch, "+") || ofs_str_eq(ch, ":") || ofs_str_eq(ch, ";") || ofs_str_eq(ch, "\"") || ofs_str_eq(ch, "!")) {
+                st = 2;
+            }
+            _add_hand_ttf(cv, font_id, ch, st);
+            i++;
+        }
+        canvas.destroy(cv);
+
+        // Variantes manuscritas naturais (a aberto, g laço, f/r/e/h/x/=/5 manuscritos)
+        _add_hand_svg("a", "M24 12 C16 10 10 16 10 22 C10 28 18 28 24 23 M24 11 L24 28", 2);
+        _add_hand_svg("g", "M25 11 C19 8 10 10 9 17 C9 23 16 26 24 20 M25 10 L25 27 C24 32 16 34 10 31", 2);
+        _add_hand_svg("f", "M25 8 C20 5 14 9 14 16 L14 31 M9 17 L23 17", 2);
+        _add_hand_svg("r", "M12 11 L12 29 M12 18 C16 12 21 10 26 12", 2);
+        _add_hand_svg("e", "M10 19 L26 18 C25 12 18 9 12 13 C8 18 10 27 18 28 C23 28 26 26 27 24", 1);
+        _add_hand_svg("h", "M11 6 L11 30 M11 21 C16 14 23 13 25 19 L25 30", 2);
+        _add_hand_svg("c", "M25 12 C18 8 10 13 10 20 C10 27 18 30 26 26", 1);
+        _add_hand_svg("o", "M18 10 C11 10 8 16 9 22 C10 28 18 29 24 26 C28 21 26 11 18 10", 1);
+        _add_hand_svg("x", "M9 10 L27 28 M27 10 L9 28", 2);
+        _add_hand_svg("=", "M7 14 L29 14 M7 23 L29 23", 2);
+        _add_hand_svg("5", "M27 7 L11 7 L9 18 C16 15 26 17 27 24 C26 29 18 31 10 28", 1);
+        _add_hand_svg("(", "M23 5 C14 12 13 24 23 31", 1);
+        _add_hand_svg(")", "M13 5 C22 12 23 24 13 31", 1);
+        _hn = ofs_array_len(_h_chars);
+        _h_ready = true;
+    }
+
+    vein _has_flat_top_bar(csids: Array<stone>) -> bool {
+        if (ofs_array_len(csids) != 1) { return false; }
+        forge sid: stone = ofs_array_get(csids, 0);
+        forge off: stone = ofs_array_get(_s_off, sid);
+        forge cnt: stone = ofs_array_get(_s_len, sid);
+        if (cnt < 3) { return false; }
+        _bounds_one(sid);
+        forge w = _br - _bl;
+        forge h = _bb - _bt;
+        if (w < 8 || h < 8) { return false; }
+        forge x0: stone = ofs_array_get(_px, off);
+        forge y0: stone = ofs_array_get(_py, off);
+        forge x1: stone = ofs_array_get(_px, off + 1);
+        forge y1: stone = ofs_array_get(_py, off + 1);
+        forge x2: stone = ofs_array_get(_px, off + 2);
+        forge y2: stone = ofs_array_get(_py, off + 2);
+        forge dy01 = y1 - y0; if (dy01 < 0) { dy01 = 0 - dy01; }
+        forge dx01 = x0 - x1;
+        // Traço típico do '5': barra superior indo da direita p/ esquerda seguida de queda quase vertical
+        return dx01 > w / 2 && dy01 <= h / 8 && (y2 - y1) > h / 4;
+    }
+
+    vein _polish_hand_word(w: obsidian) -> obsidian {
+        if (ofs_str_eq(w, "f0rge") || ofs_str_eq(w, "forqe") || ofs_str_eq(w, "for9e") || ofs_str_eq(w, "fcrge")) { return "forge"; }
+        if (ofs_str_eq(w, "ech0") || ofs_str_eq(w, "ecbo")) { return "echo"; }
+        if (ofs_str_eq(w, "c0re") || ofs_str_eq(w, "corc")) { return "core"; }
+        if (ofs_str_eq(w, "retnrn")) { return "return"; }
+        if (ofs_str_eq(w, "whi1e")) { return "while"; }
+        if (ofs_str_eq(w, "st0ne")) { return "stone"; }
+        if (ofs_str_eq(w, "b00l")) { return "bool"; }
+        return w;
+    }
+
+    vein _polish_hand_line(s: obsidian) -> obsidian {
+        forge n = ofs_str_len(s);
+        forge out = strbuf.create(n + 8);
+        forge i = 0;
+        while (i < n) {
+            forge c = ofs_str_char_at(s, i);
+            forge is_w = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95;
+            if (is_w) {
+                forge j = i;
+                while (j < n) {
+                    forge cj = ofs_str_char_at(s, j);
+                    if (!((cj >= 65 && cj <= 90) || (cj >= 97 && cj <= 122) || (cj >= 48 && cj <= 57) || cj == 95)) { break; }
+                    j++;
+                }
+                strbuf.append(out, _polish_hand_word(ofs_str_substr(s, i, j - i)));
+                i = j;
+            } else {
+                strbuf.append_char(out, c);
+                i++;
+            }
+        }
+        forge res = strbuf.to_obsidian(out);
+        strbuf.release(out);
+        return res;
+    }
+
+    // Lê escrita à mão latina (1+ linhas) diretamente em OFS nativo!
+    vein read_hand(data: obsidian, auto_fix: bool, font_id: stone) -> void {
+        out_lines = "";
+        out_uncertain = true;
+        init_hand(font_id);
+        forge ns = _parse_strokes(data);
+        if (ns == 0) { return; }
+
+        forge bls: Array<stone> = []; forge bts: Array<stone> = [];
+        forge brs: Array<stone> = []; forge bbs: Array<stone> = [];
+        forge heights: Array<stone> = [];
+        forge i = 0;
+        while (i < ns) {
+            _bounds_one(i);
+            ofs_array_push(bls, _bl); ofs_array_push(bts, _bt);
+            ofs_array_push(brs, _br); ofs_array_push(bbs, _bb);
+            if (_bb - _bt > 5) { ofs_array_push(heights, _bb - _bt); }
+            i++;
+        }
+        forge unit = _median(heights, 40);
+
+        // Agrupa em linhas por centro vertical
+        forge order: Array<stone> = [];
+        i = 0; while (i < ns) { ofs_array_push(order, i); i++; }
+        i = 1;
+        while (i < ns) {
+            forge cur: stone = ofs_array_get(order, i);
+            forge ch = ofs_array_get(bbs, cur) - ofs_array_get(bts, cur);
+            forge j = i - 1;
+            while (j >= 0 && (ofs_array_get(bbs, ofs_array_get(order, j)) - ofs_array_get(bts, ofs_array_get(order, j))) < ch) {
+                ofs_array_set(order, j + 1, ofs_array_get(order, j));
+                j--;
+            }
+            ofs_array_set(order, j + 1, cur);
+            i++;
+        }
+
+        forge r_top: Array<stone> = [];
+        forge r_bot: Array<stone> = [];
+        forge row_of: Array<stone> = [];
+        i = 0; while (i < ns) { ofs_array_push(row_of, -1); i++; }
+        forge oi = 0;
+        while (oi < ns) {
+            forge si: stone = ofs_array_get(order, oi);
+            forge t: stone = ofs_array_get(bts, si);
+            forge b: stone = ofs_array_get(bbs, si);
+            forge mid = ((t + b) as crystal) * 0.5;
+            forge best_r = -1;
+            forge nearest = 999999.0;
+            forge ri = 0;
+            while (ri < ofs_array_len(r_top)) {
+                forge rt: stone = ofs_array_get(r_top, ri);
+                forge rb: stone = ofs_array_get(r_bot, ri);
+                forge delta = _abs_c(mid - ((rt + rb) as crystal) * 0.5);
+                forge lim = unit;
+                if (((rb - rt) as crystal) > lim) { lim = (rb - rt) as crystal; }
+                if (delta < nearest && (delta <= 0.76 * lim || (t <= rb && b >= rt))) {
+                    nearest = delta;
+                    best_r = ri;
+                }
+                ri++;
+            }
+            if (best_r < 0) {
+                best_r = ofs_array_len(r_top);
+                ofs_array_push(r_top, t);
+                ofs_array_push(r_bot, b);
+            } else {
+                if (t < ofs_array_get(r_top, best_r)) { ofs_array_set(r_top, best_r, t); }
+                if (b > ofs_array_get(r_bot, best_r)) { ofs_array_set(r_bot, best_r, b); }
+            }
+            ofs_array_set(row_of, si, best_r);
+            oi++;
+        }
+
+        // Ordena linhas de cima para baixo
+        forge nr = ofs_array_len(r_top);
+        forge rord: Array<stone> = [];
+        i = 0; while (i < nr) { ofs_array_push(rord, i); i++; }
+        i = 1;
+        while (i < nr) {
+            forge cur: stone = ofs_array_get(rord, i);
+            forge tv: stone = ofs_array_get(r_top, cur);
+            forge j = i - 1;
+            while (j >= 0 && ofs_array_get(r_top, ofs_array_get(rord, j)) > tv) {
+                ofs_array_set(rord, j + 1, ofs_array_get(rord, j));
+                j--;
+            }
+            ofs_array_set(rord, j + 1, cur);
+            i++;
+        }
+
+        forge lines_sb = strbuf.create(256);
+        forge any_unc = false;
+        forge ro = 0;
+        while (ro < nr) {
+            forge ri: stone = ofs_array_get(rord, ro);
+            forge pcs: Array<stone> = [];
+            i = 0;
+            while (i < ns) {
+                if (ofs_array_get(row_of, i) == ri) { ofs_array_push(pcs, i); }
+                i++;
+            }
+            forge np = ofs_array_len(pcs);
+            // Ordena traços da linha pela esquerda
+            i = 1;
+            while (i < np) {
+                forge cur: stone = ofs_array_get(pcs, i);
+                forge lv: stone = ofs_array_get(bls, cur);
+                forge j = i - 1;
+                while (j >= 0 && ofs_array_get(bls, ofs_array_get(pcs, j)) > lv) {
+                    ofs_array_set(pcs, j + 1, ofs_array_get(pcs, j));
+                    j--;
+                }
+                ofs_array_set(pcs, j + 1, cur);
+                i++;
+            }
+            // Agrupa traços que se sobrepõem em X (mesmo caractere manuscrito)
+            forge g_left: Array<stone> = [];
+            forge g_right: Array<stone> = [];
+            forge g_off: Array<stone> = [];
+            forge g_cnt: Array<stone> = [];
+            forge g_sids: Array<stone> = [];
+            i = 0;
+            while (i < np) {
+                forge si: stone = ofs_array_get(pcs, i);
+                forge l: stone = ofs_array_get(bls, si);
+                forge r: stone = ofs_array_get(brs, si);
+                forge ng = ofs_array_len(g_left);
+                // Sobreposição estrita em X (ou muito próxima <= 3px, ex: f, r, g, h, x, =)
+                if (ng > 0 && l <= ofs_array_get(g_right, ng - 1) + 4) {
+                    if (r > ofs_array_get(g_right, ng - 1)) { ofs_array_set(g_right, ng - 1, r); }
+                    ofs_array_set(g_cnt, ng - 1, ofs_array_get(g_cnt, ng - 1) + 1);
+                    ofs_array_push(g_sids, si);
+                } else {
+                    ofs_array_push(g_left, l);
+                    ofs_array_push(g_right, r);
+                    ofs_array_push(g_off, ofs_array_len(g_sids));
+                    ofs_array_push(g_cnt, 1);
+                    ofs_array_push(g_sids, si);
+                }
+                i++;
+            }
+            forge row_txt = "";
+            forge prev_r = 0;
+            forge ng = ofs_array_len(g_left);
+            forge gi = 0;
+            while (gi < ng) {
+                forge l: stone = ofs_array_get(g_left, gi);
+                forge r: stone = ofs_array_get(g_right, gi);
+                forge off: stone = ofs_array_get(g_off, gi);
+                forge cnt: stone = ofs_array_get(g_cnt, gi);
+                forge csids: Array<stone> = [];
+                forge k = 0;
+                while (k < cnt) { ofs_array_push(csids, ofs_array_get(g_sids, off + k)); k++; }
+                forge picks = _classify_bank(csids, _hn, _h_fine, _h_broad, _h_fraw, _h_braw, _h_hog, _h_asp, _h_st, _h_fsum, true);
+                if (_best_score > 0.45) { any_unc = true; }
+                forge ch: obsidian = ofs_array_get(_h_chars, ofs_array_get(picks, 0));
+                if ((ofs_str_eq(ch, "s") || ofs_str_eq(ch, "S")) && _has_flat_top_bar(csids)) { ch = "5"; }
+                if (ofs_str_eq(ch, "9") && ofs_array_len(csids) == 2) { ch = "g"; }
+                if (gi > 0 && ((l - prev_r) as crystal) > 0.85 * unit) {
+                    row_txt = row_txt + " ";
+                }
+                row_txt = row_txt + ch;
+                prev_r = r;
+                gi++;
+            }
+            if (auto_fix) { row_txt = _polish_hand_line(row_txt); }
+            if (ro > 0) { strbuf.append_char(lines_sb, 10); }
+            strbuf.append(lines_sb, row_txt);
+            ro++;
+        }
+        out_lines = strbuf.to_obsidian(lines_sb);
+        out_uncertain = any_unc || ofs_str_len(out_lines) == 0;
+        strbuf.release(lines_sb);
+    }
+}

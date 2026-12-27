@@ -1,0 +1,44 @@
+// Teste da biblioteca nativa ofs/stdlib/fuzzy.ofs
+claim rift
+attach {fuzzy}
+attach {fs}
+
+vein check_ok(cond: bool, msg: obsidian) -> void {
+    if (!cond) { echo("FAIL " + msg); }
+    else { echo("ok " + msg); }
+}
+
+core main() {
+    // 1. Score e ranking
+    forge s_exact = fuzzy.score("main.ofs", "main.ofs");
+    forge s_pref = fuzzy.score("main", "main.ofs");
+    forge s_sub = fuzzy.score("mofs", "src/main.ofs");
+    forge s_miss = fuzzy.score("zzz", "main.ofs");
+    check_ok(s_exact > s_pref && s_pref > 0 && s_sub > 0 && s_miss < 0, "fuzzy.score ordena exato > prefixo > subsequencia");
+
+    forge items: Array<obsidian> = ["README.md", "idle/native/workspace.ofs", "idle/native/markdown.ofs", "ofs/stdlib/tablet.ofs"];
+    forge top = fuzzy.rank("tab", items, 3);
+    check_ok(ofs_array_len(top) >= 1 && ofs_array_get(top, 0) == 3, "fuzzy.rank encontra tablet.ofs primeiro");
+
+    // 2. Outline OFS e Markdown
+    forge src = "namespace demo {\n    vein calcular(x: stone) -> stone {\n        return x;\n    }\n    monolith Vetor { x: stone }\n    core main() {\n        echo(calcular(1));\n    }\n}\n";
+    forge syms = fuzzy.outline(src, "ofs");
+    check_ok(ofs_array_len(syms) == 4, "fuzzy.outline extrai 4 simbolos OFS");
+    check_ok(ofs_str_eq(fuzzy.tab_field(ofs_array_get(syms, 1), 1), "calcular"), "fuzzy.tab_field le nome do simbolo");
+
+    forge md = "# Titulo\nTexto\n## Secao\n### Sub\n";
+    forge hds = fuzzy.outline(md, "md");
+    check_ok(ofs_array_len(hds) == 3 && ofs_str_eq(fuzzy.tab_field(ofs_array_get(hds, 1), 0), "H2"), "fuzzy.outline extrai titulos Markdown");
+
+    // 3. Walk e Grep em pasta temporaria
+    forge td = fs.temp_dir("ofs-fuzzy-test");
+    fs.mkdir_all(td + "/sub");
+    fs.write(td + "/a.ofs", "core main() {\n    forge alvo_unico = 42;\n}\n");
+    fs.write(td + "/sub/b.md", "# Doc\nVeja alvo_unico aqui.\n");
+    forge files = fuzzy.walk_files(td, 50);
+    check_ok(ofs_array_len(files) == 2, "fuzzy.walk_files encontra arquivos recursivamente");
+    forge hits = fuzzy.grep(td, "ALVO_UNICO", 10);
+    check_ok(ofs_array_len(hits) == 2, "fuzzy.grep encontra ocorrencias case-insensitive em multiplos arquivos");
+    fs.remove_all(td);
+    echo("fuzzy_test: OK");
+}

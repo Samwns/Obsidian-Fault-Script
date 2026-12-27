@@ -28,18 +28,27 @@ namespace net {
     vein is_ipv4(host: obsidian) -> bool {
         forge n = ofs_str_len(host);
         if (n == 0) { return false; }
-        forge dots = 0;
+        forge parts = 0;
+        forge digits = 0;
+        forge octet = 0;
         forge i = 0;
         while (i < n) {
             forge c = ofs_str_char_at_known(host, i);
             if (c == 46) {
-                dots++;
+                if (digits == 0 || parts >= 3) { return false; }
+                parts++;
+                digits = 0;
+                octet = 0;
             } else if (c < 48 || c > 57) {
                 return false;
+            } else {
+                digits++;
+                octet = octet * 10 + c - 48;
+                if (digits > 3 || octet > 255) { return false; }
             }
             i++;
         }
-        return dots == 3;
+        return parts == 3 && digits > 0;
     }
 
     // Resolve um nome (DNS / /etc/hosts) para IPv4 "a.b.c.d" via getaddrinfo.
@@ -124,6 +133,82 @@ namespace net {
         }
     }
 
+    // Abre um socket UDP ligado a um par IPv4. Cada chamada udp_send envia
+    // exatamente um datagrama; udp_recv retorna no maximo um datagrama. UDP
+    // nao garante entrega, ordem ou retransmissao; protocolos podem usar as
+    // variantes *_bytes para payloads binarios.
+    // O timeout global `timeout_s` tambem limita send/recv UDP.
+    forge udp_last_len: stone = 0;
+
+    vein udp_connect(ip: obsidian, port: stone) -> stone {
+        fracture {
+            if (!is_ipv4(ip) || port < 1 || port > 65535) { return -1; }
+            forge s = socket(2, 2, 0) as stone;
+            if (s < 0) { return -1; }
+            set_timeout(s, timeout_s);
+            forge addr: *stone = ofs_alloc(16);
+            forge port_net = port_be(port);
+            forge ip_net = (inet_addr(ip) as stone) & 4294967295;
+            *addr = 2 + (port_net * 65536) + (ip_net * 4294967296);
+            if (connect(s as i32, addr, 16) != 0) {
+                ofs_free(addr);
+                close(s as i32);
+                return -1;
+            }
+            ofs_free(addr);
+            return s;
+        }
+    }
+
+    vein udp_send(fd: stone, data: obsidian) -> stone {
+        if (fd < 0) { return -1; }
+        forge len = ofs_str_len(data);
+        if (len > 65507) { return -1; }
+        forge sent = send(fd as i32, data, len, 0);
+        if (sent != len) { return -1; }
+        return sent;
+    }
+
+    vein udp_send_bytes(fd: stone, buf: *stone, len: stone) -> stone {
+        if (fd < 0 || buf == null || len < 0 || len > 65507) { return -1; }
+        fracture {
+            forge sent = send(fd as i32, (buf as stone) as obsidian, len, 0);
+            if (sent != len) { return -1; }
+            return sent;
+        }
+    }
+
+    vein udp_recv_bytes(fd: stone, buf: *stone, max_len: stone) -> stone {
+        udp_last_len = 0;
+        if (fd < 0 || buf == null || max_len <= 0) { return -1; }
+        forge cap = max_len;
+        if (cap > 65507) { cap = 65507; }
+        forge n = 0;
+        fracture { n = recv(fd as i32, (buf as stone) as obsidian, cap, 0); }
+        if (n > 0) { udp_last_len = n; }
+        return n;
+    }
+
+    vein udp_recv(fd: stone, max_len: stone) -> obsidian {
+        if (fd < 0 || max_len <= 0) { return ""; }
+        forge cap = max_len;
+        if (cap > 65507) { cap = 65507; }
+        forge buf: *stone = ofs_alloc(cap + 1);
+        forge n = udp_recv_bytes(fd, buf, cap);
+        if (n <= 0) { ofs_free(buf); return ""; }
+        fracture {
+            forge terminator: *u8 = (buf as stone + n) as *u8;
+            *terminator = 0 as u8;
+        }
+        forge out: obsidian = "";
+        fracture { out = buf as obsidian; }
+        return out;
+    }
+
+    vein udp_close(fd: stone) -> void {
+        if (fd >= 0) { close(fd as i32); }
+    }
+
     vein tcp_send(fd: stone, data: obsidian) -> stone {
         forge len = ofs_str_len(data);
         return send(fd as i32, data, len, 0);
@@ -202,14 +287,21 @@ namespace net {
     // Recebe ate o fim da conexao em um buffer binario (seguro para bytes
     // zero: arquivos, imagens). O buffer termina com um NUL extra, entao
     // conteudo textual pode ser usado direto como obsidian.
-    vein recv_all(fd: stone) -> *stone {
+    vein recv_all(fd: stone, max_bytes: stone = 0) -> *stone {
         fracture {
+            // Reserve um byte a mais para distinguir limite exato de excesso.
             forge cap = 65536;
+            forge ceiling = 0;
+            if (max_bytes > 0 && max_bytes < 9223372036854775807) {
+                ceiling = max_bytes + 1;
+                if (cap > ceiling) { cap = ceiling; }
+            }
             forge buf: *stone = ofs_alloc(cap + 1);
             forge len = 0;
             while (true) {
-                if (cap - len < 16384) {
+                if (cap - len < 16384 && (ceiling == 0 || cap < ceiling)) {
                     forge ncap = cap * 2;
+                    if (ceiling > 0 && ncap > ceiling) { ncap = ceiling; }
                     forge nb: *stone = ofs_alloc(ncap + 1);
                     memcpy(nb, buf, len);
                     ofs_free(buf);
@@ -219,7 +311,14 @@ namespace net {
                 forge n = recv(fd as i32, (((buf as stone) + len) as obsidian), cap - len, 0);
                 if (n <= 0) { break; }
                 len = len + n;
+                if (ceiling > 0 && len >= ceiling) {
+                    ofs_free(buf);
+                    last_len = -1;
+                    return null;
+                }
             }
+            forge term: *u8 = ((buf as stone) + len) as *u8;
+            *term = 0 as u8;
             last_len = len;
             return buf;
         }

@@ -1,0 +1,72 @@
+// Teste unitario e de hardware da biblioteca nativa ofs/stdlib/tablet.ofs
+claim rift
+attach {tablet}
+
+vein check_ok(cond: bool, msg: obsidian) -> void {
+    if (!cond) { echo("FAIL " + msg); }
+    else { echo("ok " + msg); }
+}
+
+core main() {
+    // 1. Curvas de pressao
+    forge p0 = tablet.shape_pressure(0, 8191, tablet.CURVE_BALANCED);
+    forge p_low = tablet.shape_pressure(500, 8191, tablet.CURVE_BALANCED);
+    forge p_mid = tablet.shape_pressure(4096, 8191, tablet.CURVE_BALANCED);
+    forge p_hi = tablet.shape_pressure(8191, 8191, tablet.CURVE_BALANCED);
+    forge p_soft = tablet.shape_pressure(2048, 8191, tablet.CURVE_SOFT);
+    forge p_bal = tablet.shape_pressure(2048, 8191, tablet.CURVE_BALANCED);
+    forge p_firm = tablet.shape_pressure(2048, 8191, tablet.CURVE_FIRM);
+    check_ok(p0 == 0 && p_low > 80 && p_low < p_mid && p_mid < p_hi && p_hi == 1000, "curva de pressao monotonica");
+    check_ok(p_soft > p_bal && p_bal > p_firm, "curvas suave > equilibrada > firme");
+
+    // 2. Descoberta real de hardware conectado (Linux evdev)
+    forge found = tablet.open();
+    if (found) {
+        echo("hardware=" + tablet.name() + " (" + tablet.detail() + ")");
+        check_ok(tablet.connected() && ofs_str_len(tablet.name()) > 0 && tablet.max_pressure() > 0, "deteccao nativa de hardware");
+        forge a0 = tablet.next_action();
+        check_ok(a0 == tablet.ACT_CONNECTED, "evento ACT_CONNECTED emitido");
+    } else {
+        echo("hardware=nenhuma (modo simulado)");
+    }
+
+    // 3. Simulacao completa de eventos evdev (caneta, pressao, inclinacao, botoes, ExpressKeys, Dial)
+    tablet.inject_event(1, 320, 1, false); // BTN_TOOL_PEN in
+    tablet.inject_event(1, 330, 1, false); // BTN_TOUCH down
+    tablet.inject_event(3, 24, 4096, false); // ABS_PRESSURE
+    tablet.inject_event(3, 26, 22, false);   // ABS_TILT_X
+    tablet.inject_event(3, 27, -14, false);  // ABS_TILT_Y
+    check_ok(tablet.in_proximity() && tablet.tip_down() && tablet.pressure() > 450 && tablet.tilt_x() == 22 && tablet.tilt_y() == -14, "telemetria de caneta");
+
+    // Botao lateral segurado enquanto desenha -> borracha temporaria
+    tablet.inject_event(1, 331, 1, false);
+    check_ok(tablet.is_eraser() && tablet.next_action() == tablet.ACT_ERASER_HOLD_ON, "botao lateral ativa borracha temporaria");
+    tablet.inject_event(1, 331, 0, false);
+    check_ok(!tablet.is_eraser() && tablet.next_action() == tablet.ACT_ERASER_HOLD_OFF, "soltar botao lateral volta a caneta");
+
+    // Toque rapido sem encostar ponta -> alterna borracha
+    tablet.inject_event(1, 330, 0, false);
+    tablet.inject_event(1, 331, 1, false);
+    forge _drop = tablet.next_action();
+    tablet.inject_event(1, 331, 0, false);
+    check_ok(tablet.next_action() == tablet.ACT_ERASER_TAP, "toque rapido no botao lateral alterna borracha");
+
+    // Botao superior -> Desfazer; ExpressKeys + Dial
+    tablet.inject_event(1, 332, 1, false);
+    check_ok(tablet.next_action() == tablet.ACT_UNDO, "botao superior desfaz");
+    tablet.inject_event(1, 257, 1, true); // BTN_1
+    check_ok(tablet.next_action() == tablet.ACT_ERASER_TOGGLE && tablet.last_pad_btn() == 1, "ExpressKey BTN_1 alterna borracha");
+    tablet.inject_event(1, 259, 1, true); // BTN_3
+    check_ok(tablet.next_action() == tablet.ACT_RUN, "ExpressKey BTN_3 executa");
+    tablet.inject_event(2, 8, 1, true); // REL_WHEEL +1
+    check_ok(tablet.next_action() == tablet.ACT_RADIUS_UP, "Dial aumenta espessura");
+
+    // Fusao com Wayland zwp_tablet_v2
+    tablet.sync_window(true, 750, -18, 9);
+    check_ok(tablet.pressure() > 700 && tablet.tilt_x() == -18 && tablet.tilt_y() == 9, "fusao com telemetria Wayland");
+    tablet.sync_window(false, 0, 0, 0);
+
+    tablet.poll();
+    tablet.close();
+    echo("tablet_test: OK");
+}

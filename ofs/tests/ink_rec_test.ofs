@@ -1,0 +1,53 @@
+// Teste unitário nativo 100% OFS: ink_rec.ofs (148 glifos OFS + escrita à mão latina)
+attach {ink_rec}
+attach {ttf}
+attach {process}
+
+extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_array_get(a: Array, idx: stone) -> stone
+extern vein ofs_array_len(a: Array) -> stone
+extern vein ofs_stone_to_obsidian(v: stone) -> obsidian
+
+vein check(ok: bool, name: obsidian, got: obsidian) -> void {
+    if (ok) { echo("ok " + name + " -> " + got); }
+    else { echo("FAIL " + name + " -> " + got); }
+}
+
+core main() {
+    ink_rec.init(catalog.tokens, catalog.paths);
+    echo("templates OFS carregados");
+
+    // 1. Glifo único: forge (V + barra abaixo)
+    forge p_forge = ink_rec.recognize_glyph("880,172 944,300 1016,172|872,380 1016,380");
+    forge g0: stone = ofs_array_get(p_forge, 0);
+    forge t0: obsidian = ofs_array_get(catalog.tokens, g0);
+    check(g0 == 0, "reconhecer forge", t0 + " (" + ofs_stone_to_obsidian(g0) + ")");
+
+    // 2. Linha completa: forge x = 5 (traços exatos do smoke.ofs)
+    forge line1 = "158,226 214,338 277,226|151,408 277,408|494,226|417,408 494,296 571,408|690,296 732,268 774,261 816,268 858,296|690,352 732,380 774,387 816,380 858,352|963,247 1054,408 1145,247";
+    ink_rec.read_symbols(line1);
+    check(ofs_str_eq(ink_rec.out_lines, "forge x = 5"), "linha expandida forge x = 5", ink_rec.out_lines);
+
+    // 3. Linha compacta: forge x = 5 (traços do painel lateral do smoke.ofs)
+    forge line2 = "810,130 826,162 844,130|808,182 844,182|906,130|884,182 906,150 928,182|962,150 986,140 1010,150|962,166 986,176 1010,166|1040,136 1066,182 1092,136";
+    ink_rec.read_symbols(line2);
+    check(ofs_str_eq(ink_rec.out_lines, "forge x = 5"), "linha lateral forge x = 5", ink_rec.out_lines);
+
+    // 4. Número 5 isolado (traço do smoke_live)
+    ink_rec.read_symbols("100,100 116,128 132,100");
+    check(ofs_str_eq(ink_rec.out_lines, "5"), "dígito 5 na folha", ink_rec.out_lines);
+
+    // 5. Letra maiúscula com acento ^ acima (ex: W ou A -> testa caret em 'x' => 'X')
+    forge big_x = "120,120 150,95 180,120|150,150|110,230 150,175 190,230";
+    ink_rec.read_symbols(big_x);
+    check(ofs_str_eq(ink_rec.out_lines, "X"), "maiúscula X com acento ^", ink_rec.out_lines);
+
+    // 6. Escrita à mão latina (traços exatos do replay_handwriting no smoke.ofs: "forge x = 5\necho(x)")
+    forge font_path = env.get("OAL_FONT");
+    if (ofs_str_len(font_path) == 0) { font_path = "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf"; }
+    forge fid = ttf.load(font_path);
+    forge hand_data = "182,166 172,158 156,162 142,176 140,258|120,196 174,196|246,188 224,196 212,216 216,242 236,258 258,254 274,236 276,212 264,194 244,188|308,190 310,258|310,222 326,198 344,188 358,192|450,194 434,188 408,194 394,216 396,240 412,254 432,250 450,232|452,190 452,270 440,290 416,296 396,286|484,224 544,220 538,200 520,188 502,192 484,212 484,238 502,256 526,256 542,246|644,192 704,258|702,188 644,258|800,194 870,194|800,222 870,222|1024,158 970,158 964,204 988,196 1010,198 1028,216 1026,238 1012,254 988,258 966,250|124,392 184,388 178,368 160,356 142,360 124,380 124,406 142,424 166,424 182,414|270,364 256,356 232,360 214,382 214,404 228,422 252,426 272,414|306,326 306,426|306,388 330,362 346,356 360,364 364,382 364,426|426,356 404,364 392,384 396,410 416,426 438,422 454,404 456,380 444,362 424,356|524,326 504,352 498,380 504,414 524,436|574,360 634,426|632,356 574,426|672,326 690,356 696,382 690,414 672,436";
+    ink_rec.read_hand(hand_data, true, fid);
+    check(ofs_str_eq(ink_rec.out_lines, "forge x = 5\necho(x)"), "escrita à mão forge x = 5 / echo(x)", ink_rec.out_lines);
+}

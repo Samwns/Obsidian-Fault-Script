@@ -187,6 +187,11 @@ namespace ofswin {
         win32win.set_icon(icon);
     }
 
+    vein tablet_in() -> bool { return win32win.tablet_in(); }
+    vein tablet_pressure() -> stone { return win32win.tablet_pressure(); }
+    vein tablet_tilt_x() -> stone { return win32win.tablet_tilt_x(); }
+    vein tablet_tilt_y() -> stone { return win32win.tablet_tilt_y(); }
+
     // false: a apresentacao copia os pixels para um DIB (ver win32win.ofs)
     vein shm_active() -> bool {
         return false;

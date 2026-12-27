@@ -1,0 +1,57 @@
+// OFS Standard Library — WebAssembly host API
+//
+// This module defines a small `env` host ABI for OFS WebAssembly programs.
+// The host provides the five imports below; all convenience functions are
+// implemented in OFS. This API is the host boundary, not a WASM linker/runtime.
+
+claim rift
+
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein js_write(s: obsidian, len: u32) -> void
+extern vein js_write_err(s: obsidian, len: u32) -> void
+extern vein js_exit(code: u32) -> void
+extern vein agora() -> crystal
+extern vein aleatorio() -> crystal
+
+namespace wasm {
+    // Escreve os bytes UTF-8 da string sem acrescentar quebra de linha.
+    vein write(text: obsidian) -> void {
+        if (text == null) { return; }
+        forge len = ofs_str_len(text);
+        if (len > 0) { js_write(text, len as u32); }
+    }
+
+    // Imprime uma linha completa em stdout.
+    vein println(text: obsidian) -> void {
+        write(text);
+        js_write("\n", 1 as u32);
+    }
+
+    // Escreve os bytes UTF-8 da string em stderr sem acrescentar quebra de linha.
+    vein write_err(text: obsidian) -> void {
+        if (text == null) { return; }
+        forge len = ofs_str_len(text);
+        if (len > 0) { js_write_err(text, len as u32); }
+    }
+
+    // Imprime uma linha completa em stderr.
+    vein error(text: obsidian) -> void {
+        write_err(text);
+        js_write_err("\n", 1 as u32);
+    }
+
+    // Milissegundos desde o epoch Unix. A origem e a precisao dependem do host.
+    vein now_ms() -> crystal {
+        return agora();
+    }
+
+    // Numero pseudoaleatorio no intervalo [0, 1). A fonte depende do host.
+    vein random() -> crystal {
+        return aleatorio();
+    }
+
+    // Termina a execucao atual com o codigo indicado pelo host.
+    vein exit(code: stone) -> void {
+        js_exit(code as u32);
+    }
+}

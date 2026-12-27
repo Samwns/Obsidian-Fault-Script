@@ -39,6 +39,7 @@ grep -q 'android.permission.INTERNET' "$m" || fail "INTERNET"
 grep -q 'android.permission.VIBRATE' "$m" || fail "VIBRATE"
 grep -q 'android:value="teste_oal"' "$m" || fail "lib_name"
 g="$T/use_form-desktop/use_form_oal.ofs"
+grep -qF 'oal.debug_log("OAL: ' "$g" || fail "log de inicializacao sem debug_log"
 grep -q 'oal.style_def(5, 16746496, 0, 8, 11162880, -1)' "$g" || fail "style"
 grep -q 'dados.itens_nome(' "$g" || fail "from"
 grep -q 'oal.go(1)' "$g" || fail "@tela"
@@ -50,8 +51,27 @@ grep -q 'oal.style_opacity(6, 40)' "$g" || fail "opacity"
 grep -q 'oal.fab("", ' "$g" || fail "fab"
 grep -q 'oal.dpad(.*, oal.BOTTOM_LEFT)' "$g" || fail "dpad"
 grep -q 'oal.set_orientation(oal.ORIENT_LANDSCAPE)' "$g" || fail "@landscape"
+# O .oal principal entra diretamente no ofscc, sem utilitario nem arquivo gerado.
+mkdir -p "$T/app com espacos"
+cp use_form.oal logica.ofs "$T/app com espacos/"
+(
+  cd "$T"
+  OFSCC_INPUT="app com espacos/use_form.oal" OFSCC_MODE=ir OFSCC_C_OUT="$T/direct.ll" "$OFSCC" >"$T/direct.log" 2>&1
+) || { tail "$T/direct.log"; fail "entrada direta .oal"; }
+grep -q 'define .*@main(' "$T/direct.ll" || fail "entrada direta sem main"
+[ ! -e "$T/app com espacos/use_form_oal.ofs" ] || fail "arquivo intermediario inesperado"
+cmp use_form.oal "$T/app com espacos/use_form.oal" || fail "fonte alterado"
+echo "ok: ofscc desktop direto com use e caminho relativo"
+printf 'attach {F:app com espacos/use_form.oal}\n' > "$T/main.ofs"
+(
+  cd "$T"
+  OFSCC_INPUT=main.ofs OFSCC_MODE=check "$OFSCC" >"$T/nested.log" 2>&1
+) || { tail "$T/nested.log"; fail "attach OAL em subpasta"; }
+echo "ok: attach OAL com use na mesma subpasta"
 # erro: widget desconhecido
 printf 'screen x\n  bolinha "a"\n' > "$T/bad.oal"
 if OALC_INPUT="$T/bad.oal" OALC_OUT_DIR="$T" "$OALC" > "$T/bad.log" 2>&1; then fail "oalc aceitou widget desconhecido"; fi
 grep -q "linha 2: widget desconhecido" "$T/bad.log" || fail "mensagem de erro"
+if OFSCC_INPUT="$T/bad.oal" OFSCC_MODE=check "$OFSCC" >"$T/direct-bad.log" 2>&1; then fail "ofscc aceitou widget desconhecido"; fi
+grep -qF "$T/bad.oal:2: erro de OAL: widget desconhecido" "$T/direct-bad.log" || fail "diagnostico direto"
 echo "ok: oalc (use, attach {F:}, attach {mod}, manifesto, estilos, icones, fab, dpad, erros)"

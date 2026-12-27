@@ -16,6 +16,7 @@ attach {canvas}
 extern vein fopen(path: obsidian, mode: obsidian) -> *stone
 extern vein fclose(f: *stone) -> i32
 extern vein fread(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
+extern vein fwrite(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
 extern vein fseek(f: *stone, offset: stone, whence: i32) -> i32
 extern vein ftell(f: *stone) -> stone
 extern vein ofs_alloc(size: stone) -> *stone
@@ -839,5 +840,147 @@ namespace png {
             sw = ih * w / h;
         }
         draw_region(cv, id, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
+    }
+
+    // ── codificador PNG (RGBA 8-bit, DEFLATE stored blocks — 100% OFS) ───
+    vein _crc32(base: stone, n: stone) -> stone {
+        forge crc = 4294967295;
+        forge i = 0;
+        while (i < n) {
+            crc = crc ^ _gb(base, i);
+            forge k = 0;
+            while (k < 8) {
+                if ((crc & 1) != 0) { crc = (crc >> 1) ^ 3988292384; }
+                else { crc = crc >> 1; }
+                k++;
+            }
+            i++;
+        }
+        return (crc ^ 4294967295) & 4294967295;
+    }
+
+    vein _put_be32(base: stone, off: stone, v: stone) -> void {
+        _pb(base, off, (v >> 24) & 255);
+        _pb(base, off + 1, (v >> 16) & 255);
+        _pb(base, off + 2, (v >> 8) & 255);
+        _pb(base, off + 3, v & 255);
+    }
+
+    vein _write_chunk(f: *stone, t0: stone, t1: stone, t2: stone, t3: stone, data: stone, len: stone) -> bool {
+        fracture {
+            forge hdr: *stone = ofs_alloc(len + 12);
+            forge hb = hdr as stone;
+            _put_be32(hb, 0, len);
+            _pb(hb, 4, t0);
+            _pb(hb, 5, t1);
+            _pb(hb, 6, t2);
+            _pb(hb, 7, t3);
+            if (len > 0) { memcpy((hb + 8) as *stone, data as *stone, len); }
+            forge crc = _crc32(hb + 4, len + 4);
+            _put_be32(hb, 8 + len, crc);
+            forge ok = fwrite(hdr, 1, len + 12, f) == len + 12;
+            ofs_free(hdr);
+            return ok;
+        }
+    }
+
+    // Salva um Canvas (pixels 0xAARRGGBB ou RGBA pre-multiplicado) como arquivo PNG RGBA.
+    vein save(cv: Canvas, path: obsidian) -> bool {
+        if (cv.width <= 0 || cv.height <= 0 || cv.buffer == null) { return false; }
+        forge w = cv.width;
+        forge h = cv.height;
+        forge row_bytes = 1 + w * 4;
+        forge raw_len = row_bytes * h;
+        fracture {
+            forge raw: *stone = ofs_alloc(raw_len + 8);
+            forge rb = raw as stone;
+            forge rgba_ord = canvas.rgba_order();
+            forge s1 = 1;
+            forge s2 = 0;
+            forge y = 0;
+            forge off = 0;
+            while (y < h) {
+                _pb(rb, off, 0);
+                s1 = (s1 + 0) % 65521;
+                s2 = (s2 + s1) % 65521;
+                off++;
+                forge x = 0;
+                while (x < w) {
+                    forge px = canvas.read_px(cv.buffer, y * w + x);
+                    forge a = (px >> 24) & 255;
+                    forge r = (px >> 16) & 255;
+                    forge g = (px >> 8) & 255;
+                    forge b = px & 255;
+                    if (rgba_ord) { forge tmp = r; r = b; b = tmp; }
+                    if (a > 0 && a < 255) {
+                        r = r * 255 / a; if (r > 255) { r = 255; }
+                        g = g * 255 / a; if (g > 255) { g = 255; }
+                        b = b * 255 / a; if (b > 255) { b = 255; }
+                    }
+                    _pb(rb, off, r); _pb(rb, off + 1, g); _pb(rb, off + 2, b); _pb(rb, off + 3, a);
+                    s1 = (s1 + r) % 65521; s2 = (s2 + s1) % 65521;
+                    s1 = (s1 + g) % 65521; s2 = (s2 + s1) % 65521;
+                    s1 = (s1 + b) % 65521; s2 = (s2 + s1) % 65521;
+                    s1 = (s1 + a) % 65521; s2 = (s2 + s1) % 65521;
+                    off = off + 4;
+                    x++;
+                }
+                y++;
+            }
+            forge blocks = (raw_len + 65534) / 65535;
+            if (blocks < 1) { blocks = 1; }
+            forge zlen = 2 + raw_len + blocks * 5 + 4;
+            forge zbuf: *stone = ofs_alloc(zlen + 8);
+            forge zb = zbuf as stone;
+            _pb(zb, 0, 120); // 0x78
+            _pb(zb, 1, 1);   // 0x01
+            forge zp = 2;
+            forge rp = 0;
+            while (rp < raw_len || zp == 2) {
+                forge bl = raw_len - rp;
+                if (bl > 65535) { bl = 65535; }
+                forge fin = 0;
+                if (rp + bl >= raw_len) { fin = 1; }
+                _pb(zb, zp, fin);
+                _pb(zb, zp + 1, bl & 255);
+                _pb(zb, zp + 2, (bl >> 8) & 255);
+                forge nbl = (bl ^ 65535) & 65535;
+                _pb(zb, zp + 3, nbl & 255);
+                _pb(zb, zp + 4, (nbl >> 8) & 255);
+                zp = zp + 5;
+                if (bl > 0) { memcpy((zb + zp) as *stone, (rb + rp) as *stone, bl); }
+                zp = zp + bl;
+                rp = rp + bl;
+                if (fin == 1) { break; }
+            }
+            forge adler = ((s2 & 65535) << 16) | (s1 & 65535);
+            _put_be32(zb, zp, adler);
+            zp = zp + 4;
+            ofs_free(raw);
+
+            forge f = fopen(path, "wb");
+            if (f == null) { ofs_free(zbuf); return false; }
+            forge sig: *stone = ofs_alloc(8);
+            forge sb = sig as stone;
+            _pb(sb, 0, 137); _pb(sb, 1, 80); _pb(sb, 2, 78); _pb(sb, 3, 71);
+            _pb(sb, 4, 13); _pb(sb, 5, 10); _pb(sb, 6, 26); _pb(sb, 7, 10);
+            forge ok = fwrite(sig, 1, 8, f) == 8;
+            ofs_free(sig);
+
+            forge ihdr: *stone = ofs_alloc(16);
+            forge ib = ihdr as stone;
+            _put_be32(ib, 0, w);
+            _put_be32(ib, 4, h);
+            _pb(ib, 8, 8);  // 8-bit
+            _pb(ib, 9, 6);  // RGBA
+            _pb(ib, 10, 0); _pb(ib, 11, 0); _pb(ib, 12, 0);
+            if (ok) { ok = _write_chunk(f, 73, 72, 68, 82, ib, 13); } // IHDR
+            ofs_free(ihdr);
+            if (ok) { ok = _write_chunk(f, 73, 68, 65, 84, zb, zp); } // IDAT
+            ofs_free(zbuf);
+            if (ok) { ok = _write_chunk(f, 73, 69, 78, 68, 0, 0); }   // IEND
+            fclose(f);
+            return ok;
+        }
     }
 }

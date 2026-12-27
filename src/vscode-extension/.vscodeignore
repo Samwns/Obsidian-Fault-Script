@@ -3,3 +3,6 @@
 .vscode-test/**
 **/*.map
 **/node_modules/**
+**/*.vsix
+bin/linux-x64/ofs_idle_linux
+chk.sh

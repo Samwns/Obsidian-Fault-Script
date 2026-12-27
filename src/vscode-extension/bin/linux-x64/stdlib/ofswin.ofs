@@ -308,6 +308,26 @@ namespace ofswin {
         if (_kind == 3) { cocoa_macos.set_icon(icon); }
     }
 
+    vein tablet_in() -> bool {
+        if (_kind == 2) { return wlwin.tablet_in(); }
+        return false;
+    }
+
+    vein tablet_pressure() -> stone {
+        if (_kind == 2) { return wlwin.tablet_pressure(); }
+        return 0;
+    }
+
+    vein tablet_tilt_x() -> stone {
+        if (_kind == 2) { return wlwin.tablet_tilt_x(); }
+        return 0;
+    }
+
+    vein tablet_tilt_y() -> stone {
+        if (_kind == 2) { return wlwin.tablet_tilt_y(); }
+        return 0;
+    }
+
     // true se a apresentacao usa memoria compartilhada (MIT-SHM no X11, wl_shm no Wayland)
     vein shm_active() -> bool {
         if (_kind == 1) { return x11win.shm_active(); }

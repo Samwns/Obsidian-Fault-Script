@@ -1,0 +1,194 @@
+// OFS Standard Library — obsidian_fx: animacoes e efeitos visuais de obsidiana para Canvas/OAL
+//
+// Fornece efeitos vetoriais prontos para telas de carregamento, splash screens e progresso:
+//   - obsidian_fx.draw_progress(...)     barra arredondada determinada ou indeterminada
+//   - obsidian_fx.draw_stone_drag(...)   pedra obsidiana arrastada rasgando fenda luminosa + faiscas
+//   - obsidian_fx.draw_rock_split(...)   placas de obsidiana partindo ao redor de um emblema central
+
+attach {canvas}
+attach {raster}
+attach {svg}
+
+namespace obsidian_fx {
+    forge _body_svg: stone = -1;
+    forge _facet_svg: stone = -1;
+    forge _vein_svg: stone = -1;
+    forge _left_svg: stone = -1;
+    forge _right_svg: stone = -1;
+    forge _chip_svg: stone = -1;
+
+    vein _dp(v: stone, scale: stone) -> stone {
+        forge s = scale;
+        if (s < 50) { s = 100; }
+        return v * s / 100;
+    }
+
+    vein _pill(cv: Canvas, x: stone, y: stone, w: stone, h: stone, r: stone, color: stone) -> void {
+        raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, r as crystal, color);
+    }
+
+    vein _ensure_art() -> void {
+        if (_body_svg >= 0) { return; }
+        _body_svg = svg.load("<svg viewBox=\"0 0 32 32\"><path fill=\"#ffffff\" d=\"M3 26 L2 16 L8 7 L19 4 L29 10 L30 22 L24 28 Z\"/></svg>");
+        _facet_svg = svg.load("<svg viewBox=\"0 0 32 32\"><path fill=\"#ffffff\" fill-opacity=\"0.92\" d=\"M8 7 L19 4 L29 10 L21 15 L11 13 Z\"/><path fill=\"#ffffff\" fill-opacity=\"0.42\" d=\"M2 16 L11 13 L13 24 L3 26 Z\"/></svg>");
+        _vein_svg = svg.load("<svg viewBox=\"0 0 32 32\"><path fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M10 9 L16 16 L13 21 L20 26 M16 16 L24 14\"/></svg>");
+        _left_svg = svg.load("<svg viewBox=\"0 0 64 64\"><path fill=\"#ffffff\" d=\"M8 33 L18 10 L34 6 L29 22 L35 34 L27 46 L33 58 L15 52 Z\"/></svg>");
+        _right_svg = svg.load("<svg viewBox=\"0 0 64 64\"><path fill=\"#ffffff\" d=\"M36 6 L50 12 L58 33 L49 52 L35 58 L30 45 L37 33 L32 20 Z\"/></svg>");
+        _chip_svg = svg.load("<svg viewBox=\"0 0 12 12\"><path fill=\"#ffffff\" d=\"M2 9 L5 2 L11 5 L8 11 Z\"/></svg>");
+    }
+
+    // Barra de progresso suave (pct 0..100 ou < 0 para modo indeterminado).
+    vein draw_progress(cv: Canvas, x: stone, y: stone, w: stone, h: stone, pct: stone, now_ms: stone, scale: stone, tile: stone, mint: stone) -> void {
+        forge r = h / 2;
+        if (r < 2) { r = 2; }
+        _pill(cv, x, y, w, h, r, tile);
+        if (pct >= 0) {
+            if (pct > 100) { pct = 100; }
+            forge fw = w * pct / 100;
+            if (fw < h) { fw = h; }
+            if (fw > w) { fw = w; }
+            _pill(cv, x, y, fw, h, r, mint);
+            return;
+        }
+        forge seg = w * 32 / 100;
+        forge min_seg = _dp(48, scale);
+        if (seg < min_seg) { seg = min_seg; }
+        if (seg > w) { seg = w; }
+        forge travel = w - seg;
+        if (travel < 1) { travel = 1; }
+        forge phase = (now_ms / 14) % (travel * 2);
+        forge pos = phase;
+        if (pos > travel) { pos = travel * 2 - pos; }
+        _pill(cv, x + pos, y, seg, h, r, mint);
+    }
+
+    // Animacao de arrastar/rasgar pedra obsidiana (pct_mil 0..1000 ou < 0 para ciclo continuo).
+    vein draw_stone_drag(cv: Canvas, x: stone, y: stone, w: stone, h: stone, pct_mil: stone, now_ms: stone, scale: stone, editor_bg: stone, tile: stone, border: stone, mint: stone) -> void {
+        _ensure_art();
+        forge prog = pct_mil;
+        if (prog < 0) {
+            forge cyc = now_ms % 1900;
+            prog = cyc * 1000 / 1900;
+        }
+        if (prog < 0) { prog = 0; }
+        if (prog > 1000) { prog = 1000; }
+
+        forge stone_sz = _dp(28, scale);
+        if (h < _dp(32, scale)) { stone_sz = _dp(22, scale); }
+        forge track_h = _dp(10, scale);
+        forge ty = y + h - _dp(13, scale);
+        forge tr = track_h / 2;
+        if (tr < 2) { tr = 2; }
+
+        _pill(cv, x, ty - _dp(1, scale), w, track_h + _dp(2, scale), tr + _dp(1, scale), border);
+        _pill(cv, x + _dp(1, scale), ty, w - _dp(2, scale), track_h, tr, editor_bg);
+
+        forge travel = w - stone_sz;
+        if (travel < 1) { travel = 1; }
+        forge sx = x + travel * prog / 1000;
+        forge tip_x = sx + stone_sz / 2;
+        forge ux = tip_x + stone_sz / 2;
+        while (ux < x + w - _dp(10, scale)) {
+            canvas.fill_rect(cv, ux, ty + track_h / 2, _dp(5, scale), 1, tile);
+            ux = ux + _dp(14, scale);
+        }
+
+        // Fenda de energia rasgada atras da pedra arrastada
+        forge seg_step = _dp(7, scale);
+        if (seg_step < 4) { seg_step = 4; }
+        forge fx = x + _dp(4, scale);
+        forge seg = 0;
+        while (fx < tip_x) {
+            forge seg_w = seg_step + _dp(2, scale);
+            if (fx + seg_w > tip_x) { seg_w = tip_x - fx; }
+            if (seg_w < 1) { break; }
+            forge zig = ((seg * 7 + 3) % 5) - 2;
+            forge fy = ty + track_h / 2 + zig;
+            canvas.fill_rect(cv, fx, fy - _dp(3, scale), seg_w, _dp(6, scale), border);
+            canvas.fill_rect(cv, fx, fy - _dp(2, scale), seg_w, _dp(4, scale), mint);
+            canvas.fill_rect(cv, fx, fy - _dp(1, scale), seg_w, _dp(2, scale), 0xf5eeff);
+            fx = fx + seg_step;
+            seg++;
+        }
+
+        // Brilho de atrito na base da pedra
+        forge glow_r = _dp(5 + ((now_ms / 80) % 2), scale);
+        canvas.fill_circle_aa(cv, sx + _dp(8, scale), ty + track_h / 2, glow_r, mint);
+        canvas.fill_circle_aa(cv, sx + _dp(8, scale), ty + track_h / 2, _dp(3, scale), 0xffffff);
+
+        // Lascas de obsidiana e faiscas parabolicas
+        forge p = 0;
+        while (p < 7) {
+            forge age = ((now_ms / 18) + p * 11) % 34;
+            forge px = sx + _dp(6, scale) - _dp(age * (2 + (p % 3)) / 2, scale);
+            forge py = ty + _dp(1, scale) - _dp((14 + (p % 4) * 3) * age / 10 - (age * age) / 18, scale);
+            if (px >= x + _dp(2, scale) && px < x + w - _dp(4, scale) && py >= y && py < y + h - _dp(2, scale)) {
+                if (p % 2 == 0) {
+                    forge scol = mint;
+                    if (age < 10) { scol = 0xffffff; }
+                    else if (age > 22) { scol = border; }
+                    forge sr = _dp(2, scale);
+                    if (age > 24) { sr = _dp(1, scale); }
+                    if (sr < 1) { sr = 1; }
+                    canvas.fill_circle_aa(cv, px, py, sr, scol);
+                } else {
+                    forge csz = _dp(7 - age / 8, scale);
+                    if (csz < _dp(3, scale)) { csz = _dp(3, scale); }
+                    forge ccol = 0x2a1748;
+                    if (age < 14) { ccol = 0x7447c7; }
+                    svg.draw(cv, _chip_svg, px, py, csz, ccol);
+                }
+            }
+            p++;
+        }
+
+        // Tremor mecanico e bloco facetado de obsidiana
+        forge vib = (now_ms / 42) % 4;
+        forge jy = 0;
+        if (vib == 1) { jy = _dp(1, scale); }
+        if (vib == 3) { jy = 0 - _dp(1, scale); }
+        forge sy = ty - stone_sz + _dp(9, scale) + jy;
+        if (sy < y) { sy = y; }
+
+        _pill(cv, sx + _dp(3, scale), ty + _dp(3, scale), stone_sz - _dp(6, scale), _dp(5, scale), _dp(3, scale), 0x090412);
+        svg.draw(cv, _body_svg, sx, sy, stone_sz, 0x1b0e30);
+        svg.draw(cv, _facet_svg, sx, sy, stone_sz, 0x6f43c2);
+        svg.draw(cv, _vein_svg, sx, sy, stone_sz, mint);
+        canvas.fill_circle_aa(cv, sx + stone_sz / 2, sy + stone_sz / 2, _dp(2, scale), 0xffffff);
+    }
+
+    // Duas placas de rocha obsidiana partindo para os lados ao redor de (cx, cy).
+    vein draw_rock_split(cv: Canvas, cx: stone, cy: stone, prog_mil: stone, now_ms: stone, scale: stone, min_x: stone, max_x: stone, editor_bg: stone, tile: stone, border: stone, mint: stone) -> void {
+        _ensure_art();
+        forge prog = prog_mil;
+        if (prog < 0) { prog = 0; }
+        if (prog > 1000) { prog = 1000; }
+        forge split = _dp(6 + prog * 36 / 1000, scale);
+        forge rock_vib = 0;
+        if (prog < 940) {
+            forge rv = (now_ms / 45) % 3;
+            if (rv == 1) { rock_vib = _dp(1, scale); }
+            if (rv == 2) { rock_vib = 0 - _dp(1, scale); }
+        }
+        canvas.fill_circle_aa(cv, cx, cy, _dp(52, scale), tile);
+        canvas.fill_circle_aa(cv, cx, cy, _dp(45, scale), editor_bg);
+        forge pulse = (now_ms / 90) % 2;
+        canvas.fill_rect(cv, cx - _dp(2, scale), cy - _dp(40, scale), _dp(4 + pulse, scale), _dp(80, scale), border);
+        canvas.fill_rect(cv, cx - _dp(1, scale), cy - _dp(36, scale), _dp(2, scale), _dp(72, scale), mint);
+        forge rsz = _dp(76, scale);
+        svg.draw(cv, _left_svg, cx - rsz / 2 - split, cy - rsz / 2 + rock_vib, rsz, 0x24133e);
+        svg.draw(cv, _right_svg, cx - rsz / 2 + split, cy - rsz / 2 - rock_vib, rsz, 0x24133e);
+        forge k = 0;
+        while (k < 5) {
+            forge ang = ((now_ms / 24) + k * 9) % 26;
+            forge dir = 1;
+            if (k % 2 == 0) { dir = -1; }
+            forge sx2 = cx + dir * (split + _dp(10 + ang, scale));
+            forge sy2 = cy - _dp(18 - k * 9, scale) + _dp((ang * ang) / 28, scale);
+            if (sx2 > min_x && sx2 < max_x) {
+                svg.draw(cv, _chip_svg, sx2, sy2, _dp(6, scale), 0x7b52c9);
+            }
+            k++;
+        }
+    }
+}

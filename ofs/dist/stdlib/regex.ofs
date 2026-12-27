@@ -1,0 +1,59 @@
+// OFS Standard Library — regex
+//
+// API curta para expressoes regulares, apoiada pelo motor `sieve` da stdlib.
+// Anexe {regex} quando quiser uma interface de nome convencional; anexe
+// {sieve} para acessar tambem a API completa do motor.
+
+attach {sieve}
+
+namespace regex {
+    // Compila um padrao e devolve um handle reutilizavel, ou -1 em erro.
+    vein compile(padrao: obsidian) -> stone {
+        return sieve.compile(padrao);
+    }
+
+    // Mensagem do ultimo erro de compilacao (vazia quando compilou).
+    vein crack() -> obsidian {
+        return sieve.crack();
+    }
+
+    // Testa se o padrao ocorre em qualquer parte do texto.
+    vein test(handle: stone, texto: obsidian) -> bool {
+        return sieve.test(handle, texto);
+    }
+
+    // Inicio da primeira ocorrencia em bytes, ou -1.
+    vein find(handle: stone, texto: obsidian) -> stone {
+        return sieve.find(handle, texto);
+    }
+
+    // Busca a partir de uma posicao em bytes; sobe para o proximo limite UTF-8.
+    vein find_from(handle: stone, texto: obsidian, inicio: stone) -> stone {
+        return sieve.find_from(handle, texto, inicio);
+    }
+
+    // Fim exclusivo em bytes da ultima busca feita com este handle, ou -1.
+    vein match_end(handle: stone) -> stone {
+        return sieve.match_end(handle);
+    }
+
+    // Texto do grupo n da ultima busca (0 e o casamento completo).
+    vein group(handle: stone, n: stone) -> obsidian {
+        return sieve.group(handle, n);
+    }
+
+    // Todos os trechos encontrados, em ordem.
+    vein find_all(handle: stone, texto: obsidian) -> Array<obsidian> {
+        return sieve.find_all(handle, texto);
+    }
+
+    // Substitui todas as ocorrencias; $0..$9 expandem grupos e $$ produz $.
+    vein replace(handle: stone, texto: obsidian, substituto: obsidian) -> obsidian {
+        return sieve.replace(handle, texto, substituto);
+    }
+
+    // Divide o texto nos casamentos do padrao.
+    vein split(handle: stone, texto: obsidian) -> Array<obsidian> {
+        return sieve.split(handle, texto);
+    }
+}

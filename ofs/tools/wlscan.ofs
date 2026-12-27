@@ -510,6 +510,14 @@ core main() {
         wlscan._parse(txt3);
         deco_path = deco_path + " e " + icon_path;
     }
+    // mesa digitalizadora (tablet-unstable-v2): opcional
+    forge tab_path = getenv("WLSCAN_TABLET");
+    if (tab_path == null) { tab_path = "/usr/share/qt6/wayland/protocols/tablet/tablet-unstable-v2.xml"; }
+    forge txt4 = wlscan._read(tab_path);
+    if (ofs_str_len(txt4) > 0) {
+        wlscan._parse(txt4);
+        deco_path = deco_path + " e " + tab_path;
+    }
     wlscan._layout();
     wlscan._emit_header(xdg_path, deco_path);
     wlscan._emit_build();

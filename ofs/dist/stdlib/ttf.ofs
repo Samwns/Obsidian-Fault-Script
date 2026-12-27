@@ -1363,6 +1363,7 @@ namespace ttf {
             if (pen <= limit) { cut = i; }
         }
         if (i >= n) { return text; }
+        if (limit < 0) { return ""; }
         return ofs_str_substr(text, 0, cut) + dots;
     }
 

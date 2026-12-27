@@ -790,7 +790,7 @@ Arquivos e pastas: `fs.exists`, `size`, `read`, `write`, `append`; `is_dir`, `is
 
 ### `process.ofs` e `process_windows.ofs`
 
-Subprocessos, argumentos e variáveis de ambiente (POSIX `posix_spawnp`/pipes no Linux e `CreateProcessW` no Windows): `process.spawn(cmd, argv)`, `write`, `close_in`, `read_out`, `read_err`, `wait`, `run(cmd, argv, stdin_data = "") -> ProcResult`, `process.args()`; `env.get`, `env.set`, `env.unset`. No Windows o filho é criado com `CREATE_NO_WINDOW`: programa de console não abre janela (a saída vem pelos pipes), também quando o app é GUI.
+Subprocessos, argumentos e variáveis de ambiente (POSIX `posix_spawnp`/pipes no Linux e `CreateProcessW` no Windows): `process.spawn(cmd, argv)`, `process.spawn_in(cmd, argv, cwd)`, `write`, `close_in`, `read_out`, `read_err`, `read_out_nb`, `read_err_nb`, `poll` (`-2` enquanto executa), `kill`, `pid`, `pid_alive`, `uid`, `wait`, `run(cmd, argv, stdin_data = "") -> ProcResult`, `process.args()`; `env.get`, `env.set`, `env.unset`. No Windows o filho é criado com `CREATE_NO_WINDOW`: programa de console não abre janela (a saída vem pelos pipes), também quando o app é GUI.
 
 No Android (`OFSCC_TARGET=android`) o `attach {process}` pega `process_android.ofs`: a mesma API, mas o `spawn` usa `fork` + `execvp` com um pipe de erro, porque `posix_spawn` só existe a partir da API 28. Um comando que não existe devolve `exit_code` -1, como no Linux.
 
@@ -801,6 +801,53 @@ Binding SQLite 3 via `dlopen`/`dlsym` (`libsqlite3.so.0`): `sqlite.available()`,
 ### `desktop.ofs` e `desktop_windows.ofs`
 
 Integração leve de área de trabalho: área de transferência (`clipboard_set`, `clipboard_get`), seletores de arquivo/pasta (`pick_file`, `pick_dir`, `save_file(titulo, nome)`, com o nome sugerido), notificações (`notify`) e abertura de URL (`open_url`) — Wayland/X11/zenity/kdialog/notify-send/xdg-open no Linux e API Win32 (`user32`/`comdlg32`/`shell32`) no Windows.
+
+### `tablet.ofs` e `tablet_windows.ofs`
+
+Suporte nativo multiplataforma a mesas digitalizadoras (GAOMON, Wacom, Huion, XP-Pen, Veikk, Parblo, Ugee e canetas HID/Windows Ink genéricas): Linux `evdev` (somente leitura, sem capturar o ponteiro) + Wayland `zwp_tablet_v2` (`ofswin.tablet_*`) e Windows Ink `WM_POINTER` / `GetPointerPenInfo` (`tablet_windows.ofs`, selecionado automaticamente em `--target windows`), com hot-plug automático:
+
+- Ciclo de vida: `tablet.open()`, `tablet.poll()`, `tablet.close()`, `tablet.sync_window(in_prox, pressure_1000, tilt_x, tilt_y)`.
+- Estado e hardware: `tablet.connected()`, `tablet.name()`, `tablet.detail()`, `tablet.max_pressure()`, `tablet.pad_buttons()`, `tablet.has_tilt()`.
+- Caneta ao vivo: `tablet.in_proximity()`, `tablet.tip_down()`, `tablet.is_eraser()`, `tablet.pressure()` (`0..1000`), `tablet.pressure_raw()`, `tablet.set_curve(CURVE_BALANCED | CURVE_SOFT | CURVE_FIRM)`, `tablet.shape_pressure(raw, max_p, curve)`, `tablet.tilt_x()`, `tablet.tilt_y()`, `tablet.abs_x()`, `tablet.abs_y()`.
+- Botões e fila de ações: `tablet.next_action()` (`ACT_CONNECTED`, `ACT_DISCONNECTED`, `ACT_ERASER_HOLD_ON`, `ACT_ERASER_HOLD_OFF`, `ACT_ERASER_TAP`, `ACT_ERASER_TOGGLE`, `ACT_UNDO`, `ACT_REDO`, `ACT_TOGGLE_CODE`, `ACT_RUN`, `ACT_NEXT_COLOR`, `ACT_TOGGLE_KBD`, `ACT_DICTIONARY`, `ACT_RADIUS_UP`, `ACT_RADIUS_DOWN`, `ACT_PAD_BTN`) e `tablet.last_pad_btn()`.
+
+### `fuzzy.ofs`
+
+Busca aproximada, ranking estilo VS Code, índice de projeto, busca textual multifile e extrator de esboço de símbolos:
+
+- `fuzzy.score(query, target)`: pontuação de subsequência case-insensitive (`-1` quando não casa).
+- `fuzzy.rank(query, items, limit)`: devolve os índices dos melhores resultados ordenados por relevância.
+- `fuzzy.walk_files(root, max_files)`: percorre o projeto recursivamente ignorando `.git`, `node_modules`, `__pycache__`, `dist`, `target` e `build`.
+- `fuzzy.grep(root, needle, max_hits)`: busca case-insensitive em arquivos de texto, retornando linhas `"relpath\tlinha\tcol\ttrecho"`.
+- `fuzzy.outline(body, ext)`: extrai definições (`vein`, `core`, `monolith`, `namespace`, `habit`, `impl`, `screen`, `def`, `class`, `function`, `fn`, `struct`, `func` e títulos Markdown `#`) como `"tipo\tnome\tlinha\toffset"`.
+- `fuzzy.tab_field(row, col_idx)`: extrai a coluna `col_idx` de uma linha separada por TAB.
+
+### `obsidian_fx.ofs`
+
+Efeitos visuais vetoriais de obsidiana para `Canvas` e apps `OAL`:
+
+- `obsidian_fx.draw_progress(cv, x, y, w, h, pct, now_ms, scale, tile, mint)`: barra arredondada determinada (`0..100`) ou indeterminada (`pct < 0`).
+- `obsidian_fx.draw_stone_drag(cv, x, y, w, h, pct_mil, now_ms, scale, editor_bg, tile, border, mint)`: animação de pedra obsidiana facetada arrastando e rasgando uma fenda luminosa com lascas e faíscas.
+- `obsidian_fx.draw_rock_split(cv, cx, cy, prog_mil, now_ms, scale, min_x, max_x, editor_bg, tile, border, mint)`: placas de rocha obsidiana partindo para os lados ao redor de um emblema central.
+
+### `pty.ofs` e `pty_windows.ofs`
+
+Pseudo-terminal nativo + emulador VT100/ANSI 100% em OFS (`/dev/ptmx` no Linux; shell interativo em pipes não-bloqueantes no Windows):
+
+- `pty.open(folder, cols, rows)`, `pty.resize(cols, rows)`, `pty.write(data)`, `pty.poll() -> bool`, `pty.alive() -> bool`, `pty.close()`.
+- `pty.screen()`: grade de texto com cursor `▏` pronto para desenho.
+- `pty.colors()`: grade paralela de cores ANSI (`' '` padrão ou `'A'..'P'` para 16 cores).
+- `pty.cwd()`: diretório atual do shell (`/proc/<pid>/cwd` no Linux).
+
+### `ink_rec.ofs`
+
+Reconhecedor nativo 100% em OFS para os 148 glifos da escrita OFS e escrita à mão latina (classificador em 2 estágios com grade 24×24 fine/broad + HOG 4×4 + tolerância afim a rotações/deslocamentos e cobertura bidirecional):
+
+- `ink_rec.init(tokens, paths)` e `ink_rec.init_hand(font_id)`: pré-computa os bancos de templates via `svg.ofs` / `ttf.ofs`.
+- `ink_rec.recognize_glyph(strokes) -> Array<stone>`: top 3 glifos candidatos (com detecção de `^` para maiúsculas).
+- `ink_rec.read_symbols(strokes)`: preenche `ink_rec.out_lines` e `ink_rec.out_captions`.
+- `ink_rec.sheet_edit(pitch, first_off, hits, ink_data, slice)`: edição local direta sobre a pauta (`out_ok`, `out_begin`, `out_stop`, `out_repl`, `out_lines`).
+- `ink_rec.read_hand(strokes, auto_fix, font_id)`: leitura de escrita à mão latina em múltiplas linhas (`out_lines`, `out_uncertain`).
 
 ---
 

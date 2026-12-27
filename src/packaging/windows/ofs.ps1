@@ -75,12 +75,9 @@ function Invoke-OfsccEnv {
         [string] $IrOutput
     )
 
-    $cmdLine = "set OFSCC_INPUT=$InputPath&& set OFSCC_MODE=$Mode&& "
-    if ($IrOutput) {
-        $cmdLine += "set OFSCC_C_OUT=$IrOutput&& "
-    }
-    $cmdLine += "`"$Ofscc`""
-    & cmd.exe /c $cmdLine
+    $vars = @{ OFSCC_INPUT = $InputPath; OFSCC_MODE = $Mode }
+    if ($IrOutput) { $vars.OFSCC_C_OUT = $IrOutput }
+    Invoke-EnvBlock $vars { & $Ofscc }
 }
 
 function Show-Banner {
@@ -1341,8 +1338,12 @@ if ($mode -eq "build" -and $targetOs -eq "android") {
 }
 
 $inputExt = [IO.Path]::GetExtension($inputFile).ToLowerInvariant()
-if ($inputExt -in @(".oll", ".oal") -and $mode -in @("build", "run")) {
-    Stop-Ofs "$inputExt (visualizador OLL/OAL desktop) usa X11 e so existe no Linux; no Windows use 'ofs ui' (OLL) ou 'ofs build --target android' (OAL)"
+if ($inputExt -eq ".oll" -and $mode -in @("build", "run")) {
+    Stop-Ofs "Para .oll no Windows use 'ofs ui'."
+}
+if ($inputExt -eq ".oal") {
+    $inputFile = (Resolve-Path -LiteralPath $inputFile -ErrorAction Stop).Path.Replace('\', '/')
+    if ($mode -eq "run") { $runNative = $true }
 }
 
 $name = [IO.Path]::GetFileNameWithoutExtension($inputFile)

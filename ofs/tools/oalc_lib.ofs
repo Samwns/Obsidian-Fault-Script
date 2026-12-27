@@ -1,6 +1,7 @@
 // oalc_lib — o compilador da OAL como biblioteca (sem main).
 //
-// Usado de dois jeitos:
+// O ofscc tambem recebe o .oal como programa principal no desktop.
+// Outros pontos de entrada:
 //   - pelo ofscc: `attach {F:app.oal}` num .ofs compila a interface junto do programa
 //     (oalc_gerar com modo_ofs = true: a janela abre por oal_app_abrir(), nao por main);
 //   - pela CLI tools/oalc.ofs (OALC_INPUT=app.oal ... oalc), a forma antiga.
@@ -32,6 +33,7 @@ vein _oalc_ler(path: obsidian) -> obsidian {
 }
 
 forge _errors: stone = 0;
+forge _oalc_direto: bool = false;
 forge _oalc_modo_ofs: bool = false;   // true: o .oal veio de um attach num .ofs (ofscc)
 forge _oalc_screen_n: stone = 0;      // telas geradas (mensagem da CLI)
 forge _line_no: stone = 0;
@@ -83,7 +85,7 @@ forge _numbers: Array<stone> = [];
 forge _oalc_arquivo: obsidian = "";   // o .oal (mensagens no modo ofscc: arquivo:linha)
 
 vein err(msg: obsidian) -> void {
-    if (_oalc_modo_ofs) { echo(_oalc_arquivo + ":" + ofs_stone_to_obsidian(_line_no) + ": erro de OAL: " + msg); }
+    if (_oalc_modo_ofs || _oalc_direto) { echo(_oalc_arquivo + ":" + ofs_stone_to_obsidian(_line_no) + ": erro de OAL: " + msg); }
     else { echo("oalc: linha " + ofs_stone_to_obsidian(_line_no) + ": " + msg); }
     _errors++;
 }
@@ -1394,6 +1396,7 @@ vein gen_block(start: stone, base: stone, level: stone) -> stone {
             continue;
         }
         if (ofs_str_eq(k, "canvas") || ofs_str_eq(k, "tela_livre")) {
+            emit_common(t, ind, true);
             forge cid = ofs_stone_to_obsidian(ofs_array_len(_canvas_draw));
             forge dr = attr2(t, 1, "draw", "desenha");
             forge to = attr2(t, 1, "touch", "toque");
@@ -1617,6 +1620,7 @@ vein gen_block(start: stone, base: stone, level: stone) -> stone {
 }
 
 vein event_const(name: obsidian) -> obsidian {
+    if (ofs_str_eq(name, "close")) { return "ON_CLOSE"; }
     if (ofs_str_eq(name, "back") || ofs_str_eq(name, "voltar")) { return "ON_BACK"; }
     if (ofs_str_eq(name, "pause") || ofs_str_eq(name, "pausa")) { return "ON_PAUSE"; }
     if (ofs_str_eq(name, "resume") || ofs_str_eq(name, "retoma")) { return "ON_RESUME"; }
@@ -2030,75 +2034,75 @@ vein parse_id(s: obsidian) -> stone {
 // (use, attach {F:...}, attach {modulo} local). Procura `vein f(` ou `vein ns.f(` nesses arquivos.
 // `ns.f` -> `f` (a funcao pode estar escrita dentro de namespace ns)
 vein last_part(name: obsidian) -> obsidian {
-    forge i = ofs_str_len(name) - 1
+    forge i = ofs_str_len(name) - 1;
     while (i >= 0) {
-        if (ofs_str_char_at(name, i) == 46) { return ofs_str_substr(name, i + 1, ofs_str_len(name) - i - 1) }
-        i--
+        if (ofs_str_char_at(name, i) == 46) { return ofs_str_substr(name, i + 1, ofs_str_len(name) - i - 1); }
+        i--;
     }
-    return name
+    return name;
 }
 
 vein text_defines(txt: obsidian, name: obsidian) -> bool {
-    forge ls = wl_lines(txt)
-    forge i = 0
+    forge ls = wl_lines(txt);
+    forge i = 0;
     while (i < ofs_array_len(ls)) {
-        forge t = tokens(ofs_array_get(ls, i))
+        forge t = tokens(ofs_array_get(ls, i));
         if (ofs_array_len(t) >= 2 && ofs_str_eq(tok(t, 0), "vein")) {
-            forge nm = tok(t, 1)
-            forge p = index_of_char(nm, 40)
-            if (p >= 0) { nm = ofs_str_substr(nm, 0, p) }
-            if (ofs_str_eq(nm, name) || ofs_str_eq(nm, last_part(name))) { return true }
-            forge nl = ofs_str_len(nm)
-            forge fl = ofs_str_len(name)
-            if (nl > fl + 1 && ofs_str_eq(ofs_str_substr(nm, nl - fl - 1, fl + 1), "." + name)) { return true }
+            forge nm = tok(t, 1);
+            forge p = index_of_char(nm, 40);
+            if (p >= 0) { nm = ofs_str_substr(nm, 0, p); }
+            if (ofs_str_eq(nm, name) || ofs_str_eq(nm, last_part(name))) { return true; }
+            forge nl = ofs_str_len(nm);
+            forge fl = ofs_str_len(name);
+            if (nl > fl + 1 && ofs_str_eq(ofs_str_substr(nm, nl - fl - 1, fl + 1), "." + name)) { return true; }
         }
-        i++
+        i++;
     }
-    return false
+    return false;
 }
 
 vein ol_action_defined(name: obsidian) -> bool {
-    forge i = 0
+    forge i = 0;
     while (i < ofs_array_len(_uses)) {
-        forge u = ofs_array_get(_uses, i)
+        forge u = ofs_array_get(_uses, i);
         if (wl_starts_with(u, "attach {F:") && ofs_str_len(u) > 11) {
-            forge path = ofs_str_substr(u, 10, ofs_str_len(u) - 11)
-            forge fh = fopen(path, "rb")
+            forge path = ofs_str_substr(u, 10, ofs_str_len(u) - 11);
+            forge fh = fopen(path, "rb");
             if (fh != null) {
-                fclose(fh)
-                if (text_defines(_oalc_ler(path), name)) { return true }
+                fclose(fh);
+                if (text_defines(_oalc_ler(path), name)) { return true; }
             }
         }
-        i++
+        i++;
     }
-    return false
+    return false;
 }
 
 // Acoes da OLL com `-> f` sem funcao: avisa e o botao nao faz nada (o build nao quebra)
 vein ol_check_actions() -> void {
-    forge i = 0
+    forge i = 0;
     while (i < ofs_array_len(_ol_act_ids)) {
-        forge id = ofs_array_get(_ol_act_ids, i)
-        forge body = ofs_array_get(_actions, id)
-        forge n = ofs_str_len(body)
+        forge id = ofs_array_get(_ol_act_ids, i);
+        forge body = ofs_array_get(_actions, id);
+        forge n = ofs_str_len(body);
         if (n > 2 && ofs_str_eq(ofs_str_substr(body, n - 2, 2), "()") && !wl_starts_with(body, "oal.")) {
-            forge name = action_name(id)
+            forge name = action_name(id);
             if (!ol_action_defined(name)) {
-                ofs_array_push(_act_missing, id)
-                echo("oalc: ação " + name + " não definida (tela vinda da OLL); o botão não faz nada")
+                ofs_array_push(_act_missing, id);
+                echo("oalc: ação " + name + " não definida (tela vinda da OLL); o botão não faz nada");
             }
         }
-        i++
+        i++;
     }
 }
 
 vein ol_is_missing(id: stone) -> bool {
-    forge i = 0
+    forge i = 0;
     while (i < ofs_array_len(_act_missing)) {
-        if (ofs_array_get(_act_missing, i) == id) { return true }
-        i++
+        if (ofs_array_get(_act_missing, i) == id) { return true; }
+        i++;
     }
-    return false
+    return false;
 }
 
 vein action_name(id: stone) -> obsidian {
@@ -2175,201 +2179,216 @@ vein parse_window_line(start: stone) -> void {
 // Mesma qualidade do oal_x11/oal_windows: DPI (OFS_DPI forca), escala do Wayland,
 // fonte (OAL_FONT/OAL_FONT_BOLD, senao a lista por sistema). O codigo da janela e gerado aqui mesmo (oal_desk_run)
 vein desk_run_text(titulo: obsidian) -> obsidian {
-    forge o = ""
-    o = o + _oalc_entrada()
-    o = o + "    oal_desk_run(@TQ@)\n"
-    o = o + "}\n"
-    o = o + "\n"
-    o = o + "vein oal_desk_env(name: obsidian) -> obsidian {\n"
-    o = o + "    forge e = getenv(name)\n"
-    o = o + "    if (e == null) { return \"\" }\n"
-    o = o + "    return e\n"
-    o = o + "}\n"
-    o = o + "\n"
-    o = o + "vein oal_desk_first(a: obsidian, b: obsidian, c: obsidian, d: obsidian, e: obsidian, f: obsidian, g: obsidian, h: obsidian, i: obsidian, j: obsidian, k: obsidian, fb: obsidian) -> obsidian {\n"
-    o = o + "    if (fs.exists(a)) { return a }\n"
-    o = o + "    if (fs.exists(b)) { return b }\n"
-    o = o + "    if (fs.exists(c)) { return c }\n"
-    o = o + "    if (fs.exists(d)) { return d }\n"
-    o = o + "    if (fs.exists(e)) { return e }\n"
-    o = o + "    if (fs.exists(f)) { return f }\n"
-    o = o + "    if (fs.exists(g)) { return g }\n"
-    o = o + "    if (fs.exists(h)) { return h }\n"
-    o = o + "    if (fs.exists(i)) { return i }\n"
-    o = o + "    if (fs.exists(j)) { return j }\n"
-    o = o + "    if (fs.exists(k)) { return k }\n"
-    o = o + "    return fb\n"
-    o = o + "}\n"
-    o = o + "\n"
+    forge o = "";
+    o = o + _oalc_entrada();
+    o = o + "    oal_desk_run(@TQ@)\n";
+    o = o + "}\n";
+    o = o + "\n";
+    o = o + "vein oal_desk_env(name: obsidian) -> obsidian {\n";
+    o = o + "    forge e = getenv(name)\n";
+    o = o + "    if (e == null) { return \"\" }\n";
+    o = o + "    return e\n";
+    o = o + "}\n";
+    o = o + "\n";
+    o = o + "vein oal_desk_first(a: obsidian, b: obsidian, c: obsidian, d: obsidian, e: obsidian, f: obsidian, g: obsidian, h: obsidian, i: obsidian, j: obsidian, k: obsidian, fb: obsidian) -> obsidian {\n";
+    o = o + "    if (fs.exists(a)) { return a }\n";
+    o = o + "    if (fs.exists(b)) { return b }\n";
+    o = o + "    if (fs.exists(c)) { return c }\n";
+    o = o + "    if (fs.exists(d)) { return d }\n";
+    o = o + "    if (fs.exists(e)) { return e }\n";
+    o = o + "    if (fs.exists(f)) { return f }\n";
+    o = o + "    if (fs.exists(g)) { return g }\n";
+    o = o + "    if (fs.exists(h)) { return h }\n";
+    o = o + "    if (fs.exists(i)) { return i }\n";
+    o = o + "    if (fs.exists(j)) { return j }\n";
+    o = o + "    if (fs.exists(k)) { return k }\n";
+    o = o + "    return fb\n";
+    o = o + "}\n";
+    o = o + "\n";
     // recurso ao lado do executavel (app empacotado): pasta do exe + o caminho sem os ../ e ./
     // do comeco ("../assets/x.png" -> "<pasta do exe>/assets/x.png"); "" para caminho absoluto
-    o = o + "vein oal_desk_beside(rel: obsidian) -> obsidian {\n"
-    o = o + "    forge d = ofswin.exe_dir()\n"
-    o = o + "    if (ofs_str_len(d) == 0 || ofs_str_len(rel) == 0) { return \"\" }\n"
-    o = o + "    forge r = rel\n"
-    o = o + "    forge mexeu = true\n"
-    o = o + "    while (mexeu) {\n"
-    o = o + "        mexeu = false\n"
-    o = o + "        if (ofs_str_len(r) >= 3 && (ofs_str_eq(ofs_str_substr(r, 0, 3), \"../\") || ofs_str_eq(ofs_str_substr(r, 0, 3), \"..\\\\\"))) { r = ofs_str_substr(r, 3, ofs_str_len(r) - 3)\n mexeu = true }\n"
-    o = o + "        if (ofs_str_len(r) >= 2 && (ofs_str_eq(ofs_str_substr(r, 0, 2), \"./\") || ofs_str_eq(ofs_str_substr(r, 0, 2), \".\\\\\"))) { r = ofs_str_substr(r, 2, ofs_str_len(r) - 2)\n mexeu = true }\n"
-    o = o + "    }\n"
-    o = o + "    if (ofs_str_len(r) == 0 || ofs_str_char_at_known(r, 0) == 47 || ofs_str_char_at_known(r, 0) == 92 || ofs_str_contains(r, \":\")) { return \"\" }\n"
-    o = o + "    return d + \"/\" + r\n"
-    o = o + "}\n"
-    o = o + "\n"
-    o = o + "vein oal_desk_dpi() -> stone {\n"
-    o = o + "    forge fd = getenv(\"OFS_DPI\")\n"
-    o = o + "    if (fd != null && ofs_str_len(fd) > 0) {\n"
-    o = o + "        forge n = atoi(fd) & 4294967295\n"
-    o = o + "        if (n > 0) { return n }\n"
-    o = o + "    }\n"
-    o = o + "    return ofswin.dpi()\n"
-    o = o + "}\n"
-    o = o + "\n"
+    o = o + "vein oal_desk_beside(rel: obsidian) -> obsidian {\n";
+    o = o + "    forge d = ofswin.exe_dir()\n";
+    o = o + "    if (ofs_str_len(d) == 0 || ofs_str_len(rel) == 0) { return \"\" }\n";
+    o = o + "    forge r = rel\n";
+    o = o + "    forge mexeu = true\n";
+    o = o + "    while (mexeu) {\n";
+    o = o + "        mexeu = false\n";
+    o = o + "        if (ofs_str_len(r) >= 3 && (ofs_str_eq(ofs_str_substr(r, 0, 3), \"../\") || ofs_str_eq(ofs_str_substr(r, 0, 3), \"..\\\\\"))) { r = ofs_str_substr(r, 3, ofs_str_len(r) - 3)\n mexeu = true }\n";
+    o = o + "        if (ofs_str_len(r) >= 2 && (ofs_str_eq(ofs_str_substr(r, 0, 2), \"./\") || ofs_str_eq(ofs_str_substr(r, 0, 2), \".\\\\\"))) { r = ofs_str_substr(r, 2, ofs_str_len(r) - 2)\n mexeu = true }\n";
+    o = o + "    }\n";
+    o = o + "    if (ofs_str_len(r) == 0 || ofs_str_char_at_known(r, 0) == 47 || ofs_str_char_at_known(r, 0) == 92 || ofs_str_contains(r, \":\")) { return \"\" }\n";
+    o = o + "    return d + \"/\" + r\n";
+    o = o + "}\n";
+    o = o + "\n";
+    o = o + "vein oal_desk_dpi() -> stone {\n";
+    o = o + "    forge fd = getenv(\"OFS_DPI\")\n";
+    o = o + "    if (fd != null && ofs_str_len(fd) > 0) {\n";
+    o = o + "        forge n = atoi(fd) & 4294967295\n";
+    o = o + "        if (n > 0) { return n }\n";
+    o = o + "    }\n";
+    o = o + "    return ofswin.dpi()\n";
+    o = o + "}\n";
+    o = o + "\n";
     // pedidos da barra de titulo do app (frame drag, @minimize, @maximize) para a janela
-    o = o + "vein oal_desk_win() -> void {\n"
-    o = o + "    if (oal.win_req == 1) { ofswin.start_move() }\n"
-    o = o + "    if (oal.win_req == 2) { ofswin.minimize() }\n"
-    o = o + "    if (oal.win_req == 3) { ofswin.toggle_maximize() }\n"
-    o = o + "    oal.win_req = 0\n"
-    o = o + "    forge mx = ofswin.is_maximized()\n"
-    o = o + "    if (mx != oal.win_maxed) {\n"
-    o = o + "        oal.win_maxed = mx\n"
-    o = o + "        oal.refresh()\n"
-    o = o + "    }\n"
-    o = o + "}\n"
-    o = o + "\n"
-    o = o + "vein oal_desk_run(title: obsidian) -> void {\n"
-    o = o + "    oal.desk_title(@TQ@)\n"
+    o = o + "vein oal_desk_win() -> void {\n";
+    o = o + "    if (oal.win_req == 1) { ofswin.start_move() }\n";
+    o = o + "    if (oal.win_req == 2) { ofswin.minimize() }\n";
+    o = o + "    if (oal.win_req == 3) { ofswin.toggle_maximize() }\n";
+    o = o + "    if (oal.win_req == 4) { if (!oal_app_event(oal.ON_CLOSE)) { oal.quit() } }\n";
+    o = o + "    oal.win_req = 0\n";
+    o = o + "    forge mx = ofswin.is_maximized()\n";
+    o = o + "    if (mx != oal.win_maxed) {\n";
+    o = o + "        oal.win_maxed = mx\n";
+    o = o + "        oal.refresh()\n";
+    o = o + "    }\n";
+    o = o + "}\n";
+    o = o + "\n";
+    o = o + "vein oal_desk_run(title: obsidian) -> void {\n";
+    o = o + "    forge eff_title = oal_desk_env(\"OAL_WIN_TITLE\")\n";
+    o = o + "    if (ofs_str_len(eff_title) == 0) { eff_title = title }\n";
+    o = o + "    forge eff_w = @W@\n";
+    o = o + "    forge eff_h = @H@\n";
+    o = o + "    forge eff_mw = @MW@\n";
+    o = o + "    forge eff_mh = @MH@\n";
+    o = o + "    forge ew_s = oal_desk_env(\"OAL_WIN_W\")\n";
+    o = o + "    if (ofs_str_len(ew_s) > 0) { forge ew_n = atoi(ew_s) & 65535\n if (ew_n >= 240) { eff_w = ew_n } }\n";
+    o = o + "    forge eh_s = oal_desk_env(\"OAL_WIN_H\")\n";
+    o = o + "    if (ofs_str_len(eh_s) > 0) { forge eh_n = atoi(eh_s) & 65535\n if (eh_n >= 200) { eff_h = eh_n } }\n";
+    o = o + "    forge emw_s = oal_desk_env(\"OAL_WIN_MIN_W\")\n";
+    o = o + "    if (ofs_str_len(emw_s) > 0) { forge emw_n = atoi(emw_s) & 65535\n if (emw_n >= 0) { eff_mw = emw_n } }\n";
+    o = o + "    forge emh_s = oal_desk_env(\"OAL_WIN_MIN_H\")\n";
+    o = o + "    if (ofs_str_len(emh_s) > 0) { forge emh_n = atoi(emh_s) & 65535\n if (emh_n >= 0) { eff_mh = emh_n } }\n";
+    o = o + "    oal.desk_title(eff_title)\n";
     if (_desk_frameless) {
-        o = o + "    ofswin.set_frameless(true)\n"
-        o = o + "    oal.win_frameless = true\n"
+        o = o + "    ofswin.set_frameless(true)\n";
+        o = o + "    oal.win_frameless = true\n";
     }
-    o = o + "    oal.desk_set(@W@, @H@, @MW@, @MH@, @RES@)\n"
+    o = o + "    oal.desk_set(eff_w, eff_h, eff_mw, eff_mh, @RES@)\n";
     if (ofs_str_len(_desk_app_id) > 0) {
-        o = o + "    ofswin.set_app_id(\"" + _desk_app_id + "\")\n"
+        o = o + "    ofswin.set_app_id(\"" + _desk_app_id + "\")\n";
     }
-    o = o + "    if (!ofswin.open(title, @W@, @H@)) {\n"
-    o = o + "        echo(\"oal: nao abriu a janela (Wayland e X11 indisponiveis)\")\n"
-    o = o + "        return\n"
-    o = o + "    }\n"
-    o = o + "    // DPI (96 = 100%; OFS_DPI forca) e escala do Wayland, como no oal_x11: a janela\n"
-    o = o + "    // tem o tamanho fisico certo e o app desenha na densidade certa\n"
-    o = o + "    forge kd = (oal_desk_dpi() * 100) / 96\n"
-    o = o + "    if (kd < 50) { kd = 100 }\n"
-    o = o + "    if (kd != 100) {\n"
-    o = o + "        ofswin.close()\n"
-    o = o + "        ofswin.open(title, (@W@ * kd) / 100, (@H@ * kd) / 100)\n"
-    o = o + "    }\n"
+    o = o + "    if (!ofswin.open(eff_title, eff_w, eff_h)) {\n";
+    o = o + "        echo(\"oal: nao abriu a janela (Wayland e X11 indisponiveis)\")\n";
+    o = o + "        return\n";
+    o = o + "    }\n";
+    o = o + "    // DPI (96 = 100%; OFS_DPI forca) e escala do Wayland, como no oal_x11: a janela\n";
+    o = o + "    // tem o tamanho fisico certo e o app desenha na densidade certa\n";
+    o = o + "    forge kd = (oal_desk_dpi() * 100) / 96\n";
+    o = o + "    if (kd < 50) { kd = 100 }\n";
+    o = o + "    if (kd != 100) {\n";
+    o = o + "        ofswin.close()\n";
+    o = o + "        ofswin.open(eff_title, (eff_w * kd) / 100, (eff_h * kd) / 100)\n";
+    o = o + "    }\n";
     // icone da janela (desktop { icon "x.png" }): caminho absoluto a partir do .oal, ou
     // relativo a pasta atual; X11 (_NET_WM_ICON), Wayland (xdg-toplevel-icon) e Windows
     if (ofs_str_len(_desk_icon) > 0) {
-        o = o + "    forge ic_path = oal_desk_first(\"" + abs_path(_desk_icon) + "\", \"" + _desk_icon + "\", oal_desk_beside(\"" + _desk_icon + "\"), \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\")\n"
-        o = o + "    if (ofs_str_len(ic_path) > 0) {\n"
-        o = o + "        forge ic = oal.icon_canvas(ic_path, 128)\n"
-        o = o + "        ofswin.set_icon(ic)\n"
-        o = o + "    }\n"
+        o = o + "    forge ic_path = oal_desk_first(\"" + abs_path(_desk_icon) + "\", \"" + _desk_icon + "\", oal_desk_beside(\"" + _desk_icon + "\"), \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\")\n";
+        o = o + "    if (ofs_str_len(ic_path) > 0) {\n";
+        o = o + "        forge ic = oal.icon_canvas(ic_path, 128)\n";
+        o = o + "        ofswin.set_icon(ic)\n";
+        o = o + "    }\n";
     }
-    o = o + "    // a janela mostra alfa? (sem alfa, a moldura sem borda fica reta, como maximizada)\n"
-    o = o + "    oal.win_alpha = ofswin.alpha_ok()\n"
-    o = o + "    // OAL_PERF=1: loga os quadros que levam mais de 8 ms (perf render_lento ...)\n"
-    o = o + "    if (ofs_str_eq(oal_desk_env(\"OAL_PERF\"), \"1\")) { oal.prof = true }\n"
-    o = o + "    forge s = ofswin.scale()\n"
-    o = o + "    if (s < 1) { s = 1 }\n"
-    o = o + "    oal.set_density((160 * 100 * kd * s) / 10000)\n"
-    o = o + "    // fonte: OAL_FONT/OAL_FONT_BOLD, senao Inter, Noto Sans, DejaVu, Droid (Linux);\n"
-    o = o + "    // Segoe UI, Arial, Tahoma (Windows; no wine, a Tahoma do wine); Inter, Arial (macOS)\n"
-    o = o + "    forge f_reg = oal_desk_first(oal_desk_env(\"OAL_FONT\"), \"/usr/share/fonts/rsms-inter-fonts/Inter-Regular.ttf\", \"/usr/share/fonts/google-noto/NotoSans-Regular.ttf\", \"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf\", \"/usr/share/fonts/google-droid-sans-fonts/DroidSans.ttf\", \"C:/Windows/Fonts/segoeui.ttf\", \"C:/Windows/Fonts/arial.ttf\", \"C:/Windows/Fonts/tahoma.ttf\", \"Z:/opt/wine-staging/share/wine/fonts/tahoma.ttf\", \"/Library/Fonts/Inter-Regular.ttf\", \"/System/Library/Fonts/Supplemental/Arial.ttf\", \"/usr/share/fonts/google-droid-sans-fonts/DroidSans.ttf\")\n"
-    o = o + "    forge f_bold = oal_desk_first(oal_desk_env(\"OAL_FONT_BOLD\"), \"/usr/share/fonts/rsms-inter-fonts/Inter-SemiBold.ttf\", \"/usr/share/fonts/google-noto/NotoSans-Bold.ttf\", \"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf\", \"/usr/share/fonts/google-droid-sans-fonts/DroidSans-Bold.ttf\", \"C:/Windows/Fonts/segoeuib.ttf\", \"C:/Windows/Fonts/arialbd.ttf\", \"C:/Windows/Fonts/tahomabd.ttf\", \"Z:/opt/wine-staging/share/wine/fonts/tahomabd.ttf\", \"/Library/Fonts/Inter-SemiBold.ttf\", \"/System/Library/Fonts/Supplemental/Arial Bold.ttf\", \"/usr/share/fonts/google-droid-sans-fonts/DroidSans-Bold.ttf\", f_reg)\n"
-    o = o + "    forge f_sym = oal_desk_first(\"\", \"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf\", \"C:/Windows/Fonts/segoeui.ttf\", \"C:/Windows/Fonts/arial.ttf\", \"/System/Library/Fonts/Supplemental/Arial.ttf\", \"\", \"\", \"\", \"\", \"\", \"\", f_reg)\n"
+    o = o + "    // a janela mostra alfa? (sem alfa, a moldura sem borda fica reta, como maximizada)\n";
+    o = o + "    oal.win_alpha = ofswin.alpha_ok()\n";
+    o = o + "    // OAL_PERF=1: loga os quadros que levam mais de 8 ms (perf render_lento ...)\n";
+    o = o + "    if (ofs_str_eq(oal_desk_env(\"OAL_PERF\"), \"1\")) { oal.prof = true }\n";
+    o = o + "    forge s = ofswin.scale()\n";
+    o = o + "    if (s < 1) { s = 1 }\n";
+    o = o + "    oal.set_density((160 * 100 * kd * s) / 10000)\n";
+    o = o + "    // fonte: OAL_FONT/OAL_FONT_BOLD, senao Inter, Noto Sans, DejaVu, Droid (Linux);\n";
+    o = o + "    // Segoe UI, Arial, Tahoma (Windows; no wine, a Tahoma do wine); Inter, Arial (macOS)\n";
+    o = o + "    forge f_reg = oal_desk_first(oal_desk_env(\"OAL_FONT\"), \"/usr/share/fonts/rsms-inter-fonts/Inter-Regular.ttf\", \"/usr/share/fonts/google-noto/NotoSans-Regular.ttf\", \"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf\", \"/usr/share/fonts/google-droid-sans-fonts/DroidSans.ttf\", \"C:/Windows/Fonts/segoeui.ttf\", \"C:/Windows/Fonts/arial.ttf\", \"C:/Windows/Fonts/tahoma.ttf\", \"Z:/opt/wine-staging/share/wine/fonts/tahoma.ttf\", \"/Library/Fonts/Inter-Regular.ttf\", \"/System/Library/Fonts/Supplemental/Arial.ttf\", \"/usr/share/fonts/google-droid-sans-fonts/DroidSans.ttf\")\n";
+    o = o + "    forge f_bold = oal_desk_first(oal_desk_env(\"OAL_FONT_BOLD\"), \"/usr/share/fonts/rsms-inter-fonts/Inter-SemiBold.ttf\", \"/usr/share/fonts/google-noto/NotoSans-Bold.ttf\", \"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf\", \"/usr/share/fonts/google-droid-sans-fonts/DroidSans-Bold.ttf\", \"C:/Windows/Fonts/segoeuib.ttf\", \"C:/Windows/Fonts/arialbd.ttf\", \"C:/Windows/Fonts/tahomabd.ttf\", \"Z:/opt/wine-staging/share/wine/fonts/tahomabd.ttf\", \"/Library/Fonts/Inter-SemiBold.ttf\", \"/System/Library/Fonts/Supplemental/Arial Bold.ttf\", \"/usr/share/fonts/google-droid-sans-fonts/DroidSans-Bold.ttf\", f_reg)\n";
+    o = o + "    forge f_sym = oal_desk_first(\"\", \"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf\", \"C:/Windows/Fonts/segoeui.ttf\", \"C:/Windows/Fonts/arial.ttf\", \"/System/Library/Fonts/Supplemental/Arial.ttf\", \"\", \"\", \"\", \"\", \"\", \"\", f_reg)\n";
     // fonte do proprio app (desktop { font ... }): caminho absoluto a partir do .oal, ou relativo
     // a pasta atual; OAL_FONT/OAL_FONT_BOLD continuam valendo por cima
     if (ofs_str_len(_desk_font) > 0) {
-        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT\")) == 0) { f_reg = oal_desk_first(\"" + abs_path(_desk_font) + "\", \"" + _desk_font + "\", oal_desk_beside(\"" + _desk_font + "\"), \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_reg) }\n"
+        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT\")) == 0) { f_reg = oal_desk_first(\"" + abs_path(_desk_font) + "\", \"" + _desk_font + "\", oal_desk_beside(\"" + _desk_font + "\"), \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_reg) }\n";
         if (ofs_str_len(_desk_font_bold) == 0) {
-            o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_BOLD\")) == 0) { f_bold = f_reg }\n"
+            o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_BOLD\")) == 0) { f_bold = f_reg }\n";
         }
     }
     if (ofs_str_len(_desk_font_bold) > 0) {
-        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_BOLD\")) == 0) { f_bold = oal_desk_first(\"" + abs_path(_desk_font_bold) + "\", \"" + _desk_font_bold + "\", oal_desk_beside(\"" + _desk_font_bold + "\"), \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_bold) }\n"
+        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_BOLD\")) == 0) { f_bold = oal_desk_first(\"" + abs_path(_desk_font_bold) + "\", \"" + _desk_font_bold + "\", oal_desk_beside(\"" + _desk_font_bold + "\"), \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_bold) }\n";
     }
-    o = o + "    oal.start(f_reg, f_bold, f_sym)\n"
-    o = o + "    oal.set_font_mono(oal_desk_first(oal_desk_env(\"OAL_FONT_MONO\"), \"/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf\", \"/usr/share/fonts/liberation-mono-fonts/LiberationMono-Regular.ttf\", \"C:/Windows/Fonts/consola.ttf\", \"C:/Windows/Fonts/cour.ttf\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_reg))\n"
+    o = o + "    oal.start(f_reg, f_bold, f_sym)\n";
+    o = o + "    oal.set_font_mono(oal_desk_first(oal_desk_env(\"OAL_FONT_MONO\"), \"/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf\", \"/usr/share/fonts/liberation-mono-fonts/LiberationMono-Regular.ttf\", \"C:/Windows/Fonts/consola.ttf\", \"C:/Windows/Fonts/cour.ttf\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", f_reg))\n";
     if (ofs_str_len(_desk_font_mono) > 0) {
-        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_MONO\")) == 0) { forge fm = oal_desk_first(\"" + abs_path(_desk_font_mono) + "\", \"" + _desk_font_mono + "\", oal_desk_beside(\"" + _desk_font_mono + "\"), \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\")\n"
-        o = o + "        if (ofs_str_len(fm) > 0) { oal.set_font_mono(fm) } }\n"
+        o = o + "    if (ofs_str_len(oal_desk_env(\"OAL_FONT_MONO\")) == 0) { forge fm = oal_desk_first(\"" + abs_path(_desk_font_mono) + "\", \"" + _desk_font_mono + "\", oal_desk_beside(\"" + _desk_font_mono + "\"), \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\")\n";
+        o = o + "        if (ofs_str_len(fm) > 0) { oal.set_font_mono(fm) } }\n";
     }
-    o = o + "    oal.resize(ofswin.width() * s, ofswin.height() * s)\n"
-    o = o + "    // tamanho minimo (min), no mesmo DPI da janela (0 = sem limite)\n"
-    o = o + "    if (@MW@ > 0 || @MH@ > 0) { ofswin.set_min_size((@MW@ * kd) / 100, (@MH@ * kd) / 100) }\n"
-    o = o + "    forge shot = getenv(\"OAL_SHOT\")\n"
-    o = o + "    forge shot_frames = 0\n"
-    o = o + "    if (shot != null && ofs_str_len(shot) > 0) {\n"
-    o = o + "        echo(\"oal_desk: backend=\" + ofswin.backend())\n"
-    o = o + "        echo(\"oal_desk: fonte=\" + f_reg)\n"
-    o = o + "    }\n"
-    o = o + "    while (ofswin.is_open() && !oal.desk_quit) {\n"
-    o = o + "        // a escala do Wayland pode mudar com a janela aberta (outro monitor)\n"
-    o = o + "        forge s2 = ofswin.scale()\n"
-    o = o + "        if (s2 >= 1 && s2 != s) {\n"
-    o = o + "            s = s2\n"
-    o = o + "            oal.set_density((160 * 100 * kd * s) / 10000)\n"
-    o = o + "            oal.resize(ofswin.width() * s, ofswin.height() * s)\n"
-    o = o + "            oal.redraw()\n"
-    o = o + "        }\n"
-    o = o + "        // fundo transparente (cantos e sombra da janela sem borda): so onde o backend mostra alfa\n"
-    o = o + "        ofswin.set_alpha(oal.window_alpha_wanted())\n"
-    o = o + "        oal.frame(oal._clock_ms())\n"
-    o = o + "        forge ev = ofswin.poll()\n"
-    o = o + "        while (ev != 0) {\n"
-    o = o + "            if (ev == ofswin.EV_CLOSE) { oal.quit() }\n"
-    o = o + "            if (ev == ofswin.EV_RESIZE || ev == ofswin.EV_EXPOSE) {\n"
-    o = o + "                if (oal.desk_resizable) { oal.resize(ofswin.width() * s, ofswin.height() * s) }\n"
-    o = o + "                oal.redraw()\n"
-    o = o + "            }\n"
-    o = o + "            if (ev == ofswin.EV_MOUSE_DOWN && ofswin.ev_button == 1) { oal.touch_down(ofswin.ev_x * s, ofswin.ev_y * s) }\n"
-    o = o + "            if (ev == ofswin.EV_MOUSE_MOVE) { oal.touch_move(ofswin.ev_x * s, ofswin.ev_y * s) }\n"
-    o = o + "            if (ev == ofswin.EV_MOUSE_UP && ofswin.ev_button == 1) { oal.touch_up(ofswin.ev_x * s, ofswin.ev_y * s) }\n"
-    o = o + "            if (ev == ofswin.EV_WHEEL) { oal.wheel(ofswin.ev_button * oal.dp(48)) }\n"
-    o = o + "            oal.set_mods(ofswin.ev_mods)\n"
-    o = o + "            if (ev == ofswin.EV_KEY) {\n"
-    o = o + "                forge k = ofswin.ev_key\n"
-    o = o + "                if (!oal.key_event(k, ofswin.ev_mods, ofswin.ev_text)) {\n"
-    o = o + "                    if (k == 65307 || k == 65288) { oal.on_back() }\n"
-    o = o + "                }\n"
-    o = o + "            }\n"
-    o = o + "            if (ev == ofswin.EV_DROP) { oal.drop_file(ofswin.ev_text) }\n"
-    o = o + "            oal_desk_win()\n"
-    o = o + "            ev = ofswin.poll()\n"
-    o = o + "        }\n"
+    o = o + "    oal.resize(ofswin.width() * s, ofswin.height() * s)\n";
+    o = o + "    // tamanho minimo (min), no mesmo DPI da janela (0 = sem limite)\n";
+    o = o + "    if (eff_mw > 0 || eff_mh > 0) { ofswin.set_min_size((eff_mw * kd) / 100, (eff_mh * kd) / 100) }\n";
+    o = o + "    forge shot = getenv(\"OAL_SHOT\")\n";
+    o = o + "    forge shot_frames = 0\n";
+    o = o + "    if (shot != null && ofs_str_len(shot) > 0) {\n";
+    o = o + "        echo(\"oal_desk: backend=\" + ofswin.backend())\n";
+    o = o + "        echo(\"oal_desk: fonte=\" + f_reg)\n";
+    o = o + "    }\n";
+    o = o + "    while (ofswin.is_open() && !oal.desk_quit) {\n";
+    o = o + "        // a escala do Wayland pode mudar com a janela aberta (outro monitor)\n";
+    o = o + "        forge s2 = ofswin.scale()\n";
+    o = o + "        if (s2 >= 1 && s2 != s) {\n";
+    o = o + "            s = s2\n";
+    o = o + "            oal.set_density((160 * 100 * kd * s) / 10000)\n";
+    o = o + "            oal.resize(ofswin.width() * s, ofswin.height() * s)\n";
+    o = o + "            oal.redraw()\n";
+    o = o + "        }\n";
+    o = o + "        // fundo transparente (cantos e sombra da janela sem borda): so onde o backend mostra alfa\n";
+    o = o + "        ofswin.set_alpha(oal.window_alpha_wanted())\n";
+    o = o + "        oal.frame(oal._clock_ms())\n";
+    o = o + "        forge ev = ofswin.poll()\n";
+    o = o + "        while (ev != 0) {\n";
+    o = o + "            if (ev == ofswin.EV_CLOSE) { if (!oal_app_event(oal.ON_CLOSE)) { oal.quit() } }\n";
+    o = o + "            if (ev == ofswin.EV_RESIZE || ev == ofswin.EV_EXPOSE) {\n";
+    o = o + "                if (oal.desk_resizable) { oal.resize(ofswin.width() * s, ofswin.height() * s) }\n";
+    o = o + "                oal.redraw()\n";
+    o = o + "            }\n";
+    o = o + "            if (ev == ofswin.EV_MOUSE_DOWN && ofswin.ev_button == 1) { oal.touch_down(ofswin.ev_x * s, ofswin.ev_y * s) }\n";
+    o = o + "            if (ev == ofswin.EV_MOUSE_MOVE) { oal.touch_move(ofswin.ev_x * s, ofswin.ev_y * s) }\n";
+    o = o + "            if (ev == ofswin.EV_MOUSE_UP && ofswin.ev_button == 1) { oal.touch_up(ofswin.ev_x * s, ofswin.ev_y * s) }\n";
+    o = o + "            if (ev == ofswin.EV_WHEEL) { oal.wheel_at(ofswin.ev_x * s, ofswin.ev_y * s, ofswin.ev_button * oal.dp(48)) }\n";
+    o = o + "            oal.set_mods(ofswin.ev_mods)\n";
+    o = o + "            if (ev == ofswin.EV_KEY) {\n";
+    o = o + "                forge k = ofswin.ev_key\n";
+    o = o + "                if (!oal.key_event(k, ofswin.ev_mods, ofswin.ev_text)) {\n";
+    o = o + "                    if (k == 65307 || k == 65288) { oal.on_back() }\n";
+    o = o + "                }\n";
+    o = o + "            }\n";
+    o = o + "            if (ev == ofswin.EV_DROP) { oal.drop_file(ofswin.ev_text) }\n";
+    o = o + "            oal_desk_win()\n";
+    o = o + "            ev = ofswin.poll()\n";
+    o = o + "        }\n";
     // com OAL_SHOT, desenha sempre: no Windows o 2o quadro nao pode depender de um WM_PAINT
-    o = o + "        if (oal.render() || (shot != null && ofs_str_len(shot) > 0)) {\n"
-    o = o + "            forge cv: Canvas\n"
-    o = o + "            cv.width = oal.width\n"
-    o = o + "            cv.height = oal.height\n"
-    o = o + "            cv.buffer = oal.pixels\n"
-    o = o + "            ofswin.present(cv)\n"
-    o = o + "            shot_frames++\n"
-    o = o + "        }\n"
-    o = o + "        if (shot != null && ofs_str_len(shot) > 0 && shot_frames >= 2) {\n"
-    o = o + "            forge cv2: Canvas\n"
-    o = o + "            cv2.width = oal.width\n"
-    o = o + "            cv2.height = oal.height\n"
-    o = o + "            cv2.buffer = oal.pixels\n"
-    o = o + "            canvas.save_ppm(cv2, shot)\n"
-    o = o + "            oal.quit()\n"
-    o = o + "        }\n"
-    o = o + "        ofswin.sleep_ms(8)\n"
-    o = o + "    }\n"
-    o = o + "    ofswin.close()\n"
-    o = o + "}\n"
-    o = wl_replace(o, "@TQ@", olp_quote(titulo))
-    o = wl_replace(o, "@W@", ofs_stone_to_obsidian(_desk_w))
-    o = wl_replace(o, "@H@", ofs_stone_to_obsidian(_desk_h))
-    o = wl_replace(o, "@MW@", ofs_stone_to_obsidian(_desk_minw))
-    o = wl_replace(o, "@MH@", ofs_stone_to_obsidian(_desk_minh))
-    o = wl_replace(o, "@RES@", ol_flag_text(_desk_res))
-    return o
+    o = o + "        if (oal.render() || (shot != null && ofs_str_len(shot) > 0)) {\n";
+    o = o + "            forge cv: Canvas\n";
+    o = o + "            cv.width = oal.width\n";
+    o = o + "            cv.height = oal.height\n";
+    o = o + "            cv.buffer = oal.pixels\n";
+    o = o + "            ofswin.present(cv)\n";
+    o = o + "            shot_frames++\n";
+    o = o + "        }\n";
+    o = o + "        if (shot != null && ofs_str_len(shot) > 0 && shot_frames >= 2) {\n";
+    o = o + "            forge cv2: Canvas\n";
+    o = o + "            cv2.width = oal.width\n";
+    o = o + "            cv2.height = oal.height\n";
+    o = o + "            cv2.buffer = oal.pixels\n";
+    o = o + "            canvas.save_ppm(cv2, shot)\n";
+    o = o + "            oal.quit()\n";
+    o = o + "        }\n";
+    o = o + "        ofswin.sleep_ms(8)\n";
+    o = o + "    }\n";
+    o = o + "    ofswin.close()\n";
+    o = o + "}\n";
+    o = wl_replace(o, "@TQ@", olp_quote(titulo));
+    o = wl_replace(o, "@W@", ofs_stone_to_obsidian(_desk_w));
+    o = wl_replace(o, "@H@", ofs_stone_to_obsidian(_desk_h));
+    o = wl_replace(o, "@MW@", ofs_stone_to_obsidian(_desk_minw));
+    o = wl_replace(o, "@MH@", ofs_stone_to_obsidian(_desk_minh));
+    o = wl_replace(o, "@RES@", ol_flag_text(_desk_res));
+    return o;
 }
 
 vein ol_flag_text(b: bool) -> obsidian {
@@ -2587,6 +2606,8 @@ vein gen_table(start: stone, ind: obsidian) -> stone {
 vein gen_editor(t: Array<obsidian>, ind: obsidian) -> void {
     forge eid = ofs_stone_to_obsidian(_ed_n);
     _ed_n++;
+    forge slot = attr(t, 1, "slot");
+    if (ofs_str_len(slot) > 0) { eid = slot; }
     // dentro de `each`: um editor por linha (a acao le oal.edit_row para saber qual)
     forge ne = ofs_array_len(_each_idx);
     if (ne > 0) { eid = "oal.each_eid(" + eid + ", " + ofs_array_get(_each_idx, ne - 1) + ")"; }
@@ -2778,17 +2799,17 @@ vein _oalc_entrada() -> obsidian {
     if (_oalc_modo_ofs) {
         // oal.abrir() abre a janela uma vez so; oal.aberta() diz se ja abriu
         // (o main gerado pelo ofscc abre a janela no fim do main do usuario se ele nao abriu)
-        forge h = "forge _oal_app_aberta: bool = false\n"
-        h = h + "namespace oal {\n"
-        h = h + "    vein abrir() -> void { oal_app_abrir() }\n"
-        h = h + "    vein aberta() -> bool { return _oal_app_aberta }\n"
-        h = h + "}\n"
-        h = h + "vein oal_app_abrir() -> void {\n"
-        h = h + "    if (_oal_app_aberta) { return }\n"
-        h = h + "    _oal_app_aberta = true\n"
-        return h
+        forge h = "forge _oal_app_aberta: bool = false\n";
+        h = h + "namespace oal {\n";
+        h = h + "    vein abrir() -> void { oal_app_abrir() }\n";
+        h = h + "    vein aberta() -> bool { return _oal_app_aberta }\n";
+        h = h + "}\n";
+        h = h + "vein oal_app_abrir() -> void {\n";
+        h = h + "    if (_oal_app_aberta) { return }\n";
+        h = h + "    _oal_app_aberta = true\n";
+        return h;
     }
-    return "core main() {\n"
+    return "core main() {\n";
 }
 
 // Compila o .oal em `input` e devolve o codigo OFS gerado ("" se houve erro: _errors > 0,
@@ -2796,6 +2817,12 @@ vein _oalc_entrada() -> obsidian {
 // target: "desktop" ou "android". tree_path: OALC_TREE (migracao OLL) ou "".
 // Depois de chamar: manifest(), _app_icon, _app_assets, _tree_out, _oalc_screen_n.
 vein oalc_gerar(input: obsidian, source: obsidian, target: obsidian, tree_path: obsidian) -> obsidian {
+    if (ofs_str_len(source) == 0) { source = input; }
+    return oalc_gerar_texto(input, _oalc_ler(source), target, tree_path);
+}
+
+// A entrada direta do ofscc usa o mesmo texto do leitor de fontes (inclusive lava).
+vein oalc_gerar_texto(input: obsidian, body: obsidian, target: obsidian, tree_path: obsidian) -> obsidian {
     _base_dir = dirname_of(input);
     _oalc_arquivo = input;
     _target_desk = ofs_str_eq(target, "desktop");
@@ -2804,8 +2831,7 @@ vein oalc_gerar(input: obsidian, source: obsidian, target: obsidian, tree_path: 
     // linhas uteis. OALC_SOURCE: le o conteudo de outro arquivo (a lava, o
     // rascunho do editor no `ofs refract --remote`) com os caminhos e o nome
     // ainda relativos a OALC_INPUT
-    if (ofs_str_len(source) == 0) { source = input; }
-    forge raw = wl_lines(_oalc_ler(source));
+    forge raw = wl_lines(body);
     forge li = 0;
     while (li < ofs_array_len(raw)) {
         forge line: obsidian = ofs_array_get(raw, li);

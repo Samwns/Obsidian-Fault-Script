@@ -130,6 +130,8 @@ namespace oal_x11 {
                 if (ev == ofswin.EV_DROP) { oal.drop_file(ofswin.ev_text); }
                 ev = ofswin.poll();
             }
+            // Em apps estaticos pode nao haver outro evento apos o primeiro quadro.
+            if (shot_frames == 1 && shot != null && ofs_str_len(shot) > 0) { _oal_x11_frame_req = true; }
             if (oal.render() || _oal_x11_frame_req) {
                 _oal_x11_frame_req = false;
                 forge cv: Canvas;

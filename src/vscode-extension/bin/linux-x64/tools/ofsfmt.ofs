@@ -665,6 +665,10 @@ vein sm_binop(k: stone) -> bool {
 vein sm_word_operand(k: stone) -> bool {
     forge c = fm_g(t_kw, k);
     if (c == 0 || c == 2) { return true; }
+    // palavras-chave de contexto em posicao de operando: `bind`/`abi` sao nomes (variavel ou a
+    // chamada `bind(s, a, n)` do socket); `plume(...)` e chamada
+    if (sm_is(k, "bind") || sm_is(k, "abi")) { return true; }
+    if (sm_is(k, "plume") && sm_is(sm_nx(k + 1), "(")) { return true; }
     return sm_is(k, "echo") || sm_is(k, "geode");
 }
 

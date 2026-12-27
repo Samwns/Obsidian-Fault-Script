@@ -118,6 +118,14 @@ namespace win32win {
     forge _drop_y: stone = 0;
     // a tecla da vez ja passou pelo TranslateMessage (em _map)
     forge _translated: bool = false;
+    // Windows Ink (caneta / mesa digitalizadora via GetPointerPenInfo)
+    forge _p_ptr_type: stone = 0;
+    forge _p_pen_info: stone = 0;
+    forge _pen_buf: stone = 0;
+    forge _tab_in: bool = false;
+    forge _tab_p: stone = 0;
+    forge _tab_tx: stone = 0;
+    forge _tab_ty: stone = 0;
 
     // DLLs e funcoes
     forge _u32: stone = 0;
@@ -288,6 +296,8 @@ namespace win32win {
         _p_destroy = _fn(_u32, "DestroyWindow");
         _p_iswindow = _fn(_u32, "IsWindow");
         _p_invalidate = _fn(_u32, "InvalidateRect");
+        _p_ptr_type = _fn(_u32, "GetPointerType");
+        _p_pen_info = _fn(_u32, "GetPointerPenInfo");
         if (_p_defproc == 0 || _p_peek == 0 || _p_dibits == 0 || _p_mb2wc == 0) {
             _p_peek = 0;
             return false;
@@ -301,6 +311,7 @@ namespace win32win {
         _txt = _zalloc(8);
         _wbuf = _zalloc(2048);
         _bmi = _zalloc(44);
+        _pen_buf = _zalloc(144);
         return true;
     }
 
@@ -994,6 +1005,28 @@ namespace win32win {
             _c0(_p_release);
             return EV_MOUSE_UP;
         }
+        if (m == 581 || m == 582 || m == 583 || m == 585 || m == 586) {
+            // WM_POINTERUPDATE(581), WM_POINTERDOWN(582), WM_POINTERUP(583), ENTER(585), LEAVE(586)
+            if (_p_ptr_type != 0 && _p_pen_info != 0 && _pen_buf != 0) {
+                forge pid = wp & 65535;
+                _w32(_pt, 0);
+                if ((_c2(_p_ptr_type, pid, _pt) & 4294967295) != 0 && _r32(_pt) == 3) {
+                    // PT_PEN = 3
+                    if (m == 586) {
+                        _tab_in = false;
+                        _tab_p = 0;
+                    } else if ((_c2(_p_pen_info, pid, _pen_buf) & 4294967295) != 0) {
+                        _tab_in = true;
+                        forge raw_p = _r32(_pen_buf + 104);
+                        if (raw_p > 1024) { raw_p = 1024; }
+                        _tab_p = raw_p * 1000 / 1024;
+                        _tab_tx = _s32(_r32(_pen_buf + 112));
+                        _tab_ty = _s32(_r32(_pen_buf + 116));
+                    }
+                }
+            }
+            return EV_NONE;
+        }
         if (m == 522 || m == 526) {
             // WM_MOUSEWHEEL / WM_MOUSEHWHEEL: delta no HIWORD do wParam, posicao na tela
             forge d = _s16(wp >> 16);
@@ -1013,4 +1046,9 @@ namespace win32win {
         }
         return EV_NONE;
     }
+
+    vein tablet_in() -> bool { return _tab_in; }
+    vein tablet_pressure() -> stone { return _tab_p; }
+    vein tablet_tilt_x() -> stone { return _tab_tx; }
+    vein tablet_tilt_y() -> stone { return _tab_ty; }
 }

@@ -21,13 +21,28 @@ vein oal_is_iface(path: obsidian) -> bool {
     return n > 4 && ofs_str_eq(ofs_str_substr(path, n - 4, 4), ".oal");
 }
 
+// Programa .oal: emite o main do desktop em memoria antes de expandir os attaches.
+// O caminho do .oal fica no mapa de fontes e nunca e reescrito pelo semi_fix.
+vein oal_desktop_source(path: obsidian, src: obsidian) -> obsidian {
+    _oalc_direto = true;
+    forge gen = "";
+    tremor {
+        gen = oalc_gerar_texto(path, src, "desktop", "");
+    } catch (e: obsidian) {
+        echo(path + ": erro de OAL: " + e);
+        exit(1);
+    }
+    if (_errors > 0 || ofs_str_len(gen) == 0) { exit(1); }
+    return gen;
+}
+
 vein oal_expand(from: obsidian, file_line: stone, oal_path: obsidian) -> obsidian {
-    forge p = normalize_path(oal_path);
+    forge p = attach_key(oal_path);
     if (path_seen(p)) { return ""; }
-    if (ofs_str_len(_oal_iface) > 0) {
+    if (_oalc_direto || ofs_str_len(_oal_iface) > 0) {
         _attach_errors++;
         diag_emit("ERRO DE ATTACH", from + ":" + ofs_stone_to_obsidian(file_line), from, file_line, 0, LEVEL_FAULT,
-            "o programa ja tem a interface '" + _oal_iface + "'", "",
+            "o programa ja tem a interface '" + _oalc_arquivo + "'", "",
             "um programa tem uma interface .oal so; junte as telas num arquivo .oal", false);
         return "";
     }

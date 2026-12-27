@@ -11,6 +11,8 @@ extern vein ReadFile(h: *stone, buf: *u8, bytes: u32, got: *u32, ov: *stone) -> 
 extern vein CloseHandle(h: *stone) -> i32
 extern vein WaitForSingleObject(h: *stone, ms: u32) -> u32
 extern vein GetExitCodeProcess(h: *stone, code: *u32) -> i32
+extern vein PeekNamedPipe(h: *stone, buf: *u8, sz: u32, read: *u32, avail: *u32, left: *u32) -> i32
+extern vein TerminateProcess(h: *stone, code: u32) -> i32
 extern vein GetEnvironmentVariableA(name: obsidian, buf: *u8, size: u32) -> u32
 extern vein SetEnvironmentVariableA(name: obsidian, val: obsidian) -> i32
 extern vein GetCommandLineA() -> obsidian
@@ -36,6 +38,7 @@ namespace process {
     forge _out_h: Array<stone> = [];
     forge _err_h: Array<stone> = [];
     forge _alive: Array<bool> = [];
+    forge _exit_codes: Array<stone> = [];
 
     vein _quote_arg(s: obsidian) -> obsidian {
         forge n = ofs_str_len(s);
@@ -112,7 +115,7 @@ namespace process {
         }
     }
 
-    vein spawn(cmd: obsidian, argv: Array<obsidian>) -> stone {
+    vein _spawn_ex(cmd: obsidian, argv: Array<obsidian>, cwd: obsidian) -> stone {
         last_error = "";
         abyss {
             forge sa: *stone = ofs_alloc(24);
@@ -158,6 +161,8 @@ namespace process {
                 i++;
             }
             forge wcmd = _utf16(cmdline);
+            forge wcwd: *u16 = null;
+            if (ofs_str_len(cwd) > 0) { wcwd = _utf16(cwd); }
 
             forge si: *stone = ofs_alloc(104);
             forge pi: *stone = ofs_alloc(24);
@@ -171,8 +176,9 @@ namespace process {
 
             // CREATE_NO_WINDOW (0x08000000): o filho de console nao abre janela (a saida vai pelos
             // pipes); sem isso, um app GUI (sem console) abria uma janela preta por processo
-            forge ok = CreateProcessW(null, wcmd, null, null, 1 as i32, 134217728 as u32, null, null, si, pi);
+            forge ok = CreateProcessW(null, wcmd, null, null, 1 as i32, 134217728 as u32, null, wcwd, si, pi);
             ofs_free(wcmd as *stone);
+            if (wcwd != null) { ofs_free(wcwd as *stone); }
             ofs_free(si);
             CloseHandle(h_in_r as *stone);
             CloseHandle(h_out_w as *stone);
@@ -197,9 +203,93 @@ namespace process {
             ofs_array_push(_out_h, h_out_r);
             ofs_array_push(_err_h, h_err_r);
             ofs_array_push(_alive, true);
+            ofs_array_push(_exit_codes, -2);
             return id;
         }
     }
+
+    vein spawn(cmd: obsidian, argv: Array<obsidian>) -> stone {
+        return _spawn_ex(cmd, argv, "");
+    }
+
+    vein spawn_in(cmd: obsidian, argv: Array<obsidian>, cwd: obsidian) -> stone {
+        return _spawn_ex(cmd, argv, cwd);
+    }
+
+    vein _read_handle_nb(h: stone) -> obsidian {
+        if (h == 0) { return ""; }
+        fracture {
+            forge av: *stone = ofs_alloc(8);
+            *(av as *u32) = 0 as u32;
+            forge pok = PeekNamedPipe(h as *stone, null, 0 as u32, null, av as *u32, null);
+            forge avail = (*(av as *u32)) as stone;
+            ofs_free(av);
+            if (pok == (0 as i32) || avail <= 0) { return ""; }
+            if (avail > 65536) { avail = 65536; }
+            forge buf: *stone = ofs_alloc(avail + 1);
+            forge got: *stone = ofs_alloc(8);
+            *(got as *u32) = 0 as u32;
+            forge rok = ReadFile(h as *stone, buf as *u8, avail as u32, got as *u32, null);
+            forge n = (*(got as *u32)) as stone;
+            ofs_free(got);
+            if (rok == (0 as i32) || n <= 0) {
+                ofs_free(buf);
+                return "";
+            }
+            forge term: *u8 = ((buf as stone) + n) as *u8;
+            *term = 0 as u8;
+            return (buf as stone) as obsidian;
+        }
+    }
+
+    vein read_out_nb(id: stone) -> obsidian {
+        if (id < 0 || id >= ofs_array_len(_procs)) { return ""; }
+        return _read_handle_nb(ofs_array_get(_out_h, id));
+    }
+
+    vein read_err_nb(id: stone) -> obsidian {
+        if (id < 0 || id >= ofs_array_len(_procs)) { return ""; }
+        return _read_handle_nb(ofs_array_get(_err_h, id));
+    }
+
+    vein poll(id: stone) -> stone {
+        if (id < 0 || id >= ofs_array_len(_procs)) { return -1; }
+        if (!ofs_array_get(_alive, id)) { return ofs_array_get(_exit_codes, id); }
+        forge hp: stone = ofs_array_get(_procs, id);
+        fracture {
+            forge w = WaitForSingleObject(hp as *stone, 0 as u32) as stone;
+            if (w == 258) { return -2; }
+            ofs_array_set(_alive, id, false);
+            close_in(id);
+            forge cbuf: *stone = ofs_alloc(8);
+            *(cbuf as *u32) = 0 as u32;
+            GetExitCodeProcess(hp as *stone, cbuf as *u32);
+            forge code = (*(cbuf as *u32)) as stone;
+            ofs_free(cbuf);
+            CloseHandle(hp as *stone);
+            ofs_array_set(_procs, id, 0);
+            ofs_array_set(_exit_codes, id, code);
+            return code;
+        }
+    }
+
+    vein kill(id: stone) -> void {
+        if (id < 0 || id >= ofs_array_len(_procs)) { return; }
+        if (ofs_array_get(_alive, id)) {
+            forge hp: stone = ofs_array_get(_procs, id);
+            if (hp != 0) { fracture { TerminateProcess(hp as *stone, 1 as u32); } }
+        }
+        wait(id);
+    }
+
+    vein pid(id: stone) -> stone {
+        if (id < 0 || id >= ofs_array_len(_procs)) { return -1; }
+        return ofs_array_get(_procs, id);
+    }
+
+    vein pid_alive(p: stone) -> bool { return false; }
+
+    vein uid() -> stone { return 0; }
 
     vein write(id: stone, data: obsidian) -> stone {
         if (id < 0 || id >= ofs_array_len(_procs)) { return -1; }
@@ -242,14 +332,15 @@ namespace process {
 
     vein wait(id: stone) -> stone {
         if (id < 0 || id >= ofs_array_len(_procs)) { return -1; }
-        if (!ofs_array_get(_alive, id)) { return -1; }
-        ofs_array_set(_alive, id, false);
-        close_in(id);
         forge oh: stone = ofs_array_get(_out_h, id);
         if (oh != 0) { fracture { CloseHandle(oh as *stone); } ofs_array_set(_out_h, id, 0); }
         forge eh: stone = ofs_array_get(_err_h, id);
         if (eh != 0) { fracture { CloseHandle(eh as *stone); } ofs_array_set(_err_h, id, 0); }
+        close_in(id);
+        if (!ofs_array_get(_alive, id)) { return ofs_array_get(_exit_codes, id); }
+        ofs_array_set(_alive, id, false);
         forge hp: stone = ofs_array_get(_procs, id);
+        if (hp == 0) { return ofs_array_get(_exit_codes, id); }
         fracture {
             WaitForSingleObject(hp as *stone, 4294967295 as u32);
             forge cbuf: *stone = ofs_alloc(8);
@@ -258,6 +349,8 @@ namespace process {
             forge code = (*(cbuf as *u32)) as stone;
             ofs_free(cbuf);
             CloseHandle(hp as *stone);
+            ofs_array_set(_procs, id, 0);
+            ofs_array_set(_exit_codes, id, code);
             return code;
         }
     }
