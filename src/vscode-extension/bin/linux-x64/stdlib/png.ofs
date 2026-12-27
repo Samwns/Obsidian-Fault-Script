@@ -547,7 +547,7 @@ namespace png {
     }
 
     // Descomprime um stream zlib; retorna ponteiro e tamanho em _out/_out_len.
-    vein inflate_zlib(data: stone, len: stone) -> bool {
+    vein inflate_zlib(data: stone, len: stone, expect: stone = 0) -> bool {
         fracture {
             if (_lcount == 0) { _tables_alloc(); }
             _in = data + 2;
@@ -557,12 +557,16 @@ namespace png {
             _bitcnt = 0;
             _err = false;
             _out_cap = len * 4 + 1024;
+            // Um símbolo DEFLATE pode produzir até 258 bytes antes da próxima
+            // verificação de _limit. Evite dobrar o buffer em caso de excesso.
+            if (expect > 0) { _out_cap = expect + 258; }
             _out = ofs_alloc(_out_cap + 8) as stone;
             _out_len = 0;
             _st = 0;
             _last = 0;
             _left = 0;
             _limit = 9223372036854775807;
+            if (expect > 0) { _limit = expect + 1; }
             return _run() == 1;
         }
     }
@@ -610,7 +614,8 @@ namespace png {
         }
     }
 
-    vein decode(b: stone, n: stone) -> stone {
+    // packed IDs transfer a u32 buffer to the caller and are not used for drawing.
+    vein decode(b: stone, n: stone, packed: bool = false) -> stone {
         fracture {
             if (n < 33 || _gb(b, 1) != 80 || _gb(b, 2) != 78 || _gb(b, 3) != 71) { return _fail("nao e PNG"); }
             forge w = 0;
@@ -637,6 +642,7 @@ namespace png {
                 forge d = p + 8;
                 if (d + clen > n) { break; }
                 if (ct == 1229472850) {
+                    if (clen != 13) { break; }
                     w = _be32(b, d);
                     h = _be32(b, d + 4);
                     depth = _gb(b, d + 8);
@@ -662,10 +668,6 @@ namespace png {
                 }
                 p = d + clen + 4;
             }
-            if (w <= 0 || h <= 0 || w > 8192 || h > 8192) { return _fail("dimensoes invalidas"); }
-            if (interlace != 0) { return _fail("PNG entrelacado nao suportado"); }
-            if (!inflate_zlib(idb, idlen)) { return _fail("dados comprimidos invalidos"); }
-            ofs_free(idat);
             // canais e bits por pixel
             forge ch = 1;
             if (ctype == 2) { ch = 3; }
@@ -674,13 +676,57 @@ namespace png {
             forge bpp_bits = ch * depth;
             forge stride = (w * bpp_bits + 7) / 8;
             forge bpp = (bpp_bits + 7) / 8;
-            if (_out_len < h * (stride + 1)) { return _fail("dados incompletos"); }
+            forge valid_depth = depth == 8;
+            if (ctype == 0 || ctype == 3) {
+                valid_depth = valid_depth || depth == 1 || depth == 2 || depth == 4;
+            }
+            if (ctype != 3) { valid_depth = valid_depth || depth == 16; }
+            forge valid_color = ctype == 0 || ctype == 2 || ctype == 3 || ctype == 4 || ctype == 6;
+            forge expected = h * (stride + 1);
+            forge error = "";
+            forge attempted = false;
+            if (w <= 0 || h <= 0 || w > 8192 || h > 8192) { error = "dimensoes invalidas"; }
+            else if (interlace != 0) { error = "PNG entrelacado nao suportado"; }
+            else if (!valid_depth || !valid_color) { error = "formato de pixel invalido"; }
+            else {
+                attempted = true;
+                if (!inflate_zlib(idb, idlen, expected)) { error = "dados comprimidos invalidos"; }
+                else if (_out_len < expected) { error = "dados incompletos"; }
+            }
+            ofs_free(idat);
+            if (error != "") {
+                if (attempted) {
+                    ofs_free(_out as *stone);
+                    _out = 0;
+                }
+                ofs_free(pal);
+                ofs_free(trns);
+                return _fail(error);
+            }
             // desfaz os filtros linha a linha (in place, sobre _out)
             forge raw = _out;
             forge y = 0;
             while (y < h) {
                 forge rs = y * (stride + 1);
                 forge ft = _gb(raw, rs);
+                if (ft > 4) {
+                    ofs_free(raw as *stone);
+                    _out = 0;
+                    ofs_free(pal);
+                    ofs_free(trns);
+                    return _fail("filtro PNG invalido");
+                }
+                if (ft == 0) { y++; continue; }
+                if (ft == 1) {
+                    forge sub = bpp;
+                    while (sub < stride) {
+                        forge pos = rs + 1 + sub;
+                        _pb(raw, pos, (_gb(raw, pos) + _gb(raw, pos - bpp)) & 255);
+                        sub++;
+                    }
+                    y++;
+                    continue;
+                }
                 forge x = 0;
                 while (x < stride) {
                     forge cur = _gb(raw, rs + 1 + x);
@@ -691,7 +737,6 @@ namespace png {
                     forge c = 0;
                     if (y > 0 && x >= bpp) { c = _gb(raw, rs - stride + x - bpp); }
                     forge v = cur;
-                    if (ft == 1) { v = cur + a; }
                     if (ft == 2) { v = cur + up; }
                     if (ft == 3) { v = cur + (a + up) / 2; }
                     if (ft == 4) { v = cur + _paeth(a, up, c); }
@@ -701,8 +746,16 @@ namespace png {
                 y++;
             }
             // converte para 0xAARRGGBB
-            forge px: *stone = ofs_alloc(w * h * 8 + 8);
-            forge pxb = px as stone;
+            // At four or more source bytes per pixel, writing forward cannot
+            // overtake the next unread pixel in the decompressed rows.
+            forge reuse = packed && bpp_bits >= 32;
+            forge pxb = raw;
+            if (!reuse) {
+                forge pixel_bytes = 8;
+                if (packed) { pixel_bytes = 4; }
+                pxb = ofs_alloc(w * h * pixel_bytes + 8) as stone;
+            }
+            forge dst: *u32 = pxb as *u32;
             y = 0;
             while (y < h) {
                 forge row = y * (stride + 1) + 1;
@@ -746,12 +799,18 @@ namespace png {
                             if (ctype == 6) { al = _gb(raw, o + 3 * step); }
                         }
                     }
-                    _ww(pxb, y * w + x2, (al << 24) | (r << 16) | (g << 8) | bl);
+                    forge pixel = (al << 24) | (r << 16) | (g << 8) | bl;
+                    if (packed) {
+                        forge into = fault_step(dst, y * w + x2);
+                        *into = pixel as u32;
+                    }
+                    else { _ww(pxb, y * w + x2, pixel); }
                     x2++;
                 }
                 y++;
             }
-            ofs_free(raw as *stone);
+            if (!reuse) { ofs_free(raw as *stone); }
+            _out = 0;
             ofs_free(pal);
             ofs_free(trns);
             ofs_array_push(img_w, w);
