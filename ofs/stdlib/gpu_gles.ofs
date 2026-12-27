@@ -75,6 +75,7 @@ namespace gpu_gles {
     forge GL_TEXTURE_SWIZZLE_B: stone = 36420;
     forge GL_RED: stone = 6403;
     forge GL_BLUE: stone = 6405;
+    forge GL_UNPACK_ROW_LENGTH: stone = 3314;
     forge GL_UNPACK_ALIGNMENT: stone = 3317;
     forge GL_PACK_ALIGNMENT: stone = 3333;
     forge GL_VERTEX_SHADER: stone = 35633;
@@ -834,6 +835,20 @@ namespace gpu_gles {
             _gl_bind_texture(GL_TEXTURE_2D, name);
             _gl_pixel_store(GL_UNPACK_ALIGNMENT, 1);
             _gl_tex_sub_image(GL_TEXTURE_2D, 0, 0, 0, ofs_array_get(_tex_w, tex - 1), ofs_array_get(_tex_h, tex - 1), GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        }
+    }
+
+    vein texture_update_region(tex: stone,pixels: stone,x: stone,y: stone,w: stone,h: stone) -> void {
+        forge stride=tex_width(tex);
+        if (!_ok || pixels==0 || x<0 || y<0 || w<=0 || h<=0 || w>stride-x || h>tex_height(tex)-y) { return; }
+        flush();
+        forge name=ofs_array_get(_tex_name,tex-1);
+        abyss {
+            _gl_bind_texture(GL_TEXTURE_2D,name);
+            _gl_pixel_store(GL_UNPACK_ALIGNMENT,1);
+            _gl_pixel_store(GL_UNPACK_ROW_LENGTH,stride); // GL_UNPACK_ROW_LENGTH (GLES 3)
+            _gl_tex_sub_image(GL_TEXTURE_2D,0,x,y,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels+(y*stride+x)*4);
+            _gl_pixel_store(GL_UNPACK_ROW_LENGTH,0);
         }
     }
 

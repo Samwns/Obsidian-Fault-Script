@@ -426,6 +426,8 @@ namespace oal {
 
     vein resize(w: stone, h: stone) -> bool {
         if (w == width && h == height && pixels != null) { return false; }
+        // A transição guarda quadros no tamanho anterior da janela.
+        _tr_end();
         forge was_portrait = is_portrait();
         forge had = pixels != null;
         if (pixels != null) { ofs_free(pixels); }
@@ -3219,6 +3221,8 @@ namespace oal {
     forge _tr_ms: stone = 0;
     forge _tr_ease: stone = 2;
     forge _tr_t0: stone = 0;
+    forge _tr_w: stone = 0;
+    forge _tr_h: stone = 0;
     forge _tr_old: *stone = null;          // quadro da tela de origem
     forge _tr_new: *stone = null;          // quadro da tela de destino (copia)
     forge _fxr_x: stone = 0;               // saida de _fx_geom
@@ -3811,14 +3815,12 @@ namespace oal {
         }
         if (kind <= 0 || ms <= 0 || pixels == null || width <= 0 || height <= 0) { return; }
         _tr_end();
-        forge n = width * height;
         _tr_old = canvas.alloc_pixels(width, height);
         _tr_new = canvas.alloc_pixels(width, height);
-        forge i = 0;
-        while (i < n) {
-            canvas.write_px(_tr_old, i, canvas.read_px(pixels, i));
-            i++;
-        }
+        if (_tr_old == null || _tr_new == null) { _tr_end(); return; }
+        _tr_w = width;
+        _tr_h = height;
+        memcpy(_tr_old, pixels, width * height * 4);
         _tr_kind = kind;
         _tr_ms = ms;
         _tr_ease = ease;
@@ -3831,6 +3833,8 @@ namespace oal {
 
     vein _tr_end() -> void {
         _tr_on = false;
+        _tr_w = 0;
+        _tr_h = 0;
         if (_tr_old != null) {
             ofs_free(_tr_old);
             _tr_old = null;
@@ -3843,15 +3847,15 @@ namespace oal {
 
     // Quadro da transicao: pixels tem a tela nova; compoe com a antiga.
     vein _tr_compose(cv: Canvas) -> void {
-        if (_tr_old == null || _tr_new == null) { return; }
+        if (_tr_old == null || _tr_new == null || pixels == null || _tr_w != width || _tr_h != height) {
+            _tr_end();
+            return;
+        }
         forge w = width;
         forge h = height;
         forge n = w * h;
         forge i = 0;
-        while (i < n) {
-            canvas.write_px(_tr_new, i, canvas.read_px(pixels, i));
-            i++;
-        }
+        memcpy(_tr_new, pixels, n * 4);
         forge e = _ease(_tr_ease, (_frame_now - _tr_t0) * 1000 / _tr_ms);
         if (e < 0) { e = 0; }
         if (e > 1000) { e = 1000; }
@@ -4149,15 +4153,61 @@ namespace oal {
         return out;
     }
 
+    forge damage_valid=false;
+    forge damage_x=0; forge damage_y=0; forge damage_w=0; forge damage_h=0;
+    forge _damage_prev_simple=false;
+    forge _damage_offered=false;
+
+    // A tela de desenho usa isto apenas quando conservou o quadro anterior.
+    vein canvas_damage(x: stone,y: stone,w: stone,h: stone) -> void {
+        // Coordenadas da janela. Uma região inválida exige o quadro completo.
+        if (x<0 || y<0 || w<0 || h<0 || x>width || y>height || w>width-x || h>height-y) {
+            _damage_offered=true;
+            damage_w=-1;
+            return;
+        }
+        if (_damage_offered && (damage_w<0 || w==0 || h==0)) { return; }
+        if (!_damage_offered || damage_w==0) {
+            _damage_offered=true;
+            damage_x=x; damage_y=y; damage_w=w; damage_h=h;
+            if (w==0 || h==0) { damage_w=0; damage_h=0; }
+            return;
+        }
+        // Reúna todos os traços do quadro em um único envio à GPU.
+        forge right=damage_x+damage_w;
+        forge bottom=damage_y+damage_h;
+        if (x+w>right) { right=x+w; }
+        if (y+h>bottom) { bottom=y+h; }
+        if (x<damage_x) { damage_x=x; }
+        if (y<damage_y) { damage_y=y; }
+        damage_w=right-damage_x;
+        damage_h=bottom-damage_y;
+    }
+
+    vein _damage_simple() -> bool {
+        if (_canvas_full<0 || _bar>=0 || _modal_active || _modal_pending>=0 || _pop_on ||
+            _tr_on || _anim_busy || _sel_open>=0 || _tip_on || _mb_n>0 ||
+            ofs_str_len(_toast_text)>0 || ofs_array_len(_rip)>0 || win_frameless) { return false; }
+        forge i=0;
+        while (i<ofs_array_len(_k)) {
+            forge kind=ofs_array_get(_k,i);
+            if (i!=_canvas_full && kind!=K_ROOT && kind!=K_SPACER) { return false; }
+            i++;
+        }
+        return true;
+    }
+
     vein render() -> bool {
+        damage_valid=false; _damage_offered=false;
         if (pixels == null) { return false; }
         forge pr0 = 0;
         if (prof) { pr0 = _pr_now(); }
-        if (_need_build) { _build(); }
+        if (_need_build) { _build(); _damage_prev_simple=false; }
         _anim_frame();
         _tip_tick();
         if (!_dirty) { return false; }
         if (_ol_on) {
+            _damage_prev_simple=false;
             oll.render(_canvas());
             _dirty = false;
             return true;
@@ -4272,6 +4322,11 @@ namespace oal {
         }
         if (_modal_active) { canvas.pop_clip(cv); }
         if (_tr_on) { _tr_compose(cv); }
+        if (mobile_ui) {
+            forge simple=_damage_simple();
+            damage_valid=_damage_offered && damage_w>=0 && _damage_prev_simple && simple;
+            _damage_prev_simple=simple;
+        }
         _dirty = false;
         if (prof) {
             forge pr4 = _pr_now();

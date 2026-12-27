@@ -210,11 +210,20 @@ vein _gpu_resize() -> void {
 
 // Desenha o canvas atual na superficie: textura + retangulo cheio + swap.
 // false = a GPU falhou (o chamador cai para o cpu).
-vein _present_gpu(rs: stone) -> bool {
+vein _present_gpu(rs: stone,force_full: bool) -> bool {
     if (oal.pixels == null || oal.width <= 0 || oal.height <= 0) { return true; }
     forge cv = oal._canvas();
     forge t0 = gpu._now_us();
-    _gtex = gpu.canvas_texture(_gobj(), cv, _gtex);
+    forge partial=!force_full && oal.damage_valid && _gkind==gpu.KIND_GLES &&
+        _gtex>0 && gpu_gles.tex_width(_gtex)==cv.width && gpu_gles.tex_height(_gtex)==cv.height &&
+        oal.damage_x>=0 && oal.damage_y>=0 && oal.damage_w>=0 && oal.damage_h>=0 &&
+        oal.damage_x+oal.damage_w<=cv.width && oal.damage_y+oal.damage_h<=cv.height;
+    if (partial) {
+        fracture {
+            gpu_gles.texture_update_region(_gtex,cv.buffer as stone,oal.damage_x,oal.damage_y,oal.damage_w,oal.damage_h);
+        }
+        if (_perf) { _pf_partial++; }
+    } else { _gtex=gpu.canvas_texture(_gobj(),cv,_gtex); }
     if (_gtex == 0) { return false; }
     forge lin = rs < 100;
     if (lin != _gtex_lin) {
@@ -260,6 +269,7 @@ vein set_gpu(on: bool) -> bool {
 
 // ── medicao (debug.ofs.perf=1): intervalo entre quadros e tempo de desenho ──
 forge _perf: bool = false;
+forge _pf_partial: stone = 0;
 forge _pf_n: stone = 0;           // quadros desenhados no segundo
 forge _pf_us: stone = 0;          // soma do tempo de desenho (us)
 forge _pf_max: stone = 0;
@@ -343,7 +353,7 @@ vein _perf_log() -> void {
     if (_iv_cnt > 0) { avg = _iv_sum / _iv_cnt; }
     forge pavg = 0;
     if (_pf_n > 0) { pavg = _pf_us / _pf_n; }
-    oal.log("perf " + backend() + " quadros=" + ofs_stone_to_obsidian(_iv_cnt) + " int_avg_us=" + ofs_stone_to_obsidian(avg) + " int_p99_us=" + ofs_stone_to_obsidian(_ring_p99()) + " int_max_us=" + ofs_stone_to_obsidian(_iv_max) + " >16.7ms=" + ofs_stone_to_obsidian(_iv_over16) + " >33ms=" + ofs_stone_to_obsidian(_iv_over33) + " desenho_n=" + ofs_stone_to_obsidian(_pf_n) + " desenho_avg_us=" + ofs_stone_to_obsidian(pavg) + " desenho_max_us=" + ofs_stone_to_obsidian(_pf_max));
+    oal.log("perf " + backend() + " quadros=" + ofs_stone_to_obsidian(_iv_cnt) + " int_avg_us=" + ofs_stone_to_obsidian(avg) + " int_p99_us=" + ofs_stone_to_obsidian(_ring_p99()) + " int_max_us=" + ofs_stone_to_obsidian(_iv_max) + " >16.7ms=" + ofs_stone_to_obsidian(_iv_over16) + " >33ms=" + ofs_stone_to_obsidian(_iv_over33) + " parcial_n=" + ofs_stone_to_obsidian(_pf_partial) + " desenho_n=" + ofs_stone_to_obsidian(_pf_n) + " desenho_avg_us=" + ofs_stone_to_obsidian(pavg) + " desenho_max_us=" + ofs_stone_to_obsidian(_pf_max));
     forge nn = _ps_n;
     if (nn < 1) { nn = 1; }
     oal.log("perf fases frame_max=" + ofs_stone_to_obsidian(_pm_frame) + " render_max=" + ofs_stone_to_obsidian(_pm_render) + " up_max=" + ofs_stone_to_obsidian(_pm_up) + " dr_max=" + ofs_stone_to_obsidian(_pm_dr) + " fim_max=" + ofs_stone_to_obsidian(_pm_fim) + " fim>16ms=" + ofs_stone_to_obsidian(_pm_over) + " lat_max=" + ofs_stone_to_obsidian(_pm_lat) + " moves_max=" + ofs_stone_to_obsidian(_pm_mv) + " moves_seg=" + ofs_stone_to_obsidian(_ps_mv) + " tot_p99_us=" + ofs_stone_to_obsidian(_p99_de(_tot_ring)) + " tot_max=" + ofs_stone_to_obsidian(_pm_tot) + " tot>16ms=" + ofs_stone_to_obsidian(_pm_tot_over) + " media_render=" + ofs_stone_to_obsidian(_ps_render / nn) + " media_up=" + ofs_stone_to_obsidian(_ps_up / nn) + " media_dr=" + ofs_stone_to_obsidian(_ps_dr / nn) + " media_fim=" + ofs_stone_to_obsidian(_ps_fim / nn) + " media_tot=" + ofs_stone_to_obsidian(_ps_tot / nn));
@@ -357,6 +367,7 @@ vein _perf_log() -> void {
     _ps_fim = 0;
     _ps_render = 0;
     _ps_n = 0;
+    _pf_partial = 0;
     _pf_n = 0;
     _pf_us = 0;
     _pf_max = 0;
@@ -515,11 +526,19 @@ vein android_event(ev: stone) -> void {
             _ps_render = _ps_render + (tf2 - tf1);
             _ps_n = _ps_n + 1;
         }
+        // Um toque ainda sem alteração conserva a textura e a medição
+        // de latência até o primeiro quadro efetivamente apresentado.
+        if (dirty && _gpu_on && _gkind==gpu.KIND_GLES && oal.damage_valid &&
+            oal.damage_w==0 && oal.damage_h==0 && _gtex>0 &&
+            gpu_gles.tex_width(_gtex)==oal.width && gpu_gles.tex_height(_gtex)==oal.height) {
+            dirty=false;
+        }
         if (dirty || android.redraw_needed) {
+            forge force_full=android.redraw_needed;
             android.redraw_needed = false;
             forge t0 = gpu._now_us();
             if (_gpu_on) {
-                if (!_present_gpu(rs)) {
+                if (!_present_gpu(rs,force_full)) {
                     _gpu_leave("falha ao desenhar");
                 }
             } else if (android.lock()) {
