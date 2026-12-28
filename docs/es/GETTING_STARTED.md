@@ -96,7 +96,7 @@ El ejecutable `ofs` expone los siguientes subcomandos:
 | `ofs language [en\|pt\|es]` | Muestra o cambia el idioma de la CLI. |
 | `ofs ir <archivo.ofs>` / `ofs asm` / `ofs tokens` / `ofs ast` | Artefactos de depuración: LLVM IR, ensamblador, tokens y AST. |
 | `ofs ui <archivo.oll> [-o salida.ppm]` | Renderiza un layout OLL nativo como imagen. |
-| `ofs clean` | Limpia los artefactos temporales de compilación. |
+| `ofs clean` | Elimina carpetas temporales marcadas de procesos terminados. |
 | `ofs version` / `ofs update` / `ofs help` | Versión, actualización a la última release y ayuda. |
 
 Variables de entorno reconocidas por el launcher: `OFS_LANG` (idioma en/pt/es), `OFS_PROGRESS` (reporter fancy/plain/json), `OFS_VERBOSE` (logs de enlazado/compilación), `OFS_RUNTIME` y `OFS_STDLIB_PATH` (rutas del runtime y de la biblioteca estándar), `OFS_CRYSTALLIZE=0` (desactiva la promoción automática a nativo en `ofs run`) y `OFS_CONTRACTS=0` (quita las comprobaciones de contrato en ejecución). Referencia completa de las herramientas: [TOOLS.md](TOOLS.md).

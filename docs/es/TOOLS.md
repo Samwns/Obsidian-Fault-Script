@@ -1,5 +1,9 @@
 # Herramientas de OFS
 
+## Limpieza automática
+
+Cada ejecución de `ofs build`, `ofs run` (incluido `--native`) y `ofs refract` usa su propia carpeta temporal. Al iniciar, la CLI elimina las carpetas marcadas de procesos terminados. Al salir, incluso con errores, elimina los archivos intermedios y conserva el resultado final. Tras una interrupción abrupta, la siguiente ejecución u `ofs clean` recoge los restos. Se conservan los procesos activos y los archivos del proyecto. Defina `OFS_QUARTZ_CACHE` u `OFS_MAGMA_CACHE` para compartir cachés entre ejecuciones.
+
 ## `ofs doc`: documentación generada del código
 
 `ofs doc` lee archivos `.ofs` y genera una referencia HTML estática (como `rustdoc` o `godoc`): una página por módulo, con tarjetas de función, búsqueda y un informe de cobertura. La herramienta está escrita en OFS (`ofs/tools/ofsdoc.ofs`) y funciona en cualquier proyecto OFS.

@@ -1,5 +1,9 @@
 # Ferramentas do OFS
 
+## Limpeza automática
+
+Cada execução de `ofs build`, `ofs run` (inclusive `--native`) e `ofs refract` usa uma pasta temporária própria. Antes de começar, a CLI remove pastas marcadas de processos encerrados. Ao sair, inclusive por erro, descarta os intermediários e preserva o resultado final do build. Depois de uma interrupção abrupta, a próxima execução ou `ofs clean` recolhe as sobras. Pastas de processos ativos e arquivos do projeto são preservados. Para compartilhar caches entre execuções, defina `OFS_QUARTZ_CACHE` ou `OFS_MAGMA_CACHE` explicitamente.
+
 ## `ofs doc`: documentação gerada do código
 
 `ofs doc` lê arquivos `.ofs` e gera uma referência HTML estática (como `rustdoc` ou `godoc`): uma página por módulo, com cartões de função, busca e um relatório de cobertura. A ferramenta é escrita em OFS (`ofs/tools/ofsdoc.ofs`) e funciona em qualquer projeto OFS.

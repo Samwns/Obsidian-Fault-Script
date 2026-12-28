@@ -699,6 +699,20 @@ Conexiones TLS/HTTPS con verificación de certificado y SNI: en Linux carga Open
 ### `http.ofs`
 Cliente HTTP/1.1 y HTTPS (`attach {net}`, `attach {tls}`): `http.request(method, url, headers, body)` y `http.fetch(url)` devuelven `HttpResponse` (`status`, `headers`, `content_type`, `body`, `body_ptr`, `body_len`, `error`), con soporte a DNS IPv4/IPv6, redirecciones (`resolve_redirect`, 301/302/303/307/308), `Transfer-Encoding: chunked` (`decode_chunked`, `decode_chunked_buf`) y `header_get`. También expone `parse_url` y `response`/`parse_status_code`/`extract_body`. En `net.ofs`/`net_windows.ofs`, `tcp_connect_host` resuelve DNS IPv4/IPv6 y `tcp_send_bytes` envía buffers binarios.
 
+### Android y vídeo
+
+`android_input.ofs` abre el teclado del sistema con `ainput.open(titulo, texto, multiline)`. Llame a `ainput.poll()` en cada cuadro. Devuelve 0 mientras está abierto, 1 al confirmar y 2 al cancelar. El compilador incluye `geophone.ofs` automáticamente para la edición en vivo con `ofs build --target android --refract`.
+
+`mpeg4v.ofs` decodifica MPEG-4 Part 2. Compruebe la cabecera con `mpeg4v.probe`, envíe bloques AVI a `mpeg4v.decode_chunk`, extraiga los cuadros disponibles con `mpeg4v.take` y convierta con `mpeg4v.to_rgb`.
+
+Módulos internos de portabilidad — `net_none.ofs`, `fs_abi_macos.ofs`, `fs_abi_macos_x86_64.ofs`, `fs_sys_windows.ofs`, `xenolith_macho.ofs`, `xenolith_pe.ofs`, `xenolith_pe_win.ofs`.
+
+### `websocket.ofs` / `discord.ofs`
+
+En Linux, compile el [ejemplo del Gateway](../../ofs/examples/discord_events.ofs) con `--libc` e instale OpenSSL. Defina `DISCORD_TOKEN` en el entorno y active Server Members Intent para recibir entradas. Espere READY tras `discord.connect`. Llame regularmente a `discord.next_event(1000)` para atender los latidos. Consuma cada índice JSON (≥ 0) antes de la próxima llamada. El resultado -2 indica espera y -1 requiere consultar `discord.fatal` antes de reintentar con `discord.reconnect`. Para `discord.webhook_png`, pase JSON serializado con `allowed_mentions` explícito y use `attachment://welcome.png`.
+
+El Gateway ocupa la única conexión WebSocket del proceso. Al usar WebSocket directamente, `websocket.receive(ms)` devuelve 1 para texto, 2 para binario, 0 para control o espera y -1 al desconectar. Lea `websocket.data` y `websocket.size` antes de recibir de nuevo.
+
 ### `png.ofs`
 Decodificador PNG en OFS puro (inflate/zlib propio): `png.load(caminho)`, `png.width`, `png.height`, `png.draw(cv, img, x, y, w, h)`, `png.draw_cover`, `png.draw_region`. Píxeles en `0xAARRGGBB`.
 

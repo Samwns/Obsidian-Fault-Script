@@ -548,14 +548,14 @@ native_link_nolibc_win() {
       # --undefined=_tls_used: o --gc-sections tira o diretorio TLS (ninguem o referencia) e o loader quebra
       x86_64-w64-mingw32-gcc -nostdlib -e mainCRTStartup -Wl,--gc-sections -Wl,--undefined=_tls_used -Wl,--allow-multiple-definition -o "$out_bin" "$NOCRT_TLS" "$obj" "$NOCRT_RT" -lkernel32 -lws2_32 -lbcrypt || rc=$? ;;
     lld-link)
-      local libdir; libdir="$(mktemp -d "${TMPDIR:-/tmp}/ofs-implib-XXXXXX")" || return 1
+      local libdir; libdir="$(mktemp -d "${ofs_job:-${TMPDIR:-/tmp}}/ofs-implib-XXXXXX")" || return 1
       local libs=() l
       while IFS= read -r l; do libs+=("$l"); done < <(nocrt_win_implibs "$libdir") || { rm -rf "$libdir"; rm -f "$obj"; return 1; }
       "$NOCRT_LLD" /entry:mainCRTStartup /subsystem:console /nodefaultlib /include:_tls_used \
         /force:multiple /out:"$out_bin" "$NOCRT_TLS" "$obj" "$NOCRT_RT" "${libs[@]}" || rc=$?
       rm -rf "$libdir" ;;
     ld.lld)
-      local libdir; libdir="$(mktemp -d "${TMPDIR:-/tmp}/ofs-implib-XXXXXX")" || return 1
+      local libdir; libdir="$(mktemp -d "${ofs_job:-${TMPDIR:-/tmp}}/ofs-implib-XXXXXX")" || return 1
       local libs=() l
       while IFS= read -r l; do libs+=("$l"); done < <(nocrt_win_implibs "$libdir") || { rm -rf "$libdir"; rm -f "$obj"; return 1; }
       "$NOCRT_LLD" -m i386pep -e mainCRTStartup --subsystem console --gc-sections -u _tls_used \
@@ -1253,7 +1253,9 @@ android_build() {
   abs_input="$(cd "$(dirname "$input")" && pwd)/$(basename "$input")"
   local in_dir; in_dir="$(dirname "$abs_input")"
   local base="${abs_input##*/}"; local app="${base%.*}"
-  local OUT="${OFS_ANDROID_BUILD:-$in_dir/build/android/$app}"
+  # Empacotadores externos pedem o manifesto, assets e lib por OFS_ANDROID_BUILD.
+  local OUT="${OFS_ANDROID_BUILD:-$ofs_job/android}"
+  local apk_dir="${OFS_ANDROID_BUILD:-$in_dir/build/android/$app}"
   rm -rf "$OUT/obj" "$OUT/apk"
   mkdir -p "$OUT/obj" "$OUT/apk/lib/arm64-v8a"
   local entry="$abs_input"
@@ -1312,7 +1314,7 @@ MAN
   libname="$(sed -n 's/.*android.app.lib_name"[^>]*android:value="\([^"]*\)".*/\1/p' "$manifest" | head -1)"
   [ -n "$libname" ] || libname="main"
   pkg="$(sed -n 's/.*package="\([^"]*\)".*/\1/p' "$manifest" | head -1)"
-  [ -n "$output" ] || output="$OUT/$app-debug.apk"
+  [ -n "$output" ] || output="$apk_dir/$app-debug.apk"
   case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
 
   android_step "IR aarch64: runtime magma"
@@ -1516,11 +1518,11 @@ refract_remote_run() {
   [ -n "$serial" ] && ADBS+=(-s "$serial")
   local port="${OFS_REFRACT_PORT:-7341}"
   local sock="ofs-refract.$RF3_PKG"
-  local st="$RF3_OUT/refract"
+  local st="$ofs_job/refract"
   rm -rf "$st"; mkdir -p "$st/gen"
   ${ADBS[@]+"${ADBS[@]}"} forward "tcp:$port" "localabstract:$sock" >/dev/null || android_die "adb forward tcp:$port localabstract:$sock falhou"
   RF3_PULSE=""
-  trap '${ADBS[@]+"${ADBS[@]}"} forward --remove "tcp:'"$port"'" >/dev/null 2>&1 || true; exec 3>&-; [ -z "$RF3_PULSE" ] || rm -f "$RF3_PULSE" "$RF3_PULSE.eco"' EXIT
+  trap 'ofs_finish_job; ${ADBS[@]+"${ADBS[@]}"} forward --remove "tcp:'"$port"'" >/dev/null 2>&1 || true; exec 3>&-; [ -z "$RF3_PULSE" ] || rm -f "$RF3_PULSE" "$RF3_PULSE.eco"' EXIT
   trap 'exit 130' INT TERM
   rf3_connect "$port" || android_die "o agente do app nao respondeu (localabstract:$sock); veja: adb logcat -s ofs-refract"
   rf3_fetch_manifest "$st/base.txt" || android_die "o app nao mandou o manifesto"
@@ -1611,7 +1613,7 @@ refract_remote_run() {
     fi
     err_shown=""
     local gen=$((RF3_GEN + 1))
-    local so="$st/patch-$gen.so"
+    local so="$st/patch.so"
     if ! "$RF3_CC" --target="$RF3_TRIPLE" -O2 -fPIC -shared -Wno-override-module "$st/patch.ll" -o "$so" \
         -L"$RF3_OUT/apk/lib/arm64-v8a" -l"$RF3_LIB" -Wl,-Bsymbolic -Wl,--no-undefined \
         -Wl,-z,max-page-size=16384 -landroid -llog -laaudio -lm 2> "$st/link.log"; then
@@ -2201,12 +2203,43 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-if [ "$mode" = "clean" ]; then
-  rm -f ./*.ll ./*.bc ./*.s
-  rm -rf "${TMPDIR:-/tmp}/ofs-"*
-  echo "Clean complete."
-  exit 0
-fi
+# Um trabalho por processo. A marca distingue pastas nossas das de editores,
+# dos testes e de arquivos do usuario que tambem comecam com "ofs-".
+ofs_prune_jobs() {
+  local dir pid
+  for dir in "${TMPDIR:-/tmp}"/ofs-job-"$UID"-*-??????; do
+    [[ -d "$dir" && -O "$dir" && ! -L "$dir" && -f "$dir/.ofs-job" ]] || continue
+    pid="${dir##*/ofs-job-$UID-}"
+    pid="${pid%-*}"
+    [[ "$pid" =~ ^[1-9][0-9]*$ ]] || continue
+    if ! kill -0 "$pid" 2>/dev/null; then
+      rm -rf -- "$dir"
+    fi
+  done
+}
+
+ofs_finish_job() {
+  rm -rf -- "$ofs_job"
+}
+
+case "$mode" in
+  clean)
+    ofs_prune_jobs
+    echo "Clean complete."
+    exit 0 ;;
+  build|run|refract|asm|ui)
+    ofs_prune_jobs
+    ofs_job="$(mktemp -d "${TMPDIR:-/tmp}/ofs-job-$UID-$$-XXXXXX")"
+    trap ofs_finish_job EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    trap 'exit 129' HUP
+    : > "$ofs_job/.ofs-job"
+    # Um cache explicito continua compartilhado por escolha do chamador.
+    export OFS_QUARTZ_CACHE="${OFS_QUARTZ_CACHE:-$ofs_job/quartz}"
+    export OFS_MAGMA_CACHE="${OFS_MAGMA_CACHE:-$ofs_job/magma}"
+    ;;
+esac
 
 if [ -z "$input" ]; then
   usage
@@ -2251,8 +2284,7 @@ oll_migrate() {
   local oll2oal oalc
   oll2oal="$(android_tool oll2oal)" || exit 1
   oalc="$(android_tool oalc)" || exit 1
-  tmp="$(mktemp -d "${TMPDIR:-/tmp}/ofs-migra-XXXXXX")"
-  OLL_MIGRA_TMP="$tmp"; trap 'rm -rf "$OLL_MIGRA_TMP"' EXIT
+  tmp="$(mktemp -d "${ofs_job:-${TMPDIR:-/tmp}}/ofs-migra-XXXXXX")"
   OLL2OAL_INPUT="$abs" OLL2OAL_OUT="$tmp/conv.oal" OLL2OAL_DUMP="$tmp/a.tree" "$oll2oal" > "$tmp/oll2oal.log" 2>&1 \
     || { cat "$tmp/oll2oal.log" >&2; echo "ofs: nao converteu $base" >&2; exit 1; }
   mkdir -p "$tmp/gen"
@@ -2279,7 +2311,7 @@ oll_migrate() {
 # ui de um .oal: monta o app de desktop e salva um quadro (OAL_SHOT); precisa de janela (X11/Wayland)
 oal_ui_shot() {
   local in="$1" out="$2" w
-  w="$(mktemp -d "${TMPDIR:-/tmp}/ofs-oalui-XXXXXX")"
+  w="$(mktemp -d "${ofs_job:-${TMPDIR:-/tmp}}/ofs-oalui-XXXXXX")"
   OFSCC_INPUT="$in" OFSCC_MODE=ir OFSCC_C_OUT="$w/app.ll" "$OFSCC" || { rm -rf "$w"; exit 1; }
   native_link "$w/app.ll" "$w/app" linux
   chmod +x "$w/app"
@@ -2298,7 +2330,7 @@ esac
 
 base="${input##*/}"
 name="${base%.*}"
-work="${TMPDIR:-/tmp}/ofs-${name}-$$"
+work="${ofs_job:-${TMPDIR:-/tmp}}/ofs-${name}-$$"
 ll="$work.ll"
 bc="$work.bc"
 
@@ -2340,11 +2372,6 @@ case "$mode" in
     rm -f "$ll"
     echo "ASM: $output"
     ;;
-  clean)
-    rm -f ./*.ll ./*.bc ./*.s
-    rm -rf "${TMPDIR:-/tmp}/ofs-"*
-    echo "Clean complete."
-    ;;
   build)
     # L7: OFS_LIBC=auto (padrao) escolhe a via (sem libc quando o programa so usa o que o runtime sem
     # libc tem); on forca libc; off (--nolibc) forca sem libc
@@ -2364,7 +2391,7 @@ case "$mode" in
     case "$input" in
       *.oll)
         abs_input="$(cd "$(dirname "$input")" && pwd)/$(basename "$input")"
-        oll_src="${TMPDIR:-/tmp}/ofs-oll-build-$$.ofs"
+        oll_src="${ofs_job:-${TMPDIR:-/tmp}}/ofs-oll-build-$$.ofs"
         cat <<EOF > "$oll_src"
 attach {F:oll_x11.ofs}
 core main() {
@@ -2417,10 +2444,9 @@ EOF
         ;;
     esac
     if [ "$run_native" = true ]; then
-      run_tmp="$(mktemp -d "${TMPDIR:-/tmp}/ofs-run-XXXXXX")"
+      run_tmp="$(mktemp -d "${ofs_job:-${TMPDIR:-/tmp}}/ofs-run-XXXXXX")"
       run_bin="$run_tmp/$name"
       run_ll="$run_tmp/$name.ll"
-      trap 'rm -rf "$run_tmp"' EXIT INT TERM
       case "$input" in
         *.oll)
           abs_input="$(cd "$(dirname "$input")" && pwd)/$(basename "$input")"
@@ -2442,7 +2468,7 @@ EOF
       rm -f "$run_ll"
       "$run_bin" ${prog_args[@]+"${prog_args[@]}"}
     else
-      OFSCC_INPUT="$input" OFSCC_MODE="run" "$OFSCC" ${prog_args[@]+"${prog_args[@]}"}
+      TMPDIR="$ofs_job" OFSCC_INPUT="$input" OFSCC_MODE="run" "$OFSCC" ${prog_args[@]+"${prog_args[@]}"}
     fi
     ;;
   assay)
@@ -2518,7 +2544,7 @@ EOF
       *.ofs) ;;
       *) echo "ofs refract: use um arquivo .ofs (o programa roda interpretado; .oal: ofs refract --remote)" >&2; exit 2 ;;
     esac
-    OFS_REFRACT=1 OFSCC_INPUT="$input" OFSCC_MODE=run "$OFSCC"
+    TMPDIR="$ofs_job" OFS_REFRACT=1 OFSCC_INPUT="$input" OFSCC_MODE=run "$OFSCC"
     ;;
   ui)
     [ -n "$output" ] || output="${name}_preview.ppm"
@@ -2529,11 +2555,10 @@ EOF
         echo "Rendered OAL preview saved to: $output"
         exit 0 ;;
     esac
-    ui_tmp="$(mktemp -d "${TMPDIR:-/tmp}/ofs-ui-XXXXXX")"
+    ui_tmp="$(mktemp -d "${ofs_job:-${TMPDIR:-/tmp}}/ofs-ui-XXXXXX")"
     ui_ofs="$ui_tmp/runner.ofs"
     ui_ll="$ui_tmp/runner.ll"
     ui_bin="$ui_tmp/runner"
-    trap 'rm -rf "$ui_tmp"' EXIT INT TERM
     abs_input="$(cd "$(dirname "$input")" && pwd)/$(basename "$input")"
     abs_out_dir="$(cd "$(dirname "$output")" 2>/dev/null && pwd || pwd)"
     abs_output="$abs_out_dir/$(basename "$output")"

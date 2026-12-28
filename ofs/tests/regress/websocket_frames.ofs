@@ -1,0 +1,50 @@
+// Teste nativo sem internet: par de sockets locais, cliente e servidor.
+claim rift
+attach {websocket}
+rift vein local_pair(domain: i32, kind: i32, protocol: i32, pair: *stone) -> i32 bind "socketpair" abi c
+
+fracture vein main() -> void {
+    forge pair: stone = 0;
+    if (local_pair(1, 1, 0, &pair) != 0 || !tls.available()) { return; }
+    websocket.fd = pair & 4294967295;
+    forge peer = pair >> 32;
+    websocket._rand = _tls_dl(tls._lib, "RAND_bytes");
+    echo(websocket._accept("dGhlIHNhbXBsZSBub25jZQ=="));
+    echo(websocket.receive(1));
+    forge buf = ofs_alloc(512);
+    forge p = buf as stone;
+    // "ab", ping("!"), continuacao "c".
+    forge bytes: Array<stone> = [1,2,97,98,137,1,33,128,1,99];
+    forge i = 0;
+    while (i < 10) {
+        websocket._put(p, i, ofs_array_get(bytes, i));
+        i++;
+    }
+    net.tcp_send_bytes(peer, buf, 10);
+    echo(websocket.receive(100));
+    echo(websocket.data);
+    if (recv(peer as i32, p as obsidian, 7, 0) == 7) {
+        echo(http._buf_byte(p, 0) == 138 && http._buf_byte(p, 1) == 129 &&
+            (http._buf_byte(p, 2) ^ http._buf_byte(p, 6)) == 33);
+    }
+    // Binario com NUL, comprimento de 16 bits.
+    websocket._put(p, 0, 130);
+    websocket._put(p, 1, 126);
+    websocket._put(p, 2, 0);
+    websocket._put(p, 3, 126);
+    i = 0;
+    while (i < 126) { websocket._put(p, 4 + i, i); i++; }
+    net.tcp_send_bytes(peer, buf, 130);
+    echo(websocket.receive(100));
+    echo(websocket.size);
+    echo(http._buf_byte(websocket.data as stone, 125));
+    websocket._put(p, 0, 136);
+    websocket._put(p, 1, 2);
+    websocket._put(p, 2, 3);
+    websocket._put(p, 3, 232);
+    net.tcp_send_bytes(peer, buf, 4);
+    echo(websocket.receive(100));
+    echo(websocket.close_code);
+    ofs_free(buf);
+    net.tcp_close(peer);
+}

@@ -388,7 +388,8 @@ function Invoke-AndroidBuild {
     $absInput = (Resolve-Path $InputFile).Path
     $inDir = Split-Path $absInput -Parent
     $app = [IO.Path]::GetFileNameWithoutExtension($absInput)
-    $out = if ($env:OFS_ANDROID_BUILD) { $env:OFS_ANDROID_BUILD } else { Join-Path $inDir "build\android\$app" }
+    $apkDir = if ($env:OFS_ANDROID_BUILD) { $env:OFS_ANDROID_BUILD } else { Join-Path $inDir "build\android\$app" }
+    $out = if ($env:OFS_ANDROID_BUILD) { $apkDir } else { Join-Path $jobDir 'android' }
     foreach ($d in @('obj', 'apk')) { if (Test-Path (Join-Path $out $d)) { Remove-Item (Join-Path $out $d) -Recurse -Force } }
     New-Item -ItemType Directory -Force -Path (Join-Path $out 'obj'), (Join-Path $out 'apk\lib\arm64-v8a') | Out-Null
     $entry = $absInput
@@ -454,7 +455,7 @@ function Invoke-AndroidBuild {
     $pkg = ''
     $m = [regex]::Match($manifestText, 'package="([^"]*)"')
     if ($m.Success) { $pkg = $m.Groups[1].Value }
-    if (-not $Output) { $Output = Join-Path $out "$app-debug.apk" }
+    if (-not $Output) { $Output = Join-Path $apkDir "$app-debug.apk" }
     if (-not [IO.Path]::IsPathRooted($Output)) { $Output = Join-Path (Get-Location).Path $Output }
 
     # --- runtime magma (cache) e app em IR aarch64 ---
@@ -1137,12 +1138,40 @@ function Invoke-FossilCommand([string[]] $FArgs) {
     return (Invoke-EnvBlock @{ OFS_FOSSIL = 'record'; OFS_FOSSIL_FILE = $out; OFSCC_INPUT = $abs; OFSCC_MODE = 'run' } { Invoke-ToolInherit $Ofscc })
 }
 
-# clean: remove *.ll/*.bc/*.s do diretorio atual e as pastas ofs-* temporarias.
-function Invoke-CleanCommand {
-    foreach ($pat in @('*.ll', '*.bc', '*.s')) {
-        Get-ChildItem -Path $pat -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+# Limpe somente trabalhos identificados do launcher cujo processo ja saiu.
+function Remove-StaleOfsJobs {
+    Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Directory -Filter 'ofs-job-*' -ErrorAction SilentlyContinue | ForEach-Object {
+        if ($_.Name -match '^ofs-job-([1-9][0-9]{0,8})-[a-f0-9]{32}$' -and
+            -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+            (Test-Path -LiteralPath (Join-Path $_.FullName '.ofs-job') -PathType Leaf) -and
+            -not (Get-Process -Id ([int]$Matches[1]) -ErrorAction SilentlyContinue)) {
+            Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
-    Get-ChildItem -Path ([IO.Path]::GetTempPath()) -Filter 'ofs-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+function New-OfsJob {
+    Remove-StaleOfsJobs
+    $dir = Join-Path ([IO.Path]::GetTempPath()) ("ofs-job-$PID-" + [Guid]::NewGuid().ToString('N'))
+    [void][IO.Directory]::CreateDirectory($dir)
+    [IO.File]::WriteAllText((Join-Path $dir '.ofs-job'), '')
+    if (-not $env:OFS_QUARTZ_CACHE) { $env:OFS_QUARTZ_CACHE = Join-Path $dir 'quartz' }
+    if (-not $env:OFS_MAGMA_CACHE) { $env:OFS_MAGMA_CACHE = Join-Path $dir 'magma' }
+    return $dir
+}
+
+function Remove-OfsJob([string] $JobDir) {
+    foreach ($key in @('OFS_QUARTZ_CACHE', 'OFS_MAGMA_CACHE')) {
+        $value = [Environment]::GetEnvironmentVariable($key)
+        if ($value -and (Split-Path -Parent $value) -eq $JobDir) {
+            [Environment]::SetEnvironmentVariable($key, $null)
+        }
+    }
+    Remove-Item -LiteralPath $JobDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+function Invoke-CleanCommand {
+    Remove-StaleOfsJobs
     Write-Host 'Clean complete.'
     return 0
 }
@@ -1253,7 +1282,11 @@ if ($cmd -eq "quarry") { exit (Invoke-QuarryCommand $toolRest) }
 if ($cmd -eq "test") { exit (Invoke-TestCommand $toolRest) }
 if ($cmd -eq "twin") { exit (Invoke-TwinCommand $toolRest) }
 if ($cmd -eq "ui") { exit (Invoke-UiCommand $toolRest) }
-if ($cmd -eq "refract") { exit (Invoke-RefractCommand $toolRest) }
+if ($cmd -eq "refract") {
+    $jobDir = New-OfsJob
+    try { exit (Invoke-RefractCommand $toolRest) }
+    finally { Remove-OfsJob $jobDir }
+}
 if ($cmd -eq "fossil") { exit (Invoke-FossilCommand $toolRest) }
 if ($cmd -eq "clean") { exit (Invoke-CleanCommand) }
 if ($cmd -eq "lsp") { exit (Invoke-LspCommand $toolRest) }
@@ -1333,7 +1366,10 @@ if (-not $inputFile) {
 }
 
 if ($mode -eq "build" -and $targetOs -eq "android") {
-    Invoke-AndroidBuild -InputFile $inputFile -Output $output -Manifest $androidManifest -Install $androidInstall -Serial $androidSerial
+    $jobDir = New-OfsJob
+    try {
+        Invoke-AndroidBuild -InputFile $inputFile -Output $output -Manifest $androidManifest -Install $androidInstall -Serial $androidSerial
+    } finally { Remove-OfsJob $jobDir }
     exit 0
 }
 
@@ -1438,24 +1474,27 @@ if ($mode -eq "run" -and -not $runNative -and $inputExt -eq ".ofs" -and (Test-Pa
     if (Select-String -Path $inputFile -Pattern '^\s*[#$]?attach\s*\{F:[^}]*\.oal\s*\}' -Quiet) { $runNative = $true }
 }
 
-if ($mode -eq "run" -and -not $runNative) {
-    Invoke-OfsccEnv -InputPath $inputFile -Mode "run"
-    exit $LASTEXITCODE
-}
-
 if ($mode -in @("build", "run")) {
-    if (-not $output) { $output = $name }
-    Invoke-OfsccEnv -InputPath $inputFile -Mode "ir" -IrOutput $ll
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    $lk = Invoke-HostLink $ll $output (Get-OfsOptFlag)
-    Remove-Item $ll -ErrorAction SilentlyContinue
-    if ($lk[0] -ne 0) { [Console]::Error.Write($lk[1]); exit $lk[0] }
-    if ($mode -eq "run") {
-        & ".\$output" @progArgs
-        exit $LASTEXITCODE
-    }
-    Write-Output "Built: $output"
-    exit 0
+    $jobDir = New-OfsJob
+    try {
+        if ($mode -eq "run" -and -not $runNative) {
+            Invoke-OfsccEnv -InputPath $inputFile -Mode "run"
+            exit $LASTEXITCODE
+        }
+        $ll = Join-Path $jobDir "app.ll"
+        if ($mode -eq "run") { $output = Join-Path $jobDir "app.exe" }
+        elseif (-not $output) { $output = $name }
+        Invoke-OfsccEnv -InputPath $inputFile -Mode "ir" -IrOutput $ll
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $lk = Invoke-HostLink $ll $output (Get-OfsOptFlag)
+        if ($lk[0] -ne 0) { [Console]::Error.Write($lk[1]); exit $lk[0] }
+        if ($mode -eq "run") {
+            & $output @progArgs
+            exit $LASTEXITCODE
+        }
+        Write-Output "Built: $output"
+        exit 0
+    } finally { Remove-OfsJob $jobDir }
 }
 
 throw "ofs: unknown command '$cmd'"

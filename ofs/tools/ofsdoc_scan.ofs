@@ -758,6 +758,9 @@ vein od_do_field(t: obsidian, doc: obsidian) -> void {
 
 // sinonimos tematicos -> palavra canonica, no comeco da linha
 vein od_norm_kw(t: obsidian) -> obsidian {
+    if (od_starts(t, "fracture vein ")) { return od_tail(t, 9); }
+    if (od_starts(t, "abyss vein ")) { return od_tail(t, 6); }
+    if (od_starts(t, "bedrock vein ")) { return od_tail(t, 8); }
     if (od_starts(t, "#attach") || od_starts(t, "$attach")) { return od_tail(t, 1); }
     if (od_starts(t, "fog ")) { return "forge " + od_tail(t, 4); }
     if (od_starts(t, "basalt ")) { return "const " + od_tail(t, 7); }
@@ -1354,6 +1357,22 @@ vein od_has_upper(s: obsidian) -> bool {
 
 // algum modulo de nome `modname` tem um item chamado `name` (funcao global de modulo sem namespace)?
 vein od_module_has(modname: obsidian, name: obsidian) -> bool {
+    // OAL gera o namespace ao anexar uma interface. Confira as declarações
+    // no gerador incluído na varredura, sem aceitar nomes arbitrários.
+    if (ofs_str_eq(modname, "oal")) {
+        forge m = 0;
+        while (m < ofs_array_len(od_m_path)) {
+            if (ofs_str_eq(od_basename(od_s(od_m_name, m)), "oalc_lib")) {
+                forge src = od_read(od_s(od_m_path, m));
+                forge pos = od_find(src, "\"namespace oal {", 0);
+                if (pos >= 0) {
+                    forge end = od_find(src, "\"}", pos);
+                    if (end > pos && od_has(od_sub(src, pos, end), "\"    vein " + name + "(")) { return true; }
+                }
+            }
+            m++;
+        }
+    }
     forge j = od_h_get(name);
     while (j >= 0) {
         if (ofs_str_eq(od_basename(od_s(od_m_name, od_i_mod[j])), modname)) { return true; }
@@ -1442,8 +1461,8 @@ vein od_scan_md(path: obsidian, key: obsidian, di: stone, pass: stone) -> void {
             } else if (pass == 0) {
                 // 1a passada: `vein nome(` dentro de blocos de codigo = exemplos
                 if (fence) {
-                    forge v = od_find(t, "vein ", 0);
-                    if (v == 0) {
+                    if (od_starts(t, "rift vein ")) { t = od_tail(t, 5); }
+                    if (od_starts(t, "vein ")) {
                         forge ne = od_ident_end(t, 5);
                         if (ne > 5) { od_exdefs = od_exdefs + od_sub(t, 5, ne) + ","; }
                     }

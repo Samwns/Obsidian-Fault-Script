@@ -43,7 +43,7 @@ Lo que hace la CLI (`src/packaging/linux/ofs`, función `android_build`):
 3. `clang` del NDK → `lib<nombre>.so` con `-shared -Wl,-init,__ofs_init_globals -u ANativeActivity_onCreate -Wl,-z,max-page-size=16384 -landroid -llog -lm`;
 4. `aapt2 link` + `zip` de `lib/arm64-v8a/` + `zipalign -P 16` + `apksigner` (clave `~/.android/debug.keystore` o una generada en la caché).
 
-El nombre de la `.so` viene de `android.app.lib_name` en el manifiesto. Los archivos intermedios quedan en `build/android/<nombre>/` junto al fuente (o en `OFS_ANDROID_BUILD`).
+El nombre de la `.so` viene de `android.app.lib_name` en el manifiesto. La CLI conserva el APK y elimina los archivos intermedios. Para guardar el manifiesto, las bibliotecas y los recursos para otro empaquetador, defina `OFS_ANDROID_BUILD`.
 
 ## Edición en vivo en el dispositivo (Fault Refract L3)
 

@@ -1,0 +1,37 @@
+// Eventos do Gateway sem token e sem rede externa.
+claim rift
+attach {discord}
+rift vein gateway_pair(domain: i32, kind: i32, protocol: i32, pair: *stone) -> i32 bind "socketpair" abi c
+
+fracture vein packet(peer: stone, text: obsidian) -> void {
+    forge header = 129 | (ofs_str_len(text) << 8);
+    net.tcp_send_bytes(peer, &header, 2);
+    net.tcp_send(peer, text);
+}
+
+fracture vein main() -> void {
+    echo(discord.connect("invalido\r\n", 3));
+    echo(discord.fatal);
+    echo(discord.webhook("1", "foo/bar", "{}"));
+    forge pair: stone = 0;
+    if (gateway_pair(1, 1, 0, &pair) != 0 || !tls.available()) { return; }
+    websocket.fd = pair & 4294967295;
+    websocket._rand = _tls_dl(tls._lib, "RAND_bytes");
+    forge peer = pair >> 32;
+    discord._due = chrono.mono_ms() + 30000;
+    packet(peer, "{\"op\":0,\"t\":\"GUILD_MEMBER_ADD\",\"s\":42,\"d\":{\"user\":{\"id\":\"1234567890123456789\"}}}");
+    forge d = discord.next_event(100);
+    echo(discord.event);
+    echo(json.as_str(json.get(json.get(d, "user"), "id")));
+    echo(discord.sequence);
+    packet(peer, "{\"op\":1,\"d\":null}");
+    echo(discord.next_event(100));
+    echo(discord._waiting);
+    packet(peer, "{\"op\":11,\"d\":null}");
+    echo(discord.next_event(100));
+    echo(discord._waiting);
+    packet(peer, "{\"op\":9,\"d\":false}");
+    echo(discord.next_event(100));
+    echo(discord.sequence);
+    net.tcp_close(peer);
+}

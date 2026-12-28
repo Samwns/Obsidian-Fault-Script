@@ -159,6 +159,22 @@ Runtime: `oal.nav_begin/nav_tab/nav_end`, `oal.popup_begin(sheet, titulo, fechar
 
 ### Listas e grades com dados (`from`)
 
+Para `from fonte`, o nome da fonte vira o prefixo das funções em `dados`. Este exemplo fornece dois nomes e um campo de cor para `ink=item.campo`.
+
+```ofs
+namespace dados {
+    vein fonte_count() -> stone { return 2; }
+    vein fonte_nome(i: stone) -> obsidian {
+        if (i == 0) { return "Mar"; }
+        return "Areia";
+    }
+    vein fonte_campo(i: stone) -> stone {
+        if (i == 0) { return 0x1678A6; }
+        return 0xD6A55A;
+    }
+}
+```
+
 `list jogos from biblioteca.jogos` chama funções do usuário pelo nome:
 
 - `biblioteca.jogos_count() -> stone`;

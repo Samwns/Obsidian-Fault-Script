@@ -1687,6 +1687,8 @@ core main() {
 - `magma.veins(m)` lista `nombre: firma`; `magma.release(m)` deja de entregar veins (el código **queda cargado**, misma cautela de la onda 4 de la Refract); `magma.caprock("crust")` es el techo de los próximos mods.
 - **Globales:** el mod no ve los globales del programa ni al revés; la comunicación es por argumentos, retornos y valores de vein. El mismo fuente da el mismo `.so` y el mismo módulo; el mod editado es otro `.so` y la versión vieja sigue valiendo.
 - **Seguridad:** `magma.cast` pide `claim magma` en el encabezado (siempre error, sin migración); en `stratum crust` es `[ERRO DE ESTRATO]`; `stratum abyss` vale como `claim magma`; un `caprock` sin `magma` impide anexar el módulo. El mod se compila en modo estricto y con el techo de `magma.caprock`.
+La CLI usa una caché temporal por ejecución de `ofs run` y `ofs refract` salvo que defina `OFS_MAGMA_CACHE`. Las rutas persistentes indicadas abajo también se aplican a ejecutables iniciados fuera de la CLI.
+
 - **Cómo funciona:** el `ofscc` compila el mod en un proceso aparte (`OFSCC_MODE=cast`: IR + manifiesto `@__magma_manifest`), clang genera el `.so` (`-shared -fPIC -O2 -Wl,-Bsymbolic`) en una caché por hash del IR (`OFS_MAGMA_CACHE` o `~/.cache/ofs/magma`) y se abre con `dlopen`. El mod usa el runtime del programa: `ofs run` ya está enlazado con `-rdynamic` y `ofs build` enlaza con `--export-dynamic` a quien usa `magma.cast`. Compilador: `OFS_MAGMA_OFSCC`, el propio `ofscc` en `ofs run`, o el instalado (como lo encuentra el wrapper); clang: `OFS_MAGMA_CC`. Linux y macOS.
 - Ejemplo: `ofs/examples/magma_cast_demo.ofs`. Pruebas: `ofs/tests/regress/magma/` y `magma_err_*.ofs`.
 

@@ -699,6 +699,20 @@ TLS/HTTPS connections without requiring `-lssl` at link time: `tls.ofs` loads Op
 ### `http.ofs`
 HTTP/1.1 and HTTPS client (`attach {net}`, `attach {tls}`): `http.request(method, url, headers, body)` and `http.fetch(url)` return `HttpResponse` (`status`, `headers`, `content_type`, `body`, `body_ptr`, `body_len`, `error`), supporting IPv4/IPv6 DNS, redirects (`resolve_redirect`, 301/302/303/307/308), `Transfer-Encoding: chunked` (`decode_chunked`, `decode_chunked_buf`), and `header_get`. Also exposes `parse_url`, `response`, `parse_status_code`, `extract_body`. In `net.ofs`/`net_windows.ofs`, `tcp_connect_host` resolves IPv4/IPv6 DNS and `tcp_send_bytes` sends binary buffers.
 
+### Android and video
+
+`android_input.ofs` opens the system keyboard with `ainput.open(title, text, multiline)`. Call `ainput.poll()` every frame. It returns 0 while open, 1 on confirmation and 2 on cancellation. The compiler adds `geophone.ofs` automatically for live editing with `ofs build --target android --refract`.
+
+`mpeg4v.ofs` decodes MPEG-4 Part 2. Check the header with `mpeg4v.probe`, feed AVI chunks to `mpeg4v.decode_chunk`, retrieve available frames with `mpeg4v.take` and convert with `mpeg4v.to_rgb`.
+
+Internal portability modules — `net_none.ofs`, `fs_abi_macos.ofs`, `fs_abi_macos_x86_64.ofs`, `fs_sys_windows.ofs`, `xenolith_macho.ofs`, `xenolith_pe.ofs`, `xenolith_pe_win.ofs`.
+
+### `websocket.ofs` / `discord.ofs`
+
+On Linux, compile the [Gateway example](../../ofs/examples/discord_events.ofs) with `--libc` and install OpenSSL. Set `DISCORD_TOKEN` in the environment and enable Server Members Intent for join events. Wait for READY after `discord.connect`. Poll `discord.next_event(1000)` regularly for heartbeats. Consume each JSON handle (≥ 0) before polling again. A result of -2 means wait, -1 means check `discord.fatal` before retrying with `discord.reconnect`. For `discord.webhook_png`, pass serialized JSON with explicit `allowed_mentions` and use `attachment://welcome.png`.
+
+The Gateway uses the process’s single WebSocket connection. When using WebSocket directly, `websocket.receive(ms)` returns 1 for text, 2 for binary, 0 for control or timeout and -1 on disconnect. Read `websocket.data` and `websocket.size` before receiving again.
+
 ### `png.ofs`
 Pure-OFS PNG decoder (own inflate/zlib): `png.load(path)`, `png.width`, `png.height`, `png.draw(cv, img, x, y, w, h)`, `png.draw_cover`, `png.draw_region`. Pixels as `0xAARRGGBB`.
 

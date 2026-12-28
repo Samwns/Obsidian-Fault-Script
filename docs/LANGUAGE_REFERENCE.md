@@ -1270,6 +1270,12 @@ Chamar uma vein que não existe também é erro de compilação (antes passava e
 [ERRO SEMANTICO app.ofs:5:23]: funcao 'a.nao_existe' nao existe
 ```
 
+Por exemplo, esta declaração importa a função C no nível do arquivo.
+
+```ofs
+rift vein _c_labs(v: stone) -> stone bind "labs" abi c
+```
+
 Se a vein existe fora do namespace usado (por exemplo um `rift vein`, que fica no nível do arquivo), a mensagem diz isso: `'_c_labs' esta declarada fora do namespace: chame '_c_labs(...)' sem o prefixo`.
 
 ---
@@ -1690,6 +1696,8 @@ core main() {
 - **Globais:** o mod não vê os globais do programa nem o contrário; a conversa é por argumentos, retornos e valores de vein (o mod pode receber uma vein do programa como callback). Os globais do mod são dele e começam no carregamento. O mesmo fonte (mesmo código gerado) dá o mesmo `.so` e o **mesmo módulo** (estado compartilhado); o mod editado é outro `.so`, e a versão antiga continua valendo para quem guardou as veins dela.
 - **Fronteira:** os tipos da assinatura são os da F6 (escalares, `obsidian`, `Array<T>`, valores de vein, `monolith` pelo nome: os dois lados precisam declarar igual). Limites do Rift no `ofs run`: até 16 argumentos no total (inteiros, `crystal`, `obsidian`); acima disso, erro claro.
 - **Segurança:** chamar `magma.cast` pede `claim magma` no topo do arquivo; é **sempre erro** (`[ERRO DE PERMISSAO]`, sem migração). Num `stratum crust` é `[ERRO DE ESTRATO]`; `stratum abyss` vale como `claim magma`. O módulo `magma` declara `claim rift, abyss, magma`, então um `caprock` sem `magma` impede anexá-lo. O mod é compilado no modo estrito (`OFS_STRICT_FAULT=1`) e com o teto do `magma.caprock` valendo para ele inteiro (inclusive o arquivo do mod e os `attach` dele).
+Na CLI, `ofs run` e `ofs refract` usam cache temporário por execução, salvo quando você define `OFS_MAGMA_CACHE`. Os caminhos de cache persistente abaixo também se aplicam a executáveis iniciados fora da CLI.
+
 - **Como funciona:** o mod é compilado pelo `ofscc` num processo à parte (`OFSCC_MODE=cast`: o IR do `ir` mais o manifesto `@__magma_manifest`), vira `.so` com o clang (`-shared -fPIC -O2 -Wl,-Bsymbolic`) num **cache por hash** do IR gerado (o fonte expandido com os `attach`, o clang e o sistema; `OFS_MAGMA_CACHE`, `$XDG_CACHE_HOME/ofs/magma` ou `~/.cache/ofs/magma`) e é aberto com `dlopen` (`RTLD_LOCAL`); os globais do mod são iniciados uma vez (`__ofs_init_globals`). O mod usa o runtime do programa (mesmo heap, stdout e strings): no `ofs run` o `ofscc` já é ligado com `-rdynamic`; o `ofs build` liga com `--export-dynamic` o programa que usa `magma.cast` (ligando à mão: `-rdynamic`; sem isso, `magma.crack` diz como).
 - **Compilador e clang:** `OFS_MAGMA_OFSCC`; no `ofs run`, o próprio `ofscc` em execução; senão `$OFSCC`, o `ofscc` ao lado do `ofs` do `PATH`, `~/.local/lib/ofs/ofscc`, `ofscc` do `PATH`, `/usr/local/bin`, `/usr/lib/ofs`. O stdlib do mod: `OFS_STDLIB_PATH` ou a pasta ao lado do `ofscc`. clang: `OFS_MAGMA_CC` (ou `OFS_QUARTZ_CC`), senão `clang`. Faltando um deles, o erro volta em `magma.crack`. `OFS_VERBOSE=1` mostra o `.so` e se veio do cache. Linux e macOS (no Windows, `magma.crack` avisa que ainda não existe).
 - Exemplo: `ofs/examples/magma_cast_demo.ofs` (mod em `ofs/examples/magma_mods/forja.ofs`). Testes: `ofs/tests/regress/magma/` e `magma_err_*.ofs`.

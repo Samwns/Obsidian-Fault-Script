@@ -1,0 +1,40 @@
+// Linux: defina DISCORD_TOKEN no ambiente e compile com ofs build --libc.
+// Ative Server Members Intent para receber GUILD_MEMBER_ADD.
+claim rift
+attach {discord}
+extern vein getenv(name: obsidian) -> obsidian
+
+vein main() -> void {
+    forge token = getenv("DISCORD_TOKEN");
+    if ((token as stone) == 0 || ofs_str_len(token) == 0) {
+        echo("Defina DISCORD_TOKEN.");
+        return;
+    }
+    forge online = discord.connect(token, discord.GUILDS | discord.GUILD_MEMBERS);
+    forge delay = 5000;
+    while (!discord.fatal) {
+        if (!online) {
+            echo(discord.error);
+            chrono.sleep_ms(delay);
+            if (delay < 40000) { delay = delay * 2; }
+            online = discord.reconnect();
+        } else {
+            forge d = discord.next_event(1000);
+            if (d == -1) { online = false; }
+            if (d >= 0) {
+                echo(discord.event);
+                if (ofs_str_eq(discord.event, "READY") || ofs_str_eq(discord.event, "RESUMED")) {
+                    delay = 5000;
+                }
+                if (ofs_str_eq(discord.event, "GUILD_MEMBER_ADD")) {
+                    forge user = json.get(d, "user");
+                    if (!json.as_bool(json.get(user, "bot"))) {
+                        echo("Novo membro no servidor " + json.as_str(json.get(d, "guild_id")));
+                    }
+                }
+            }
+        }
+    }
+    echo(discord.error);
+    discord.close();
+}

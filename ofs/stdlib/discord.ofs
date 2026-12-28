@@ -1,0 +1,258 @@
+// Discord Gateway v10, JSON sem compressao, um bot por processo.
+// next_event usa o pool de json: leia o evento antes da chamada seguinte.
+claim rift
+attach {websocket}
+attach {json}
+attach {chrono}
+
+namespace discord {
+    forge GUILDS: stone = 1;
+    forge GUILD_MEMBERS: stone = 2;
+    forge GUILD_MESSAGES: stone = 512;
+    forge MESSAGE_CONTENT: stone = 32768;
+    forge event: obsidian = "";
+    forge error: obsidian = "";
+    forge sequence: stone = -1;
+    forge _token: obsidian = "";
+    forge _intents: stone = 0;
+    forge _session: obsidian = "";
+    forge _gateway: obsidian = "wss://gateway.discord.gg";
+    forge _interval: stone = 0;
+    forge _due: stone = 0;
+    forge _waiting: bool = false;
+    forge _identify_after: stone = 0;
+    forge fatal: bool = false;
+
+    vein _forget() -> void {
+        _session = "";
+        _gateway = "wss://gateway.discord.gg";
+        sequence = -1;
+    }
+
+    vein _quoted(s: obsidian) -> obsidian {
+        return json.stringify(json.str(s));
+    }
+
+    vein _heartbeat() -> bool {
+        forge seq = "null";
+        if (sequence >= 0) { seq = ofs_stone_to_obsidian(sequence); }
+        _waiting = true;
+        return websocket.send_text("{\"op\":1,\"d\":" + seq + "}");
+    }
+
+    vein _login() -> bool {
+        forge auth = "\"token\":" + _quoted(_token);
+        if (sequence >= 0 && ofs_str_len(_session) > 0) {
+            return websocket.send_text("{\"op\":6,\"d\":{" + auth +
+                ",\"session_id\":" + _quoted(_session) +
+                ",\"seq\":" + ofs_stone_to_obsidian(sequence) + "}}");
+        }
+        _identify_after = chrono.mono_ms() + 5500;
+        return websocket.send_text("{\"op\":2,\"d\":{" + auth +
+            ",\"intents\":" + ofs_stone_to_obsidian(_intents) +
+            ",\"properties\":{\"os\":\"linux\",\"browser\":\"ofs\",\"device\":\"ofs\"}}}");
+    }
+
+    // Reconecta e tenta retomar a sessão anterior.
+    vein reconnect() -> bool {
+        if (fatal || ofs_str_len(_token) == 0) { return false; }
+        if (sequence < 0 || ofs_str_len(_session) == 0) {
+            forge delay = _identify_after - chrono.mono_ms();
+            if (delay > 0) { chrono.sleep_ms(delay); }
+        }
+        error = "";
+        event = "";
+        json.reset();
+        if (!websocket.connect(_gateway + "/?v=10&encoding=json")) {
+            error = websocket.error;
+            return false;
+        }
+        if (websocket.receive(10000) != 1) {
+            error = "missing HELLO";
+            websocket.close();
+            return false;
+        }
+        forge hello = json.parse(websocket.data);
+        _interval = json.as_int(json.get(json.get(hello, "d"), "heartbeat_interval"));
+        if (json.as_int(json.get(hello, "op")) != 10 || _interval < 1000 || _interval > 300000) {
+            error = "invalid HELLO";
+            websocket.close();
+            return false;
+        }
+        _waiting = false;
+        _due = chrono.mono_ms() + (chrono.mono_ns() % _interval);
+        if (!_login()) { error = "gateway login write failed"; return false; }
+        return true;
+    }
+
+    // Inicia a sessão com os intents fornecidos. Aguarde READY.
+    vein connect(token: obsidian, intents: stone) -> bool {
+        _forget();
+        fatal = false;
+        _token = "";
+        if (!_secret_ok(token) || intents < 0) {
+            error = "invalid credentials or intents";
+            fatal = true;
+            return false;
+        }
+        _token = token;
+        _intents = intents;
+        return reconnect();
+    }
+
+    // Fecha o Gateway e descarta a sessão.
+    vein close() -> void {
+        websocket.close();
+        _forget();
+        _token = "";
+        event = "";
+    }
+
+    vein _disconnect() -> stone {
+        forge code = websocket.close_code;
+        fatal = code == 4004 || (code >= 4010 && code <= 4014);
+        if (fatal || code == 4007 || code == 4009) { _forget(); }
+        error = "gateway disconnected (" + ofs_stone_to_obsidian(code) + ")";
+        return -1;
+    }
+
+    // -1: reconectar se !fatal, -2: sem evento, >=0: id JSON de d.
+    // Atende heartbeats e retorna o índice JSON, -2 para espera ou -1 para falha.
+    vein next_event(timeout_ms: stone = 1000) -> stone {
+        event = "";
+        if (websocket.fd < 0) { return _disconnect(); }
+        forge now = chrono.mono_ms();
+        if (now >= _due) {
+            if (_waiting || !_heartbeat()) {
+                error = "heartbeat timeout";
+                websocket.close();
+                return -1;
+            }
+            _due = now + _interval;
+        }
+        forge delay = _due - now;
+        if (timeout_ms >= 0 && timeout_ms < delay) { delay = timeout_ms; }
+        forge kind = websocket.receive(delay);
+        if (kind < 0) { return _disconnect(); }
+        if (kind == 0) { return -2; }
+        json.reset();
+        forge packet = json.parse(websocket.data);
+        if (kind != 1 || packet < 0 || !json.is_num(json.get(packet, "op"))) {
+            error = "invalid gateway payload";
+            websocket.close();
+            return -1;
+        }
+        forge op = json.as_int(json.get(packet, "op"));
+        forge payload = json.get(packet, "d");
+        if (op == 0) {
+            sequence = json.as_int(json.get(packet, "s"));
+            event = json.as_str(json.get(packet, "t"));
+            if (ofs_str_eq(event, "READY")) {
+                _session = json.as_str(json.get(payload, "session_id"));
+                forge url = json.as_str(json.get(payload, "resume_gateway_url"));
+                if (ofs_str_eq(ofs_str_substr(url, 0, 13), "wss://gateway") &&
+                    ofs_str_eq(ofs_str_substr(url, ofs_str_len(url) - 11, 11), ".discord.gg")) {
+                    _gateway = url;
+                }
+            }
+            return payload;
+        }
+        if (op == 11) { _waiting = false; }
+        if (op == 1 && !_heartbeat()) { return _disconnect(); }
+        if (op == 7 || op == 9) {
+            if (op == 9 && !json.as_bool(payload)) { _forget(); }
+            error = "gateway reconnect requested";
+            websocket.close();
+            return -1;
+        }
+        return -2;
+    }
+
+    vein _id(s: obsidian) -> bool {
+        forge n = ofs_str_len(s);
+        if (n < 1 || n > 20) { return false; }
+        forge i = 0;
+        while (i < n) {
+            forge c = ofs_str_char_at_known(s, i);
+            if (c < 48 || c > 57) { return false; }
+            i++;
+        }
+        return true;
+    }
+
+    // Nao seguir redirecionamentos com credenciais. Retorna o status HTTP.
+    vein _post(route: obsidian, auth: obsidian, body: obsidian) -> stone {
+        forge reply = http._request_once("POST", "https://discord.com/api/v10/" + route,
+            auth + "Content-Type: application/json\r\n", body);
+        if (reply.body_ptr != null) { ofs_free(reply.body_ptr); }
+        return reply.status;
+    }
+
+    // Envia texto sem menções e retorna o status HTTP.
+    vein send_message(channel: obsidian, content: obsidian) -> stone {
+        if (!_id(channel) || ofs_str_len(_token) == 0) { return -1; }
+        return _post("channels/" + channel + "/messages", "Authorization: Bot " + _token + "\r\n",
+            "{\"allowed_mentions\":{\"parse\":[]},\"content\":" + _quoted(content) + "}");
+    }
+
+    vein _secret_ok(secret: obsidian) -> bool {
+        forge n = ofs_str_len(secret);
+        if (n < 1 || n > 256) { return false; }
+        forge i = 0;
+        while (i < n) {
+            forge c = ofs_str_char_at_known(secret, i);
+            if (!(c >= 48 && c <= 57) && !(c >= 65 && c <= 90) &&
+                !(c >= 97 && c <= 122) && c != 45 && c != 95 && c != 46) { return false; }
+            i++;
+        }
+        return true;
+    }
+
+    fracture vein _send_all(stream: *stone, base: stone, count: stone) -> bool {
+        forge sent = 0;
+        while (sent < count) {
+            forge n = tls.send_bytes(stream, (base + sent) as *stone, count - sent);
+            if (n <= 0 || n > count - sent) { return false; }
+            sent = sent + n;
+        }
+        return true;
+    }
+
+    // Envia um anexo PNG sem converter conteudo binario em string.
+    // Anexa os bytes PNG como welcome.png ao JSON do webhook.
+    fracture vein webhook_png(id: obsidian, secret: obsidian, payload: obsidian, image: *stone, size: stone) -> stone {
+        if (!_id(id) || !_secret_ok(secret) || image == null || size <= 0 || size > 10485760) { return -1; }
+        forge boundary = "ofs-discord-" + ofs_stone_to_obsidian(chrono.mono_ns());
+        forge prefix = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n" +
+            payload + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"welcome.png\"\r\nContent-Type: image/png\r\n\r\n";
+        forge suffix = "\r\n--" + boundary + "--\r\n";
+        forge length = ofs_str_len(prefix) + size + ofs_str_len(suffix);
+        forge head = "POST /api/v10/webhooks/" + id + "/" + secret + "?wait=true HTTP/1.1\r\nHost: discord.com\r\n" +
+            "User-Agent: OFS-Discord/1.0\r\nConnection: close\r\nContent-Type: multipart/form-data; boundary=" +
+            boundary + "\r\nContent-Length: " + ofs_stone_to_obsidian(length) + "\r\n\r\n" + prefix;
+        forge socket_fd = net.tcp_connect_host("discord.com", 443);
+        if (socket_fd < 0) { return 0; }
+        forge stream = tls.connect(socket_fd, "discord.com");
+        forge status = 0;
+        if (stream != null) {
+            if (_send_all(stream, head as stone, ofs_str_len(head)) &&
+                _send_all(stream, image as stone, size) &&
+                _send_all(stream, suffix as stone, ofs_str_len(suffix))) {
+                forge raw = tls.recv_all(stream, 1048576);
+                if (raw != null) {
+                    status = http.parse_status_code((raw as stone) as obsidian);
+                    ofs_free(raw);
+                }
+            }
+            tls.close(stream);
+        }
+        net.tcp_close(socket_fd);
+        return status;
+    }
+
+    // Publica JSON serializado pelo webhook e retorna o status HTTP.
+    vein webhook(id: obsidian, secret: obsidian, body: obsidian) -> stone {
+        if (!_id(id) || !_secret_ok(secret)) { return -1; }
+        return _post("webhooks/" + id + "/" + secret + "?wait=true", "", body);
+    }
+}

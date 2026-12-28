@@ -96,7 +96,7 @@ The `ofs` CLI provides the following subcommands:
 | `ofs language [en\|pt\|es]` | Shows or changes the CLI language. |
 | `ofs ir` / `ofs asm` / `ofs tokens` / `ofs ast` | Compiler debug artifacts (LLVM IR, assembly, tokens, AST). |
 | `ofs ui <file.oll> [-o output.ppm]` | Renders a native OLL layout to an image. |
-| `ofs clean` | Cleans temporary build artifacts. |
+| `ofs clean` | Removes marked temporary directories of terminated processes. |
 | `ofs version` / `ofs update` / `ofs help` | Version, update to the latest release, and help. |
 
 Environment variables recognized by the launcher: `OFS_LANG` (en/pt/es), `OFS_PROGRESS` (fancy/plain/json), `OFS_VERBOSE` (verbose link/build logs), `OFS_RUNTIME` and `OFS_STDLIB_PATH` (runtime and standard library paths), `OFS_CRYSTALLIZE=0` (turns off the automatic promotion to native in `ofs run`) and `OFS_CONTRACTS=0` (removes run-time contract checks). Full tool reference: [TOOLS.md](TOOLS.md).

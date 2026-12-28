@@ -699,6 +699,29 @@ Conexões TLS/HTTPS sem exigir `-lssl` no link: `tls.ofs` carrega OpenSSL em exe
 ### `http.ofs`
 Cliente HTTP/1.1 e HTTPS (`attach {net}`, `attach {tls}`): `http.request(method, url, headers, body)` e `http.fetch(url)` devolvem `HttpResponse` (`status`, `headers`, `content_type`, `body`, `body_ptr`, `body_len`, `error`), com suporte a DNS IPv4/IPv6, redirecionamentos (`resolve_redirect`, 301/302/303/307/308), `Transfer-Encoding: chunked` (`decode_chunked`, `decode_chunked_buf`) e `header_get`. Também expõe `parse_url` e `response`/`parse_status_code`/`extract_body`. Em `net.ofs`/`net_windows.ofs`, `tcp_connect_host` resolve DNS IPv4/IPv6 e `tcp_send_bytes` envia buffers binários.
 
+### `websocket.ofs`
+
+Cliente WebSocket nativo para Linux, com uma conexão por processo. Compile com `--libc` e disponibilize OpenSSL no sistema. `websocket.connect(url)` aceita `ws://` e `wss://`. Use `send_text(texto)` ou `send_binary(ptr, tamanho)` e termine com `close()`.
+
+`websocket.receive(ms)` espera pelo início do próximo quadro. Devolve 1 para texto, 2 para binário, 0 para espera ou controle e -1 para desconexão. Leia `websocket.data` e `websocket.size` antes de receber novamente. Para binários, use o tamanho em bytes, pois pode haver zeros. O cliente recompõe fragmentos até 8 MiB, responde a ping e expõe `close_code` e `error`. A leitura de um quadro iniciado pode ultrapassar o tempo de espera inicial.
+
+### `discord.ofs`
+
+Cliente do Gateway v10 em JSON para um bot. Usa a conexão de `websocket` e o pool global de `json`. Compile o [exemplo de eventos](../ofs/examples/discord_events.ofs) com `ofs/dist/ofs build ofs/examples/discord_events.ofs --libc -o /tmp/discord-events` na raiz do repositório. Execute com `DISCORD_TOKEN` definido no ambiente.
+
+- `discord.connect(token, intents)` inicia a autenticação. Aguarde o evento `READY` para confirmar. Para entradas de membros, use `discord.GUILDS | discord.GUILD_MEMBERS` e habilite Server Members Intent no portal do Discord.
+- Chame `discord.next_event(1000)` continuamente para atender os heartbeats. Um retorno positivo ou zero identifica o objeto JSON de dados e `discord.event` contém o tipo. Consuma o objeto antes da próxima chamada, que pode limpar o pool. Deixe tarefas demoradas fora desse laço.
+- O retorno -2 indica espera ou controle. Para -1, consulte `discord.error` e `discord.fatal`. Se a falha for transitória, aguarde e use `discord.reconnect()` para retomar a sessão. `discord.close()` encerra a conexão e descarta a sessão.
+- `discord.send_message(canal, texto)` desativa menções. `discord.webhook(id, segredo, payload_json)` e `discord.webhook_png(id, segredo, payload_json, ptr, tamanho)` recebem JSON já serializado. Use `attachment://welcome.png` para o anexo e defina `allowed_mentions` no payload. As funções devolvem o status HTTP, 0 em falha de transporte ou -1 para argumentos inválidos. Trate limites de envio no aplicativo.
+
+### Android e vídeo
+
+`android_input.ofs` abre o teclado do sistema com `ainput.open(titulo, texto, multiline)`. Chame `ainput.poll()` a cada quadro. O resultado é 0 enquanto aberto, 1 ao confirmar e 2 ao cancelar. O compilador inclui `geophone.ofs` automaticamente em `ofs build --target android --refract` para edição ao vivo.
+
+`mpeg4v.ofs` decodifica MPEG-4 Part 2. Verifique o cabeçalho com `mpeg4v.probe`, envie cada bloco AVI a `mpeg4v.decode_chunk`, retire os quadros disponíveis com `mpeg4v.take` e converta com `mpeg4v.to_rgb`.
+
+Módulos internos de portabilidade — `net_none.ofs`, `fs_abi_macos.ofs`, `fs_abi_macos_x86_64.ofs`, `fs_sys_windows.ofs`, `xenolith_macho.ofs`, `xenolith_pe.ofs`, `xenolith_pe_win.ofs`.
+
 ### `png.ofs`
 Decodificador PNG em OFS puro (inflate/zlib próprio): `png.load(caminho)`, `png.width`, `png.height`, `png.draw(cv, img, x, y, w, h)`, `png.draw_cover`, `png.draw_region`. Pixels em `0xAARRGGBB`.
 

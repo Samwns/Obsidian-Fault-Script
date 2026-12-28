@@ -1,0 +1,386 @@
+// Cliente RFC 6455 para Linux nativo. Uma conexao por processo.
+// receive: 1 texto, 2 binario, 0 espera, -1 fechado. data vale ate a proxima leitura.
+claim rift, abyss
+attach {http}
+extern vein poll(fds: *stone, count: stone, timeout: i32) -> i32
+
+namespace websocket {
+    forge fd: stone = -1;
+    forge ssl: *stone = null;
+    forge data: obsidian = "";
+    forge size: stone = 0;
+    forge close_code: stone = 0;
+    forge error: obsidian = "";
+    forge _buf: *stone = null;
+    forge _cap: stone = 0;
+    forge _rand: stone = 0;
+    forge _pending: stone = 0;
+    forge _limit: stone = 8388608;
+
+    vein _put(base: stone, pos: stone, value: stone) -> void {
+        fracture {
+            forge p: *u8 = (base + pos) as *u8;
+            *p = (value & 255) as u8;
+        }
+    }
+
+    vein _random(ptr: *stone, n: stone) -> bool {
+        if (_rand == 0) { return false; }
+        abyss {
+            forge fill = _rand as vein(*stone, i32) -> i32;
+            return fill(ptr, n as i32) == 1;
+        }
+    }
+
+    vein _base64(ptr: *stone, n: stone) -> obsidian {
+        abyss {
+            forge addr = _tls_dl(tls._lib, "EVP_EncodeBlock") as stone;
+            if (addr == 0) { return ""; }
+            forge encode = addr as vein(*stone, *stone, i32) -> i32;
+            forge dst = ofs_alloc(4 * ((n + 2) / 3) + 1);
+            encode(dst, ptr, n as i32);
+            return (dst as stone) as obsidian;
+        }
+    }
+
+    vein _accept(key: obsidian) -> obsidian {
+        forge input = key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+        abyss {
+            forge addr = _tls_dl(tls._lib, "SHA1") as stone;
+            if (addr == 0) { return ""; }
+            forge digest = addr as vein(obsidian, stone, *stone) -> *stone;
+            forge tmp = ofs_alloc(20);
+            digest(input, ofs_str_len(input), tmp);
+            forge result = _base64(tmp, 20);
+            ofs_free(tmp);
+            return result;
+        }
+    }
+
+    vein _drop(reason: obsidian) -> stone {
+        error = reason;
+        if (ssl != null) { tls.close(ssl); ssl = null; }
+        if (fd >= 0) { net.tcp_close(fd); fd = -1; }
+        if (_buf != null) { ofs_free(_buf); _buf = null; }
+        _cap = 0;
+        size = 0;
+        data = "";
+        return -1;
+    }
+
+    vein _wait(ms: stone) -> stone {
+        if (fd < 0) { return -1; }
+        abyss {
+            if (ssl != null && _pending != 0) {
+                forge pending = _pending as vein(*stone) -> i32;
+                if (pending(ssl) > 0) { return 1; }
+            }
+            // pollfd: int fd, short events = POLLIN, short revents
+            forge descriptor: stone = fd | (1 << 32);
+            return poll(&descriptor, 1, ms as i32);
+        }
+    }
+
+    vein _read(base: stone, count: stone) -> bool {
+        forge pos = 0;
+        while (pos < count) {
+            if (_wait(10000) <= 0) { return false; }
+            forge n: stone = 0;
+            abyss {
+                forge dest = (base + pos) as obsidian;
+                if (ssl != null) {
+                    forge rd = tls._p_ssl_read as vein(*stone, obsidian, i32) -> i32;
+                    n = rd(ssl, dest, (count - pos) as i32);
+                } else {
+                    n = recv(fd as i32, dest, count - pos, 0);
+                }
+            }
+            if (n <= 0) { return false; }
+            pos = pos + n;
+        }
+        return true;
+    }
+
+    vein _write(base: stone, count: stone) -> bool {
+        forge pos = 0;
+        while (pos < count) {
+            forge n: stone = 0;
+            fracture {
+                forge ptr = (base + pos) as *stone;
+                if (ssl != null) { n = tls.send_bytes(ssl, ptr, count - pos); }
+                else { n = net.tcp_send_bytes(fd, ptr, count - pos); }
+            }
+            if (n <= 0 || n > count - pos) { return false; }
+            pos = pos + n;
+        }
+        return true;
+    }
+
+    vein _upgrade_token(value: obsidian) -> bool {
+        forge start = 0;
+        forge i = 0;
+        forge n = ofs_str_len(value);
+        while (i <= n) {
+            if (i == n || ofs_str_char_at_known(value, i) == 44) {
+                forge part = ofs_str_substr(value, start, i - start);
+                if (http._ieq(http._trim_ows(part), "upgrade")) { return true; }
+                start = i + 1;
+            }
+            i++;
+        }
+        return false;
+    }
+
+    fracture vein _upgrade(authority: obsidian, path: obsidian) -> bool {
+        forge nonce = ofs_alloc(16);
+        forge ok = _random(nonce, 16);
+        forge key = _base64(nonce, 16);
+        ofs_free(nonce);
+        if (!ok || ofs_str_len(key) != 24) { return false; }
+        forge expected = _accept(key);
+        if (ofs_str_len(expected) != 28) { return false; }
+        forge request = "GET " + path + " HTTP/1.1\r\nHost: " + authority + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + key + "\r\n\r\n";
+        if (!_write(request as stone, ofs_str_len(request))) { return false; }
+        forge raw = ofs_alloc(16385);
+        forge base = raw as stone;
+        forge used = 0;
+        forge tail = 0;
+        forge valid = false;
+        while (used < 16384 && _read(base + used, 1)) {
+            forge b = http._buf_byte(base, used);
+            if (b == 0) { break; }
+            used++;
+            tail = ((tail << 8) | b) & 4294967295;
+            if (tail == 218762506) {
+                _put(base, used, 0);
+                fracture {
+                    forge headers = base as obsidian;
+                    valid = http.parse_status_code(headers) == 101 &&
+                        http._ieq(http.header_get(headers, "Upgrade"), "websocket") &&
+                        _upgrade_token(http.header_get(headers, "Connection")) &&
+                        ofs_str_eq(http.header_get(headers, "Sec-WebSocket-Accept"), expected) &&
+                        ofs_str_len(http.header_get(headers, "Sec-WebSocket-Extensions")) == 0 &&
+                        ofs_str_len(http.header_get(headers, "Sec-WebSocket-Protocol")) == 0;
+                }
+                break;
+            }
+        }
+        ofs_free(raw);
+        return valid;
+    }
+
+    // Abre uma conexão ws ou wss por processo.
+    vein connect(url: obsidian) -> bool {
+        _drop("");
+        close_code = 0;
+        forge secure = ofs_str_eq(ofs_str_substr(url, 0, 6), "wss://");
+        if (!secure && !ofs_str_eq(ofs_str_substr(url, 0, 5), "ws://")) {
+            error = "expected ws:// or wss://";
+            return false;
+        }
+        forge i = 0;
+        while (i < ofs_str_len(url)) {
+            forge ch = ofs_str_char_at_known(url, i);
+            if (ch <= 32 || ch == 127 || ch == 35) { error = "invalid URL"; return false; }
+            i++;
+        }
+        forge u = http.parse_url("http" + ofs_str_substr(url, 2, ofs_str_len(url) - 2));
+        if (ofs_str_len(u.host) == 0 || u.port > 65535 || !tls.available()) {
+            error = "invalid host or OpenSSL unavailable";
+            return false;
+        }
+        _rand = _tls_dl(tls._lib, "RAND_bytes");
+        _pending = _tls_dl(tls._lib, "SSL_pending");
+        fd = net.tcp_connect_host(u.host, u.port);
+        if (fd < 0) { error = "TCP connect failed"; return false; }
+        if (secure) {
+            if (tls._p_ssl_set1_host == 0 || tls._p_ctx_set_verify == 0 || _pending == 0) {
+                _drop("TLS verification unavailable");
+                return false;
+            }
+            ssl = tls.connect(fd, u.host);
+            if (ssl == null) { _drop(tls.last_error); return false; }
+        }
+        if (!_upgrade(http._authority_of(u), u.path)) {
+            _drop("WebSocket upgrade failed");
+            return false;
+        }
+        return true;
+    }
+
+    fracture vein _send(op: stone, src: stone, n: stone) -> bool {
+        if (fd < 0 || n < 0 || n > _limit || (n > 0 && src == 0)) { return false; }
+        forge extra = 0;
+        if (n > 125) { extra = 2; }
+        if (n > 65535) { extra = 8; }
+        forge mem = ofs_alloc(n + 6 + extra);
+        if (mem == null) { return false; }
+        forge base = mem as stone;
+        _put(base, 0, 128 | op);
+        if (extra == 0) { _put(base, 1, 128 | n); }
+        else {
+            if (extra == 2) { _put(base, 1, 254); }
+            else { _put(base, 1, 255); }
+            forge j = 0;
+            while (j < extra) {
+                _put(base, 2 + j, n >> (8 * (extra - j - 1)));
+                j++;
+            }
+        }
+        forge mask = base + 2 + extra;
+        if (!_random(mask as *stone, 4)) { ofs_free(mem); return false; }
+        forge i = 0;
+        while (i < n) {
+            _put(mask + 4, i, http._buf_byte(src, i) ^ http._buf_byte(mask, i % 4));
+            i++;
+        }
+        forge ok = _write(base, n + 6 + extra);
+        ofs_free(mem);
+        if (!ok) { _drop("write failed"); }
+        return ok;
+    }
+
+    // Envia uma mensagem de texto.
+    vein send_text(text: obsidian) -> bool {
+        forge n = ofs_str_len(text);
+        return n <= _limit && _utf8(text as stone, n) && _send(1, text as stone, n);
+    }
+
+    // Envia n bytes do buffer como mensagem binária.
+    fracture vein send_binary(ptr: *stone, n: stone) -> bool {
+        return _send(2, ptr as stone, n);
+    }
+
+    // Encerra a conexão WebSocket.
+    vein close() -> void {
+        if (fd >= 0) { _send(8, 0, 0); }
+        _drop("");
+    }
+
+    fracture vein _length(tag: stone) -> stone {
+        if (tag < 126) { return tag; }
+        forge count = 2;
+        if (tag == 127) { count = 8; }
+        forge raw: stone = 0;
+        forge addr = (&raw) as stone;
+        if (!_read(addr, count)) { return -1; }
+        forge n = 0;
+        forge i = 0;
+        while (i < count) {
+            n = n * 256 + http._buf_byte(addr, i);
+            if (n > _limit) { return -1; }
+            i++;
+        }
+        if (n < 126 || (count == 8 && n < 65536)) { return -1; }
+        return n;
+    }
+
+    fracture vein _reserve(total: stone) -> bool {
+        if (total > _limit) { return false; }
+        if (total < _cap) { return true; }
+        forge next_cap = (total + 1) * 2;
+        if (next_cap > _limit + 1) { next_cap = _limit + 1; }
+        forge next_buf = ofs_alloc(next_cap);
+        if (next_buf == null) { return false; }
+        if (_buf != null) {
+            if (size > 0) { memcpy(next_buf, _buf, size); }
+            ofs_free(_buf);
+        }
+        _buf = next_buf;
+        _cap = next_cap;
+        return true;
+    }
+
+    // RFC 3629: rejeitar sequencias truncadas, overlong, surrogates e > U+10FFFF.
+    vein _utf8(base: stone, n: stone) -> bool {
+        forge i = 0;
+        while (i < n) {
+            forge lead = http._buf_byte(base, i);
+            i++;
+            if (lead >= 128) {
+                if (lead < 194 || lead > 244) { return false; }
+                forge count = 1;
+                if (lead >= 224) { count = 2; }
+                if (lead >= 240) { count = 3; }
+                if (i + count > n) { return false; }
+                forge second = http._buf_byte(base, i);
+                if ((lead == 224 && second < 160) || (lead == 237 && second >= 160) ||
+                    (lead == 240 && second < 144) || (lead == 244 && second >= 144)) { return false; }
+                while (count > 0) {
+                    if ((http._buf_byte(base, i) & 192) != 128) { return false; }
+                    count--;
+                    i++;
+                }
+            }
+        }
+        return true;
+    }
+
+    fracture vein _control(op: stone, n: stone) -> stone {
+        if (op < 8 || op > 10 || n > 125 || (op == 8 && n == 1)) {
+            return _drop("invalid control frame");
+        }
+        forge tmp = ofs_alloc(126);
+        forge ptr = tmp as stone;
+        forge ok = _read(ptr, n);
+        if (ok && op == 9) { ok = _send(10, ptr, n); }
+        if (ok && op == 8) {
+            if (n >= 2) {
+                forge code = http._buf_byte(ptr, 0) * 256 + http._buf_byte(ptr, 1);
+                if (code < 1000 || code == 1004 || code == 1005 || code == 1006 ||
+                    (code >= 1015 && code < 3000) || code >= 5000 || !_utf8(ptr + 2, n - 2)) {
+                    ofs_free(tmp);
+                    return _drop("invalid close frame");
+                }
+                close_code = code;
+            }
+            _send(8, ptr, n);
+        }
+        ofs_free(tmp);
+        if (!ok || op == 8) { return _drop("connection closed"); }
+        return 0;
+    }
+
+    // Retorna 1 para texto, 2 para binário, 0 para controle ou espera e -1 ao desconectar.
+    fracture vein receive(timeout_ms: stone = 1000) -> stone {
+        data = "";
+        size = 0;
+        forge kind = 0;
+        forge ready = _wait(timeout_ms);
+        if (ready < 0) { return _drop("poll failed"); }
+        if (ready == 0) { return 0; }
+        while (true) {
+            forge header: stone = 0;
+            forge ptr = (&header) as stone;
+            if (!_read(ptr, 2)) { return _drop("header read failed"); }
+            forge a = http._buf_byte(ptr, 0);
+            forge b = http._buf_byte(ptr, 1);
+            forge op = a & 15;
+            forge fin = (a & 128) != 0;
+            if ((a & 112) != 0 || b >= 128) { return _drop("invalid frame flags"); }
+            if (op >= 8) {
+                if (!fin) { return _drop("fragmented control frame"); }
+                forge status = _control(op, b);
+                if (status < 0 || kind == 0) { return status; }
+            } else {
+                if (op > 2 || (op == 0 && kind == 0) || (op != 0 && kind != 0)) {
+                    return _drop("unexpected opcode");
+                }
+                if (op != 0) { kind = op; }
+                forge n = _length(b);
+                if (n < 0 || !_reserve(size + n)) { return _drop("invalid message length"); }
+                if (!_read((_buf as stone) + size, n)) { return _drop("payload read failed"); }
+                size = size + n;
+                if (fin) {
+                    if (kind == 1 && !_utf8(_buf as stone, size)) {
+                        return _drop("invalid UTF-8");
+                    }
+                    _put(_buf as stone, size, 0);
+                    data = (_buf as stone) as obsidian;
+                    return kind;
+                }
+            }
+        }
+        return -1;
+    }
+}

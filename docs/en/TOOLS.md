@@ -1,5 +1,9 @@
 # OFS tools
 
+## Automatic cleanup
+
+Each `ofs build`, `ofs run` (including `--native`) and `ofs refract` gets its own temporary directory. The CLI first removes marked directories left by terminated processes. On exit, including errors, it removes intermediate files and keeps the final build output. After a hard stop, the next invocation or `ofs clean` collects leftovers. Active jobs and project files are preserved. Set `OFS_QUARTZ_CACHE` or `OFS_MAGMA_CACHE` explicitly to share caches across runs.
+
 ## `ofs doc`: documentation generated from the code
 
 `ofs doc` reads `.ofs` files and generates a static HTML reference (like `rustdoc` or `godoc`): one page per module, with function cards, search and a coverage report. The tool is written in OFS (`ofs/tools/ofsdoc.ofs`) and works on any OFS project.
